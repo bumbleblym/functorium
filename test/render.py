@@ -3892,6 +3892,7 @@ def check_branches(browser, url):
 
 def check_findings(browser, url):
     page = browser.new_page(reduced_motion="reduce")
+    page.clock.install()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(5500)
@@ -3911,6 +3912,16 @@ def check_findings(browser, url):
           const el=document.querySelector('#findings')
           return document.querySelector('.stations.moving') && Math.abs(el.scrollTop-y)>2
         }""", arg=before)
+        # Exercise real departure frames and the cruise. Advance the browser
+        # clock across long runs instead of sleeping through dozens of screens.
+        panel = page.locator(".stations")
+        if int(control.get_attribute("data-stop") or 0)>0:
+            height = panel.bounding_box()["height"]
+            y = root.evaluate("e=>e.scrollTop")
+            page.clock.fast_forward(800)
+            page.wait_for_function("y=>document.querySelector('#findings').scrollTop!==y",arg=y)
+            assert abs(root.evaluate("e=>e.scrollTop")-y)<height*4
+            page.clock.fast_forward(60000)
         page.wait_for_function("()=>!document.querySelector('.stations.moving')")
 
     def jump(index, smooth=False):

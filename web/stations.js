@@ -66,10 +66,17 @@ export function course(stops){
 }
 
 export function duration(distance,height){
-  // More time per viewport at short range, then cruise on long journeys.
-  return 1120+470*Math.log2(1+Math.abs(distance)/Math.max(1,height))
+  // Integrating the two quarter-length velocity ramps gives a total
+  // area of 3/4, hence a peak normalised speed of 4/3.
+  const screens=Math.abs(distance)/Math.max(1,height)
+  return 900+1000*screens*(4/3)/3.5
 }
-export const ease=x=>x*x*x*(10+x*(6*x-15))
+export function ease(x){
+  if(x>.5)return 1-ease(1-x)
+  if(x>=.25)return (x-.125)*4/3
+  const t=4*x
+  return t*t*t*(1-t/2)/3
+}
 // Centre the current star while the reader stays within a milestone,
 // however many cards it has. Interpolate only while crossing a boundary.
 export function bearing(offsets,height){
