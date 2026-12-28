@@ -101,28 +101,42 @@ const surfaces=[
   '<path stroke-width="2.5" d="M-12-10Q0-6 12-10M-16-3Q0 1 16-3M-14 5Q0 10 14 5"/>',
   '<path fill="currentColor" d="M-12-6L-6-12L5-13L11-7L3-3L5 3L-4 13L-5 3Z"/>'
 ]
-export function world(id){
-  const next=seed('globe/'+id),pick=xs=>xs[Math.floor(next()*xs.length)]
-  const body=pick(bodies),rings=pick([[],[28],[-28],[0,0]]),moons=pick([0,1,2])
-  const surface=pick(surfaces)
+const orbits=[[],[28],[-28],[0,0]]
+const ringStep=1+Math.max(...orbits.map(r=>r.length))
+// Encode the ordinal, independent of the spelling of a milestone. The
+// surface is a check digit: a change in just one of the three digits
+// changes it too. Higher places extend *both* the moon and ring counts.
+export function world(index){
+  const shape=index%bodies.length
+  const orbit=Math.floor(index/bodies.length)%orbits.length
+  const row=Math.floor(index/(bodies.length*orbits.length))
+  const band=Math.floor(row/surfaces.length)
+  const moons=(row+shape+orbit)%surfaces.length+band*surfaces.length
+  const body=bodies[shape],surface=surfaces[(shape+orbit+moons)%surfaces.length]
+  const rings=orbits[orbit].concat(Array(band*ringStep).fill(0))
   const hoop=side=>rings.map((tilt,i)=>{
-    const r=i?27:33
-    return `<path transform="rotate(${tilt})" stroke-width="2.4" d="M-${r} 0A${r} ${i?5:9} 0 0 ${side} ${r} 0"/>`
+    const r=33-12*i/rings.length
+    return `<path transform="rotate(${tilt})" stroke-width="2.4" d="M-${r} 0A${r} ${9-8*i/rings.length} 0 0 ${side} ${r} 0"/>`
   }).join('')
+  // Spread satellites along two polar arcs, clear of the rings.
+  const moon=i=>{
+    const side=i%2?-1:1,n=Math.ceil((moons-i%2)/2)
+    const x=side*34*((Math.floor(i/2)+.5)/n-.5)
+    return `<circle cx="${x}" cy="${side*Math.sqrt(33**2-x*x)}" r="${Math.min(4.6,14/n)}"/>`
+  }
   return `<g class="world" stroke-width="2.5">
     ${hoop(1)}<g class="crust" fill="var(--bg)">${body}</g>
     <g class="surface" transform="scale(1 ${body===bodies[1] ? .64 : 1})">${surface}</g>
     ${hoop(0)}
-    <g class="moons" fill="currentColor" stroke="none">${range(moons,i=>
-      `<circle cx="${i?-13:15}" cy="${i?29:-29}" r="${i?3.3:4.6}"/>`)}</g>
+    <g class="moons" fill="currentColor" stroke="none">${range(moons,moon)}</g>
   </g>`
 }
 export function road(stops,points){
   return `<svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
     <g class="chartStars"><polyline stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
-    ${stops.map((s,i)=>{
+    ${stops.map((_,i)=>{
       const [x,y]=points[i]
-      return `<g data-star="${i}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(s.id)}</g>`
+      return `<g data-star="${i}" transform="translate(${x+Math.sign(x)*48} ${y})">${world(i)}</g>`
     }).join('')}</g>
     <g class="wanderer">
       <g class="ship" fill="var(--bg)" stroke-width="2.8">

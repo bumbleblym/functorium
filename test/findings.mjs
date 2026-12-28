@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
-import {course,dock,bearing,world,duration,ease,sky,navigate} from '../dist/stations.js'
+import {course,dock,bearing,world,road as starMap,duration,ease,sky,navigate} from '../dist/stations.js'
 import {reading,stop,text} from './review.mjs'
 import {novel,upstream,road} from './reviewed.mjs'
 import {card,itinerary,matches,levelHeader,milestone} from '../dist/elevator.js'
@@ -250,26 +250,37 @@ function auditRoad(plan){
   }
   assert.deepEqual(points,course(plan.milestones.map(m=>({id:m.id}))))
   assert.deepEqual(points,course(plan.milestones.map(m=>({...m,reached:!m.reached,requires:[],unlocks:[]}))))
-  const planets=plan.milestones.map(m=>world(m.id))
-  // Count real silhouettes, moons, ring orientations and surface marks.
-  // Ignore scale, palette, numbering, whitespace and subpixel variation.
+  const planets=plan.milestones.map((_,i)=>world(i))
+  // Read the four visible features independently of colour, scale, order
+  // of drawing or subpixel variation. All surface details count only once.
   function features(svg){
     const texture=svg.match(/class="surface"[^>]*>(.*?)<\/g>/)[1]
-    return JSON.stringify([
+    return [
       svg.match(/class="crust"[^>]*><(\w+)/)[1],
-      [...svg.matchAll(/rotate\((-?\d+)\)/g)].map(m=>Math.sign(+m[1])),
+      [...svg.matchAll(/rotate\((-?\d+)\)/g)].map(m=>Math.sign(+m[1])).sort().join(),
       (svg.split('class="moons"')[1].match(/<circle/g)??[]).length,
-      (texture.match(/<circle/g)??[]).length,
-      (texture.match(/Q/g)??[]).length,
-      texture.includes('fill="currentColor"'),texture.includes('stroke-width="5"')
-    ])
+      [(texture.match(/<circle/g)??[]).length,(texture.match(/Q/g)??[]).length,
+        texture.includes('fill="currentColor"'),texture.includes('stroke-width="5"')].join()
+    ]
   }
-  const distinct=xs=>assert.equal(new Set(xs.map(features)).size,xs.length)
-  distinct(planets)
+  function distinct(xs){
+    const codes=xs.map(features)
+    for(const [i,a] of codes.entries())for(let j=0;j<i;j++)
+      assert(a.filter((v,k)=>v!==codes[j][k]).length>=2,`similar planets ${i} and ${j}`)
+  }
+  const render=stops=>starMap(stops,course(stops)).match(/<g class="world".*?class="moons".*?<\/g>\s*<\/g>/gs)
+  assert.deepEqual(render(plan.milestones),planets)
+  // Extend past the first block of check digits without picking fresh names.
+  const extended=render(Array.from({length:planets.length+150},(_,i)=>({id:'test-'+i})))
+  assert.deepEqual(extended.slice(0,planets.length),planets)
+  distinct(extended)
   assert.throws(()=>distinct([planets[0],'<g opacity=".99">'+planets[0]+'</g>']))
+  const onlyShape=planets[0].replace(/(class="crust"[^>]*><)\w+/, '$1ellipse')
+  assert.notEqual(features(onlyShape)[0],features(planets[0])[0])
+  assert.throws(()=>distinct([planets[0],onlyShape]))
   for(const svg of planets)for(const [,paint] of svg.matchAll(/(?:stroke|fill)="([^"]+)"/g))
     assert(['none','currentColor','var(--bg)'].includes(paint))
-  assert.deepEqual(planets,[...plan.milestones].reverse().map(m=>world(m.id)).reverse())
+  assert.deepEqual(planets,[...planets.keys()].reverse().map(world).reverse())
   assert(planets.some(p=>p.includes('A33'))&&planets.some(p=>!p.includes('A33')))
   assert(!/sky-(bird|cloud|plane)/.test(sky(true)))
   assert(duration(5200,500)>duration(500,500)&&duration(500,500)>1000)
