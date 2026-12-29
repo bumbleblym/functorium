@@ -363,25 +363,29 @@ function auditRoad(plan,reviewedStops=road){
     const props={}
     const element=k=>({querySelector:element,setAttribute:(a,v)=>{props[k+a]=v}})
     navigate(element('svg'),points,t)
-    const [start,...segments]=props['.traild'].slice(1).split(' C')
+    const [lift,...segments]=props['.traild'].slice(1).split(' C')
     const xy=p=>p.split(',').map(Number)
+    const [start,turn]=lift.split(' L').map(xy)
     const curves=segments.map(c=>c.split(' ').map(xy))
-    const stops=[xy(start),...curves.map(c=>c[2])]
+    const stops=[turn??start,...curves.map(c=>c[2])]
     const [x,y]=stops.at(-1),shift=t<1?0:-y
     assert(props['.wanderertransform'].startsWith(`translate(${x} ${y+shift})`))
     assert.equal(props['.chartStarstransform'],`translate(0 ${shift})`)
     const angle=+props['.shiptransform'].slice(7,-1)
-    if(!t)assert.equal(angle,0)
+    if(!curves.length)assert.equal(angle,0)
     else{
       const [u,v]=curves.at(-1)[1]
       assert(Math.abs(angle-Math.atan2(x-u,v-y)*180/Math.PI)<1e-8)
     }
-    assert.equal(curves.length,Math.ceil(t))
+    assert.equal(curves.length,t<1&&!x?0:Math.ceil(t))
     assert.deepEqual(stops.slice(1,1+Math.floor(t)),points.slice(0,Math.floor(t)))
-    return {curves,stops}
+    return {start,curves,stops}
   }
   const route=flight(points.length)
   assert.equal(flight(0).stops[0][0],0)
+  const pad=route.start[1], turn=route.stops[0][1]
+  assert(pad>turn && turn>0)
+  const lifted=1-turn/pad
   // Evaluate the completed SVG Beziers independently. A partly drawn leg
   // must coincide with this same curve, both along the arc and at the tip.
   function sample(points,t){
@@ -397,6 +401,15 @@ function auditRoad(plan,reviewedStops=road){
     if(i)assert(x*centres[i-1][0]<0)
   }
   const slope=([x,y],[u,v])=>(u-x)/(y-v)
+  for(let i=0;i<=64;i++){
+    const t=i/64,{stops,curves}=flight(t)
+    const [x,y]=stops.at(-1)
+    assert(Math.abs(y-pad*(1-t))<1e-8,'linear altitude from pad through bank')
+    assert.equal(curves.length,Number(t>lifted))
+    assert(t>lifted?x*points[0][0]>0:x===0,'no bank away from first waypoint')
+    for(const [u,v,scale] of centres)
+      assert(Math.hypot(u-x,v-y)>25*(3-2*t)+38*scale,'clear planets on lift-off')
+  }
   // The bridge leaves this course's actual last tangent, including if
   // the itinerary changes length or the terminal bank switches sides.
   for(const n of [points.length,points.length-1]){
@@ -411,7 +424,8 @@ function auditRoad(plan,reviewedStops=road){
   }
   for(const [i,curve] of route.curves.entries()){
     const start=route.stops[i],end=curve[2],leg=[start,...curve]
-    if(!i)assert.equal(curve[0][0],start[0])
+    if(!i)assert.deepEqual([start[0],curve[0][0],curve[1][0]],[0,0,0],
+      'vertical tangent and zero curvature at the start of the bank')
     else{
       const entry=slope(start,curve[0]),exit=slope(route.curves[i-1][1],start)
       assert(Math.abs(entry-exit)<1e-8,'no snap in the bank at a milestone')
@@ -423,12 +437,12 @@ function auditRoad(plan,reviewedStops=road){
     // moons in 38. Include both the launch zoom and the planet scale.
     for(let step=0;step<=32;step++){
       const t=step/32,[x,y]=sample(leg,t)
-      const hull=25*(i?1:3-2*t)
+      const hull=25*(i?1:3-2*(lifted+(1-lifted)*t))
       for(const [u,v,scale] of centres)
         assert(Math.hypot(u-x,v-y)>hull+38*scale,'clear each planet')
     }
     for(const t of [.1,.5,.75,1]){
-      const prefix=flight(i+t)
+      const prefix=flight(i?i+t:lifted+(1-lifted)*t)
       assert.deepEqual(prefix.curves.slice(0,i),route.curves.slice(0,i))
       assert(Math.abs(prefix.stops.at(-1)[1]-start[1]-t*(end[1]-start[1]))<1e-8,
         'altitude follows the scroll fraction regardless of arc length')

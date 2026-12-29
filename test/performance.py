@@ -27,6 +27,10 @@ def compositor(page, mode):
 
     artwork={fields[0]:'sky',fields[1]:'sky',planet:'planet',craft:'vehicle'}
 
+    artwork.update({layer('.launchTitle'):'title',layer('.begin'):'start'})
+    if mode=='mondrian':
+        artwork[layer('.cable')]='cable'
+
     def update(tree):
         for item in tree.get('layers', []):
             if item.get('backendNodeId') in artwork and item['drawsContent']:

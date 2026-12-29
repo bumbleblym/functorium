@@ -4229,6 +4229,47 @@ def check_frontier_desktop(browser, url):
     findings_journey(browser, url, 1280, 820)
 
 
+def check_launch_motion(page):
+    # Observe the CSS and SVG transforms together on a fixed 16 ms clock.
+    # The axis-aligned height catches a sudden reversal of the ship's bank
+    # even when the underlying SVG scale is perfectly differentiable.
+    page.clock.pause_at(page.evaluate('Date.now()/1000 + 1'))
+    try:
+        page.evaluate("""()=>{
+          const craft=document.querySelector('.ship,.cab')
+          const began=performance.now()
+          window.flightPath=[]
+          function sample(){
+            const m=craft.getScreenCTM()
+            flightPath.push([performance.now()-began,Math.hypot(m.a,m.b),
+                             craft.getBoundingClientRect().height,m.e])
+            if(document.querySelector('.stations.moving'))requestAnimationFrame(sample)
+          }
+          document.querySelector('.begin').click()
+          sample()
+          for(const element of document.querySelectorAll('.begin,.launchTitle')){
+            const fade=element.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.opacity))
+            if(!fade || fade.effect.getKeyframes().some(k=>k.transform||k.filter||k.maskImage))
+              throw Error('Expected an independent opacity fade')
+          }
+        }""")
+        page.clock.run_for(2200)
+        path=page.evaluate("flightPath")
+        assert len(path)>80 and path[-1][0]<2200
+        peak=max(row[1] for row in path)
+        assert max(z for t,z,_,_ in path if t<=100)>1.005*path[0][1], 'Delayed zoom'
+        hold=[(t,x) for t,z,_,x in path if z>=.9999*peak]
+        assert hold[-1][0]-hold[0][0]>=150 and hold[0][1]-hold[-1][1]>10, hold
+        size=[row[2] for row in path]
+        steps=[b-a for a,b in zip(size,size[1:])]
+        jerk=max(abs(a-b) for a,b in zip(steps,steps[1:]))
+        assert jerk<.011*max(size), (jerk, size)
+    finally:
+        page.clock.resume()
+    page.locator('#frontier').evaluate("root=>root.scrollTop=root.scrollHeight")
+    page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
+
+
 def findings_journey(browser, url, w, h):
     page, errors = frontier_page(browser)
     root = page.locator("#frontier")
@@ -4351,6 +4392,8 @@ def findings_journey(browser, url, w, h):
         return size
 
     def travel(control):
+        if control.evaluate("e=>e.matches('.begin')"):
+            check_launch_motion(page)
         before = root.evaluate("e=>e.scrollTop")
         index=control.get_attribute("data-stop")
         height=page.locator(".stations").bounding_box()['height']
@@ -5025,7 +5068,7 @@ def findings_journey(browser, url, w, h):
               const trail=svg.querySelector(".trail"), ship=svg.querySelector(".wanderer .ship")
               // Firefox's length approximation can land several pixels short
               // of a fractional endpoint. Project the actual last vertex.
-              const [x,y]=trail.getAttribute("d").split(" ").at(-1).replace("M","").split(",").map(Number)
+              const [x,y]=trail.getAttribute("d").split(" ").at(-1).replace(/^[ML]/,"").split(",").map(Number)
               const tip=new DOMPoint(x,y).matrixTransform(trail.getScreenCTM())
               const craft=new DOMPoint(0,0).matrixTransform(ship.getScreenCTM())
               return Math.hypot(tip.x-craft.x,tip.y-craft.y)<1 &&
@@ -5136,7 +5179,7 @@ def findings_journey(browser, url, w, h):
         assert page.locator(".starlight svg").last.evaluate("e=>+getComputedStyle(e).opacity===0")
         assert "Depends on" not in root.inner_text()
         assert page.locator(".starMap .trail").evaluate("""p=>{
-          const points=p.getAttribute("d").split(" C").map(c=>c.split(" ").at(-1).replace("M","").split(",").map(Number))
+          const points=p.getAttribute("d").split(" C").map(c=>c.split(" ").at(-1).replace(/^[ML]/,"").split(",").map(Number))
           return points.length===4 && points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
         }""")
         jump(page.locator('[data-stage]').count()-1)
@@ -5338,6 +5381,8 @@ def check_corners(page, url):
                     const k=box('.openKey'),s=box('.findSearch')
                     if(!document.querySelector('.position').hidden){
                       const p=box('.position')
+                      if(document.querySelector('.position').offsetHeight!==document.querySelector('.openKey').offsetHeight)
+                        throw Error('Resizing the level button forces layout during flight')
                       if(Math.abs(p.bottom-k.top)>.1 || Math.abs(k.bottom-s.bottom)>.1)throw Error('Detached controls')
                       return k.top-p.top
                     }
@@ -5489,7 +5534,9 @@ def check_corners(page, url):
                   key.scrollTop=key.scrollHeight
                   const close=box('.moduleKey button')
                   const last=box('.moduleLegend section:first-child ul:last-child li:last-child')
-                  return close.top>=k.top && close.bottom<=last.top && last.bottom<=k.bottom &&
+                  const hit=document.elementFromPoint(close.x+close.width/2,close.y+close.height/2)
+                  return key.querySelector('button').contains(hit) &&
+                    close.top>=k.top && close.bottom<=last.top && last.bottom<=k.bottom &&
                     Math.abs(a.bottom-b.top)<2 && a.left===b.left && b.bottom<=innerHeight &&
                     k.bottom<=a.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
                     getComputedStyle(document.querySelector('.findBody')).visibility==='hidden'

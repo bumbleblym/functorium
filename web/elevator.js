@@ -361,9 +361,11 @@ export function showFrontier(root,{mode,finding}){
       if(resized)wheel?.resize()
     }
     const smoothStep=x=>x*x*(3-2*x)
-    // Ease the lens and the handoff to flight to zero velocity and
-    // acceleration where they meet. The pan runs through both phases.
-    const blend=x=>x*x*x*(10+x*(6*x-15))
+    // The camera already eases the physical pan. Give its clock an
+    // immediate start instead of composing two stationary departures.
+    const launchPath=x=>.55*x+.45*ease(x)
+    const fadeTime=.32, fadeEnd=launchPath(fadeTime)
+    const opacityAt=t=>1-smoothStep(Math.min(1,t/fadeEnd))
     function follow(y=root.scrollTop){
       if(!panel.isConnected)return
       if(previous===y)return
@@ -376,9 +378,11 @@ export function showFrontier(root,{mode,finding}){
       // at the first waypoint so the arrival actually finishes.
       const t=altitude>=h-1 ? 1 : Math.max(0,altitude/h)
       const ascent=smoothStep(t)
-      const approach=Math.min(1,t*2)
-      const zoom=1+.55*blend(approach)
-      const flight=blend(t*2-approach)
+      // Ease into a short hold at full magnification. Continue to pan
+      // throughout the hold, then shrink only as the vehicle takes off.
+      const u=Math.min(1,t/.36)
+      const zoom=1+.55*u*u*(6-u*(8-3*u))
+      const flight=smoothStep(Math.max(0,2*t-1))
       const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
       const focus=altitude+h*lookAhead
       const stage=stages.findLast(s=>s.at<=focus)??stages[0]
@@ -388,9 +392,11 @@ export function showFrontier(root,{mode,finding}){
         launch=t
         // Move only the surfaces that consume the camera pose. An
         // inherited ascent on the sky restyles every star on every tick.
-        title.style.opacity=start.style.opacity=Math.max(0,1-ascent*4)
+        if(!fades.length)title.style.opacity=start.style.opacity=opacityAt(t)
         vehicle.style.translate=frame.style.translate=`${(width-rail)*.5*(1-ascent)}px 0`
-        panel.classList.toggle('departing',ascent<.25)
+        // Activate the reading during the hold, clear of both the title
+        // fade and the start of flight.
+        panel.classList.toggle('departing',t<.39)
         // Only Bifrost leaves its planet during launch.
         if(walk){
           map.style.setProperty('--flight',flight)
@@ -510,8 +516,14 @@ export function showFrontier(root,{mode,finding}){
       }
     }
     let animation
+    const fades=[]
     const stop=()=>{
       cancelAnimationFrame(animation)
+      if(fades.length){
+        title.style.opacity=start.style.opacity=opacityAt(launch)
+        for(const effect of fades)effect.cancel()
+        fades.length=0
+      }
       animation=undefined
       if(!wheel)panel.classList.remove('moving')
     }
@@ -529,12 +541,21 @@ export function showFrontier(root,{mode,finding}){
       follow()
     }
     function ascend(top){
-      const start=root.scrollTop
-      const height=panel.offsetHeight, distance=top-start
+      const from=root.scrollTop
+      const height=panel.offsetHeight, distance=top-from
       // Give the two phases of a departure room to gather speed and
       // settle. Longer journeys retain the same bounded cruise.
-      const ms=duration(distance,height)+(start===maximum?440:0)
-      const path=start===maximum?ease:glide
+      const ms=duration(distance,height)+(from===maximum?440:0)
+      const path=from===maximum?launchPath:glide
+      // Run the two opacity animations on their own layers. A wheel
+      // or touch interruption hands the current pose back to scrolling.
+      if(from===maximum){
+        // Sample the same scroll curve for the compositor so stopping
+        // partway through the fade never switches easing functions.
+        const frames=Array.from({length:17},(_,i)=>({opacity:opacityAt(launchPath(fadeTime*i/16))}))
+        for(const element of [title,start])
+          fades.push(element.animate(frames,{duration:ms*fadeTime,fill:'forwards'}))
+      }
       const began=performance.now()
       panel.classList.add('moving')
       function frame(now){
@@ -542,7 +563,7 @@ export function showFrontier(root,{mode,finding}){
         const t=Math.min(1,Math.max(0,(now-began)/ms))
         // Keep the camera on the fractional trajectory. Reading back a
         // rounded scrollTop quantises a wide pan into visible steps.
-        const y=start+distance*path(t)
+        const y=from+distance*path(t)
         root.scrollTop=y
         follow(y)
         if(t===1)stop()

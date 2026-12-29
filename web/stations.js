@@ -315,10 +315,22 @@ export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
   // quarter length out. Lift off vertically and join the first bank.
   let x=0,y=pad,angle=0,path=`M${project(0,x,y)}`
   for(let j=0;j<progress;j++){
-    const [a,b]=points[j],t=Math.min(1,progress-j)
+    const [a,b]=points[j]
+    let t=Math.min(1,progress-j)
+    if(!j){
+      // Lift straight up, then bank only towards the first milestone.
+      // With both controls on the vertical the bend starts with zero
+      // curvature. Its height makes the exit slope match the next hop.
+      const turn=3*Math.abs(a)/bank
+      const remaining=(pad-b)*(1-t)
+      y=b+Math.max(turn,remaining)
+      path+=' L'+project(0,x,y)
+      if(remaining>=turn)break
+      t=1-remaining/turn
+    }
     const dy=b-y,u=1-t
     const offset=Math.sign(a)*dy*bank/3
-    const c=j?x+offset:x,d=a+offset
+    const c=j?x+offset:x,d=j?a+offset:x
     // Split the cubic at the scroll fraction (de Casteljau). Altitude
     // is linear. The last interpolation gives both position and tangent.
     const l=u*x+t*c,m=u*c+t*d,n=u*d+t*a
