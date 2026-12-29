@@ -4249,6 +4249,7 @@ def check_stop_wheel(page):
         assert picker.evaluate("""picker=>{
           const q=s=>document.querySelector(s)
           const menu=q('#destinations'), row=menu.querySelector('[aria-current=true]')
+          const layer=getComputedStyle(q('.stations')).zIndex
           if(!row.matches('[aria-selected=true]'))return false
           const writes=new MutationObserver(()=>{})
           writes.observe(menu,{attributes:true,subtree:true,attributeFilter:['aria-selected']})
@@ -4266,6 +4267,8 @@ def check_stop_wheel(page):
           }})
           try{
             picker.click()
+            if(q('.ship')&&getComputedStyle(q('.stations')).zIndex!==layer)
+              throw Error('Restacked the star road to open its wheel')
             const animated=(el,prop)=>el.getAnimations().some(a=>
               a.timeline===document.timeline && a.effect.getKeyframes().some(frame=>prop in frame))
             const effects=q('.wheelFrame').getAnimations({subtree:true})
@@ -4815,6 +4818,8 @@ def findings_journey(browser, url, w, h):
             // cold first frame. Keep the rail fade stable through launch.
             if(map && getComputedStyle(map).maskImage==='none')
               throw Error('Late road mask during lift-off')
+            if(map && ['.ship','.wanderer'].some(s=>!getComputedStyle(find(s)).willChange.includes('transform')))
+              throw Error('Banking the ship can repaint the road')
             for(const c of dock.querySelectorAll('.findSearch,.position,.openKey')){
               if(!getComputedStyle(c).willChange.includes('opacity'))
                 throw Error('Unprepared control surface '+c.className)

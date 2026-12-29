@@ -154,6 +154,9 @@
 .chartStars .world{--discovery:0}
 .starMap:not(.wide) :is(.beacon text,.starlit){display:none}
 .wanderer{color:var(--accent)}
+/* The ship banks inside its translating frame. Keep its pixels
+   independent of the moving aperture and all the worlds behind it. */
+.wanderer,.ship{will-change:transform}
 /* Keep the path and its aperture in the bounded map paint. Animating
    the SVG path's transform directly allocates a layer many skies tall. */
 @property --trailCut{syntax:"<length>";inherits:true;initial-value:0px}
@@ -466,7 +469,9 @@
 /* The whole picker fits between the tabs and the safe bottom edge.
    Keep a real momentum scroller under the curved rows. */
 .findDock:has(.position[aria-expanded=true]){visibility:hidden}
-.stations.choosing{z-index:4}
+/* Only Mondrian has reading layers above the vehicle. The star
+   road already sits above its text and can keep its stacking order. */
+.mondrian .stations.choosing{z-index:4}
 /* Pause both the flight and its bob without discarding their positions.
    On a jump, swap skies behind the opaque wheel. Cross-fading them
    there would continue to composite both levels during the return. */
