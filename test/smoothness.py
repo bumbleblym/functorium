@@ -160,7 +160,7 @@ def work(spans):
     return total/1000
 
 
-def presentations(events, damage):
+def presentations(events, damage, label="control"):
     # A screenshot can create a swap with no new app content. Conversely
     # a presentation can be timestamped after the next CDP command. Match
     # Chromium's own layer tree and sequence across all rendering stages.
@@ -170,13 +170,18 @@ def presentations(events, damage):
     draws = {key(e) for e in events if e['name']=='DrawFrame'}
     swaps = sorted(e['ts'] for e in events if e['name']=='Display::FrameDisplayed')
     presented = set()
+    incomplete = set()
     for event in events:
         if event['name']=='PipelineReporter' and event['ph']=='b':
             r = event['args']['frame_reporter']
+            if r['state']=='STATE_PRESENTED_ALL' and r['has_missing_content']:
+                incomplete.add((r['layer_tree_host_id'],r['frame_sequence']))
             if r['state']=='STATE_PRESENTED_ALL' and not r['has_missing_content']:
                 presented.add((r['layer_tree_host_id'],r['frame_sequence']))
     assert len(set(requested))==len(requested)==len(damage)==len(swaps), 'Incomplete display trace'
     assert len({layer for layer,_ in requested})==1, 'Ambiguous compositor source'
+    if incomplete-presented:
+        print(label, "missing tiles at ticks", [i for i,k in enumerate(requested) if k in incomplete-presented], flush=True)
     return {i:swaps[i] for i,k in enumerate(requested) if damage[i] and k in draws and k in presented}
 
 
@@ -208,7 +213,7 @@ def frames(events, ticks, damage):
                      e['tid']==main[i] and e.get('tdur') and bisect_right(ticks,e['ts'])==i+1]
             print(f'Overrun at tick {i}, dispatch delay {lag[i]:.1f} ms, '
                   f'longest inclusive tasks {sorted(tasks, reverse=True)[:4]}', flush=True)
-    return marks, presentations(events, damage), costs
+    return marks, presentations(events, damage, "Phone"), costs
 
 
 def assess(name, poses, marks, shown, cpu):

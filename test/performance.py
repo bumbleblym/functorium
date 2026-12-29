@@ -77,7 +77,7 @@ def frame_work(label, times, count=None):
     assert peak < 30, (label, "stalled thread", peak, times.index(peak))
 
 
-def rendering(events, start, end):
+def rendering(events, start, end, label=None):
     # Two successive BeginMainThreadFrame timestamps include unrelated
     # work between refreshes. Measure the same rendering events as the
     # controlled compositor. Include the input frame containing the mark.
@@ -95,7 +95,14 @@ def rendering(events, start, end):
                 at = event["tts"]
                 spans[index].append((at, at+event["tdur"]))
     first = max(0,bisect_right(times,start)-1)
-    return [work(row) for row in spans[first:bisect_right(times,end)]]
+    costs = [work(row) for row in spans[first:bisect_right(times,end)]]
+    if label and max(costs) >= 30:
+        target = first + costs.index(max(costs))
+        tasks = sorted((e["tdur"]/1000, e.get("name", "unknown")) for e in events
+                       if e["tid"] == tid and e["pid"] == pid and e.get("tdur", 0) > 0
+                       and bisect_right(times, e["ts"]) == target+1)
+        print(label, "stalled renderer, longest inclusive tasks (CPU ms)", tasks[-4:], flush=True)
+    return costs
 
 
 def report_frames(label, events, start, end):
@@ -133,6 +140,8 @@ def compositor(page, mode, journey, guard, launch_only=False):
     artwork.update({layer('.launchTitle'):'title',layer('.begin'):'start'})
     if mode=='mondrian':
         artwork[layer('.cable')]='cable'
+    if not launch_only:
+        artwork[layer('.wheelVessel')]='wheel hull'
 
     def update(tree):
         for item in tree.get('layers', []):
@@ -167,7 +176,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
             if launch_only and phase != 'launch':
                 continue
             start, end = (marks['flight-'+phase+s] for s in ('-start', '-end'))
-            cpu = rendering(events, start, end)
+            cpu = rendering(events, start, end, (mode, phase))
             print(mode, phase, 'render CPU peak', round(max(cpu), 1), 'ms', flush=True)
             frame_work((mode, phase, 'renderer'), cpu)
             frame_work((mode, phase, 'compositor'),
@@ -211,7 +220,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
             surfaces = [l for l in layers.values() if l['backendNodeId']==node]
             assert surfaces, (mode, 'unisolated', label)
             paints = sum(l['paintCount'] for l in surfaces)
-            # The sky, planet and cab reuse static artwork. The changing trail needs paint,
+            # Reuse the sky, planet and both hulls throughout motion. The moving trail needs paint,
             # but its raster surface must fit in the rail during flight.
             if node!=craft or mode=='mondrian':
                 assert paints<=8, (mode, 'repainted static artwork', label, paints)
