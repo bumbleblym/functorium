@@ -269,8 +269,11 @@ def run_visits(launch, check):
 
     def process(visits):
         # A new context alone doesn't isolate GPU resources or disk shaders.
+        # Fix software raster concurrency across the Linux runners.
+        # The default depends on affinity, even on the same machine.
         with (TemporaryDirectory() as mesa, TemporaryDirectory() as xdg,
-              launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": mesa, "XDG_CACHE_HOME": xdg}) as browser):
+              launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": mesa, "XDG_CACHE_HOME": xdg,
+                          "LP_NUM_THREADS": "4"}) as browser):
             run_all(visits, lambda pair: check(browser, *pair))
 
     run_all([*cold, warm], process)
@@ -281,6 +284,7 @@ def isolation_control():
     caches, visits = set(), []
 
     def launch(*, env):
+        assert env["LP_NUM_THREADS"] == "4"
         for key in ("MESA_SHADER_CACHE_DIR", "XDG_CACHE_HOME"):
             directory = Path(env[key])
             assert directory not in caches and not any(directory.iterdir())

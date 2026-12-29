@@ -1184,8 +1184,9 @@ git push origin "$rev:refs/heads/candidate/$rev"
 
 On a shared CPU, build the pinned site first with
 `nix build --no-update-lock-file .#web`. Check its revision and run the
-local browser matrix on a private copy. Chrome, Firefox, WebKit and
+local browser matrix on a private copy. WebKit, Chrome, Firefox and
 Chromium take turns timing the site, each waiting at the worker barrier.
+Keep the cold WebKit motion probe ahead of every multi-page load probe.
 The last engine to finish its budgets starts workers first. A harness
 that dies before its barrier must still leave the remaining engines
 able to run. Start the full
@@ -1447,7 +1448,8 @@ unpaced Chromium trace and real-clock WebKit samples on the same build.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
 Measure Mondrian and Bifrost cold first. Each journey starts a separate
-WebKit process with empty private Mesa and XDG caches. Load only the
+WebKit process with empty private Mesa and XDG caches. Use four llvmpipe
+threads throughout so affinity cannot change raster concurrency. Load only the
 landing page, record its idle intervals and time the first launch, wheel
 opening, selection and confirmation. Include any shader compilation
 during motion. A cold failure must survive a successful warm run.

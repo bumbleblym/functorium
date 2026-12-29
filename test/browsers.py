@@ -123,7 +123,10 @@ def run_matrix(directory, commands, *, isolate=False):
             isolated(others)
 
     if isolate:
-        isolated([c for c in commands if c[0] in BUDGETS])
+        # Take the cold WebKit sample before any of the multi-page
+        # load probes. Keep Chromium last at the build release barrier.
+        pending = [c for c in commands if c[0] in BUDGETS]
+        isolated(sorted(pending, key=lambda c: c[0] == "webkit"))
         commands = [c for c in commands if c[0] not in BUDGETS]
     for command in commands:
         run(*command)

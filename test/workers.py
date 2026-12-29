@@ -168,9 +168,8 @@ print("Harness finished", name)
         assert next(iter(engines)) == "chromium" and set(engines) == {"chrome", "chromium", "firefox", "webkit"}
         assert all(row["status"] == 0 for row in engines.values())
 
-        order = ["budget chrome", "budget firefox", "budget webkit", "budget chromium",
-                 "worker chromium", "worker webkit",
-                 "worker firefox", "worker chrome"]
+        order = ["budget webkit", "budget chrome", "budget firefox", "budget chromium",
+                 "worker chromium", "worker firefox", "worker chrome", "worker webkit"]
         assert (repo / "order").read_text().splitlines() == order
 
         # A WebKit failure cannot release workers early, lose Chromium's
