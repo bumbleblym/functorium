@@ -4237,7 +4237,8 @@ def check_stop_wheel(page):
             }"""), 'Cold wheel must start on the current enabled row before the tap'
             assert hull.evaluate("""e=>{
               const wheel=document.querySelector('.wheelFrame')
-              return e && wheel.querySelector('.wheelVessel').firstElementChild===e &&
+              const view=wheel.querySelector('.wheelVessel').viewBox.baseVal
+              return e && view.width<=.65*view.height && wheel.querySelector('.wheelVessel').firstElementChild===e &&
                 !wheel.querySelector('.thrusters') && parseFloat(wheel.style.getPropertyValue('--pitch'))>=48
             }""")
         parked()
@@ -4258,6 +4259,11 @@ def check_stop_wheel(page):
             const measure=el[key]
             el[key]=function(){reads++;return measure.call(this)}
           }
+          const Effect=window.KeyframeEffect
+          window.KeyframeEffect=new Proxy(Effect,{construct(target,args){
+            if(args[0]?.matches('#destinations button'))throw Error('Parsed a parked row on tap')
+            return Reflect.construct(target,args)
+          }})
           try{
             picker.click()
             const animated=(el,prop)=>el.getAnimations().some(a=>
@@ -4272,6 +4278,7 @@ def check_stop_wheel(page):
               [q('.wheelSky'),q('.wheelActions'),q('.wheelNeedle'),...row.querySelectorAll('data,small,time')]
                 .every(el=>animated(el,'opacity'))
           }finally{
+            window.KeyframeEffect=Effect
             writes.disconnect()
             for(const [el,key] of anchors)delete el[key]
           }

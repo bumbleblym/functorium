@@ -98,8 +98,11 @@ export function prepareWheel(panel,menu,picker,walk){
   wheel.setAttribute('aria-modal','true')
   wheel.setAttribute('aria-hidden','true')
   wheel.setAttribute('aria-label',walk?'Choose a milestone':'Choose a level')
+  // Only the hull and jets use this texture. Allow room for the
+  // fins or side nozzles and keep rotation about the vehicle origin.
+  const halfWidth=walk?18:26
   wheel.innerHTML=`<div class="wheelSky" aria-hidden="true"></div>
-    <svg class="wheelVessel" viewBox="-40 -40 80 80" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></svg>
+    <svg class="wheelVessel" viewBox="-${halfWidth} -40 ${2*halfWidth} 80" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></svg>
     <div class="wheelTrack"><div class="wheelNeedle"></div></div>
     <div class="wheelActions">
       <button class="wheelCancel" aria-label="Cancel">${icon('close')}</button>
@@ -171,11 +174,24 @@ export function prepareWheel(panel,menu,picker,walk){
     bearing(at)
     rows(at,(b,d)=>Object.assign(b.style,row(d,1,geometry)))
   }
+  // The row curves depend on pitch and distance from the parked
+  // selection. Parse them here, without attaching any animations.
+  function curves(d){
+    const {folds}=geometry
+    if(!folds.has(d))folds.set(d,fold(d,geometry))
+    return folds.get(d)
+  }
+  const parked=new Map()
   function park(){
     select(current())
     menu.scrollTop=selected*geometry.pitch
     bearing(selected)
-    rows(selected,(b,d)=>apply(b,row(d,0,geometry)))
+    parked.clear()
+    rows(selected,(b,d)=>{
+      apply(b,row(d,0,geometry))
+      if(d)for(const path of curves(d))
+        parked.set(path,new KeyframeEffect(b,path,{duration:zoomMs,fill:'both',easing:ease}))
+    })
   }
   function measure(sky){
     const width=Math.min(780,sky.width),height=sky.height-64
@@ -183,8 +199,8 @@ export function prepareWheel(panel,menu,picker,walk){
     const hub=height/2
     // Draw at the largest size to avoid enlarging a rasterised thumbnail.
     const size=Math.min(width*.35,height*.67,290)/(walk?50:80)
-    const radius=size*40
-    hull.style.width=hull.style.height=2*radius+'px'
+    hull.style.width=2*halfWidth*size+'px'
+    hull.style.height=80*size+'px'
     const pitch=Math.round(Math.max(48,Math.min(74,height/6)))
     wheel.style.setProperty('--pitch',pitch+'px')
     wheel.style.setProperty('--axis',axis+'px')
@@ -195,8 +211,9 @@ export function prepareWheel(panel,menu,picker,walk){
     const button={x:box.left+box.width/2-sky.left,y:box.bottom-sky.top,
       height:picker.offsetHeight,width:box.width}
     const reach=Math.ceil(hub/pitch)+1
-    Object.assign(geometry,{width,axis,hub,size,radius,pitch,reach,button,
-      dx:button.x-sky.width/2-width*.185,folds:new Map()})
+    const folds=hub===geometry.hub&&pitch===geometry.pitch?geometry.folds:new Map()
+    Object.assign(geometry,{width,axis,hub,size,pitch,reach,button,
+      dx:button.x-sky.width/2-width*.185,folds})
   }
   // The camera projects the craft on every move. A tap during a scroll
   // starts at that pose without measuring the scene or scheduling work.
@@ -205,13 +222,13 @@ export function prepareWheel(panel,menu,picker,walk){
     reveal=visible
   }
   function layout(){
-    const {width,axis,hub,size,radius,pitch,dx,button,folds}=geometry
+    const {width,axis,hub,size,pitch,dx,button}=geometry
     const height=button.height*(walk?1:reveal)
     const dy=button.y-height/2-hub
     const scale=Math.min(1,height/pitch,button.width/(width*.55))
     const atStars=walk&&options[selected].hasAttribute('data-end')
     const vehicle=(x,y,angle,scale,opacity)=>({
-      transform:`translate(${x-radius}px,${y-radius}px) rotate(${angle}rad) scale(${scale})`,
+      transform:`translate(${x-halfWidth*size}px,${y-40*size}px) rotate(${angle}rad) scale(${scale})`,
       opacity
     })
     const paths=[
@@ -223,9 +240,9 @@ export function prepareWheel(panel,menu,picker,walk){
     for(const el of [needle,...details[selected]])paths.push([el,[{opacity:0},{opacity:1}]])
     rows(selected,(b,d)=>{
       if(d===0)apply(b,row(0,1,geometry))
-      else {
-        if(!folds.has(d))folds.set(d,fold(d,geometry))
-        for(const frames of folds.get(d))paths.push([b,frames])
+      else for(const frames of curves(d)){
+        const ready=parked.get(frames)
+        paths.push([b,frames,ready?.target===b?ready:undefined])
       }
     })
     return paths
@@ -289,10 +306,11 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     const direction=closing?'reverse':'normal'
     const origin=document.timeline.currentTime-elapsed
     if(changed)jets[0].classList.add('thrusters')
-    function run([el,frames],burn=false){
-      const effect=new KeyframeEffect(el,frames,{
+    function run([el,frames,ready],burn=false){
+      const effect=ready??new KeyframeEffect(el,frames,{
         duration:ms,fill:'both',direction:burn?'normal':direction,easing:burn?'linear':ease
       })
+      if(ready&&effect.getTiming().direction!==direction)effect.updateTiming({direction})
       const animation=new Animation(effect,document.timeline)
       animation.startTime=origin
       motion.push(animation)
