@@ -98,7 +98,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
     craft = layer('.cab' if mode == 'mondrian' else '.starMap')
 
     trail = layer('.trail') if mode=='bifrost' else None
-    artwork={fields[0]:'sky',fields[1]:'sky',planet:'planet',craft:'vehicle'}
+    artwork={fields[0]:'sky',fields[1]:'sky',planet:'planet',craft:'vehicle',layer('.findSearch'):'search'}
 
     artwork.update({layer('.launchTitle'):'title',layer('.begin'):'start'})
     if mode=='mondrian':

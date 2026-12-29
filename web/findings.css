@@ -103,6 +103,9 @@
 .findDock[inert]{visibility:hidden}
 .stops,.findSearch{border:0}
 .findSearch{pointer-events:auto}
+/* Only the outer control fades. Passing every sample down to the
+   input invalidates its native paint on each frame of the reveal. */
+.findSearch>*{--dock-reveal:initial}
 /* A painted outline follows the rounded dock without a blur pass
    on the first frame that reveals these controls. */
 .stops::before,.findSearch{outline:1px solid var(--border)}
