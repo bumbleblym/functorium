@@ -4543,6 +4543,11 @@ def findings_journey(browser, url, w, h):
             if(camera&&!getComputedStyle(camera).filter.startsWith('opacity('))
               throw Error('Planet fade was not prepared before lift-off')
             if(+getComputedStyle(dock).opacity!==1)throw Error('Fading both corners as one layer')
+            for(const edge of [getComputedStyle(dock.querySelector('.stops'),'::before'),
+                               getComputedStyle(dock.querySelector('.findSearch'))]){
+              if(edge.boxShadow!=='none' || !parseFloat(edge.outlineWidth))
+                throw Error('Expected outlined dock controls without shadow passes')
+            }
             // Preparing layers only at the moment of reveal causes a
             // cold first frame. Keep the rail fade stable through launch.
             if(map && getComputedStyle(map).maskImage==='none')

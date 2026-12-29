@@ -105,7 +105,9 @@
 .findDock[inert]{visibility:hidden}
 .stops,.findSearch{border:0}
 .findSearch{pointer-events:auto}
-.stops::before,.findSearch{box-shadow:0 0 0 1px var(--border),0 3px 12px #0000000a}
+/* A painted outline follows the rounded dock without a blur pass
+   on the first frame that reveals these controls. */
+.stops::before,.findSearch{outline:1px solid var(--border)}
 /* The level grows upward from Key, which stays on the bottom edge. */
 .stops{position:relative;width:min(164px,var(--rail) - 2*var(--gap));display:flex;flex-direction:column;
  background:none;isolation:isolate;pointer-events:none}
