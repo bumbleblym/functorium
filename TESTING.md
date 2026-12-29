@@ -1322,6 +1322,8 @@ the left rail with Carriers visible, including after Start the ascent settles.
 Check the gantry’s foot against the projected horizon through the pan and on
 departure. Probe the lower cable above and below that horizon. Scroll to lift off. Time that leg independently, including compositor draws.
 Check the observed acceleration and deceleration against elapsed time.
+On a fixed clock require fractional pan to continue through the last
+pixel of scrolling, ending at the rail on the final frame.
 Sample the planet and the first landing through departure. Keep the
 reading stream at full opacity throughout. Only its first landing can
 enter the viewport during launch, and that landing fades in gradually.

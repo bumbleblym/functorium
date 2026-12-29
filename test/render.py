@@ -4458,12 +4458,14 @@ def check_launch_motion(page):
           const root=document.querySelector('#frontier')
           const craft=document.querySelector('.ship,.cab')
           const began=performance.now()
+          const vehicle=document.querySelector('.vehicle')
           window.flightPath=[]
           function sample(){
             const m=craft.getScreenCTM()
             const box=craft.getBoundingClientRect()
             const lens=camera.getBoundingClientRect()
             flightPath.push({time:performance.now()-began, scale:Math.hypot(m.a,m.b),
+              pan:parseFloat(vehicle.style.translate),
               height:box.height, width:box.width, x:m.e, scroll:root.scrollTop,
               top:lens.top, centre:lens.left+lens.width/2, zoom:lens.width,
               hidden:getComputedStyle(title).visibility==='hidden'})
@@ -4482,6 +4484,10 @@ def check_launch_motion(page):
         page.clock.run_for(2200)
         path=page.evaluate("flightPath")
         assert len(path)>80 and path[-1]['time']<2200
+        # Rounding the camera with scrollTop used to leave the last
+        # refreshes stationary even with perfectly punctual callbacks.
+        tail=[r['pan'] for r in path[-4:]]
+        assert tail[0]>tail[1]>tail[2]>=tail[3]==0, ('Premature landing',tail)
         peak=max(row['scale'] for row in path)
         early=[row['scale'] for row in path if row['time']<=100]
         assert max(early)>1.005*path[0]['scale'], 'Delayed zoom'

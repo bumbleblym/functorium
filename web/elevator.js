@@ -419,7 +419,7 @@ export function showFrontier(root,{mode,finding}){
     // Keep the title fading through the cruise and into the lens brake.
     const fadeTime=.49, fadeEnd=launchPath(fadeTime)
     const opacityAt=t=>1-smoothStep(Math.min(1,t/fadeEnd))
-    function follow(y=root.scrollTop,scrolling=false){
+    function follow(y=root.scrollTop,{scrolling=false,departure}={}){
       if(!panel.isConnected)return
       if(previous===y)return
       previous=y
@@ -427,9 +427,9 @@ export function showFrontier(root,{mode,finding}){
       // The final empty screen sits above the last article. It is a
       // camera transition, never a fabricated level or milestone.
       const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
-      // As with the map's bearing, allow for the rounded scroll offset
-      // at the first waypoint so the arrival actually finishes.
-      const t=altitude>=h-1 ? 1 : Math.max(0,altitude/h)
+      // Native scrolling rounds at the waypoint. During launch the
+      // fractional pan still moves after scrollTop reaches its last pixel.
+      const t=departure??(altitude>=h-1 ? 1 : Math.max(0,altitude/h))
       // Pan and zoom share one distance. Ease just the last stretch
       // of lens travel into a hold as the pan continues through it.
       const ascent=.55*t+.45*ease(t)
@@ -616,7 +616,7 @@ export function showFrontier(root,{mode,finding}){
       root.scrollTop=top
       follow()
     }
-    function ascend(top){
+    function ascend(top,begin){
       const from=root.scrollTop
       const height=panel.offsetHeight, distance=top-from
       // Give the two phases of a departure room to gather speed and
@@ -639,11 +639,11 @@ export function showFrontier(root,{mode,finding}){
         const t=Math.min(1,Math.max(0,(now-began)/ms))
         // Keep the camera on the fractional trajectory. Reading back a
         // rounded scrollTop quantises a wide pan into visible steps.
-        const y=from+distance*path(t)
+        const progress=path(t), y=from+distance*progress
         root.scrollTop=y
         // At rest, anchor the wheel at the browser's actual landing.
         // A trailing scroll notification then leaves that pose intact.
-        follow(t===1?root.scrollTop:y)
+        follow(t===1?root.scrollTop:y,{departure:begin&&from===maximum?progress:undefined})
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
@@ -668,7 +668,7 @@ export function showFrontier(root,{mode,finding}){
       if(matchMedia('(prefers-reduced-motion: reduce)').matches)land(dest)
       else {
         const top=targetY(dest)
-        if(top!==undefined)ascend(top)
+        if(top!==undefined)ascend(top,dest.matches('.begin'))
       }
     }
     root.onkeydown=e=>{
@@ -689,7 +689,7 @@ export function showFrontier(root,{mode,finding}){
     // callback would leave the ship a frame behind direct manipulation.
     // Ignore the browser clamping scrollTop before ResizeObserver
     // can project the previous position into the resized viewport.
-    root.onscroll=()=>{if(!animation&&viewport===root.clientHeight)follow(root.scrollTop,true)}
+    root.onscroll=()=>{if(!animation&&viewport===root.clientHeight)follow(root.scrollTop,{scrolling:true})}
     root._viewSize?.disconnect()
     root._viewSize=new ResizeObserver(measure)
     root._viewSize.observe(root)
