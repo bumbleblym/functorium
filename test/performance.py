@@ -69,17 +69,16 @@ def compositor(page, mode):
     return check
 
 
-def check_layers(page, mode):
-    # Timing and Chromium's promotion heuristics can both hide a missing
-    # layer hint or a full-viewport mask. Probe the computed styles directly.
-    page.locator('.stations').evaluate("""(panel,mode)=>{
-      const sky=panel.querySelector('.starlight')
-      const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll('.scenery,.skyPlane,.skyBand')]
-      const masked=()=>surfaces.some(el=>getComputedStyle(el).maskImage!=='none')
-      const cab=panel.querySelector('.cab')
+def layer_guard(page, mode):
+    # Probe the real styles even if a cheap mask happens to pass the
+    # timing budget. Keep mutations outside the compositor trace.
+    return page.locator('.stations').evaluate_handle("""(panel,mode)=>{
+      const sky=panel.querySelector('.starlight'), cab=panel.querySelector('.cab')
+      const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll(
+        '.launchFrame,.scenery,.skyPlane,.skyBand,.starQuestion,.starQuestion canvas')]
+      const masked=el=>getComputedStyle(el).maskImage!=='none'
+      const moving=new Set()
       const promoted=()=>getComputedStyle(cab).willChange.split(',').some(p=>p.trim()==='transform')
-      if(masked())throw Error('Masked Frontier sky')
-      if(mode==='mondrian'&&!promoted())throw Error('Missing cab transform hint')
       function reject(element,property,value,accepted){
         const old=element.style.cssText
         element.style.setProperty(property,value,'important')
@@ -87,9 +86,48 @@ def check_layers(page, mode):
           if(accepted())throw Error('Accepted a regression in '+property)
         }finally{element.style.cssText=old}
       }
-      reject(sky,'mask-image','linear-gradient(to right,black,transparent)',()=>!masked())
-      if(cab)reject(cab,'will-change','auto',promoted)
+      return (phase,controls=false)=>{
+        // The wheel brings its own sky. The trail can have an edge fade
+        // in the narrow rail, but must lose it as the map widens.
+        const extra=panel.querySelectorAll('.stopWheel,.wheelSky,.wheelSky svg,.starMap.wide,.mapFrame:has(.wide)')
+        const clear=()=>!surfaces.some(masked)&&![...extra].some(masked)
+        if(!clear())throw Error('Masked Frontier sky during '+mode+' '+phase)
+        if(mode==='mondrian'&&!promoted())throw Error('Missing cab transform hint during '+phase)
+        if(panel.classList.contains('moving'))moving.add(phase)
+        if(controls){
+          if(phase==='arrival'&&(!moving.has('launch')||!moving.has('travel')))
+            throw Error('Layer check missed motion during launch or travel')
+          const mask='linear-gradient(to right,black,transparent)'
+          reject(sky,'mask-image',mask,clear)
+          for(const el of panel.querySelectorAll('.wheelSky,.starQuestion:not([inert]),.starMap.wide'))
+            reject(el,'mask-image',mask,clear)
+          if(cab)reject(cab,'will-change','auto',promoted)
+        }
+      }
     }""",mode)
+
+
+def check_ending(page, guard):
+    # Bifrost deliberately expands the map beyond the rail here. Retain
+    # the in-flight raster bound by finishing its trace before the pullback.
+    page.evaluate("""async check=>{
+      const root=document.querySelector('#frontier'), panel=root.querySelector('.stations')
+      const frame=()=>new Promise(requestAnimationFrame)
+      check('arrival',true)
+      // Try a mask scoped to the wheel while its sky is mounted.
+      root.querySelector('.position').click()
+      check('opening',true)
+      panel.querySelector('.wheelCancel').click()
+      for(const part of [.75,.25,0]){
+        root.scrollTop=panel.clientHeight*part
+        root.dispatchEvent(new Event('scroll'))
+        await frame()
+        check(part?'pullback':'ending',true)
+      }
+      if(!root.querySelector('[data-end][aria-current=true]')||
+         !panel.querySelector('.starQuestion:not([inert]),.starMap.wide'))
+        throw Error('Layer check missed the ending')
+    }""",guard)
 
 
 def check_journeys(browser, url):
@@ -99,9 +137,10 @@ def check_journeys(browser, url):
         page = browser.new_page(viewport=dict(width=1280, height=820), reduced_motion="no-preference")
         page.goto(url + '#frontier=' + mode)
         page.locator('.begin').wait_for()
-        check_layers(page, mode)
+        guard = layer_guard(page, mode)
+        page.evaluate("check=>check('docked',true)", guard)
         check_draws = compositor(page, mode)
-        traces = page.evaluate("""async()=>{
+        traces = page.evaluate("""async check=>{
           const find=s=>document.querySelector(s)
           const panel=find('.stations'), root=find('#frontier')
           const next=()=>new Promise(done=>requestAnimationFrame(()=>done(performance.now())))
@@ -132,6 +171,7 @@ def check_journeys(browser, url):
               const now=await next()
               times.push(now-then)
               then=now
+              check(phase)
               if(phase==='launch')ramp.push(start-root.scrollTop)
               if(choosing){
                 const hull=find('.wheelCraft')
@@ -183,11 +223,11 @@ def check_journeys(browser, url):
             throw Error('Expected shooting stars without a full-screen mask')
           const scenery=await sample(null,'scenery')
           return {launch,lift,travel,scenery,parallax:await sample(null,'parallax')}
-        }""")
+        }""",guard)
         for phase in ("lift","scenery","parallax"):
             assert (phase in traces) == (mode == "mondrian")
         check_draws(traces)
-        check_layers(page, mode)
+        check_ending(page, guard)
         for phase, samples in traces.items():
             print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
         page.close()
