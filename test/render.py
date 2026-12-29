@@ -4544,6 +4544,12 @@ def check_launch_motion(page):
             a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
             a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
           const dock=document.querySelector('.findDock')
+          // An opacity effect of its own makes the invisible flame request
+          // its first raster while the ship is already changing bearing.
+          const flame=document.querySelector('.exhaust')
+          if(flame && effects.some(a=>a.effect.target===flame &&
+              a.effect.getKeyframes().some(frame=>'opacity' in frame)))
+            throw Error('Independent exhaust raster at lift-off')
           const corners=effects.filter(a=>dock.contains(a.effect.target))
           if(corners.length!==1||corners[0].effect.target!==dock)
             throw Error('Separate control animations allocate textures at reveal')

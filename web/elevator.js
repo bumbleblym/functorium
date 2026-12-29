@@ -559,7 +559,7 @@ export function showFrontier(root,{mode,finding}){
       [globe,'filter',p=>'opacity('+p.surface+')',[p=>100*p.surface]],
       [frame,'visibility',p=>p.surface?'visible':'hidden'],
       [planets,'opacity',p=>Math.max(0,6*p.ascent-5)],
-      [exhaust,'opacity',p=>Math.min(1,p.flight*12)])
+      [exhaust,'--thrust',p=>Math.min(1,p.flight*12)])
     else fixed.push([cable,'opacity',p=>1-p.ascent*.58])
 
     // Use the same projected geometry with the document clock on
@@ -614,7 +614,7 @@ export function showFrontier(root,{mode,finding}){
       const direct=departing===undefined&&(!linked.length||!previousPose||t===0||t===1)
       if(launch!==t){
         launch=t
-        if(direct)for(const [el,prop,f] of fixed)el.style[prop]=f(pose)
+        if(direct)for(const [el,prop,f] of fixed)el.style.setProperty(prop,f(pose))
         if(!walk&&previousPose?.flight!==flight)cable.style.setProperty('--stretch',.52+.48*flight)
         if(firstLanding&&previousPose?.reading!==pose.reading){
           firstLanding.style.pointerEvents=pose.reading?'':'none'
