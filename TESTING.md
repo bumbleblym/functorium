@@ -1384,7 +1384,10 @@ Use the pinned headless shell at 390 × 664 CSS pixels with a separate
 browser per journey. Pace BeginFrame at 60 Hz and wait for the compositor
 to finish each requested refresh. Include the press, first launch and
 opening, selection, confirmation, reopening and cancellation. Require
-damage and a display event in the same command. Check the hull against
+damage, a draw and a complete presentation for that layer tree and frame
+number. A late swap acknowledgement can arrive in the next command.
+Require a swap for each capture and reject a swap with missing content.
+Check the hull against
 the complete easing curve, including its first and last steps. Require a
 different captured image at every wheel step and on the press itself.
 Test the old search-icon selector in a separate invalidation trace. It
@@ -1401,7 +1404,8 @@ frozen and repeated poses and excessive rendering work.
 Keep the wall-clock checks. The controlled ticks measure delivery for
 given inputs and CPU cost. They cannot certify a physical display.
 The logged swap intervals include scheduling of the external driver,
-browser, software compositor and frame capture. Compare those with the ordinary
+browser, software compositor and frame capture. Report late dispatch and
+the longest tasks of any over-budget frame. Compare those with the ordinary
 unpaced Chromium trace and real-clock WebKit samples on the same build.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.

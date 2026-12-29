@@ -161,18 +161,35 @@ def work(spans):
     return total/1000
 
 
+def presentations(events, damage):
+    # A screenshot can create a swap with no new app content. Conversely
+    # a presentation can be timestamped after the next CDP command. Match
+    # Chromium's own layer tree and sequence across all rendering stages.
+    def key(event):
+        return event['args']['layerTreeId'], event['args']['frameSeqId']
+    requested = sorted(key(e) for e in events if e['name']=='BeginFrame')
+    draws = {key(e) for e in events if e['name']=='DrawFrame'}
+    swaps = sorted(e['ts'] for e in events if e['name']=='Display::FrameDisplayed')
+    presented = set()
+    for event in events:
+        if event['name']=='PipelineReporter' and event['ph']=='b':
+            r = event['args']['frame_reporter']
+            if r['state']=='STATE_PRESENTED_ALL' and not r['has_missing_content']:
+                presented.add((r['layer_tree_host_id'],r['frame_sequence']))
+    assert len(set(requested))==len(requested)==len(damage)==len(swaps), 'Incomplete display trace'
+    assert len({layer for layer,_ in requested})==1, 'Ambiguous compositor source'
+    return {i:swaps[i] for i,k in enumerate(requested) if damage[i] and k in draws and k in presented}
+
+
 def frames(events, ticks, damage):
-    # BeginFrame.ts is the requested vsync, possibly ahead of the CPU
-    # or in the past. Attribute rendering by actual command boundaries.
-    assert sum(e['name']=='BeginFrame' for e in events)==len(ticks)
-    marks, shown, main = {}, {}, {}
+    # Use real dispatch times for the renderer tasks, which are synchronous
+    # with the BeginFrame command even when display feedback is delayed.
+    marks, main = {}, {}
     for event in events:
         name = event['name']
         i = bisect_right(ticks, event['ts'])-1
         if name.startswith('reference-'):
             marks[name.removeprefix('reference-')] = i
-        if name=='Display::FrameDisplayed' and i>=0 and damage[i]:
-            shown[i] = event['ts']
         if name=='BeginMainThreadFrame':
             main[i] = event['tid']
     # Account for all measured main-thread tasks. Gaps between events
@@ -183,7 +200,16 @@ def frames(events, ticks, damage):
         if event['tid']==main.get(i) and event.get('tdur',0)>0:
             start = event['tts']
             spans[i].append((start,start+event['tdur']))
-    return marks, shown, {i:work(v) for i,v in spans.items() if v}
+    costs = {i:work(v) for i,v in spans.items() if v}
+    lag = [(t-ticks[0])/1000-i*PERIOD for i,t in enumerate(ticks)]
+    print(f'Peak driver delay {max(lag):.1f} ms at tick {lag.index(max(lag))}', flush=True)
+    for i,value in costs.items():
+        if value>PERIOD:
+            tasks = [(e['tdur']/1000,e['name']) for e in events if
+                     e['tid']==main[i] and e.get('tdur') and bisect_right(ticks,e['ts'])==i+1]
+            print(f'Overrun at tick {i}, dispatch delay {lag[i]:.1f} ms, '
+                  f'longest inclusive tasks {sorted(tasks, reverse=True)[:4]}', flush=True)
+    return marks, presentations(events, damage), costs
 
 
 def assess(name, poses, marks, shown, cpu):
@@ -201,6 +227,7 @@ def assess(name, poses, marks, shown, cpu):
     costs = [cpu[i] for i in range(press if press is not None else a,b+1)]
     assert min(costs)>0, (name,'missing CPU time')
     wall = [(shown[y]-shown[x])/1000 for x,y in zip(samples,samples[1:])]
+    assert all(t>0 for t in wall), (name,'unordered swaps')
     delivery(name, [(y-x)*PERIOD for x,y in zip(samples,samples[1:])],
              hz=HZ, feedback=PERIOD if press is not None else 0, motion=first*PERIOD, missed=missed)
     assert max(costs)<=PERIOD, (name,'over-budget main thread',max(costs),costs.index(max(costs)))
@@ -235,6 +262,18 @@ def controls():
             return
         raise AssertionError(('accepted a frame regression',args,kwargs))
 
+    frame = dict(args=dict(layerTreeId=7, frameSeqId=12))
+    report = dict(layer_tree_host_id=7, frame_sequence=12, state='STATE_PRESENTED_ALL',
+                  has_missing_content=False)
+    def receipt(**changes):
+        return dict(name='PipelineReporter', ph='b', args=dict(frame_reporter={**report, **changes}))
+    display = [dict(name='BeginFrame', **frame), dict(name='Display::FrameDisplayed', ts=15)]
+    draw = dict(name='DrawFrame', **frame)
+    assert presentations([*display, draw, receipt()], [True])=={0:15}
+    assert not presentations([*display, receipt()], [True])
+    for wrong in (receipt(layer_tree_host_id=6), receipt(frame_sequence=13),
+                  receipt(has_missing_content=True), receipt(state='STATE_NO_UPDATE_DESIRED')):
+        assert not presentations([*display, draw, wrong], [True])
     assert work([(10,110),(50,60),(10,70),(170,180),(90,120)])==.12
     reject(work, [])
     reject(painted, 'cancel', ['a','b','b','c'])
@@ -257,6 +296,7 @@ def controls():
     costs = dict.fromkeys(swaps, 3)
     for lost in (0,1,15,len(poses)):
         reject(assess, 'open', poses, marks, {i:t for i,t in swaps.items() if i!=lost}, costs)
+    reject(assess, 'open', poses, marks, {**swaps, 15:swaps[14]}, costs)
     reject(assess, 'open', poses, marks, swaps, {**costs, 15:PERIOD+1})
     reject(assess, 'open', [0]*len(poses), marks, swaps, costs)
     frozen = poses[:14]+poses[13:14]+poses[15:]
