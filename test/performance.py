@@ -22,11 +22,14 @@ def compositor(page, mode):
         return cdp.send('DOM.describeNode', node)['node']['backendNodeId']
 
     fields = (layer('.starlight svg'), layer('.starlight svg+svg'))
+    planet = layer('.planet')
     craft = layer('.cab' if mode == 'mondrian' else '.starMap')
+
+    artwork={fields[0]:'sky',fields[1]:'sky',planet:'planet',craft:'vehicle'}
 
     def update(tree):
         for item in tree.get('layers', []):
-            if item.get('backendNodeId') in (*fields, craft) and item['drawsContent']:
+            if item.get('backendNodeId') in artwork and item['drawsContent']:
                 layers[item['layerId']] = item
 
     cdp.on('LayerTree.layerTreeDidChange', update)
@@ -51,18 +54,18 @@ def compositor(page, mode):
             assert len(gaps) >= 24, (mode, phase, 'too few draws', len(gaps))
             print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
                   'dropped', sum(e['name']=='DroppedFrame' and a<=e['ts']<=b for e in events), flush=True)
-        for node in (*fields, craft):
+        for node,label in artwork.items():
             surfaces = [l for l in layers.values() if l['backendNodeId']==node]
-            assert surfaces, (mode, 'unisolated sky' if node in fields else 'unisolated vehicle')
+            assert surfaces, (mode, 'unisolated', label)
             paints = sum(l['paintCount'] for l in surfaces)
-            # Sky and cab only translate. The changing trail needs paint,
+            # The sky, planet and cab reuse static artwork. The changing trail needs paint,
             # but its raster surface must fit in the rail during flight.
-            if node in fields or mode=='mondrian':
-                assert paints<=8, (mode, 'repainted static artwork', paints)
+            if node!=craft or mode=='mondrian':
+                assert paints<=8, (mode, 'repainted static artwork', label, paints)
             else:
                 rail = page.locator('.vehicle').bounding_box()
                 assert all(l['width']<=rail['width']+2 and l['height']<=rail['height']+2 for l in surfaces), surfaces
-            print(mode, 'sky' if node in fields else 'vehicle', 'paints', paints, flush=True)
+            print(mode, label, 'paints', paints, flush=True)
     return check
 
 

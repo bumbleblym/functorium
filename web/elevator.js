@@ -328,6 +328,9 @@ export function showFrontier(root,{mode,finding}){
         // Only the first landing is in view. Never fade the entire stream.
         const ground=1-smoothStep(Math.max(0,Math.min(1,(t-.5)/.3)))
         const arrival=smoothStep(Math.max(0,Math.min(1,(t-.7)/.3)))
+        // Transform the surface itself. Letting the changing flight
+        // variables reach its SVG invalidates the texture on every frame.
+        surface.style.translate=`0 ${h*.44*flight}px`
         surface.style.opacity=ground
         panel.classList.toggle('aloft',ground===0)
         if(firstLanding)firstLanding.style.opacity=arrival
