@@ -5233,6 +5233,17 @@ def leave_gantry(page):
 
 def check_corners(page, url):
     def check_milestone():
+        # A ring on the outside of a bend can reach the edge of the map.
+        # Protect the whole road, even when a different planet is in view.
+        assert page.locator('.bifrost').evaluate("""body=>{
+          const rail=body.querySelector('.starMap').getBoundingClientRect()
+          const sky=body.getBoundingClientRect()
+          const text=body.querySelectorAll('.landing h2,.nearby,.nextStop,.findingCards article')
+          return text.length && [...text].every(el=>{
+            const r=el.getBoundingClientRect()
+            return !r.width || (r.left-rail.right>=11.99 && sky.right-r.right>=11.99)
+          })
+        }"""), (w,h,'Bifrost reading too close to road or screen edge')
         gaps=page.evaluate("""()=>{
           const box=s=>document.querySelector(s).getBoundingClientRect()
           const margin=parseFloat(getComputedStyle(document.querySelector('.nextStop')).scrollMarginBottom)
@@ -5450,6 +5461,14 @@ def check_corners(page, url):
             page.add_style_tag(content='.bifrost {font-family:"DejaVu Sans",sans-serif;letter-spacing:.5px}')
             page.locator('.begin').click()
             check_milestone()
+            # Keep the source arrow on the line containing the revision.
+            assert page.locator('.landing .findingSource').first.evaluate("""link=>{
+              const run=link.firstChild, range=document.createRange()
+              const arrow=run.data.indexOf('↗')
+              range.setStart(run,run.data.slice(0,arrow).trimEnd().length-1)
+              range.setEnd(run,arrow+1)
+              return range.getBoundingClientRect().height < 1.5*parseFloat(getComputedStyle(link).lineHeight)
+            }""")
 
 
 def check_counts(page):

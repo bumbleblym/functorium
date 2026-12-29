@@ -93,7 +93,7 @@ export function milestone(m,i,byId) {
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
     <h2>${stopName(m)}</h2><p>${esc(m.summary)}</p>
     ${m.reached?`<p class="introduced">${topics.join(' · ')}</p>
-      <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)} ↗︎</a>`:''}
+      <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)}\u00a0↗︎</a>`:''}
     ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
 export function landing(stop,i,walk,byId,empty=false) {
