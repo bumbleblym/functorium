@@ -4389,6 +4389,9 @@ def check_stop_wheel(page):
             assert math.dist(button,centre(current))>50
             assert abs(centre(current)[1]-centre(sibling)[1])>40
             check_picker(page)
+            if origin==0:
+                from wheel_ink import check_wheel_ink
+                check_wheel_ink(page)
             # Read status from the itinerary, independently of distance
             # opacity and the previewed stop's highlight.
             if origin==0 and page.locator('.bifrost').count():

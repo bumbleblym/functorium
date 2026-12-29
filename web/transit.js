@@ -108,6 +108,14 @@ export function prepareWheel(panel,menu,picker,walk){
       <button class="wheelConfirm">${icon('check')} Confirm</button>
     </div>`
   const backdrop=wheel.firstElementChild
+  // The sky itself supplies the outermost, faintest band.
+  const passes=12
+  backdrop.style.setProperty('--passes',passes)
+  for(let i=1;i<passes;i++){
+    const band=document.createElement('i')
+    band.style.setProperty('--inset',i/passes)
+    backdrop.append(band)
+  }
   const field=panel.querySelector('.starlight svg').cloneNode(true)
   field.removeAttribute('style')
   backdrop.append(field)

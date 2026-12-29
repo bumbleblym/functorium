@@ -495,16 +495,19 @@
 .wheelFrame:not(.stopWheel){opacity:0;pointer-events:none}
 .wheelFrame:not(.stopWheel) :is(#destinations,.wheelActions){visibility:hidden}
 .stopWheel{pointer-events:auto}
-/* Tint individual stars, the rail and the disc behind the vehicle
-   as they are painted. Only the finished sky needs an opacity layer.
-   No gradient shader or mask is needed when the wheel first moves. */
+/* Paint the halo and rails directly into the star field. Each pass
+   shortens the rails and shrinks the ellipse. Their ink adds up at
+   the centre without a blur, a mask, or a gradient shader on tap. */
 .wheelSky{background:var(--bg);container-type:size}
 .wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);fill-opacity:.26}
-.wheelSky:before{content:"";position:absolute;left:var(--axis);top:var(--hub);transform:translate(-50%,-50%);
- width:min(43%,380px,56cqh);aspect-ratio:1;border-radius:50%;
- background:color-mix(in srgb,var(--tint) 36%,transparent)}
-.mondrian .wheelSky:after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--axis) - 3px);width:6px;
- border-inline:1px solid color-mix(in srgb,var(--line) 42%,transparent)}
+.wheelSky i{display:contents}
+.wheelSky:before,.wheelSky i:before{content:"";position:absolute;left:var(--axis);top:var(--hub);transform:translate(-50%,-50%);
+ --size:calc(1 - var(--inset,0));border-radius:50%;
+ width:calc(min(40cqw,312px) * var(--size));height:calc(min(62cqh,480px) * var(--size));
+ background:color-mix(in srgb,var(--tint) calc(100% / var(--passes)),transparent)}
+.mondrian :is(.wheelSky,.wheelSky i):after{content:"";position:absolute;left:calc(var(--axis) - 3px);width:6px;
+ top:calc(26% * var(--inset,0));bottom:calc(36% * var(--inset,0));box-sizing:border-box;
+ border-inline:1px solid color-mix(in srgb,var(--line) calc(94% / var(--passes)),transparent)}
 .wheelVessel{max-width:none;position:absolute;top:0;left:0}
 /* Keep the track's centre at 68.5% of the composition. Both the
    selected button and the hull return along their incoming paths. */
