@@ -1259,14 +1259,19 @@ ancestors. From each selector, visit the stars and return to a reading.
 At the top, keep the terminal module clear of the floating buttons.
 Check a phone in portrait can still use the full width for questions.
 In landscape, tap the stars and check the camera stays at the top.
-Sample the light at each star and halfway between stars. Check that reduced motion leaves the current marker in place without the sweep. Check every three-question shuffle in Node. Check the progress stars, every question and wraparound against the catalogue in each browser, and the constellation
+Sample the light at each star and halfway between stars. Check that
+reduced motion leaves the current marker in place without the sweep.
+Check every three-question shuffle in Node. Check the progress stars,
+every question and wraparound against the catalogue in each browser, and the constellation
 against the actual planets and trail, including the unfinished last leg.
 
 Use Chromium’s compositor trace to check the same 35 ms budget between
 draws, even when the animation callbacks arrive on time. Check layer
 paint counts as well. Inspect the computed styles before and after travel.
 Restoring the sky mask or dropping the cab’s transform hint must fail
-even under budget. Moving the cab, planet and star field must reuse their
+even under budget. Check that the camera zoom stays local to its layer,
+the hidden flights pause and distant milestones stay outside the wheel
+as it unfolds. Moving the cab, planet and star field must reuse their
 pixels, and Bifrost may repaint the trail only within the rail until the
 pullback. Check that entering the questions never reads pixels back to
 prepare the lettering. To investigate a hitch, run the journeys in a

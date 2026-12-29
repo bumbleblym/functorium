@@ -48,6 +48,7 @@ export function stopWheel(panel,menu,picker,walk,land,done){
   field.removeAttribute('style')
   backdrop.append(field)
   const track=wheel.querySelector('.wheelTrack')
+  const needle=wheel.querySelector('.wheelNeedle')
   const actions=wheel.querySelector('.wheelActions')
   const hull=wheel.querySelector('.wheelCraft')
   const body=craft.cloneNode(true)
@@ -77,7 +78,6 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     dx=button.left+button.width/2-(sky.left+sky.width/2+width*.185)
     dy=button.top+button.height/2-(sky.top+hub)
     scale=Math.min(1,button.height/pitch,button.width/(width*.55))
-    menu.scrollTop=selected*pitch
   }
 
   function select(i){
@@ -86,13 +86,20 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     menu.setAttribute('aria-activedescendant',options[i].id)
   }
 
-  function roll(){
-    const at=menu.scrollTop/pitch
-    const nearest=nearestStop(menu.scrollTop,pitch,options.length)
-    if(!tap&&!closing&&zoom===1&&nearest!==selected)select(nearest)
+  function roll(at){
     const spread=ramp((zoom-.28)/.72)
+    // Leave every snap target in the scroll layout. Fold only the
+    // visible rows and one neighbour past each end of the window.
+    const reach=Math.ceil(hub/pitch)+1
     for(const [j,b] of options.entries()){
       const d=j-at
+      if(Math.abs(d)>reach){
+        if(b.style.opacity!=='0'||b.style.transform){
+          b.style.transform=''
+          b.style.opacity=0
+        }
+        continue
+      }
       const dist=Math.abs(d)
       const fade=Math.max(.18,1-dist*.25)
       b.style.opacity=dist<.5?1:fade*spread
@@ -115,8 +122,10 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     hull.style.transform=`translate(${x-radius}px,${y-radius}px) rotate(${outer.angle*r}rad) scale(${outer.size/size*r+zoom})`
     if(walk)hull.style.opacity=atStars?zoom:1
     track.style.transform=`translate(${dx*r}px,${dy*r}px) scale(${scale*r+zoom})`
-    track.style.setProperty('--open',zoom)
-    roll()
+    needle.style.opacity=zoom
+    // Only the central label stays visible through the entire zoom.
+    options[selected].style.setProperty('--open',zoom)
+    roll(selected)
   }
 
   function animate(to){
@@ -152,10 +161,11 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     const start=performance.now()
     function tick(now){
       const t=clamp((now-start)/205)
-      menu.scrollTop=from+distance*ramp(t)
+      const top=from+distance*ramp(t)
+      menu.scrollTop=top
       if(t<1)tap=requestAnimationFrame(tick)
       else interrupt()
-      roll()
+      roll(top/pitch)
     }
     if(distance&&!reduced()){
       menu.classList.add('turning')
@@ -169,8 +179,9 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     interrupt()
     if(!commit)select(current)
     else land(options[selected])
-    panel.classList.add('moving')
     layout()
+    panel.classList.add('moving')
+    menu.scrollTop=selected*pitch
     animate(0)
   }
   function remove(restore=false){
@@ -180,6 +191,7 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     wheel.remove()
     planet.style.opacity=''
     menu.hidden=true
+    for(const b of options)b.style.removeProperty('--open')
     menu.onscroll=menu.onwheel=menu.ontouchstart=menu.onpointerdown=null
     home.prepend(menu)
     picker.setAttribute('aria-expanded','false')
@@ -204,6 +216,9 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     e.preventDefault()
     e.stopPropagation()
   }
+  // Read the departure geometry before mounting the wheel. Measuring
+  // after changing the entire reading's interactivity forces a reflow.
+  layout()
   picker.setAttribute('aria-expanded','true')
   stream.inert=true
   track.append(menu)
@@ -211,10 +226,21 @@ export function stopWheel(panel,menu,picker,walk,land,done){
   panel.classList.add('moving')
   panel.append(wheel)
   select(current)
-  layout()
-  menu.onscroll=roll
+  menu.scrollTop=selected*pitch
+  menu.onscroll=()=>{
+    if(tap||closing||zoom!==1)return
+    const top=menu.scrollTop
+    const nearest=nearestStop(top,pitch,options.length)
+    if(nearest!==selected)select(nearest)
+    roll(top/pitch)
+  }
   menu.onwheel=menu.ontouchstart=menu.onpointerdown=interrupt
   menu.focus({preventScroll:true})
   animate(1)
-  return {remove,resize(){interrupt();layout();draw(zoom)}}
+  return {remove,resize(){
+    interrupt()
+    layout()
+    menu.scrollTop=selected*pitch
+    draw(zoom)
+  }}
 }

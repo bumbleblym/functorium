@@ -266,6 +266,10 @@ export function showFrontier(root,{mode,finding}){
     const scenes=[...panel.querySelectorAll('.scenery')]
     const bands=scenes.map(scene=>[...scene.children].map(plane=>[...plane.children]))
     const camera=panel.querySelector('.launchScene')
+    const title=panel.querySelector('.launchTitle')
+    const map=panel.querySelector('.mapFrame')
+    const exhaust=panel.querySelector('.exhaust')
+    const planets=panel.querySelectorAll('.chartStars [data-star]')
     const surface=globe.querySelector('.planet')
     const firstLanding=sections[0]?.querySelector('.landing')
     const cab=panel.querySelector('.cab')
@@ -378,15 +382,26 @@ export function showFrontier(root,{mode,finding}){
       const fraction=stage?Math.max(0,Math.min(1,(focus-stage.at)/stage.height)):0
       if(launch!==t){
         launch=t
-        panel.style.setProperty('--ascent',ascent)
-        frame.style.translate=`${(width-rail)*.5*(1-ascent)}px 0`
+        // Move only the surfaces that consume the camera pose. An
+        // inherited ascent on the sky restyles every star on every tick.
+        title.style.opacity=start.style.opacity=Math.max(0,1-ascent*4)
+        vehicle.style.translate=frame.style.translate=`${(width-rail)*.5*(1-ascent)}px 0`
         panel.classList.toggle('departing',ascent<.25)
         // Only Bifrost leaves its planet during launch.
         if(walk){
+          map.style.setProperty('--flight',flight)
+          map.style.setProperty('--zoom',zoom)
+          exhaust.style.opacity=Math.min(1,flight*12)
+          // Wait until the planets clear the text column.
+          const light=Math.max(0,6*ascent-5)
+          for(const planet of planets)planet.style.opacity=light
           const ground=1-smoothStep(Math.max(0,Math.min(1,(t-.5)/.3)))
           surface.style.translate=`0 ${h*.44*flight}px`
           surface.style.opacity=ground
           frame.style.visibility=ground===0?'hidden':''
+        }else {
+          cable.style.opacity=1-ascent*.58
+          cable.style.setProperty('--stretch',.52+.48*flight)
         }
         const arrival=smoothStep(Math.max(0,Math.min(1,(t-.7)/.3)))
         if(firstLanding)firstLanding.style.opacity=arrival
@@ -408,7 +423,6 @@ export function showFrontier(root,{mode,finding}){
         for(const layer of [camera,globe]){
           layer.style.transform=`translateY(calc(${target} - (${projected}))) scale(var(--zoom))`
           layer.style.setProperty('--zoom',zoom)
-          layer.style.setProperty('--flight',flight)
         }
       }
       const high=Math.min(1,(i+fraction)/(floors.length-1))

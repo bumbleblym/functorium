@@ -36,17 +36,18 @@
    Reverse only the order of the stages, never the text in a card. */
 .stations{height:var(--skyHeight);position:sticky;top:calc(100% - var(--skyHeight));
  margin-bottom:calc(-1 * var(--skyHeight));overflow:clip;pointer-events:none;
- z-index:2;text-align:center;isolation:isolate;--ascent:0}
+ z-index:2;text-align:center;isolation:isolate}
 .stations button{pointer-events:auto}
 /* Pan two fixed star fields as one. Hide the field behind the
    readings so the compositor never needs a changing full-sky mask. */
 .starlight{position:absolute;top:-300px;left:0;width:100%;height:calc(100% + 300px);
  display:grid;grid-template-columns:var(--rail) minmax(0,1fr);will-change:transform}
 .starlight svg{width:100%;height:100%;min-width:0;will-change:opacity}
-/* Bound the inherited camera parameters at the roots of static artwork.
-   The individual stars and the planet textures have no moving parts. */
-.starlight,.planet,.world{--ascent:0;--zoom:1;--flight:0}
-.launchTitle,.begin{will-change:opacity;position:absolute;left:50%;transform:translateX(-50%);opacity:calc(1 - var(--ascent)*4)}
+/* The camera and the map consume their own pose. Keep its changes
+   out of the SVG artwork and the other layers of the sky. */
+@property --zoom{syntax:"<number>";inherits:false;initial-value:1}
+@property --flight{syntax:"<number>";inherits:false;initial-value:0}
+.launchTitle,.begin{will-change:opacity;position:absolute;left:50%;transform:translateX(-50%)}
 .launchTitle{top:8%;max-width:94%;width:max-content;z-index:2;background:var(--bg);border-radius:20px;padding:4px}
 .launchTitle h1{letter-spacing:-.055em;font-size:clamp(32px,6vh,68px);line-height:1.2;font-weight:500}
 .launchTitle p,.findTotal{color:var(--muted);font-size:var(--font-sm);letter-spacing:.02em}
@@ -64,10 +65,9 @@
 /* On Mondrian the horizon travels with the cab into the left rail.
    Leave enough arc to cover the opposite corner even there. */
 .planet:not([data-planet]){top:50%;width:158vw}
-.vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y;
- transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent,0))))}
-.cable{will-change:transform,opacity;position:absolute;inset:0 calc(50% - 2px);--stretch:calc(.52 + .48*var(--flight));transform:scaleY(var(--stretch));
- opacity:calc(1 - var(--ascent)*.58);mask-image:linear-gradient(transparent,black 13%)}
+.vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y}
+.cable{will-change:transform,opacity;position:absolute;inset:0 calc(50% - 2px);transform:scaleY(var(--stretch));
+ mask-image:linear-gradient(transparent,black 13%)}
 .cable::before,.cable::after{content:"";position:absolute;inset:0;border-inline:1px solid var(--line)}
 .cable::before{bottom:32%;opacity:var(--upper,1)}
 /* End the lower cable at the horizon. Undo the cable's own stretch
@@ -122,8 +122,6 @@
  .findSearch input{transition:opacity 110ms ease-in}
  .findSearch input:focus{transition:opacity 150ms ease-out 120ms}
 }
-/* Wait until the planets clear the text column on the way to the rail. */
-.chartStars [data-star]{opacity:calc(6*var(--ascent) - 5)}
 /* The individual planets only move as the chart pans. */
 .chartStars .world{--discovery:0;will-change:transform}
 .wanderer{color:var(--accent)}
@@ -131,7 +129,6 @@
    Meet the horizon at every rail width, then leave the pad behind. */
 .stations,.planetCamera{--ground:min(calc(.82*var(--skyHeight)),calc(.94*var(--skyHeight) - 46px));
  --unit:min(calc(var(--rail)/220),calc(.9*var(--skyHeight)/550))}
-.exhaust{opacity:calc(var(--flight)*12)}
 /* Keep the map layer bounded by the rail. The course extends many
    screens above the ship and only opens out at the final pullback. */
 .mapFrame{
@@ -216,6 +213,7 @@
  offset-path:shape(from var(--start) var(--y),curve to var(--end) calc(var(--y) + var(--drop)) with 50% var(--y))}
 .flypast.meteor.reverse{--start:calc(100% + 40px);--end:-40px;--drop:21cqh;animation-duration:13s}
 .flypast.meteor svg{transform:none}
+.scenery:not(.present) .flypast,.stations:not(.flying) .flypast{animation-play-state:paused}
 @keyframes fall{from{offset-distance:0%}to{offset-distance:100%}}
 @media(prefers-reduced-motion:reduce){
  .flying .scenery.present .skyPlane,.scenery .flypast,.scenery .flypast svg{animation:none;transition:none;visibility:hidden}
@@ -440,9 +438,9 @@
 .wheelTrack{position:absolute;top:0;height:calc(2*var(--hub));width:min(55%,429px);
  left:calc(50% - min(9%,70.2px));will-change:transform}
 .wheelNeedle{position:absolute;right:calc(100% + 3px);width:clamp(12px,3.6vw,36px);height:2px;top:calc(50% - 1px);
- border-radius:2px;background:var(--accent);opacity:var(--open)}
+ border-radius:2px;background:var(--accent)}
 .wheelNeedle:after{content:"";position:absolute;right:-3px;top:-2px;border-radius:50%;width:6px;height:6px;background:inherit}
-#destinations{position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
+#destinations{--reveal:1;position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
  padding-block:calc(var(--hub) - .5*var(--pitch));touch-action:pan-y;scroll-snap-type:y mandatory;
  mask-image:linear-gradient(transparent,black 20% 80%,transparent)}
 #destinations::-webkit-scrollbar{display:none}
@@ -452,10 +450,10 @@
  gap:clamp(5px,1.4vw,13px);padding-inline:5%;border-radius:16px;text-align:left;scroll-snap-align:center;
  color:var(--mid);font-size:clamp(14px,3.85vw,23px);line-height:1.14;letter-spacing:-.025em;white-space:normal}
 #destinations button:disabled{display:none}
-#destinations data,#destinations small{font:var(--font-xs) var(--mono);letter-spacing:0;color:var(--muted);opacity:var(--open)}
+#destinations data,#destinations small{font:var(--font-xs) var(--mono);letter-spacing:0;color:var(--muted);opacity:var(--open,1)}
 #destinations small{margin-left:auto}
 #destinations strong{font-weight:500;overflow-wrap:anywhere;min-width:0}
-#destinations time{display:block;margin-top:3px;opacity:var(--open)}
+#destinations time{display:block;margin-top:3px;opacity:var(--open,1)}
 #destinations button[aria-selected=true]{background:var(--tint);color:var(--accent)}
 #destinations button[aria-selected=true] :is(time,small,data){color:inherit}
 #destinations:focus-visible [aria-selected=true]{outline:2px solid var(--accent);outline-offset:-2px}

@@ -4108,6 +4108,14 @@ def check_stop_wheel(page):
             assert math.dist(start,pose(True))<2
             assert math.dist(button,centre(current))<4
             assert math.dist(centre(current),centre(sibling))<4
+            # Folds must not pull distant milestones into the paint area.
+            if page.locator('.bifrost').count():
+                assert menu.evaluate("""menu=>{
+                  const b=menu.querySelector('[data-end]')
+                  const h=menu.getBoundingClientRect()
+                  return b.getBoundingClientRect().bottom<h.top &&
+                    getComputedStyle(b).transform==='none'
+                }""")
             page.clock.fast_forward(834)
             assert pose(True)[2]>start[2]*1.25
             assert page.locator('.wheelCraft').is_visible()
@@ -4490,6 +4498,8 @@ def check_findings(browser, url):
           const [birds,clouds,planes,orbit,meteors]=layers.map(l=>l.querySelector('.flypast'))
           return layers.length===5 && layers.every(l=>{
             const pair=[...l.children]
+            const state=l.classList.contains('present')?'running':'paused'
+            if([...l.querySelectorAll('.flypast')].some(f=>getComputedStyle(f).animationPlayState!==state))return false
             return pair.length===2 && pair.every(plane=>plane.children.length===2 &&
               parseFloat(getComputedStyle(plane).transitionDuration)>0) &&
               [0,1].every(i=>new Set(pair.map(plane=>
@@ -5203,6 +5213,7 @@ def leave_gantry(page):
         p.querySelector('.gantry').getBoundingClientRect().bottom<=document.querySelector('.stops').getBoundingClientRect().top &&
         +getComputedStyle(landing).opacity===1 && cab.right<=landing.getBoundingClientRect().left &&
         parseFloat(getComputedStyle(p.querySelector('.launchScene')).getPropertyValue('--zoom'))>1.5 &&
+        parseFloat(getComputedStyle(p.querySelector('.cab')).getPropertyValue('--zoom'))===1 &&
         p.closest('#frontier')===document.activeElement
     }"""
     assert panel.evaluate(docked)
