@@ -124,6 +124,45 @@ export function launchSummary(walk,chosen){
 }
 export const findingTotal=(mode,n)=>prose.count(n,mode==='errata'?'correction':'finding')
 
+// Give the finger immediate feedback. Leave scrolling and activation
+// native. Touch implicitly captures the pointer, so a drag can finish
+// outside the button without ever delivering pointerleave.
+function pressFeedback(button){
+  let press,cancelled
+  function finish(cancel){
+    press=null
+    cancelled=cancel
+    button.classList.remove('pressed')
+    window.removeEventListener('blur',blur)
+  }
+  function blur(){finish(true)}
+  button.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return
+    cancelled=false
+    press={id:e.pointerId,x:e.clientX,y:e.clientY}
+    button.classList.add('pressed')
+    window.addEventListener('blur',blur)
+  }
+  button.onpointerleave=button.onpointercancel=button.onlostpointercapture=e=>{
+    if(e.pointerId===press?.id)finish(true)
+  }
+  button.onpointermove=button.onpointerup=e=>{
+    if(e.pointerId!==press?.id)return
+    const distance=Math.hypot(e.clientX-press.x,e.clientY-press.y)
+    if(distance>10 || (distance && !button.contains(document.elementFromPoint(e.clientX,e.clientY))))finish(true)
+    else if(e.type==='pointerup')finish(false)
+  }
+  button.onclick=e=>{
+    // A drag back onto the control can produce a compatibility click.
+    // Keyboard and assistive activation have no pointer click count.
+    if(cancelled&&e.detail){
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    cancelled=false
+  }
+}
+
 export function showFrontier(root,{mode,finding}){
   const all=inventory()
   const list=all.filter(r=>r.pages.includes(mode))
@@ -161,6 +200,7 @@ export function showFrontier(root,{mode,finding}){
   if(single){ body.innerHTML='<div class="findingCards single">'+card(row,mode,byId)+'</div>';return }
   const menu=root.querySelector('#destinations')
   const picker=root.querySelector('.position')
+  if(picker)pressFeedback(picker)
   const search=root.querySelector('.findSearch input')
   const status=root.querySelector('[data-filter="status"]')
   const dock=root.querySelector('.findDock')

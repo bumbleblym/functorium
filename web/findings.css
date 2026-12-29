@@ -120,7 +120,12 @@
 .position,.openKey{pointer-events:auto;display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
 .position:has(+.openKey){border-radius:21px 21px 0 0;transform-origin:bottom;
  transform:scaleY(var(--reveal));opacity:calc(4*var(--reveal) - 3)}
-.position{gap:0;--arrow:16px}
+.position{position:relative;gap:0;--arrow:16px;-webkit-tap-highlight-color:transparent}
+/* Tint without moving the selector or changing the wheel's launch point. */
+.position:active:not(:disabled){filter:none}
+.position::after{content:"";position:absolute;inset:0;pointer-events:none;
+ border-radius:inherit;background:var(--tint);opacity:0}
+.position.pressed::after{opacity:1}
 .position .ic{rotate:-90deg}
 .position .ic,.position:before{width:var(--arrow);height:var(--arrow)}
 /* Give the label matching space on the left, yielding first on long names. */

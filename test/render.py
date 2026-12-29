@@ -20,6 +20,7 @@ from browser import run_all, run_batches, timed, viewport, worker_option
 from browsers import BUDGETS
 
 from PIL import Image, ImageChops
+from press import check_press
 from playwright.sync_api import sync_playwright
 
 
@@ -5123,6 +5124,7 @@ def findings_journey(browser, url, w, h):
         assert page.locator('#destinations').is_hidden()
         assert page.locator('.cab').bounding_box()['width']>start['width']
         assert center()-sky['x']<sky['width']*.18
+        check_press(page)
         check_stop_wheel(page)
         jump(4)
         high=page.locator('.cab').bounding_box()['y']
@@ -5398,6 +5400,7 @@ def findings_journey(browser, url, w, h):
         travel(page.locator('.begin'))
         assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()=='Foundry'
+        check_press(page)
         check_stop_wheel(page)
         ship_at_tip()
         waypoint_opacity(1)
