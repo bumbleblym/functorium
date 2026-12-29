@@ -25,6 +25,24 @@ function pose(craft,sky){
 
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// The jets share the wheel craft's coordinates and rotation. The cab
+// has two side rails and the ship has one nozzle between its fins.
+function ignite(hull,walk){
+  const outlets=walk?[0]:[-19,19]
+  const nozzle=walk?12:9
+  const flame=`<path d="M-3 0Q-5 7 0 22Q5 7 3 0Z" opacity=".3"/>
+    <path d="M-2 0Q-3 6 0 16Q3 6 2 0Z"/>
+    <path fill="var(--bg)" d="M-1 0L0 9L1 0Z"/>`
+  hull.insertAdjacentHTML('beforeend',`<g class="thrusters" fill="var(--accent)" stroke="none">
+    ${outlets.map(x=>`<g transform="translate(${x} 0)">${flame}</g>`).join('')}</g>`)
+  const jets=hull.lastElementChild
+  return t=>{
+    const strength=ramp(t*8)*ramp((.58-t)*3)
+    jets.setAttribute('transform',`translate(0 ${nozzle}) scale(1 ${strength})`)
+    jets.style.opacity=strength
+  }
+}
+
 // The listbox travels with the close-up. Preview and current location
 // stay independent until confirmation, including on a partial ascent.
 export function stopWheel(panel,menu,picker,walk,land,done){
@@ -128,16 +146,18 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     roll(selected)
   }
 
-  function animate(to){
+  function animate(to,changed=false){
     cancelAnimationFrame(motion)
     const start=performance.now(), from=zoom
     const ms=reduced()?0:480*Math.abs(to-from)
+    const burn=ms&&changed?ignite(hull,walk):null
     panel.classList.add('moving')
     function tick(now){
       if(!panel.isConnected)return
       const t=ms?clamp((now-start)/ms):1
       if(t===1)menu.scrollTop=selected*pitch
       draw(from+(to-from)*ramp(t))
+      burn?.(t)
       if(t<1)motion=requestAnimationFrame(tick)
       else {
         panel.classList.remove('moving')
@@ -182,7 +202,7 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     layout()
     panel.classList.add('moving')
     menu.scrollTop=selected*pitch
-    animate(0)
+    animate(0,commit&&current!==selected)
   }
   function remove(restore=false){
     cancelAnimationFrame(motion)

@@ -4153,7 +4153,15 @@ def check_stop_wheel(page):
             assert current.get_attribute('data-stop')==str(origin)
             assert root.evaluate("e=>e.scrollTop")==before
             page.locator('.wheelConfirm').evaluate('e=>e.click()')
-            page.clock.fast_forward(472)
+            page.clock.fast_forward(96)
+            assert current.get_attribute('data-stop')==str(index) and root.evaluate('e=>e.scrollTop')!=before
+            assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>{
+              return +getComputedStyle(jets).opacity>.9 &&
+                jets.childElementCount===(document.querySelector('.bifrost')?1:2) &&
+                [...jets.children].every(g=>g.getBoundingClientRect().height>5)
+            }""")
+            page.clock.fast_forward(376)
+            assert page.locator('.wheelCraft .thrusters').evaluate('e=>+getComputedStyle(e).opacity===0')
             assert page.locator('.stations.moving').count()==1
             end=pose(True)
             label=centre(target)
@@ -4177,8 +4185,10 @@ def check_stop_wheel(page):
         }""",index)
         preview(index)
         assert root.evaluate("e=>e.scrollTop")==before and current.get_attribute('data-stop')=='0'
+    craft=page.locator('.wheelCraft').element_handle()
     page.locator('.wheelCancel').click()
     page.wait_for_function("()=>!document.querySelector('.stopWheel')")
+    assert craft.evaluate("e=>!e.querySelector('.thrusters')")
     assert picker.evaluate("e=>document.activeElement===e") and root.evaluate("e=>e.scrollTop")==before
     settled(0)
     page.emulate_media(reduced_motion="reduce")
@@ -4194,8 +4204,10 @@ def check_stop_wheel(page):
             picker.click()
             page.keyboard.press(key)
             preview(index)
+            craft=page.locator('.wheelCraft').element_handle()
             page.keyboard.press('Enter')
             settled(index)
+            assert craft.evaluate("e=>!e.querySelector('.thrusters')")
     finally:
         page.emulate_media(reduced_motion="no-preference")
 
