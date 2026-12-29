@@ -1026,8 +1026,11 @@ history, focus, search by alias and proposed removal on wide and narrow
 screens. It also exercises Composition, status filtering, rediscovery badges,
 centred launch, intermediate animation frames, cabin height, cable alignment, level and milestone jumps, the separate scenery layers, the
 next-planet bearing, proof links, pinned corrections and
-the return to Orion. Freeze a flight and scroll, then hold the page still
-and watch the figure move. Sample each full-width flight. Check a meteor’s
+the return to Orion. Freeze each flight, climb and return. Each layer
+must pass more slowly than the one below it. Keep the figures in the
+rail and check that fresh scenery enters as the first stretch goes out
+of sight. With the cab at rest, sample each local flight and the full
+meteor crossing. Check a meteor’s
 drawn streak against the direction of travel at several points along the
 curve, in both directions. Check reduced motion across every layer.
 Keep the selector hidden and inert on the pad.
@@ -1208,7 +1211,8 @@ must fail. Compare profiles with browser, viewport and machine load held
 constant. Keep budgets independent of architecture-specific runner totals.
 
 On the same uninstrumented site, time both Frontier departures, travel
-to each last stop and a meteor crossing. Require a 90th percentile of
+to each last stop, an idle meteor crossing and a scroll past moving
+scenery. Require a 90th percentile of
 35 ms or better, real motion and arrival. Count landing geometry reads
 during a jump to catch measuring the whole document per frame. Resize a
 stage without scrolling and require the ship to move and return. During

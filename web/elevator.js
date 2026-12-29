@@ -238,6 +238,7 @@ export function showFrontier(root,{mode,finding}){
     const stars=panel.querySelector('.starlight')
     const stream=body.querySelector('.findingStream')
     const scenes=[...panel.querySelectorAll('.scenery')]
+    const bands=scenes.map(scene=>[...scene.children])
     const camera=panel.querySelector('.launchScene')
     const surface=camera.querySelector('.planet')
     const firstLanding=sections[0]?.querySelector('.landing')
@@ -348,6 +349,17 @@ export function showFrontier(root,{mode,finding}){
           bearingAt=next
         }
       }else {
+        // Anchor each pair to its landing. Distant layers pass more slowly
+        // than the shaft. Recycle a band only when clear of both edges,
+        // at the same altitude on the way back as on the climb.
+        const gap=h*1.25
+        for(const {index,at} of stages){
+          const distance=(altitude-at)/(1.5+index*.6)
+          bands[index].forEach((band,j)=>{
+            const travel=distance+j*gap
+            band.style.transform=`translateY(${travel-2*gap*Math.round(travel/(2*gap))}px)`
+          })
+        }
         // The gantry stands 30/1000 of the planet's 4/3 height above
         // the horizon. Keep the coupling on it until the zoom finishes.
         const dock='var(--ground) - .54*var(--skyHeight) - 63*var(--unit)'

@@ -4140,7 +4140,7 @@ def check_findings(browser, url):
           }
           const figures=[...el.parentElement.querySelectorAll('use')]
           if(figures.length!==2 || !figures.every(visible))return false
-          const parent=el.parentElement
+          const parent=el.closest('.scenery')
           parent.style.transition='none'
           parent.style.opacity='0'
           const hidden=!figures.some(visible)
@@ -4159,7 +4159,42 @@ def check_findings(browser, url):
         delta=ImageChops.difference(shown,crop())
         assert sum(delta.convert("L").histogram()[9:])>8, (w,layer.get_attribute("data-sky"))
         figure.evaluate("e=>e.style.removeProperty('visibility')")
+        # Freeze the flight, then move only the camera. Every figure must
+        # descend past the cab, more slowly than a module, and retrace.
+        drift=figure.evaluate("""async e=>{
+          const root=document.querySelector('#frontier'), layer=e.closest('.scenery')
+          const top=root.scrollTop, height=layer.clientHeight
+          const move=async distance=>{
+            await new Promise(resolve=>{
+              root.addEventListener('scroll',resolve,{once:true})
+              root.scrollTop=top-distance*height
+            })
+            return e.getBoundingClientRect()
+          }
+          const before=e.getBoundingClientRect()
+          const after=await move(.25), travel=top-root.scrollTop
+          if(!e.closest('.present') || Math.abs(after.x-before.x)>1)throw Error('Flight changed under pause')
+          if(layer.dataset.sky==='0'){
+            // On a long level one stretch must clear the rail and
+            // another enter it. Neither is pinned to the viewport.
+            const other=layer.lastElementChild
+            const visible=band=>{
+              const box=band.getBoundingClientRect(), frame=layer.getBoundingClientRect()
+              return box.bottom>frame.top && box.top<frame.bottom
+            }
+            if(visible(other))throw Error('Second band already visible')
+            await move(2)
+            if(!e.closest('.present')||visible(e.parentElement)||!visible(other))
+              throw Error('No passage into fresh scenery')
+            await move(.25)
+            if(Math.abs(e.getBoundingClientRect().y-after.y)>1)throw Error('Drift on return')
+          }
+          const back=await move(0)
+          if(Math.hypot(back.x-before.x,back.y-before.y)>1)throw Error('Unexpected motion on return')
+          return (after.y-before.y)/travel
+        }""")
         page.emulate_media(reduced_motion="reduce")
+        return drift
 
     def scenery():
         assert page.locator(".stations").evaluate("""p=>{
@@ -4167,14 +4202,15 @@ def check_findings(browser, url):
           const motion=el=>getComputedStyle(el).animationName
           const [birds,clouds,planes,orbit,meteors]=layers.map(l=>l.querySelector('.flypast'))
           return layers.length===5 && layers.every(l=>parseFloat(getComputedStyle(l).transitionDuration)>0) &&
-             layers.every(l=>new Set([...l.children].map(e=>getComputedStyle(e).getPropertyValue('--direction'))).size===2) &&
+             layers.every(l=>l.children.length===2 && [...l.children].every(band=>
+               new Set([...band.children].map(e=>getComputedStyle(e).getPropertyValue('--direction'))).size===2)) &&
              motion(birds.querySelector('svg'))==='bob' && motion(birds)==='swoop' && motion(planes)==='flight' && motion(clouds)==='pass' &&
              motion(orbit)==='orbit' && motion(meteors)==='fall'
         }""")
         # Inspect the live, independent layers, including motion on a real frame.
         assert page.locator(".stations").evaluate("""p=>{
           const figures=[...p.querySelectorAll('.present .flypast')]
-          return figures.length===2 && figures.every(el=>{
+          return figures.length===4 && figures.every(el=>{
             const rect=el.getBoundingClientRect(), style=getComputedStyle(el)
             return rect.width<innerWidth*.1 && +style.opacity>0 && +style.opacity<=.4 &&
               style.animationName!=='none' && parseFloat(style.animationDuration)>=12 &&
@@ -4184,22 +4220,8 @@ def check_findings(browser, url):
         figure=page.locator('.present .flypast').first
         before=figure.bounding_box()['x']
         page.wait_for_function("x=>document.querySelector('.present .flypast').getBoundingClientRect().x!==x", arg=before)
-        # Hold the animation clock still and move only the page. The same
-        # figure must stay fixed in the sky while the readings pass beneath.
-        assert figure.evaluate("""async e=>{
-          const a=e.getAnimations()[0], root=document.querySelector('#frontier')
-          a.pause()
-          a.currentTime=4000
-          const before=e.getBoundingClientRect(), top=root.scrollTop
-          root.scrollTop-=root.clientHeight*.2
-          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-          const after=e.getBoundingClientRect()
-          return root.scrollTop<top && e.closest('.present')!==null &&
-            Math.hypot(after.x-before.x,after.y-before.y)<1
-        }""")
-        # The clipping layer and the moving paths both use the rail.
-        # Narrowing only the clip would keep figures off-screen for most
-        # of their journey.
+        # The clipping layer, idle drift and shooting stars all use the
+        # rail. Only shooting stars may cross it while the cab rests.
         assert page.locator(".stations").evaluate("""p=>{
           const rail=p.querySelector('.vehicle').getBoundingClientRect()
           const {width}=rail
@@ -4229,23 +4251,26 @@ def check_findings(browser, url):
               if(![.15,.5,.85].every(t=>facing(t)>.998))throw Error('Meteor streak leaves its path')
             }
             const path=[.05,.5,.95].map(at)
-            const layer=e.parentElement.getBoundingClientRect()
+            const clip=e.closest('.scenery'), layer=clip.getBoundingClientRect()
             if(Math.abs(layer.left-rail.left)>1 || Math.abs(layer.right-rail.right)>1 ||
-               getComputedStyle(e.parentElement).overflowX!=='hidden')
+               getComputedStyle(clip).overflowX!=='hidden')
               throw Error('Scenery escaped the rail')
-            if(Math.abs(path[2].x-path[0].x)<width*.85 ||
-               Math.abs(path[1].x-(rail.left+width/2))>width*.25)
-              throw Error('Flight path does not span the rail')
+            const span=Math.abs(path[2].x-path[0].x)/width
+            if(e.matches('.meteor')){
+              if(span<.85 || Math.abs(path[1].x-(rail.left+width/2))>width*.25)
+                throw Error('Shooting star missed its crossing')
+            }else if(span<.1 || span>.25 || path.some(pt=>pt.x<rail.left||pt.x>rail.right))
+              throw Error('Expected local drift while the cab rests')
             return path.map(point=>point.y)
           }
           const [birds,clouds,planes,orbit,meteors]=[...p.querySelectorAll('.scenery')]
-            .map(layer=>[...layer.children].map(track))
+            .map(layer=>[...layer.querySelectorAll('.flypast')].map(track))
           const dy=([y,,z])=>z-y
           const arc=([y,m,z])=>m-(y+z)/2
-          return [birds,planes].every(pair=>dy(pair[0])*dy(pair[1])<0) &&
-            clouds.every(path=>Math.abs(dy(path))<Math.abs(dy(planes[0]))) &&
-            arc(orbit[0])*arc(orbit[1])<0 && meteors.every(path=>dy(path)>0 && arc(path)<0) &&
-            Math.abs(dy(meteors[0])-dy(meteors[1]))>1
+          return [0,2].every(i=>[birds,planes].every(pair=>dy(pair[i])*dy(pair[i+1])<0) &&
+            clouds.every(path=>Math.abs(dy(path))<Math.abs(dy(planes[i]))) &&
+            arc(orbit[i])*arc(orbit[i+1])<0 && meteors.every(path=>dy(path)>0 && arc(path)<0) &&
+            Math.abs(dy(meteors[i])-dy(meteors[i+1]))>1)
         }""")
         page.emulate_media(reduced_motion="reduce")
         page.wait_for_function("""()=>[...document.querySelectorAll('.flypast,.flypast svg')]
@@ -4409,11 +4434,14 @@ def check_findings(browser, url):
         jump(0)
         low=page.locator('.cab').bounding_box()['y']
         assert high+sky["height"]*.26<low
+        depth=1
         for i in range(5):
             jump(i)
             layer=page.locator('.scenery.present')
             assert layer.get_attribute("data-sky")==str(i)
-            painted(layer)
+            drift=painted(layer)
+            assert 0<drift<depth, (w,i,drift,depth)
+            depth=drift
             assert layer.locator('use').first.get_attribute('href')=='#sky-'+['bird','cloud','plane','satellite','meteor'][i]
             if i==4:
                 assert page.locator('.starlight svg').last.evaluate("e=>+getComputedStyle(e).opacity===0")

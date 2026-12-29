@@ -168,49 +168,50 @@
 /* Keep the readings above the sky, the rail clear for the cabin and
    picker, and the open menu above both. */
 .mondrian .findingStream :is(.landing,article>:not(.skyNode)){z-index:3}
-/* Scroll selects the visible layer. Dim each small sprite directly.
-   Masking an entire sky for each crossfade stalls the compositor. */
-.scenery{position:absolute;inset:0 auto 0 0;width:var(--rail);container-type:inline-size;
+/* The rail clips the moving sky. Each figure drifts near its own place
+   within a band while the ascent carries the whole band past the cab. */
+.scenery{position:absolute;inset:0 auto 0 0;width:var(--rail);container-type:size;
  overflow:hidden;opacity:0;visibility:hidden;
  transition:opacity 450ms ease,visibility 450ms}
 .flying .scenery.present{visibility:visible;opacity:1}
-.flypast{--direction:1;position:absolute;width:clamp(21px,3vw,38px);color:var(--text);opacity:.36;top:var(--height);left:0;
- animation:pass 16s var(--delay) linear infinite}
+.skyBand{position:absolute;inset:0}
+.flypast{--direction:1;position:absolute;width:clamp(21px,3vw,38px);color:var(--text);opacity:.36;top:var(--height);left:24%;
+ translate:-50% 0;animation:pass 16s var(--delay) ease-in-out infinite alternate}
 .flypast svg{display:block;width:100%;transform:scaleX(var(--direction))}
-.flypast.reverse{--direction:-1;animation-direction:reverse}
+.flypast.reverse{--direction:-1;left:76%;animation-direction:alternate-reverse}
 .flypast.bird{animation-name:swoop}
 .flypast.bird svg{animation:bob 2.6s ease-in-out alternate infinite;animation-play-state:inherit}
-.flypast.cloud{animation-duration:24s;--rise:-1.5vh}
-.flypast.plane{animation-name:flight;--rise:-9vh}
-.flypast.plane.reverse{--rise:-5vh}
+.flypast.cloud{animation-duration:24s;--rise:-1.5cqh}
+.flypast.plane{animation-name:flight;--rise:-6cqh}
+.flypast.plane.reverse{--rise:-4cqh}
 .flypast.satellite{animation-name:orbit;--inclination:1}
 .flypast.satellite.reverse{--inclination:-1}
-@keyframes pass{from{transform:translateX(-100%)}to{transform:translate(100cqw,var(--rise))}}
+@keyframes pass{from{transform:translateX(-8cqw)}to{transform:translate(8cqw,var(--rise))}}
 @keyframes flight{
- from{transform:translate(-100%,0) rotate(-14deg)}
- to{transform:translate(100cqw,var(--rise)) rotate(-14deg)}
+ from{transform:translate(-8cqw,0) rotate(-8deg)}
+ to{transform:translate(8cqw,var(--rise)) rotate(-14deg)}
 }
 @keyframes swoop{
- from{transform:translate(-100%,2vh) rotate(12deg)}
- 35%{transform:translate(calc(35cqw - 65%),5vh)}
- 65%{transform:translate(calc(65cqw - 35%),-2vh) rotate(-18deg)}
- to{transform:translate(100cqw,-5vh)}
+ from{transform:translate(-8cqw,2cqh) rotate(12deg)}
+ 35%{transform:translate(-3cqw,5cqh)}
+ 65%{transform:translate(3cqw,-2cqh) rotate(-18deg)}
+ to{transform:translate(8cqw,-5cqh)}
 }
 @keyframes bob{from{translate:0 -8px}to{translate:0 12px}}
 @keyframes orbit{
- from{transform:translate(-100%,calc(7vh*var(--inclination))) rotate(-32deg)}
- 25%{transform:translate(calc(25cqw - 75%),calc(-2vh*var(--inclination))) rotate(-16deg)}
- 50%{transform:translate(calc(50cqw - 50%),calc(-5vh*var(--inclination)))}
- 75%{transform:translate(calc(75cqw - 25%),calc(-2vh*var(--inclination))) rotate(16deg)}
- to{transform:translate(100cqw,calc(7vh*var(--inclination))) rotate(32deg)}
+ from{transform:translate(-8cqw,calc(5cqh*var(--inclination))) rotate(-32deg)}
+ 25%{transform:translate(-4cqw,calc(-2cqh*var(--inclination))) rotate(-16deg)}
+ 50%{transform:translate(0,calc(-4cqh*var(--inclination)))}
+ 75%{transform:translate(4cqw,calc(-2cqh*var(--inclination))) rotate(16deg)}
+ to{transform:translate(8cqw,calc(5cqh*var(--inclination))) rotate(32deg)}
 }
 /* The star is drawn facing right. Use the same quadratic arc for
    position and heading, including on a right-to-left descent. */
-.flypast.meteor{--start:-40px;--end:calc(100% + 40px);--drop:32vh;--y:calc(var(--height) - 12vh);
- top:0;color:var(--accent);animation-name:fall;animation-direction:normal;
+.flypast.meteor{--start:-40px;--end:calc(100% + 40px);--drop:32cqh;--y:calc(var(--height) - 12cqh);
+ top:0;left:0;translate:none;color:var(--accent);animation:fall 16s var(--delay) linear infinite;
  offset-anchor:80% 50%;offset-rotate:auto;
  offset-path:shape(from var(--start) var(--y),curve to var(--end) calc(var(--y) + var(--drop)) with 50% var(--y))}
-.flypast.meteor.reverse{--start:calc(100% + 40px);--end:-40px;--drop:21vh;animation-duration:13s}
+.flypast.meteor.reverse{--start:calc(100% + 40px);--end:-40px;--drop:21cqh;animation-duration:13s}
 .flypast.meteor svg{transform:none}
 @keyframes fall{from{offset-distance:0%}to{offset-distance:100%}}
 @media(prefers-reduced-motion:reduce){

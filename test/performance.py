@@ -71,7 +71,7 @@ def check_layers(page, mode):
     # layer hint or a full-viewport mask. Probe the computed styles directly.
     page.locator('.stations').evaluate("""(panel,mode)=>{
       const sky=panel.querySelector('.starlight')
-      const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll('.scenery')]
+      const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll('.scenery,.skyBand')]
       const masked=()=>surfaces.some(el=>getComputedStyle(el).maskImage!=='none')
       const cab=panel.querySelector('.cab')
       const promoted=()=>getComputedStyle(cab).willChange.split(',').some(p=>p.trim()==='transform')
@@ -114,17 +114,19 @@ def check_journeys(browser, url):
           async function sample(button,phase){
             const positions=new Set(), times=[], ramp=[]
             const start=root.scrollTop
-            const star=find('.present .meteor')
+            const star=find('.present .meteor'), band=find('.present .skyBand')
+            const step=phase==='parallax'?panel.clientHeight/96:0
             let then=await next()
             reads=0
             performance.mark('flight-'+phase+'-start')
             if(button)button.click()
             do {
+              if(step)root.scrollTop-=step
               const now=await next()
               times.push(now-then)
               then=now
               if(phase==='launch')ramp.push(start-root.scrollTop)
-              positions.add(button?root.scrollTop:star.getBoundingClientRect().x)
+              positions.add(button?root.scrollTop:step?band.getBoundingClientRect().y:star.getBoundingClientRect().x)
             } while(button?panel.classList.contains('moving'):times.length<48)
             performance.mark('flight-'+phase+'-end')
             if(ramp.length){
@@ -151,9 +153,11 @@ def check_journeys(browser, url):
           const layer=find('.present')
           if(!layer.querySelector('.meteor')||getComputedStyle(layer).maskImage!=='none')
             throw Error('Expected shooting stars without a full-screen mask')
-          return {launch,travel,scenery:await sample(null,'scenery')}
+          const scenery=await sample(null,'scenery')
+          return {launch,travel,scenery,parallax:await sample(null,'parallax')}
         }""")
-        assert ("scenery" in traces) == (mode == "mondrian")
+        for phase in ("scenery","parallax"):
+            assert (phase in traces) == (mode == "mondrian")
         check_draws(traces)
         check_layers(page, mode)
         for phase, samples in traces.items():
