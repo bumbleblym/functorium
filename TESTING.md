@@ -1229,7 +1229,7 @@ and below the dock to catch clipping by the scrollport or the controls.
 Check that each active scenery layer contributes pixels in flight. Compare
 the figure with and without its paint, including the opacity of its
 ancestors. From each selector, visit the stars and return to a reading.
-Check every question and wraparound against the catalogue, and the constellation
+Check every three-question shuffle in Node. Check the progress stars, every question and wraparound against the catalogue in each browser, and the constellation
 against the actual planets and trail, including the unfinished last leg.
 
 Use Chromium’s compositor trace to check the same 35 ms budget between

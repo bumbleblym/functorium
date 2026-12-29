@@ -4499,7 +4499,7 @@ def check_findings(browser, url):
         question=page.locator(".starQuestion")
         names=page.evaluate("""async()=>{
             const {catalogue}=await import('./data.js')
-            return catalogue.findings.notes.filter(n=>n.basis==='Question' && n.headline.endsWith("?")).map(n=>n.headline)
+            return catalogue.findings.notes.filter(n=>n.basis==='Question').map(n=>n.headline)
         }""")
         def bright():
             return question.locator("canvas").evaluate("""c=>{
@@ -4509,7 +4509,13 @@ def check_findings(browser, url):
                 return n
             }""")
         title=question.locator(".questionTitle")
-        assert title.text_content()==names[0] and bright()>100
+        def inscription(i):
+            assert bright()>100
+            assert question.locator(".questionPath g").count()==len(names)
+            assert question.locator(".questionPath .current").evaluate("e=>[...e.parentNode.querySelectorAll('g')].indexOf(e)")==i
+            assert question.get_attribute("aria-label")==f"{title.text_content()} {i+1} of {len(names)} questions. Show next question"
+            return title.text_content()
+        seen=[inscription(0)]
         page.emulate_media(reduced_motion="no-preference")
         page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
         try:
@@ -4517,16 +4523,19 @@ def check_findings(browser, url):
             page.clock.fast_forward(525)
             assert bright()<100
             page.clock.fast_forward(600)
-            assert title.text_content()==names[1] and bright()>100
+            seen.append(inscription(1))
         finally:
             page.clock.resume()
             page.emulate_media(reduced_motion="reduce")
         # With reduced motion, keyboard activation switches instantly.
         # Check every remaining inscription and the wrap. An extra title
         # appended by the view cannot hide after the catalogue's last one.
-        for expected in names[2:]+names[:1]:
+        for i in range(2,len(names)):
             question.press("Enter")
-            assert title.text_content()==expected and bright()>100
+            seen.append(inscription(i))
+        assert sorted(seen)==sorted(names)
+        question.press("Enter")
+        assert inscription(0)==seen[0]
         jump(0)
         page.locator('[data-stage="0"] [data-anchor]').first.click()
         assert page.evaluate("firstArticle.isConnected")

@@ -1,7 +1,29 @@
+import { prose } from './markup.js'
 import { catalogue } from './data.js'
 
 // Keep the catalogue's wording. Some Question notes have topic headings.
-export const openQuestions=notes=>notes.filter(n=>n.basis==='Question' && n.headline.endsWith('?')).map(n=>n.headline)
+export const openQuestions=notes=>notes.filter(n=>n.basis==='Question').map(n=>n.headline)
+
+// Shuffle indices so a new visit can reuse every pre-rendered mask.
+export function orderOf(count,random=Math.random){
+  const order=Array.from({length:count},(_,i)=>i)
+  for(let i=count-1;i>0;i--){
+    const j=Math.floor(random()*(i+1))
+    const pick=order[j]
+    order[j]=order[i]
+    order[i]=pick
+  }
+  return order
+}
+
+function constellation(count){
+  const points=Array.from({length:count},(_,i)=>[10+18*i,i%2?9:15])
+  return `<svg class="questionPath" aria-hidden="true" viewBox="0 0 ${18*count+20} 24">
+    <polyline points="${points.join(' ')}"/>
+    ${points.map(([x,y])=>`<g transform="translate(${x} ${y})"><circle r="2.5"/><path d="M0 -8 Q1 -1 7 0 Q1 1 0 8 Q-1 1 -7 0 Q-1 -1 0 -8"/></g>`).join('')}
+    <path transform="translate(${18*count+7} 12)" d="M-2 -4 L2 0 -2 4" stroke-width="1.5"/>
+  </svg>`
+}
 
 export function lines(words,width,measure){
   const rows=[]
@@ -52,14 +74,21 @@ export function questions(panel){
   button.className='starQuestion'
   button.inert=true
   button.style.visibility='hidden'
-  button.innerHTML='<canvas aria-hidden="true"></canvas><span class="questionTitle" aria-live="polite"></span><span class="nextQuestion">Next question →</span>'
+  button.innerHTML='<canvas aria-hidden="true"></canvas><span class="questionTitle" aria-live="polite"></span>'+constellation(titles.length)
+  const markers=button.querySelectorAll('.questionPath g')
   const title=button.querySelector('.questionTitle')
   const canvas=button.querySelector('canvas')
   const ctx=canvas.getContext('2d')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  let w,h,index=0,letters,stars,amount=0,frame
+  let w,h,index,order,letters,stars,amount=0,frame
   panel.append(button)
-  title.textContent=titles[index]
+
+  function show(i){
+    index=i
+    title.textContent=titles[order[i]]
+    markers.forEach((marker,j)=>marker.classList.toggle('current',i===j))
+    button.setAttribute('aria-label',`${title.textContent} ${prose.count(titles.length,'question','',i+1)}. Show next question`)
+  }
 
   function layout(){
     w=canvas.clientWidth
@@ -82,7 +111,7 @@ export function questions(panel){
 
   function draw(t){
     if(!w || !h)return
-    const {points,pitch}=letters[index]
+    const {points,pitch}=letters[order[index]]
     ctx.clearRect(0,0,w,h)
     for(let i=0;i<stars.length;i++){
       const star=stars[i],target=points[i]
@@ -108,10 +137,7 @@ export function questions(panel){
       frame=null
       if(!button.isConnected)return
       const t=reduced.matches?1:Math.max(0,Math.min(1,(now-start)/1050))
-      if(t>=.5 && index!==next){
-        index=next
-        title.textContent=titles[index]
-      }
+      if(t>=.5 && index!==next)show(next)
       draw(amount*Math.abs(2*t-1))
       if(t<1)frame=requestAnimationFrame(scatter)
     }
@@ -136,7 +162,11 @@ export function questions(panel){
       return
     }
     if(finish===amount)return
-    if(!amount)button.style.visibility='visible'
+    if(!amount){
+      order=orderOf(titles.length)
+      show(0)
+      button.style.visibility='visible'
+    }
     amount=finish
     button.inert=finish<.99
     button.style.opacity=Math.min(1,finish*3)
