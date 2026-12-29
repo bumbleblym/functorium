@@ -4751,6 +4751,7 @@ def check_findings(browser, url):
                 assert page.locator('.starlight svg').first.evaluate("e=>+getComputedStyle(e).opacity>.4")
             assert page.locator(f'[data-stage="{i}"] header h2').is_visible()
             section=page.locator(f'[data-stage="{i}"]')
+            check_level_title(section)
             station=section.locator('.landing header .levelStation').bounding_box()
             module=section.locator('article .skyNode').first.bounding_box()
             assert station['width']>1.25*module['width'] and station['height']>module['height']
@@ -5173,6 +5174,20 @@ def check_findings(browser, url):
     page.close()
 
 
+def check_level_title(section):
+    # A station used to float near the top of the screen independently
+    # of its label. Keep them together and clear of the highest cab.
+    gaps=section.evaluate("""section=>{
+        const box=s=>section.querySelector('.landing header '+s).getBoundingClientRect()
+        const hull=box('.levelStation'),title=box('h2'),description=box('p')
+        const cab=document.querySelector('.cab').getBoundingClientRect()
+        return [(title.top+title.bottom-hull.top-hull.bottom)/2,title.left-hull.right,
+            description.left-title.left,description.top-title.bottom,cab.top-hull.bottom]
+    }""")
+    offset,gutter,indent,spacing,clearance=gaps
+    assert abs(offset)<2 and 6<=gutter<=26 and abs(indent)<2 and 0<=spacing<=10 and clearance>=4, gaps
+
+
 def leave_gantry(page):
     # Start alone brings the whole assembly to the left with Carriers
     # readable. No extra gesture should be needed to expose the selector.
@@ -5280,6 +5295,7 @@ def check_corners(page, url):
             }""")
             assert corners, (w,h,mode,'bottom corners')
             if mode=='mondrian':
+                check_level_title(page.locator('[data-stage="0"]'))
                 assert page.evaluate("""()=>{
                   const box=s=>document.querySelector(s).getBoundingClientRect()
                   const station=box('[data-stage="0"] .levelStation'),sky=box('.stations')

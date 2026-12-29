@@ -982,7 +982,8 @@ the Errata and Bifrost subsets, the rendered links and each shareable
 route. Delete a finding, invent one, substitute its status, break its
 citation and move it to the wrong page. Each mutation must fail.
 Compare the Frontier controls across both journeys in portrait, landscape
-and on desktop. Measure both corners against the safe viewport, including
+and on desktop. Compare the station’s centre with the title and measure the gaps to its
+description and the cab. Measure both corners against the safe viewport, including
 on screens wider than the readings. Check Key and the selector fit
 the shaft or planet column as they appear opposite search. Scroll a
 reading link to the bottom between the controls and hit-test it there.

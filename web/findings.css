@@ -160,7 +160,7 @@
 .landing button:hover{color:var(--accent)}
 .landing .introduced{line-height:1.45}
 
-.mondrian .findingStream section header{padding-block:16px}
+.mondrian .landing header{padding-bottom:16px}
 :is(.mondrian,.bifrost) .findTotal{position:absolute;clip-path:inset(100%)}
 /* Keep the readings above the sky, the rail clear for the cabin and
    picker, and the open menu above both. */
@@ -243,15 +243,21 @@
 .findingCards article{position:relative;display:flex;flex-direction:column;align-items:start;gap:11px;
  padding:26px 0 34px;line-height:1.6;color:var(--mid);overflow-wrap:anywhere;border-top:1px solid var(--border)}
 .findingCards article>small:empty{display:none}
-/* Stops snap to their bottom edge. Keep the station just above the
-   highest resting cab, independent of which findings survive filtering. */
-.mondrian [data-stage]{position:relative}
-/* Centre the station at 9% of the sky, keeping its full hull in
-   view even when the rail has room for very little altitude. */
-.levelStation{position:absolute;left:calc(var(--rail)*-.5);bottom:var(--skyHeight);
- transform:translate(-50%,max(100% + 3px,50% + var(--skyHeight)*.09));
- width:min(calc(var(--rail)*.92),max(90px,calc(var(--skyHeight)*.23)),164px);color:var(--text)}
-.mondrian article{--span:clamp(66px,calc(var(--rail)*.66),94px)}
+/* The title and station share a grid row. Measure the gap from the
+   hull so wide rails never leave the description adrift. */
+.mondrian{--station:min(.9*var(--rail),.23*var(--skyHeight),164px)}
+.mondrian .landing{
+ --gap:clamp(12px,1.5vw,24px);--offset:calc((var(--station) - var(--rail))*.5 + var(--gap));
+ position:relative;left:var(--offset);width:calc(100% - var(--offset));justify-content:flex-start;padding-top:0}
+.mondrian .landing header{
+ --title:clamp(25px,4vw,44px);position:relative;display:grid;grid-template-columns:minmax(0,1fr);
+ padding-top:max(6px,calc(.1*var(--skyHeight) - 19px - .6*var(--title)))}
+.mondrian .landing header small{line-height:15px;margin-bottom:4px}
+.mondrian .landing header h2{font-size:var(--title);line-height:1.2}
+.mondrian .landing header p{margin-top:6px}
+.levelStation{grid-row:2/3;position:absolute;right:calc(100% + var(--gap));top:50%;transform:translateY(-50%);
+ width:var(--station);color:var(--text)}
+.mondrian article{--span:min(.76*var(--station),clamp(66px,var(--rail)*.66,94px))}
 .skyNode{position:absolute;top:39px;left:calc(var(--rail)*-.5);transform:translate(-50%,-50%);
  width:var(--span);color:var(--text)}
 .mondrian article:after{content:"";height:1px;width:calc((var(--rail) - var(--span))*.5 - 4px);
@@ -339,7 +345,8 @@
 @media(max-height:690px){
  .nearby button:nth-of-type(n+3),.bifrost .nearby button:nth-of-type(n+2){display:none}
  .landing{padding-block:12px 54px}
- .findingStream .landing header{padding-block:6px}
+ .findingStream .landing header{padding-bottom:6px}
+ .bifrost .landing header{padding-top:6px}
  .findingStream .landing header p{margin-bottom:8px}
 }
 /* Leave room for the date and summary to wrap on short phones.
@@ -358,7 +365,8 @@
  .findHead{min-height:38px;padding-block:2px}
  .findHead select{height:32px}
  .landing{padding-block:6px 42px}
- .findingStream .landing header{line-height:1.25;padding-block:0}
+ .findingStream .landing header{--title:22px;line-height:1.25;padding-bottom:0}
+ .bifrost .landing header{padding-top:0}
  .landing .introduced{line-height:inherit}
  .findingStream .landing header h2{font-size:1.375rem}
  .findingStream .landing header p{margin-bottom:4px}

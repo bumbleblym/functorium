@@ -282,7 +282,8 @@ export function showFrontier(root,{mode,finding}){
     let active=-1,previous,launch,bearingAt
     // The landing altitudes are fixed between resizes. Measure the stream
     // after reflow (including when a disclosure opens), never per frame.
-    let h,width,rail,home,maximum,stages,endingAt,docking,shift=0,viewport
+    let h,width,rail,home,ascentLimit,maximum,stages,endingAt,docking,shift=0,viewport
+    const lookAhead=.41
     function measure(){
       if(!panel.isConnected)return
       fit()
@@ -301,7 +302,17 @@ export function showFrontier(root,{mode,finding}){
       // The cab, coupling and gantry need at most 17% of the sky
       // below the cab centre at the first landing, clear of the controls.
       const controls=parseFloat(getComputedStyle(root).getPropertyValue('--dock'))
-      if(climb)home=Math.min(.63*h,.83*h-controls)
+      const halfCab=climb&&cab.clientHeight*.73*1.55/2
+      if(climb){
+        home=Math.min(.63*h,.83*h-controls)
+        // A landing fills at least one screen, so at rest the last
+        // level can be at most lookAhead of the way through its stage.
+        // Leave the cab below its station even in short landscape skies.
+        const station=firstLanding.querySelector('.levelStation').getBoundingClientRect()
+        const clearance=station.bottom-firstLanding.getBoundingClientRect().top+halfCab+6
+        const ceiling=Math.max(0,home-clearance)*floors.length/(floors.length-1+lookAhead)
+        ascentLimit=Math.min(.44*h,ceiling)
+      }
       frame.style.left=box.left+'px'
       frame.style.top=box.top+'px'
       frame.style.setProperty('--rail',rail+'px')
@@ -314,7 +325,7 @@ export function showFrontier(root,{mode,finding}){
         // when we measure the sky before the controls have appeared.
         const available=h-controls
         docking={at:module.top-box.top+root.scrollTop-shift,
-          limit:.96*available-module.height, halfCab:cab.clientHeight*.73*1.55/2}
+          limit:.96*available-module.height, halfCab}
         // Move the inscription alongside the dock when it cannot fit above it.
         panel.classList.toggle('alongside',docking.limit-2*docking.halfCab<.58*available+4)
       }
@@ -361,7 +372,7 @@ export function showFrontier(root,{mode,finding}){
       const zoom=1+.55*blend(approach)
       const flight=blend(t*2-approach)
       const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
-      const focus=altitude+h*.41
+      const focus=altitude+h*lookAhead
       const stage=stages.findLast(s=>s.at<=focus)??stages[0]
       const i=stage?.index??0
       const fraction=stage?Math.max(0,Math.min(1,(focus-stage.at)/stage.height)):0
@@ -434,7 +445,7 @@ export function showFrontier(root,{mode,finding}){
         }
         // Meet the last module as it scrolls down. Stop both together
         // before the module can disappear below the viewport.
-        const rise=Math.min(.44*h,home-.14*h)*(i+fraction)/floors.length
+        const rise=ascentLimit*(i+fraction)/floors.length
         let dy=.2*h*flight-rise*ascent/zoom
         if(docking && (finish || shift)){
           const top=docking.at-y
