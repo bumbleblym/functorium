@@ -40,10 +40,15 @@ TRACE = """async selector=>{
   let motion=null, firstChange=null
   const handler=performance.now()-start
   if(selector && !moving() && !turning())throw Error('No motion for '+selector)
-  let previous=start
+  let previous=start, callbacks=0
   do{
     const now=await frame()
-    gaps.push(now-previous)
+    callbacks++
+    // Two callbacks can share a timestamp on WebKit's millisecond clock.
+    // A second one earns neither a frame nor a pose. Keep the raw
+    // callback index for the two-callback zoom deadline.
+    const advanced=now!==previous
+    if(advanced)gaps.push(now-previous)
     previous=now
     if(now-start>4000)throw Error('Did not settle: '+selector)
     if(dock){
@@ -52,16 +57,18 @@ TRACE = """async selector=>{
       if(!dock.inert)phases.controls??=now-start
     }
     const transform=pose()
-    poses.add(transform)
+    if(advanced)poses.add(transform)
     if(zoom && motion===null){
       const at=new DOMMatrixReadOnly(transform)
       if(Math.abs(Math.hypot(at.a,at.b)-Math.hypot(origin.a,origin.b))>.0001)
-        firstChange??=gaps.length
+        firstChange??=callbacks
       if(Math.hypot(at.e-origin.e,at.f-origin.f)>.5)motion=now-start
     }
   }while(selector?moving()||turning():gaps.length<24)
-  gaps.push((await frame())-previous)
-  return {gaps,handler,motion,firstChange,phases,poses:poses.size}
+  let end
+  do{end=await frame();callbacks++}while(end===previous)
+  gaps.push(end-previous)
+  return {gaps,handler,motion,firstChange,phases,poses:poses.size,coincident:callbacks-gaps.length}
 }"""
 
 
@@ -415,6 +422,28 @@ def keyframes(browser, profile, url, mode):
         page.close()
 
 
+def clock_control(page):
+    # Replay the warm reopening that exposed the duplicate timestamp.
+    # Keep every positive gap, including the stall preceding a burst.
+    replay = [33, 21, 18, 0, 16, 16, 16, 201, 0, *([16]*20)]
+    result = page.evaluate("""async gaps=>{
+      const request=window.requestAnimationFrame
+      const now=performance.now
+      let tick=0
+      window.requestAnimationFrame=f=>{tick+=gaps.shift()??16;f(tick)}
+      performance.now=()=>tick
+      try{return await (""" + TRACE + """)(null)}
+      finally{window.requestAnimationFrame=request;performance.now=now}
+    }""", [0,*replay])
+    assert result["coincident"]==2 and result["gaps"]==[g for g in replay if g][:25], result
+    try:
+        budget("reopen", result)
+    except AssertionError as error:
+        assert "worst gap" in str(error), error
+    else:
+        raise AssertionError("accepted a stall between coincident callbacks")
+
+
 def visit(page, url, mode, stage):
     cold = stage == "cold"
     errors = []
@@ -436,7 +465,7 @@ def visit(page, url, mode, stage):
             print(f"{stage} {mode} launch phases in ms {trace['phases']} "
                   f"peak interval {sum(gaps[:peak])} to {sum(gaps[:peak+1])}", flush=True)
         print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
-              f"handler={trace['handler']}ms first={gaps[0]}ms {motion}mean={mean(gaps):.1f}ms "
+              f"coincident={trace['coincident']} handler={trace['handler']}ms first={gaps[0]}ms {motion}mean={mean(gaps):.1f}ms "
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)
         return trace
 
@@ -472,6 +501,7 @@ def visit(page, url, mode, stage):
     independent(flight['poses'])
     reading(flight['reveal'])
     returning(page.evaluate(RETURN))
+    clock_control(page)
     assert not errors, errors
 
 

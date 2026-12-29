@@ -1439,7 +1439,11 @@ They cannot establish a physical phone’s display refresh rate.
 
 Each timed trip starts in a fresh 3× iPhone 13 context with a real
 clock. Count intervals from the tap through the first refresh after
-settling. Apply the same limits to each cold and warm action. For each
+settling. When callbacks share a millisecond timestamp, give the extra
+callback no frame or pose credit. Keep its raw callback index for the zoom
+deadline, report the count, and preserve every positive interval. Replay a
+burst around a 201 ms stall and require the stall to fail the check.
+Apply the same limits to each cold and warm action. For each
 launch, open, confirmation, reopen and cancellation require a mean at
 most 35 ms and no gap over 200 ms. For every opening, require the first
 animation callback within 100 ms of the click, including its handler.
