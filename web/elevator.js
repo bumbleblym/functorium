@@ -361,7 +361,10 @@ export function showFrontier(root,{mode,finding}){
       }
       previous=launch=undefined
       follow()
-      if(resized)wheel?.resize()
+      if(resized){
+        if(wheel)wheel.resize()
+        else wheelFrame.park()
+      }
     }
     const smoothStep=x=>x*x*(3-2*x)
     const reveal=(t,from)=>smoothStep(Math.max(0,(t-from)/(1-from)))
@@ -533,6 +536,7 @@ export function showFrontier(root,{mode,finding}){
       for(const scene of scenes)scene.classList.toggle('present',!atEnd&&Number(scene.dataset.sky)===i)
       for(const b of nav)b.setAttribute('aria-current',String(atEnd?b.hasAttribute('data-end'):+b.dataset.stop===i))
       position.textContent=atEnd?ending:stops[i].title
+      if(!wheel)wheelFrame.park()
       if(walk)message.textContent=atEnd?horizon:''
       if(walk){
         vehicle.querySelector('[data-star][aria-current]')?.removeAttribute('aria-current')
@@ -600,7 +604,7 @@ export function showFrontier(root,{mode,finding}){
       if(e.target.closest('.stopWheel'))return
       stop()
       if(e.target.closest('.position')){
-        wheel=stopWheel(panel,menu,picker,walk,wheelFrame.geometry,land,()=>{wheel=undefined})
+        wheel=stopWheel(panel,menu,picker,walk,wheelFrame,land,()=>{wheel=undefined})
         return
       }
       if(e.target.closest('[data-clear]')){clearSearch();return}

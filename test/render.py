@@ -4154,6 +4154,11 @@ def check_stop_wheel(page):
         # must still start together at their original screen positions.
         hull=page.locator('.wheelVessel').evaluate_handle("h=>h.firstElementChild")
         def parked():
+            assert menu.evaluate("""m=>{
+              const options=[...m.querySelectorAll('button:enabled')]
+              const current=options.indexOf(m.querySelector('[aria-current=true]'))
+              return current>=0 && Math.abs(current*options[0].offsetHeight-m.scrollTop)<2
+            }"""), 'Cold wheel must start on the current enabled row before the tap'
             assert hull.evaluate("""e=>{
               const wheel=document.querySelector('.wheelFrame')
               return e && wheel.querySelector('.wheelVessel').firstElementChild===e &&
@@ -4169,8 +4174,12 @@ def check_stop_wheel(page):
         assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
         assert menu.evaluate("""(m,track)=>{
           const sky=document.querySelector('.wheelSky')
-          const glow=getComputedStyle(sky,'::before')
+          const glow=getComputedStyle(sky,'::before'),rail=getComputedStyle(sky,'::after')
+          const stars=getComputedStyle(sky.querySelector('svg'))
           return m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
+            +stars.opacity===1 && +stars.fillOpacity>0 && +stars.fillOpacity<1 &&
+            rail.maskImage==='none' && glow.backgroundImage==='none' &&
+            parseFloat(glow.width)>0 && parseFloat(glow.height)>0 &&
             parseFloat(glow.width)<=sky.clientWidth*.5+1 &&
             parseFloat(glow.height)<=sky.clientHeight*.62+1 &&
             document.querySelector('.findingStream').inert
@@ -4540,6 +4549,10 @@ def findings_journey(browser, url, w, h):
             if(alpha(stream)!==1)throw Error('Hidden reading stream during launch')
             if(landing.getBoundingClientRect().top>panel.getBoundingClientRect().top+2)
               throw Error('Reading above the first landing entered the launch')
+            const cable=find('.cable')
+            if(cable && (getComputedStyle(cable).maskImage!=='none' ||
+               getComputedStyle(cable,'::before').borderImageSource==='none'))
+              throw Error('Fade the upper rails without masking the moving cable')
             if(camera&&!getComputedStyle(camera).filter.startsWith('opacity('))
               throw Error('Planet fade was not prepared before lift-off')
             if(+getComputedStyle(dock).opacity!==1)throw Error('Fading both corners as one layer')

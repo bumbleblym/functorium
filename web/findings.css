@@ -71,10 +71,12 @@
    Leave enough arc to cover the opposite corner even there. */
 .planet:not([data-planet]){top:50%;width:158vw}
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y}
-.cable{will-change:transform,opacity;position:absolute;inset:0 calc(50% - 2px);transform:scaleY(var(--stretch));
- mask-image:linear-gradient(transparent,black 13%)}
+/* Fade the two one-pixel rails in their own ink. A mask would
+   composite the entire stretched cable to fade just its top. */
+.cable{will-change:transform,opacity;position:absolute;inset:0 calc(50% - 2px);transform:scaleY(var(--stretch))}
 .cable::before,.cable::after{content:"";position:absolute;inset:0;border-inline:1px solid var(--line)}
-.cable::before{bottom:32%;opacity:var(--upper,1)}
+.cable::before{bottom:32%;opacity:var(--upper,1);
+ border-image:linear-gradient(transparent,var(--line) calc(13% / .68)) 1}
 /* End the lower cable at the horizon. Undo the cable's own stretch
    when translating the lower rail in local coordinates. */
 .cable::after{top:68%;will-change:transform;
@@ -471,21 +473,24 @@
 .stations.choosing .skyPlane{transition:none}
 .stations.choosing :is(.cab,.wanderer){visibility:hidden}
 .wheelFrame,.wheelSky{position:absolute;inset:0}
+.wheelFrame{contain:layout paint style}
 .wheelFrame:not(.stopWheel){visibility:hidden}
 .stopWheel{z-index:3;pointer-events:auto;text-align:left}
-/* One opaque background covers both the planet and the reading.
-   Confine the glow to its ellipse and fade the already painted field. */
-.wheelSky{background:var(--bg);will-change:opacity}
-.wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);opacity:.26}
+/* Tint individual stars, the rail and the disc behind the vehicle
+   as they are painted. Only the finished sky needs an opacity layer.
+   No gradient shader or mask is needed when the wheel first moves. */
+.wheelSky{background:var(--bg);will-change:opacity;container-type:size}
+.wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);fill-opacity:.26}
 .wheelSky:before{content:"";position:absolute;left:var(--axis);top:var(--hub);transform:translate(-50%,-50%);
- width:min(50%,440px);height:min(62%,480px);background:radial-gradient(ellipse closest-side,var(--tint),transparent)}
+ width:min(43%,380px,56cqh);aspect-ratio:1;border-radius:50%;
+ background:color-mix(in srgb,var(--tint) 36%,transparent)}
 .mondrian .wheelSky:after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--axis) - 3px);width:6px;
- border-inline:1px solid var(--line);opacity:.62;mask-image:linear-gradient(transparent,black 26% 64%,transparent)}
+ border-inline:1px solid color-mix(in srgb,var(--line) 42%,transparent)}
 .wheelActions,.wheelNeedle{will-change:opacity}
 .wheelVessel{max-width:none;position:absolute;top:0;left:0;will-change:transform}
 /* Keep the track's centre at 68.5% of the composition. Both the
    selected button and the hull return along their incoming paths. */
-.wheelTrack{position:absolute;top:0;height:calc(2*var(--hub));width:min(55%,429px);
+.wheelTrack{contain:layout style;position:absolute;top:0;height:calc(2*var(--hub));width:min(55%,429px);
  left:calc(50% - min(9%,70.2px));will-change:transform}
 .wheelNeedle{position:absolute;right:calc(100% + 3px);width:clamp(12px,3.6vw,36px);height:2px;top:calc(50% - 1px);
  border-radius:2px;background:var(--accent)}
@@ -493,7 +498,7 @@
 #destinations{--reveal:1;position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
  padding-block:calc(var(--hub) - .5*var(--pitch));touch-action:pan-y;scroll-snap-type:y mandatory}
 #destinations::-webkit-scrollbar{display:none}
-#destinations.turning,.moving #destinations{scroll-snap-type:none}
+.wheelFrame:not(.stopWheel) #destinations,#destinations.turning,.moving #destinations{scroll-snap-type:none}
 #destinations:focus{outline:none}
 #destinations button{width:100%;height:var(--pitch);display:flex;align-items:center;
  gap:clamp(5px,1.4vw,13px);padding-inline:5%;border-radius:16px;text-align:left;scroll-snap-align:center;

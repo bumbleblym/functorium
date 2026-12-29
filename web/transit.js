@@ -77,6 +77,13 @@ export function prepareWheel(panel,menu,walk){
   // Resolve inherited row dimensions with the reading, not on the
   // first tap. Only the vehicle and picker poses depend on scrolling.
   const geometry={}
+  const options=[...menu.querySelectorAll('button:enabled')]
+  const current=()=>options.findIndex(b=>b.getAttribute('aria-current')==='true')
+  // At rest the invisible list already has the correct scroll offset.
+  // Moving it as it opens forces WebKit to lay out the whole scene.
+  function park(){
+    menu.scrollTop=current()*geometry.pitch
+  }
   function measure(sky){
     const width=Math.min(780,sky.width),height=sky.height-64
     const axis=sky.width/2-width*.29
@@ -91,16 +98,16 @@ export function prepareWheel(panel,menu,walk){
     wheel.style.setProperty('--hub',hub+'px')
     Object.assign(geometry,{width,axis,hub,size,radius,pitch})
   }
-  return {geometry,measure}
+  return {geometry,measure,options,current,park}
 }
 
 // The listbox travels with the close-up. Preview and current location
 // stay independent until confirmation, including on a partial ascent.
-export function stopWheel(panel,menu,picker,walk,geometry,land,done){
+export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
   const craft=panel.querySelector(walk?'.ship':'.cab')
   const stream=panel.nextElementSibling
-  const options=[...menu.querySelectorAll('button:enabled')]
-  const current=options.findIndex(b=>b.getAttribute('aria-current')==='true')
+  const {geometry,options}=itinerary
+  const current=itinerary.current()
   const track=menu.parentElement, wheel=track.parentElement
   const backdrop=wheel.firstElementChild, field=backdrop.firstElementChild
   const needle=wheel.querySelector('.wheelNeedle')
@@ -251,6 +258,7 @@ export function stopWheel(panel,menu,picker,walk,geometry,land,done){
     picker.setAttribute('aria-expanded','false')
     stream.inert=false
     if(restore)picker.focus({preventScroll:true})
+    else itinerary.park()
     done()
   }
   wheel.onclick=e=>{
@@ -270,8 +278,6 @@ export function stopWheel(panel,menu,picker,walk,geometry,land,done){
     e.preventDefault()
     e.stopPropagation()
   }
-  // Batch the geometry and focus changes. Setting scrollTop while
-  // parked forces layout twice, before and after opening the track.
   layout()
   bearing(selected)
   picker.setAttribute('aria-expanded','true')
@@ -288,7 +294,6 @@ export function stopWheel(panel,menu,picker,walk,geometry,land,done){
     roll(top/pitch)
   }
   menu.onwheel=menu.ontouchstart=menu.onpointerdown=interrupt
-  menu.scrollTop=selected*pitch
   menu.focus({preventScroll:true})
   stream.inert=true
   animate(1)
