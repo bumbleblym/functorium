@@ -1032,8 +1032,9 @@ next-planet bearing, proof links, pinned corrections and
 the return to Orion. Freeze each flight, climb and return. Each layer
 must pass more slowly than the one below it. Keep the figures in the
 rail and check that fresh scenery enters as the first stretch goes out
-of sight. With the cab at rest, sample each local flight and the full
-meteor crossing. Check a meteor’s
+of sight. With the cab at rest, sample each flight from edge to edge.
+Check the paint order on the shaft and flatten the layers to confirm
+that the nearer flight falls behind it. Check a meteor’s
 drawn streak against the direction of travel at several points along the
 curve, in both directions. Check reduced motion across every layer.
 Keep the selector hidden and inert on the pad.
@@ -1233,7 +1234,7 @@ and below the dock to catch clipping by the scrollport or the controls.
 Repeat in both orientations with phone safe areas and a hard clip on
 the station frame, at rest and through the first half of each launch.
 
-Check that each active scenery layer contributes pixels in flight. Compare
+Check that both depths of each active sky contribute pixels. Compare
 the figure with and without its paint, including the opacity of its
 ancestors. From each selector, visit the stars and return to a reading.
 Check every three-question shuffle in Node. Check the progress stars, every question and wraparound against the catalogue in each browser, and the constellation

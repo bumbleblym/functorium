@@ -242,7 +242,7 @@ export function showFrontier(root,{mode,finding}){
     const stars=panel.querySelector('.starlight')
     const stream=body.querySelector('.findingStream')
     const scenes=[...panel.querySelectorAll('.scenery')]
-    const bands=scenes.map(scene=>[...scene.children])
+    const bands=scenes.map(scene=>[...scene.children].map(plane=>[...plane.children]))
     const camera=panel.querySelector('.launchScene')
     const surface=globe.querySelector('.planet')
     const firstLanding=sections[0]?.querySelector('.landing')
@@ -388,10 +388,12 @@ export function showFrontier(root,{mode,finding}){
         // at the same altitude on the way back as on the climb.
         const gap=h*1.25
         for(const {index,at} of stages){
-          const distance=(altitude-at)/(1.5+index*.6)
-          bands[index].forEach((band,j)=>{
-            const travel=distance+j*gap
-            band.style.transform=`translateY(${travel-2*gap*Math.round(travel/(2*gap))}px)`
+          bands[index].forEach((plane,depth)=>{
+            const distance=(altitude-at)/(1.75+index*.6-depth*.25)
+            plane.forEach((band,j)=>{
+              const travel=distance+j*gap
+              band.style.transform=`translateY(${travel-2*gap*Math.round(travel/(2*gap))}px)`
+            })
           })
         }
         // Meet the last module as it scrolls down. Stop both together

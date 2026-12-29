@@ -74,7 +74,7 @@ def check_layers(page, mode):
     # layer hint or a full-viewport mask. Probe the computed styles directly.
     page.locator('.stations').evaluate("""(panel,mode)=>{
       const sky=panel.querySelector('.starlight')
-      const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll('.scenery,.skyBand')]
+      const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll('.scenery,.skyPlane,.skyBand')]
       const masked=()=>surfaces.some(el=>getComputedStyle(el).maskImage!=='none')
       const cab=panel.querySelector('.cab')
       const promoted=()=>getComputedStyle(cab).willChange.split(',').some(p=>p.trim()==='transform')
