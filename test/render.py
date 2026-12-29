@@ -33,9 +33,28 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+class AuditedSite(Quiet):
+    # Parser-inserted modules execute in document order. An init script
+    # awaiting import() could finish after app.js had issued its first counts.
+    audit = b'<script type="module">' + Path('test/counts.mjs').read_bytes() + b'</script>'
+
+    def do_GET(self):
+        path = Path(self.translate_path(self.path))
+        if path.is_dir():
+            path = path / "index.html"
+        if path.suffix != ".html" or not path.is_file():
+            return super().do_GET()
+        html = path.read_bytes().replace(b"<head>", b"<head>" + self.audit, 1)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(html)))
+        self.end_headers()
+        self.wfile.write(html)
+
+
 @contextmanager
-def site():
-    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory="dist")) as server:
+def site(handler=Quiet):
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(handler, directory="dist")) as server:
         Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
         try:
             yield f"http://127.0.0.1:{server.server_port}/"
@@ -6109,7 +6128,6 @@ GROUPS = {
 
 class AuditedBrowser:
     """Observe the actual DOM on every navigation, including short-lived popovers."""
-    script = Path('test/counts.mjs').read_text()
 
     def __init__(self, browser, strict):
         self.browser = browser
@@ -6122,7 +6140,7 @@ class AuditedBrowser:
         page = self.browser.new_page(**kwargs)
         prefix = 'Count audit: '
         page.on('console', lambda msg: self.errors.append(msg.text) if msg.text.startswith(prefix) else None)
-        page.add_init_script(script=f"({self.script})({json.dumps(self.strict)}).catch(e=>console.error('Count audit: '+e.stack))")
+        page.add_init_script(script=f"globalThis.strictCounts = {json.dumps(self.strict)}")
         return page
 
 
@@ -6270,7 +6288,7 @@ def main():
 
 def batch(name, sizes, groups):
     # Each process keeps its own Playwright driver and per-case faulthandler timer.
-    with site() as url, sync_playwright() as pw:
+    with site(AuditedSite) as url, sync_playwright() as pw:
         run(getattr(pw, name), url, groups, sizes)
 
 

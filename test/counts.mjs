@@ -1,10 +1,10 @@
 // Test-only observer. Reuse the page's inflector and the browser's HTML
 // parser. The dedicated walk can mark each call, including two identical
 // phrases in the same paragraph. Gesture checks must leave the DOM intact.
-async strict=>{
-  if(!location.protocol.startsWith('http'))return
-  const module=name=>import(new URL(name,location.href))
-  const [{prose},{default:inflect}]=await Promise.all([module('markup.js'),module('pluralize.js')])
+import {prose} from './markup.js'
+import inflect from './pluralize.js'
+
+function install(strict) {
   const issued=[],plain=prose.count,phrases=new Map()
   prose.count=(...args)=>{
     const phrase=plain(...args)
@@ -108,4 +108,8 @@ async strict=>{
   observer.observe(document,{childList:true,characterData:true,subtree:true,attributeFilter:labels})
   if(document.documentElement)scan(document.documentElement)
   globalThis.countAudit={errors,scan,flush:()=>changed(observer.takeRecords()),issued,at:hash=>{route=hash}}
+}
+try { install(globalThis.strictCounts) } catch (error) {
+  console.error("Count audit: "+error.stack)
+  throw error
 }

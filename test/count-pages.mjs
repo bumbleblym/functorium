@@ -23,6 +23,11 @@ async()=>{
     flush()
   }
 
+  // Count calls made by the initial render must already have been
+  // observed before the walk makes any calls or changes routes.
+  check(issued.length > 0 && document.querySelector('.moreMethods summary[aria-label]')?.getAttribute('aria-label').includes('\uE000'),
+    'Missing initial count instrumentation')
+
   // Deliberately change the live DOM. Each mutation must fail independently.
   const fixture=document.createElement('div')
   document.body.append(fixture)
