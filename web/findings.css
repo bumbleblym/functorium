@@ -182,8 +182,10 @@
 .mapFrame{height:90%;width:100%;position:absolute;will-change:transform}
 /* Keep the fixed fade off the surface repainted by the moving trail. */
 .mapFrame:not(:has(.wide)){mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
-.starMap{position:absolute;inset:0;width:calc(100% * var(--density));height:calc(100% * var(--density));
- transform-origin:0 0;overflow:hidden;will-change:transform}
+/* Keep the trail texture inside the rail. Zoom the drawing about its
+   SVG origin and return the viewport to the same scale at its centre. */
+.starMap{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;will-change:transform}
+.starMap:not(.wide) .voyage{scale:var(--density)}
 .findingStream{--text-start:var(--rail);width:min(100% - var(--text-start) - var(--gutter),810px);margin-left:var(--text-start)}
 /* The road bends right up to the edge of the rail. Inset both sides
    of the reading column equally before it reaches its width limit. */

@@ -4581,6 +4581,9 @@ def check_launch_motion(page):
           const frames=[monitor.pose()]
           const camera=document.querySelector('.planetCamera')
           const drawings=document.querySelectorAll('.planet,.launchScene :is(.cab,.gantry,.starMap)')
+          const map=document.querySelector('.starMap')
+          if(map&&map.clientWidth>map.parentElement.clientWidth)
+            throw Error('Trail texture exceeds the rail')
           const title=document.querySelector('.launchTitle')
           const root=document.querySelector('#frontier'), base=root.scrollTop
           const panel=document.querySelector('.stations')
