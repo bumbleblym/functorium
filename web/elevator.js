@@ -555,7 +555,9 @@ export function showFrontier(root,{mode,finding}){
     ]
     if(firstLanding)fixed.push([firstLanding,'opacity',p=>p.reading])
     if(walk)fixed.push(
-      [map,'transform',p=>shiftY(p.mapY)+' scale('+p.mapScale+')',[p=>p.mapY,p=>p.mapScale*h]],
+      // Translate in panel pixels outside the common map and mask scale.
+      [map,'translate',p=>'0px '+p.mapY+'px',[p=>p.mapY]],
+      [map,'transform',p=>'scale('+p.mapScale+')',[p=>p.mapScale*h]],
       [surface,'translate',p=>'0px '+h*.44*p.flight+'px',[p=>h*.44*p.flight]],
       [globe,'filter',p=>'opacity('+p.surface+')',[p=>100*p.surface]],
       [frame,'visibility',p=>p.surface?'visible':'hidden'],

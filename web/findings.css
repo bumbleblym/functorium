@@ -62,8 +62,8 @@
 /* At 3:2 Chromium starts replacing tiles mid-pan. Give the drawings
    1/32 extra resolution on both axes, then project them back around
    their anchors. The lens and all screen positions stay unchanged. */
-.planet,.starMap,.cab,.gantry{--density:1.03125}
-.starMap,.cab,.gantry{scale:calc(1 / var(--density))}
+.planet,.mapFrame,.cab,.gantry{--density:1.03125}
+.mapFrame,.cab,.gantry{scale:calc(1 / var(--density))}
 .planet{position:absolute;left:50%;width:calc(118vw * var(--density));
  min-width:calc(770px * var(--density));max-width:none;height:calc(var(--crop,60%) * var(--density));
  top:var(--ground);transform-origin:50% 0;will-change:transform,opacity;
@@ -470,7 +470,8 @@
  .questionTitle{position:static;clip-path:none;width:90%;height:auto;white-space:normal;font-size:1.5rem}
 }
 /* The planets become points of light on the original path. */
-.starMap.wide{--density:1;width:100cqw;max-width:none;left:calc(50% - 50cqw)}
+.mapFrame:has(.wide){--density:1}
+.starMap.wide{width:100cqw;max-width:none;left:calc(50% - 50cqw)}
 .starMap .beyond,.starMap .starlit{opacity:var(--discovery,0)}
 .starMap .bridge{opacity:.55}
 .starMap .beacon text{font-size:16px;font-weight:500}

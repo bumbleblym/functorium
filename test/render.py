@@ -4594,7 +4594,7 @@ def check_launch_motion(page):
           monitor.controls()
           const frames=[monitor.pose()]
           const camera=document.querySelector('.planetCamera')
-          const drawings=document.querySelectorAll('.planet,.launchScene :is(.cab,.gantry,.starMap)')
+          const drawings=document.querySelectorAll('.planet,.launchScene :is(.cab,.gantry,.mapFrame)')
           const map=document.querySelector('.starMap')
           if(map&&map.clientWidth>map.parentElement.clientWidth)
             throw Error('Trail texture exceeds the rail')
@@ -4642,6 +4642,7 @@ def check_launch_motion(page):
             const m=craft.getScreenCTM()
             const box=craft.getBoundingClientRect()
             const lens=camera.getBoundingClientRect()
+            if(map&&!withinBudget(map))throw Error('Trail needs new tiles at '+time+'ms')
             for(const drawing of drawings)if(!withinBudget(drawing))
               throw Error(drawing.classList+' needs new tiles at '+time+'ms')
             path.push({time, scale:Math.hypot(m.a,m.b),
