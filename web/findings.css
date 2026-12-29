@@ -222,7 +222,9 @@
 :is(.mondrian,.bifrost) .findTotal{position:absolute;clip-path:inset(100%)}
 /* Keep the readings above the sky, the rail clear for the cabin and
    picker, and the open menu above both. */
-.mondrian .findingStream :is(.landing,article>:not(.skyNode)){z-index:3}
+/* One stacking context per reading keeps its text above the moving
+   shaft without making each heading, claim and link a hit-test layer. */
+.mondrian .findingStream :is(.landing,.findingText){z-index:3}
 /* Clip each plane separately but fade only the little silhouettes.
    Fading a plane composites a full-height surface at reading reveal. */
 .scenery{display:contents}
@@ -307,9 +309,10 @@
 .findingStream summary:before{content:"+ ";font:var(--font-md) var(--mono)}
 .findingStream details[open] summary:before{content:"− "}
 .findingStream details .findingCites{max-height:40vh;overflow:auto;line-height:2;margin-top:10px}
-.findingCards article{position:relative;display:flex;flex-direction:column;align-items:start;gap:11px;
+.findingCards article{position:relative;
  padding:26px 0 34px;line-height:1.6;color:var(--mid);overflow-wrap:anywhere;border-top:1px solid var(--border)}
-.findingCards article>small:empty{display:none}
+.findingText{position:relative;display:flex;flex-direction:column;align-items:start;gap:11px}
+.findingText>small:empty{display:none}
 /* The title and station share a grid row. Measure the gap from the
    hull so wide rails never leave the description adrift. */
 .mondrian{--station:min(.9*var(--rail),.23*var(--skyHeight),164px)}
@@ -367,7 +370,7 @@
 .findingCards details small{display:block;font-weight:400}
 .findingCards details>*+*{margin-top:9px}
 .introduced{color:var(--text);font-weight:500}
-.findingCards article>*{min-width:0;max-width:100%}
+.findingCards article>*,.findingText>*{min-width:0;max-width:100%}
 .findingCards article:only-child{width:min(100%,750px)}
 .findingCards h2{font-weight:560;color:var(--text);font-size:1.12rem;line-height:1.32;letter-spacing:-.015em}
 .findingMeta{width:100%;gap:8px}

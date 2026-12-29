@@ -48,7 +48,8 @@ export function card(row,mode,byId){
   const atlas=href.startsWith('#atlas')
   const full=byId.get(id)??row
   return `<article data-finding="${esc(id)}" data-novel="${row.novel}">
-    ${mode==='mondrian'?dock(row,byId):''}<div class="findingMeta"><a aria-label="Link to ${esc(heading)}" href="${esc(link(mode,id))}">L${floor}</a>
+    ${mode==='mondrian'?dock(row,byId):''}<div class="findingText">
+    <div class="findingMeta"><a aria-label="Link to ${esc(heading)}" href="${esc(link(mode,id))}">L${floor}</a>
       ${kindLabel(kind)}<span>${esc(status)}</span></div>
     <h2>${esc(heading)}</h2>
     ${credits(row)}
@@ -59,6 +60,7 @@ export function card(row,mode,byId){
     ${evidence(row,byId)}${context(row)}
     ${full.children.map(n=>fold(n,byId)).join('')}
     <a class="findingPlace" href="${esc(href)}">${icon(atlas?'cube':'orion')}${atlas?'Atlas':esc(row.subject)+' in Orion'} →</a>
+    </div>
   </article>`
 }
 

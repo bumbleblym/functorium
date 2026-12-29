@@ -5386,6 +5386,11 @@ def findings_journey(browser, url, w, h):
         assert page.locator('[data-novel=true]').count()
         assert not page.locator('.findFilters input[type=checkbox],[data-filter="universe"],[data-filter="stance"]').count()
         assert page.locator('.skyNode').count()==page.locator('[data-finding]').count()
+        assert page.locator('.findingCards article').evaluate_all("""articles=>articles.every(a=>{
+          const raised=[...a.children].filter(c=>+getComputedStyle(c).zIndex>2)
+          return raised.length===1 && raised[0].contains(a.querySelector('h2')) &&
+            raised[0].contains(a.querySelector('.findingPlace')) && !raised[0].contains(a.querySelector('.skyNode'))
+        })"""), 'Group each reading above the shaft while its station stays behind'
         assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
             "module"}
         # The keyboard shortcut can start the ascent. The legend then
