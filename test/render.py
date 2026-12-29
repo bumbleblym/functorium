@@ -3972,6 +3972,7 @@ def check_flight_search(page, url):
         keyboard(False)
         page.locator('.position').click()
         page.locator('#destinations [data-stop="3"]').click()
+        page.locator('.wheelConfirm').click()
         page.keyboard.press('/')
         keyboard(True)
         landing(3)
@@ -4032,15 +4033,37 @@ def check_mobile_globe(page, url):
         page.locator('.planet').wait_for(state='hidden')
 
 
-def check_stop_wheel(page):
-    # Start on the first landing. Exercise the real picker and its painted
-    # geometry while the ordinary readings continue to scroll underneath.
-    def choose(index):
-        page.evaluate("""i=>{
-          document.querySelector('.position').click()
-          document.querySelector('#destinations [data-stop="'+i+'"]').click()
-        }""",index)
+def check_picker(page):
+    page.wait_for_function("()=>document.querySelector('.stopWheel') && !document.querySelector('.stations.moving')")
+    assert page.locator('.position').get_attribute('aria-expanded')=='true'
+    assert page.locator('.position').is_hidden() and page.locator('.findSearch').is_hidden()
+    assert page.locator('.openKey:visible').count()==0
+    assert page.locator('#destinations').evaluate("""menu=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect()
+      const stops=[...menu.querySelectorAll('[data-stop]')]
+      const selected=menu.querySelector('[aria-selected=true]')
+      const sky=box('.stations'),m=box('#destinations'),row=selected.getBoundingClientRect()
+      const hit=(s)=>{
+        const el=document.querySelector(s),b=box(s)
+        return b.top>=sky.top && b.bottom<=sky.bottom+1 && b.left>=0 && b.right<=innerWidth &&
+               el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))
+      }
+      return menu.getAttribute('role')==='listbox' && document.activeElement===menu &&
+        selected===menu.querySelector('[aria-current=true]') && selected.getAttribute('role')==='option' &&
+        selected.id && menu.getAttribute('aria-activedescendant')===selected.id &&
+        Math.abs(row.top+row.height/2-m.top-m.height/2)<2 &&
+        m.top>=box('.findHead').bottom-1 && m.bottom<=sky.bottom+1 && m.right<=sky.right+1 &&
+        m.left>sky.left+sky.width*.25 && hit('.wheelConfirm') && hit('.wheelCancel') &&
+        stops.length && stops.every((s,i)=>+s.dataset.stop===stops.length-i-1)
+    }""")
 
+
+def check_stop_wheel(page):
+    # The first destination comes out of the selector. It is the actual
+    # button in the scrollable wheel, not a copy over a moving page.
+    root=page.locator('#frontier')
+    menu=page.locator('#destinations')
+    picker=page.locator('.position')
     def settled(index):
         assert page.evaluate("""i=>{
           const q=s=>document.querySelector(s)
@@ -4057,70 +4080,91 @@ def check_stop_wheel(page):
           return [m.e,m.f,Math.hypot(m.a,m.b)]
         }""",wheel)
 
-    def needle(index):
-        # Titles come from the picker, including intermediate stops.
-        assert page.locator('.stations .stopWheel').evaluate("""(el,i)=>{
-          const q=s=>el.querySelector(s)
-          const row=n=>q('.wheelRoll [data-index="'+n+'"]')
-          const centre=node=>{const b=node.getBoundingClientRect();return b.y+b.height/2}
-          const marker=centre(q('.wheelNeedle'))
-          for(let j=0;j<=4;j++){
-            const label=document.querySelector('#destinations [data-stop="'+j+'"] strong')
-            if(!row(j)?.textContent.includes(label.firstChild.textContent.trim()))return false
-          }
-          return getComputedStyle(row(i)).visibility==='visible' &&
-            +getComputedStyle(row(i)).opacity>.9 && Math.abs(centre(row(i))-marker)<2
-        }""",index), index
+    def centre(item):
+        return item.evaluate("""e=>{
+          const b=e.getBoundingClientRect()
+          return [b.x+b.width/2,b.y+b.height/2]
+        }""")
 
+    def preview(index):
+        page.wait_for_function("""i=>{
+          const row=document.querySelector('#destinations [aria-selected=true]')
+          const mid=e=>{const b=e.getBoundingClientRect();return b.y+b.height/2}
+          return row?.dataset.stop===String(i) &&
+            Math.abs(mid(row)-mid(document.querySelector('.wheelNeedle')))<2
+        }""",arg=index)
+
+    current=menu.locator('[aria-current=true]')
+    sibling=menu.locator('[data-stop="1"]')
     page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
     try:
-        # Even a long stretch of articles is only one stop.
-        for index in [1,0]:
-            choose(index)
-            page.clock.fast_forward(500)
-            assert page.locator('.moving').count() and not page.locator('.stopWheel').count()
-            page.clock.fast_forward(2500)
-            settled(index)
-        for index in [4,0]:
+        for origin,index in [(0,4),(4,0)]:
             start=pose()
-            choose(index)
+            button=centre(picker)
+            before=root.evaluate("e=>e.scrollTop")
+            picker.evaluate('e=>e.click()')
             page.clock.fast_forward(16)
+            assert page.locator('.stations.moving').count()==1
             assert math.dist(start,pose(True))<2
-            page.clock.fast_forward(1364)
+            assert math.dist(button,centre(current))<4
+            assert math.dist(centre(current),centre(sibling))<4
+            page.clock.fast_forward(834)
             assert pose(True)[2]>start[2]*1.25
             assert page.locator('.wheelCraft').is_visible()
-            needle(2)
-            page.clock.fast_forward(1320)
-            needle(index)
-            page.clock.fast_forward(284)
+            assert math.dist(button,centre(current))>50
+            assert abs(centre(current)[1]-centre(sibling)[1])>40
+            check_picker(page)
+            target=menu.locator(f'[data-stop="{index}"]')
+            target.evaluate('e=>e.click()')
+            assert target.get_attribute('aria-selected')=='true'
+            page.clock.fast_forward(400)
+            assert current.get_attribute('data-stop')==str(origin)
+            assert root.evaluate("e=>e.scrollTop")==before
+            page.locator('.wheelConfirm').evaluate('e=>e.click()')
+            page.clock.fast_forward(472)
+            assert page.locator('.stations.moving').count()==1
             end=pose(True)
-            page.clock.fast_forward(16)
+            label=centre(target)
+            page.clock.fast_forward(378)
             settled(index)
             assert math.dist(end,pose())<2
-        # On a two-stop trip the wheel runs one past, then rolls back.
-        choose(2)
-        page.clock.fast_forward(1950)
-        needle(3)
-        page.clock.fast_forward(750)
-        needle(2)
-        page.clock.fast_forward(300)
-        settled(2)
-        choose(0)
-        page.clock.fast_forward(1500)
-        assert page.locator('.stopWheel').count()==1
-        stopped=page.locator('#frontier').evaluate("""e=>{
-          e.dispatchEvent(new WheelEvent('wheel'))
-          return e.scrollTop
-        }""")
-        page.clock.fast_forward(1800)
-        assert not page.locator('.stopWheel,.stations.moving').count()
-        assert page.locator('#frontier').evaluate("e=>e.scrollTop")==stopped
-        page.emulate_media(reduced_motion="reduce")
-        for index in [4,0]:
-            choose(index)
-            settled(index)
+            assert math.dist(label,centre(picker))<4
     finally:
         page.clock.resume()
+
+    # Native scrolling alone selects a different option in each direction.
+    # Keep the page still until confirmation and recover the same scroll
+    # offset on either form of cancellation.
+    before=root.evaluate("e=>e.scrollTop")
+    picker.click()
+    check_picker(page)
+    for index in [2,1]:
+        menu.evaluate("""(list,i)=>{
+          const row=list.querySelector('[data-stop="'+i+'"]')
+          list.scrollTop+=row.offsetTop-list.querySelector('[aria-selected=true]').offsetTop
+        }""",index)
+        preview(index)
+        assert root.evaluate("e=>e.scrollTop")==before and current.get_attribute('data-stop')=='0'
+    page.locator('.wheelCancel').click()
+    page.wait_for_function("()=>!document.querySelector('.stopWheel')")
+    assert picker.evaluate("e=>document.activeElement===e") and root.evaluate("e=>e.scrollTop")==before
+    settled(0)
+    page.emulate_media(reduced_motion="reduce")
+    try:
+        picker.click()
+        check_picker(page)
+        page.keyboard.press('ArrowUp')
+        preview(1)
+        page.keyboard.press('Escape')
+        assert root.evaluate("e=>e.scrollTop")==before
+        settled(0)
+        for index,key in [(1,'ArrowUp'),(0,'ArrowDown')]:
+            picker.click()
+            page.keyboard.press(key)
+            preview(index)
+            page.keyboard.press('Enter')
+            settled(index)
+    finally:
         page.emulate_media(reduced_motion="no-preference")
 
 
@@ -4297,15 +4341,18 @@ def check_findings(browser, url):
             assert not page.locator(".stations.moving").count()
         page.wait_for_function("()=>!document.querySelector('.stations.moving')")
 
-    def jump(index, smooth=False):
+    def choose(dest):
         lift.click()
-        assert lift.get_attribute("aria-expanded")=="true"
-        anchored_menu()
-        dest=page.locator(f'#destinations [data-stop="{index}"]')
-        if smooth:
-            travel(dest)
-        else:
-            dest.click()
+        check_picker(page)
+        before=root.evaluate("e=>e.scrollTop")
+        dest.click()
+        assert dest.get_attribute('aria-selected')=='true'
+        assert root.evaluate("e=>e.scrollTop")==before
+        page.locator('.wheelConfirm').click()
+        page.wait_for_function("()=>!document.querySelector('.stopWheel,.stations.moving')")
+
+    def jump(index):
+        choose(page.locator(f'#destinations [data-stop="{index}"]'))
         page.wait_for_function("""i=>document.querySelector('#destinations [aria-current=true]').dataset.stop===i""",arg=str(index))
         assert lift.get_attribute("aria-expanded")=="false"
         bounds=page.locator(f'[data-stage="{index}"]').bounding_box()
@@ -4313,10 +4360,8 @@ def check_findings(browser, url):
         layout()
 
     def to_stars():
-        lift.click()
-        anchored_menu()
         end=page.locator('#destinations button[data-end]:first-child')
-        end.click()
+        choose(end)
         page.wait_for_function("()=>document.querySelector('#frontier').scrollTop===0 && !document.querySelector('.moving')")
         assert end.get_attribute('aria-current')=='true'
         assert not page.locator('#destinations [data-stop][aria-current=true]').count()
@@ -4326,17 +4371,6 @@ def check_findings(browser, url):
         else:
             assert abs(center()-sky["x"]-page.locator(".vehicle").bounding_box()["width"]/2)<2
         layout()
-
-    def anchored_menu():
-        assert page.evaluate("""()=>{
-          const a=document.querySelector('.stops').getBoundingClientRect()
-          const b=document.querySelector('#destinations').getBoundingClientRect()
-          const stops=[...document.querySelectorAll('#destinations [data-stop]')]
-          return a.top>=b.bottom && a.top-b.bottom<10 && Math.abs(b.left-a.left)<2 &&
-            b.top>=document.querySelector('.findHead').getBoundingClientRect().bottom-1 &&
-            b.right<=document.querySelector('.findingCards article').getBoundingClientRect().left &&
-            stops.length && stops.every((s,i)=>+s.dataset.stop===stops.length-i-1)
-        }""")
 
     def painted(layer):
         # Put a figure in the viewport, clear of the cab. A running
@@ -4690,13 +4724,14 @@ def check_findings(browser, url):
         assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()=="Carriers"
         page.locator(".position").click()
-        anchored_menu()
+        check_picker(page)
         page.keyboard.press("Escape")
+        page.wait_for_function("()=>!document.querySelector('.stopWheel')")
         assert page.locator('#destinations').is_hidden()
         assert page.locator('.cab').bounding_box()['width']>start['width']
         assert center()-sky['x']<sky['width']*.18
         check_stop_wheel(page)
-        jump(4, True)
+        jump(4)
         high=page.locator('.cab').bounding_box()['y']
         scenery()
         jump(0)
@@ -4945,7 +4980,7 @@ def check_findings(browser, url):
         # pad must dismiss its menu and take the picker out of tab order.
         root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.4")
         page.locator('.position').click()
-        anchored_menu()
+        check_picker(page)
         root.evaluate("e=>e.scrollTop=e.scrollHeight")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
         at_base()
@@ -5010,7 +5045,7 @@ def check_findings(browser, url):
         travel(page.locator('[data-stage="0"] .nextStop'))
         assert page.locator('.wanderer').get_attribute('transform')!=before
         assert page.locator('.position b').inner_text()=="Tesseract"
-        jump(2, True)
+        jump(2)
         ship_at_tip()
         assert page.locator('.position b').inner_text()=="Rosetta"
         assert page.locator('[data-star="2"][aria-current=step]').count()
@@ -5022,7 +5057,7 @@ def check_findings(browser, url):
           const points=p.getAttribute("d").split(" C").map(c=>c.split(" ").at(-1).replace("M","").split(",").map(Number))
           return points.length===4 && points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
         }""")
-        jump(page.locator('[data-stage]').count()-1, True)
+        jump(page.locator('[data-stage]').count()-1)
         # Two controlled draws keep the fresh-sky check deterministic.
         page.evaluate("()=>{window.originalRandom=Math.random; Math.random=()=>.25}")
         # Keep references to the actual trail and planets across the pullback.
@@ -5102,7 +5137,7 @@ def check_findings(browser, url):
         page.evaluate("()=>{Math.random=originalRandom}")
         assert all(a!=b for a,b in zip(first_sky,places(),strict=True))
         page.emulate_media(reduced_motion="no-preference")
-        jump(0, True)
+        jump(0)
         page.emulate_media(reduced_motion="reduce")
         assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()
@@ -5159,8 +5194,8 @@ def check_corners(page, url):
         }""")
         assert min(gaps)>=0, (w,h,'milestone hidden behind controls',gaps)
 
-    # The menu occupies only the rail. A populated, unfocused
-    # search and an open picker must leave each other clear.
+    # A populated, unfocused search must leave the selector clear.
+    # The wheel takes their place until the reader commits or cancels.
     for w,h in ((320,568),(390,664),(568,320),(851,700),(1280,820),(1728,900)):
         page.set_viewport_size(dict(width=w,height=h))
         fresh_document(page,url+f"?corners={w}#frontier=mondrian")
@@ -5277,22 +5312,22 @@ def check_corners(page, url):
             search.fill("a")
             selector.wait_for()
             assert selector.evaluate("e=>new DOMMatrix(getComputedStyle(e.querySelector('svg')).transform).d<0")
-            selector.click()
+            search.evaluate("e=>e.blur()")
             box=page.evaluate("""()=>{
               const box=s=>document.querySelector(s).getBoundingClientRect()
-              const p=box('.position'),s=box('.findSearch'),r=box('#frontier'),m=box('#destinations')
-              const a=box('.findingCards article'),head=box('.findHead'),stops=box('.stops')
+              const p=box('.position'),s=box('.findSearch'),r=box('#frontier')
               const frame=box('.launchFrame'),sky=box('.stations')
               if(['top','bottom','left','right'].some(side=>Math.abs(frame[side]-sky[side])>1))return false
-              const down=getComputedStyle(document.querySelector('.position svg')).transform==='none'
-              return down && s.width>2*s.height && p.right<s.left && p.left>=0 && s.right<=innerWidth &&
+              return s.width>2*s.height && p.right<s.left && p.left>=0 && s.right<=innerWidth &&
                 p.top===s.top && p.bottom===s.bottom && p.bottom<=innerHeight && p.bottom<=r.bottom+1 && s.bottom<=r.bottom+1 &&
-                m.top>=head.bottom-1 && m.bottom<=stops.top && m.right<=a.left &&
                 [p.left,p.top,s.right,s.bottom]
             }""")
             assert box and all(abs(x-y)<1 for x,y in zip(box,corners)), (w,mode,box,corners)
             positions.append(box)
+            selector.click()
+            check_picker(page)
             page.keyboard.press('Escape')
+            assert selector.is_visible() and search.input_value()=='a'
             if mode=='mondrian':
                 guide=page.locator('.openKey')
                 assert guide.inner_text()=='Key'
@@ -5315,6 +5350,7 @@ def check_corners(page, url):
                 page.keyboard.press('Escape')
                 selector.click()
                 page.locator('#destinations [data-end]').click()
+                page.locator('.wheelConfirm').click()
                 assert page.locator('.starQuestion').evaluate("""q=>{
                   const cab=document.querySelector('.cab').getBoundingClientRect()
                   const stars=q.getBoundingClientRect()

@@ -114,7 +114,10 @@ def check_journeys(browser, url):
             const rect=stage.getBoundingClientRect.bind(stage)
             stage.getBoundingClientRect=()=>{reads++;return rect()}
           }
+          const destination=stages.at(-1).dataset.stage
           async function sample(button,phase){
+            const choosing=phase==='travel'
+            let picked=false,confirmed=false
             const positions=new Set(), times=[], ramp=[]
             const start=root.scrollTop
             const star=find('.present .meteor'), band=find('.present .skyBand')
@@ -130,8 +133,27 @@ def check_journeys(browser, url):
               times.push(now-then)
               then=now
               if(phase==='launch')ramp.push(start-root.scrollTop)
-              positions.add(button||phase==='lift'?root.scrollTop:step?band.getBoundingClientRect().y:star.getBoundingClientRect().x)
-            } while(button?panel.classList.contains('moving'):times.length<48)
+              if(choosing){
+                const hull=find('.wheelCraft')
+                if(!hull)break
+                positions.add(hull.getScreenCTM().a)
+                if(!confirmed&&root.scrollTop!==start)throw Error('A preview moved the reading')
+                if(!panel.classList.contains('moving')){
+                  const menu=find('#destinations')
+                  if(!picked){
+                    menu.querySelector('[data-stop="'+destination+'"]').click()
+                    picked=true
+                  }else if(!menu.classList.contains('turning')){
+                    if(menu.querySelector('[aria-selected=true]').dataset.stop!==destination)
+                      throw Error('The preview missed the last stop')
+                    confirmed=true
+                    find('.wheelConfirm').click()
+                  }
+                }
+              }else positions.add(button||phase==='lift'?root.scrollTop:step?band.getBoundingClientRect().y:star.getBoundingClientRect().x)
+            } while(choosing?times.length<240:button?panel.classList.contains('moving'):times.length<48)
+            if(choosing&&(!confirmed||find('.stopWheel')||times.reduce((a,b)=>a+b)>3000))
+              throw Error('The selector did not settle within three seconds')
             performance.mark('flight-'+phase+'-end')
             if(ramp.length){
               // Compare distance with elapsed time, independently of refresh rate.
@@ -142,7 +164,8 @@ def check_journeys(browser, url):
                 if(t>.10 && t<.21 && p<t*.72)takeoff=true
                 if(t>.79 && t<.90 && 1-p<(1-t)*.72)approach=true
               }
-              if(total<1350 || !takeoff || !approach)throw Error('Abrupt departure or arrival')
+              if(total<1350 || !takeoff || !approach)
+                throw Error('Abrupt departure or arrival '+JSON.stringify({total,distance,takeoff,approach,times,ramp}))
             }
             if(positions.size<32)throw Error('No sustained motion')
             if(reads>stages.length*2)throw Error('Measured landings during travel: '+reads)
@@ -151,9 +174,8 @@ def check_journeys(browser, url):
           const launch=await sample(find('.begin'),'launch')
           const lift=find('.cab')?await sample(null,'lift'):null
           if(find('.position').hidden)throw Error('Failed to reach the first stop')
-          find('.position').click()
-          const travel=await sample(find('#destinations [data-stop="'+stages.at(-1).dataset.stage+'"]'),'travel')
-          if(stages.at(-1).dataset.stage!==find('#destinations [aria-current=true]').dataset.stop)
+          const travel=await sample(find('.position'),'travel')
+          if(destination!==find('#destinations [aria-current=true]').dataset.stop)
             throw Error('Did not reach the last stop')
           if(!find('.scenery'))return {launch,travel}
           const layer=find('.present')

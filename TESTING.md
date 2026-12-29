@@ -986,11 +986,10 @@ and on desktop. Measure both corners against the safe viewport, including
 on screens wider than the readings. Check Key and the selector fit
 the shaft or planet column as they appear opposite search. Scroll a
 reading link to the bottom between the controls and hit-test it there.
-Check the menu direction, order and chevron, the key’s two columns,
+Check the wheel order, the key’s two columns,
 the slash shortcut and the search field’s focus and blur behaviour.
 Sample search at each quarter of its transition. Its left edge must
-move throughout, with the right edge fixed. Keep an expanded search
-clear of the open menu and the menu clear of the reading column. Check Bifrost still labels the cards
+move throughout, with the right edge fixed. Hide the floating controls while the wheel is open and restore them on exit. Check Bifrost still labels the cards
 without offering a status filter.
 Test each rendered reading independently with `test/reviewed.mjs`.
 The test names missing rows and dependencies before comparing the visible
@@ -1076,10 +1075,13 @@ The ship must stay at the tip through launch, jumps and scrolling both ways
 inside a stage. A jump across the full journey must finish within three seconds.
 Test both selectors with adjacent and distant stops, in both directions.
 Measure the close-up against the projected vehicle at both ends, align
-the names to the pointer, and interrupt the trip. Check the two-stop
-return and both ends of the menu. Verify that the scrolling underneath
-never reverses and reduced motion leaves no overlay.
-Sample the actual scroll in both directions. Bound each step as a fraction
+the names to the pointer, and check the current name travels out of
+the button as adjacent options unfold. Scroll the list in both directions.
+The selected option must change while the reading and committed stop
+stay put. Confirm by touch and Enter. Check cancellation by button and
+Escape, focus restoration and both ends of the wheel. With reduced motion
+the picker still works and opens and closes immediately.
+For links in the reading, sample the actual scroll in both directions. Bound each step as a fraction
 of the trip, and check the halfway position against the full distance.
 Check milestone prerequisites, planet placement and
 all three fields of every open corner. Derive branch membership in
@@ -1228,8 +1230,8 @@ diagnostic. A skipped gesture, unchanged tab or slow synthetic trace
 must fail. Compare profiles with browser, viewport and machine load held
 constant. Keep budgets independent of architecture-specific runner totals.
 
-On the same uninstrumented site, time both Frontier departures, travel
-to each last stop, an idle meteor crossing and a scroll past moving
+On the same uninstrumented site, time both Frontier departures, opening
+the picker through confirming each last stop and zooming back out, an idle meteor crossing and a scroll past moving
 scenery. Require a 90th percentile of
 35 ms or better, real motion and arrival. Count landing geometry reads
 during a jump to catch measuring the whole document per frame. Resize a

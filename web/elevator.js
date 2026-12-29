@@ -145,8 +145,8 @@ export function showFrontier(root,{mode,finding}){
     </div><div class="findBody"></div></div>
     ${single?'':`<div class="findDock">
       ${travel?`<div class="stops">
-        <div id="destinations" hidden></div>
-        <button class="position" aria-label="Jump to ${walk?'milestone':'level'}"
+        <div id="destinations" role="listbox" tabindex="0" aria-label="${walk?'Milestones':'Levels'}" hidden></div>
+        <button class="position" aria-haspopup="listbox" aria-label="Jump to ${walk?'milestone':'level'}"
           aria-expanded="false" aria-controls="destinations" hidden><b></b>${icon('down')}</button>
         ${climb?moduleGuide():''}
       </div>`:''}
@@ -195,8 +195,9 @@ export function showFrontier(root,{mode,finding}){
     root.style.setProperty('--skyHeight',Math.max(120,root.clientHeight-height)+'px')
   }
   fit()
-  let terminal,stopIndex=0,origin
+  let terminal,stopIndex=0,origin,wheel
   function draw(edit=false){
+    wheel?.remove()
     // Articles survive filtering. Restore the old terminal to its card.
     if(terminal)terminal.style.translate=''
     const chosen=list.filter(r=>includes(r,values))
@@ -251,6 +252,11 @@ export function showFrontier(root,{mode,finding}){
     }
     const vehicle=panel.querySelector('.vehicle')
     const nav=[...menu.children]
+    for(const [i,b] of nav.entries()){
+      b.id='destination-'+i
+      b.tabIndex=-1
+      b.setAttribute('role','option')
+    }
     const inscription=climb&&questions(panel)
     const message=panel.querySelector('.horizon')
     const position=picker.querySelector('b')
@@ -273,17 +279,6 @@ export function showFrontier(root,{mode,finding}){
     const start=panel.querySelector('.begin')
     start.disabled=!sections.length
     let active=-1,previous,launch,bearingAt
-    function reveal(open){
-      menu.hidden=!open
-      picker.setAttribute('aria-expanded',String(open))
-      if(open){
-        const target=menu.querySelector('[aria-current=true]')??menu.querySelector('button:enabled')
-        if(target){
-          menu.scrollTop=target.offsetTop-menu.clientHeight/2
-          target.focus({preventScroll:true})
-        }
-      }
-    }
     // The landing altitudes are fixed between resizes. Measure the stream
     // after reflow (including when a disclosure opens), never per frame.
     let h,width,rail,home,maximum,stages,endingAt,docking,shift=0,viewport
@@ -343,6 +338,7 @@ export function showFrontier(root,{mode,finding}){
       }
       previous=launch=undefined
       follow()
+      if(resized)wheel?.resize()
     }
     const smoothStep=x=>x*x*(3-2*x)
     // Ease the lens and the handoff to flight to zero velocity and
@@ -388,7 +384,7 @@ export function showFrontier(root,{mode,finding}){
         dock.hidden=!flying
         if(picker.hidden===flying){
           picker.hidden=!flying
-          if(!flying)reveal(false)
+          if(!flying)wheel?.remove()
         }
         // Track the craft, not the zoom pivot. Move its centre from
         // dock to rail on a single arc. Subtract its projected offset
@@ -483,24 +479,31 @@ export function showFrontier(root,{mode,finding}){
         if(!atEnd)vehicle.querySelector('[data-star="'+i+'"]').setAttribute('aria-current','step')
       }
     }
-    let animation,wheel
+    let animation
     const stop=()=>{
       cancelAnimationFrame(animation)
       animation=undefined
-      if(wheel){
-        wheel.remove()
-        wheel=undefined
-        follow()
-      }
-      panel.classList.remove('moving')
+      if(!wheel)panel.classList.remove('moving')
     }
-    function ascend(top,option){
+    function targetY(dest){
+      if(dest.hasAttribute('data-end'))return 0
+      const target=dest.dataset.anchor?articles.get(dest.dataset.anchor):stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
+      if(!target)return
+      const side=dest.dataset.anchor?'top':'bottom'
+      return root.scrollTop+target.getBoundingClientRect()[side]-panel.getBoundingClientRect()[side]
+    }
+    function land(dest){
+      const top=targetY(dest)
+      if(top===undefined)return
+      root.scrollTop=top
+      follow()
+    }
+    function ascend(top){
       const start=root.scrollTop
       const height=panel.offsetHeight, distance=top-start
       // Give the two phases of a departure room to gather speed and
       // settle. Longer journeys retain the same bounded cruise.
       const ms=duration(distance,height)+(start===maximum?440:0)
-      if(option)wheel=stopWheel(panel,menu,option,walk)
       const path=start===maximum?ease:glide
       const began=performance.now()
       panel.classList.add('moving')
@@ -511,8 +514,7 @@ export function showFrontier(root,{mode,finding}){
         // rounded scrollTop quantises a wide pan into visible steps.
         const y=start+distance*path(t)
         root.scrollTop=y
-        follow(wheel?start+distance*wheel.rail(t):y)
-        wheel?.draw(t)
+        follow(y)
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
@@ -520,29 +522,25 @@ export function showFrontier(root,{mode,finding}){
     }
     root.onwheel=root.ontouchstart=stop
     root.onclick=e=>{
+      if(e.target.closest('.stopWheel'))return
       stop()
-      if(e.target.closest('.position')){reveal(menu.hidden);return}
-      reveal(false)
-      const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
-      if(e.target.closest('[data-clear]')){clearSearch();return}
-      if(e.target.closest('[data-end]')){
-        if(smooth)ascend(0,e.target.closest('[data-end]'))
-        else {root.scrollTop=0;follow()}
+      if(e.target.closest('.position')){
+        wheel=stopWheel(panel,menu,picker,walk,land,()=>{wheel=undefined})
         return
       }
+      if(e.target.closest('[data-clear]')){clearSearch();return}
       if(e.target.closest('.begin'))root.focus({preventScroll:true})
       const dest=e.target.closest('[data-stop],[data-anchor]')
       if(!dest)return
-      const target=dest.dataset.anchor?articles.get(dest.dataset.anchor):stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
-      if(!target)return
-      const top=dest.dataset.anchor?root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top:
-        root.scrollTop+target.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom
-      if(smooth)ascend(top,menu.contains(dest)?dest:null)
-      else {root.scrollTop=top;follow()}
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)land(dest)
+      else {
+        const top=targetY(dest)
+        if(top!==undefined)ascend(top)
+      }
     }
     root.onkeydown=e=>{
+      if(e.key==='/')wheel?.remove()
       if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))stop()
-      if(e.key==='Escape'&&!menu.hidden){reveal(false);picker.focus({preventScroll:true})}
     }
     search.onfocus=()=>{
       stop()
@@ -554,7 +552,6 @@ export function showFrontier(root,{mode,finding}){
         follow()
       }
     }
-    dock.onfocusin=e=>{if(!e.target.closest('.stops'))reveal(false)}
     // Scroll events already arrive before paint. A second animation-frame
     // callback would leave the ship a frame behind direct manipulation.
     // Ignore the browser clamping scrollTop before ResizeObserver

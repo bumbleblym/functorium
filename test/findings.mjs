@@ -1,4 +1,4 @@
-import {glide,turn} from '../dist/transit.js'
+import {glide,nearestStop} from '../dist/transit.js'
 // Build the expected keys from the catalogue relations, without the
 // page generators or their membership and status predicates.
 import assert from 'node:assert/strict'
@@ -674,8 +674,7 @@ console.log(rows.length+' findings resolve both ways, including '+errata.size+' 
 if(zone===undefined)delete process.env.TZ
 else process.env.TZ=zone
 
-// The reader always crosses the whole scroll distance, including the
-// portion under the close-up. Only the dial can reverse direction.
+// Reading links glide continuously. The wheel quantises only its own scroll.
 {
   let last=0
   for(let i=1;i<=2000;i++){
@@ -686,23 +685,14 @@ else process.env.TZ=zone
   }
   assert(glide(.05)<.001 && glide(.95)>.999)
   for(const count of [2,3,6,journey.milestones.length+1]){
-    for(let a=0;a<count;a++)for(let b=0;b<count;b++){
-      const dial=turn(a,b,count)
-      const hops=Math.abs(b-a)
-      if(hops<2){assert.equal(dial,undefined);continue}
-      const beyond=b+Math.sign(b-a)
-      const swing=hops===2 && beyond>=0 && beyond<count
-      assert.equal(dial(0),a)
-      assert.equal(dial(.9),b)
-      if(swing)assert.equal(dial(.65),beyond)
-      let previous=a
-      for(let i=1;i<=100;i++){
-        const row=dial(i/100)
-        assert(0<=row && row<count)
-        const sign=swing && i>65 ? a-b : b-a
-        assert((row-previous)*sign>=0)
-        previous=row
+    for(const pitch of [48,57,74]){
+      for(let i=0;i<count;i++){
+        for(const f of [-.49,0,.49])assert.equal(nearestStop((i+f)*pitch,pitch,count),i)
+        assert.equal(nearestStop((i+.51)*pitch,pitch,count),Math.min(count-1,i+1))
+        assert.equal(nearestStop((i-.51)*pitch,pitch,count),Math.max(0,i-1))
       }
+      assert.equal(nearestStop(-pitch*5,pitch,count),0)
+      assert.equal(nearestStop(pitch*(count+5),pitch,count),count-1)
     }
   }
 }

@@ -1,6 +1,7 @@
-// The reading keeps moving in one direction, even when the dial
-// swings past its mark. Integrate a symmetric velocity ramp to keep
-// the original cruise speed and leave less distance for the last frames.
+import { icon } from './icons.js'
+
+// Integrate a symmetric velocity ramp so a reading accelerates and settles
+// smoothly while keeping the same cruise speed.
 export function glide(t){
   if(t>.5)return 1-glide(1-t)
   if(t>=.25)return (t-.125)*4/3
@@ -9,18 +10,12 @@ export function glide(t){
 }
 
 const clamp=x=>Math.max(0,Math.min(1,x))
-const smooth=t=>t*t*(3-2*t)
-const ramp=t=>smooth(clamp(t))
+const ramp=t=>clamp(t)**2*(3-2*clamp(t))
 
-// Coordinates are positions in the enabled menu, including The stars.
-// The two-stop swing turns around on the next real detent, if any.
-export function turn(from,to,count){
-  const distance=to-from
-  if(Math.abs(distance)<2)return
-  const beyond=to+Math.sign(distance)
-  if(Math.abs(distance)===2 && beyond>=0 && beyond<count)
-    return t=>from+(beyond-from)*ramp((t-.07)/.58)+(to-beyond)*ramp((t-.65)/.25)
-  return t=>from+distance*ramp((t-.07)/.78)
+// A native scroll view has half a window of padding at each end. The
+// selected row is then just the nearest pitch, even during iOS bounce.
+export function nearestStop(scroll,pitch,count){
+  return Math.round(Math.max(0,Math.min(count-1,scroll/pitch)))
 }
 
 function pose(craft,sky){
@@ -28,95 +23,198 @@ function pose(craft,sky){
   return {x:e-sky.left,y:f-sky.top,size:Math.hypot(a,b),angle:Math.atan2(b,a)}
 }
 
-export function stopWheel(panel,menu,destination,walk){
-  const options=[...menu.querySelectorAll('button:enabled')].reverse()
-  const from=options.findIndex(button=>button.getAttribute('aria-current')==='true')
-  const to=options.indexOf(destination)
-  if(from<0||to<0)return
-  const turnAt=turn(from,to,options.length)
-  if(!turnAt)return
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// The listbox travels with the close-up. Preview and current location
+// stay independent until confirmation, including on a partial ascent.
+export function stopWheel(panel,menu,picker,walk,land,done){
   const craft=panel.querySelector(walk?'.ship':'.cab')
-  const sky=panel.getBoundingClientRect()
-  const start=pose(craft,sky)
-  const width=Math.min(740,sky.width)
-  const controls=parseFloat(getComputedStyle(panel).getPropertyValue('--dock'))
-  const height=sky.height-Math.min(controls,sky.height*.36)
-  const centre=[sky.width/2-width*.24,height/2]
-  // Rasterise at the largest size. Enlarging a small composited SVG
-  // otherwise pixelates the outline and the windows.
-  const size=Math.min(width*.4,height*.76,300)/(walk?50:80)
-  const radius=size*40
-  const pitch=Math.max(34,Math.min(64,height/5))
+  const stream=panel.nextElementSibling
+  const planet=document.querySelector('.planetCamera')
+  const home=menu.parentElement
+  const options=[...menu.querySelectorAll('button:enabled')]
+  const current=options.findIndex(b=>b.getAttribute('aria-current')==='true')
   const wheel=document.createElement('div')
   wheel.className='stopWheel'
-  wheel.setAttribute('aria-hidden','true')
-  wheel.innerHTML=`<div class="wheelSky"></div><div class="wheelTrack">
-    <div class="wheelNeedle"></div><div class="wheelRoll"></div></div>
-    <svg class="wheelCraft" viewBox="-40 -40 80 80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></svg>`
-  const skyLayer=wheel.firstElementChild
+  wheel.innerHTML=`<div class="wheelSky" aria-hidden="true"></div>
+    <svg class="wheelCraft" viewBox="-40 -40 80 80" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></svg>
+    <div class="wheelTrack"><div class="wheelNeedle"></div></div>
+    <div class="wheelActions">
+      <button class="wheelCancel" aria-label="Cancel">${icon('close')}</button>
+      <button class="wheelConfirm">${icon('check')} Confirm</button>
+    </div>`
+  const backdrop=wheel.firstElementChild
   const field=panel.querySelector('.starlight svg').cloneNode(true)
   field.removeAttribute('style')
-  skyLayer.append(field)
-  const roll=wheel.querySelector('.wheelRoll')
-  const track=roll.parentElement
-  const icon=wheel.querySelector('.wheelCraft')
-  icon.style.width=icon.style.height=2*radius+'px'
+  backdrop.append(field)
+  const track=wheel.querySelector('.wheelTrack')
+  const actions=wheel.querySelector('.wheelActions')
+  const hull=wheel.querySelector('.wheelCraft')
   const body=craft.cloneNode(true)
   body.removeAttribute('transform')
-  if(walk)icon.style.color='var(--accent)'
+  if(walk)hull.style.color='var(--accent)'
   for(const part of [body,...body.querySelectorAll('[class]')])part.removeAttribute('class')
-  icon.append(...(walk?[body]:body.children))
-  wheel.style.setProperty('--hub',centre[1]+'px')
-  wheel.style.setProperty('--axis',centre[0]+'px')
-  const rows=options.map(option=>{
-    const row=document.createElement('div')
-    row.dataset.index=option.dataset.stop??'end'
-    const number=option.querySelector('data')
-    if(number)row.append(number.cloneNode(true))
-    const label=(option.querySelector('strong')?.firstChild??option.lastChild).textContent.trim()
-    row.append(document.createTextNode(label))
-    roll.append(row)
-    return row
-  })
-  let end
-  const shown=new Set()
-  function draw(t){
-    // Match the live hull at departure and again during the pullback.
-    // In cruise the ship can bank behind the steady close-up.
-    const outer=t<=.8?start:(end??=pose(craft,sky))
-    // The lettering rolls at equal intervals regardless of article length.
-    const at=turnAt(t)
-    const edge=Math.min(t,1-t)
-    const zoom=ramp(edge/.20)
-    skyLayer.style.opacity=ramp(edge/.065)
-    track.style.opacity=ramp((edge-.065)/.065)
-    field.style.transform=`translateY(${(to>from?1:-1)*(glide(t)-.5)*150}px)`
-    for(const i of shown)if(Math.abs(i-at)>3){
-      rows[i].style.visibility=''
-      shown.delete(i)
-    }
-    for(let i=Math.max(0,Math.ceil(at-3));i<=Math.min(rows.length-1,at+3);i++){
-      shown.add(i)
-      const row=rows[i],d=at-i
-      const arc=d*.47
-      const y=Math.sin(arc)*pitch/.47
-      const depth=1-Math.cos(arc)
-      row.style.visibility='visible'
-      row.style.transform=`translate(${depth*pitch*.66}px,calc(-50% + ${y}px)) rotateX(${arc}rad) scale(${1-depth*.3})`
-      row.style.opacity=(1-Math.abs(d)/3)**1.5
-    }
+  hull.append(...(walk?[body]:body.children))
 
-    const x=outer.x+(centre[0]-outer.x)*zoom
-    const y=outer.y+(centre[1]-outer.y)*zoom
-    const scale=outer.size/size*(1-zoom)+zoom
-    icon.style.transform=`translate(${x-radius}px,${y-radius}px) rotate(${outer.angle*(1-zoom)}rad) scale(${scale})`
-    if(walk)icon.style.opacity=options[t<.5?from:to].hasAttribute('data-end')?zoom:1
+  let selected=current, pitch, zoom=0, closing=false, motion, tap
+  let outer, axis, hub, size, radius, dx, dy, scale, atStars
+  function layout(){
+    const sky=panel.getBoundingClientRect()
+    outer=pose(craft,sky)
+    atStars=walk&&menu.querySelector('[aria-current=true]').hasAttribute('data-end')
+    const button=picker.getBoundingClientRect()
+    const width=Math.min(780,sky.width),height=sky.height-64
+    axis=sky.width/2-width*.29
+    hub=height/2
+    // Draw at the largest size to avoid enlarging a rasterised thumbnail.
+    size=Math.min(width*.35,height*.67,290)/(walk?50:80)
+    radius=size*40
+    hull.style.width=hull.style.height=2*radius+'px'
+    pitch=Math.round(Math.max(48,Math.min(74,height/6)))
+    wheel.style.setProperty('--pitch',pitch+'px')
+    wheel.style.setProperty('--axis',axis+'px')
+    wheel.style.setProperty('--hub',hub+'px')
+    dx=button.left+button.width/2-(sky.left+sky.width/2+width*.185)
+    dy=button.top+button.height/2-(sky.top+hub)
+    scale=Math.min(1,button.height/pitch,button.width/(width*.55))
+    menu.scrollTop=selected*pitch
   }
-  draw(0)
+
+  function select(i){
+    selected=i
+    for(const [j,b] of options.entries())b.setAttribute('aria-selected',String(i===j))
+    menu.setAttribute('aria-activedescendant',options[i].id)
+  }
+
+  function roll(){
+    const at=menu.scrollTop/pitch
+    const nearest=nearestStop(menu.scrollTop,pitch,options.length)
+    if(!tap&&!closing&&zoom===1&&nearest!==selected)select(nearest)
+    const spread=ramp((zoom-.28)/.72)
+    for(const [j,b] of options.entries()){
+      const d=j-at
+      const dist=Math.abs(d)
+      const fade=Math.max(.18,1-dist*.25)
+      b.style.opacity=dist<.5?1:fade*spread
+      const depth=Math.min(1,dist/4)
+      // Leave the actual scroll targets evenly spaced and snap to them.
+      // Fold their contents in towards the selected name on the way out.
+      b.style.transform=`translateY(${-d*pitch*(1-spread)}px) rotateX(${depth*.95}rad) scale(${1-depth*.18})`
+    }
+    field.style.transform=`translateY(${(at/options.length-.5)*145}px)`
+  }
+
+  function draw(value){
+    zoom=value
+    backdrop.style.opacity=ramp(zoom*2)
+    planet.style.opacity=1-ramp(zoom*2)
+    actions.style.opacity=ramp((zoom-.4)/.6)
+    const r=1-zoom
+    const x=outer.x*r+axis*zoom
+    const y=outer.y*r+hub*zoom
+    hull.style.transform=`translate(${x-radius}px,${y-radius}px) rotate(${outer.angle*r}rad) scale(${outer.size/size*r+zoom})`
+    if(walk)hull.style.opacity=atStars?zoom:1
+    track.style.transform=`translate(${dx*r}px,${dy*r}px) scale(${scale*r+zoom})`
+    track.style.setProperty('--open',zoom)
+    roll()
+  }
+
+  function animate(to){
+    cancelAnimationFrame(motion)
+    const start=performance.now(), from=zoom
+    const ms=reduced()?0:480*Math.abs(to-from)
+    panel.classList.add('moving')
+    function tick(now){
+      if(!panel.isConnected)return
+      const t=ms?clamp((now-start)/ms):1
+      if(t===1)menu.scrollTop=selected*pitch
+      draw(from+(to-from)*ramp(t))
+      if(t<1)motion=requestAnimationFrame(tick)
+      else {
+        panel.classList.remove('moving')
+        if(closing)remove(true)
+        else menu.scrollTop=selected*pitch
+      }
+    }
+    tick(start)
+  }
+  function interrupt(){
+    cancelAnimationFrame(tap)
+    tap=undefined
+    menu.classList.remove('turning')
+  }
+  function pick(i){
+    if(i<0||i>=options.length||closing)return
+    interrupt()
+    select(i)
+    menu.focus({preventScroll:true})
+    const from=menu.scrollTop, distance=i*pitch-from
+    const start=performance.now()
+    function tick(now){
+      const t=clamp((now-start)/205)
+      menu.scrollTop=from+distance*ramp(t)
+      if(t<1)tap=requestAnimationFrame(tick)
+      else interrupt()
+      roll()
+    }
+    if(distance&&!reduced()){
+      menu.classList.add('turning')
+      tap=requestAnimationFrame(tick)
+    }else menu.scrollTop=i*pitch
+  }
+  function close(commit){
+    if(closing)return
+    closing=true
+    if(!tap)select(nearestStop(menu.scrollTop,pitch,options.length))
+    interrupt()
+    if(!commit)select(current)
+    else land(options[selected])
+    panel.classList.add('moving')
+    layout()
+    animate(0)
+  }
+  function remove(restore=false){
+    cancelAnimationFrame(motion)
+    interrupt()
+    panel.classList.remove('moving')
+    wheel.remove()
+    planet.style.opacity=''
+    menu.hidden=true
+    menu.onscroll=menu.onwheel=menu.ontouchstart=menu.onpointerdown=null
+    home.prepend(menu)
+    picker.setAttribute('aria-expanded','false')
+    stream.inert=false
+    if(restore)picker.focus({preventScroll:true})
+    done()
+  }
+  wheel.onclick=e=>{
+    const b=e.target.closest('button')
+    if(b&&menu.contains(b))pick(options.indexOf(b))
+    else if(b)close(b.classList.contains('wheelConfirm'))
+  }
+  wheel.onkeydown=e=>{
+    if(e.key==='Escape')close(false)
+    else if(e.target!==menu)return
+    else if(e.key==='ArrowUp')pick(selected-1)
+    else if(e.key==='ArrowDown')pick(selected+1)
+    else if(e.key==='Home')pick(0)
+    else if(e.key==='End')pick(options.length-1)
+    else if(e.key==='Enter'||e.key===' ')close(true)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  picker.setAttribute('aria-expanded','true')
+  stream.inert=true
+  track.append(menu)
+  menu.hidden=false
+  panel.classList.add('moving')
   panel.append(wheel)
-  // Complete the rail motion behind the wheel before the pullback.
-  // This keeps the returning ship from banking through the last few
-  // planets during the zoom, even on the longest route.
-  return {draw,rail:t=>glide(clamp((t-.065)/(.8-.065))),remove:()=>wheel.remove()}
+  select(current)
+  layout()
+  menu.onscroll=roll
+  menu.onwheel=menu.ontouchstart=menu.onpointerdown=interrupt
+  menu.focus({preventScroll:true})
+  animate(1)
+  return {remove,resize(){interrupt();layout();draw(zoom)}}
 }

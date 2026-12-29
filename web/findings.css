@@ -84,8 +84,7 @@
 .stations .begin:hover:not(:disabled){color:var(--bg)}
 .begin:disabled{display:none}
 .stations:not(.departing) :is(.begin,.launchTitle){visibility:hidden}
-/* Pin the selector at the same height in both journeys. The menu
-   opens within the rail, leaving the text column and search clear. */
+/* Pin the selector at the same height in both journeys. */
 .findDock{position:fixed;z-index:6;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
  height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;pointer-events:none;
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;
@@ -103,20 +102,9 @@
 .position svg{width:16px;height:16px;transform:rotate(180deg)}
 .position[aria-expanded=true] svg{transform:none}
 .position:not([hidden])+.openKey{border-radius:21px 21px 0 0;border-bottom:1px solid var(--border);color:var(--mid)}
-#destinations{position:absolute;bottom:calc(100% + 5px);left:0;width:min(282px,calc(var(--rail) - var(--gap) - 6px));
- max-height:calc(var(--skyHeight) - var(--dock) - 4px);overflow:auto;overscroll-behavior:contain;
- padding:4px;background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--border);border-radius:16px}
-#destinations button{display:flex;align-items:center;gap:9px;width:100%;padding:8px;min-height:43px;
- border-radius:10px;text-align:left;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
-#destinations :is(small,data){font:var(--font-xs) var(--mono);color:var(--muted)}
-#destinations small{margin-left:auto}
-#destinations strong{font-weight:inherit}
 :is(.bifrost,#destinations) time{display:inline-block;font:var(--font-xs) var(--mono);color:var(--muted);white-space:nowrap}
 .bifrost h2 time{vertical-align:middle}
-#destinations time{display:block;margin-top:3px}
-#destinations button[aria-current=true]{background:var(--tint);color:var(--accent)}
-#destinations button:hover,.position:hover,.openKey:hover{background:var(--hover)}
-#destinations button:disabled{opacity:.4}
+.position:hover,.openKey:hover{background:var(--hover)}
 .findSearch{position:relative;width:var(--control);height:var(--control);grid-column:2;justify-self:end;
  min-width:0;overflow:hidden}
 .findSearch svg{position:absolute;left:calc(var(--control)/2 - 11px);top:50%;transform:translateY(-50%);pointer-events:none}
@@ -130,13 +118,6 @@
  .findSearch{transition:width 220ms ease-in-out}
  .findSearch input{transition:opacity 120ms ease-out}
  .position svg{transition:transform 140ms ease-out}
-}
-@container (width<810px){
- #destinations{padding:2px;border-radius:13px}
- #destinations button{display:grid;grid-template-columns:1fr 1fr;gap:2px 0;padding:7px 4px;font-size:var(--font-xs)}
- #destinations strong{grid-area:2/1/3/3;text-align:center}
- #destinations time{white-space:normal;font-size:11px}
- #destinations [data-end]{display:flex;justify-content:center;gap:3px}
 }
 /* Wait until the planets clear the text column on the way to the rail. */
 .chartStars [data-star]{opacity:calc(6*var(--ascent) - 5)}
@@ -161,7 +142,6 @@
 /* Give the reader one last screen of travel beyond all the stops. */
 :is(.mondrian,.bifrost) .findingStream:has([data-stage]){padding-top:var(--skyHeight)}
 .horizon{position:absolute;clip-path:inset(100%)}
-#destinations [data-end]{border-bottom:1px solid var(--border)}
 .stations.departing+.findingStream{opacity:0;pointer-events:none}
 :is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
 
@@ -415,12 +395,14 @@
 }
 @keyframes sparkle{50%{transform:scale(.64);opacity:.58}}
 
-/* Long selector journeys bring the vehicle and a curved strip of
-   destinations into focus. Only the sky-sized overlay is composited. */
+/* The whole picker fits between the tabs and the safe bottom edge.
+   Keep a real momentum scroller under the curved rows. */
+#frontier:has(.stopWheel){overflow-y:hidden}
+#frontier:has(.stopWheel) .findDock{visibility:hidden}
 .stations:has(.stopWheel){z-index:4}
 .stations:has(.stopWheel) :is(.cab,.wanderer){visibility:hidden}
 .stopWheel,.wheelSky{position:absolute;inset:0}
-.stopWheel{z-index:3;pointer-events:none;text-align:left}
+.stopWheel{z-index:3;pointer-events:auto;text-align:left}
 .wheelSky{background:var(--bg)}
 .wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);opacity:.26;will-change:transform}
 .wheelSky:before{content:"";position:absolute;inset:0;
@@ -428,10 +410,36 @@
 .mondrian .wheelSky:after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--axis) - 3px);width:6px;
  border-inline:1px solid var(--line);opacity:.62;mask-image:linear-gradient(transparent,black 26% 64%,transparent)}
 .wheelCraft{max-width:none;position:absolute;top:0;left:0;will-change:transform}
-.wheelTrack{position:absolute;top:var(--hub);left:calc(50% - min(4%,30px));width:min(52%,385px)}
-.wheelRoll>div{display:flex;align-items:center;gap:clamp(6px,1vw,12px);position:absolute;visibility:hidden;
- left:12px;right:10px;font-size:clamp(14px,3.8vw,26px);font-weight:500;line-height:1.15;letter-spacing:-.03em;transform-origin:left center}
-.wheelRoll data{font:500 .71em var(--mono);color:var(--accent);min-width:2ch;text-align:right}
-.wheelNeedle{position:absolute;right:100%;width:clamp(13px,4vw,36px);height:2px;top:-1px;
- border-radius:2px;background:var(--accent)}
+/* Keep the track's centre at 68.5% of the composition. Both the
+   selected button and the hull return along their incoming paths. */
+.wheelTrack{position:absolute;top:0;height:calc(2*var(--hub));width:min(55%,429px);
+ left:calc(50% - min(9%,70.2px));will-change:transform}
+.wheelNeedle{position:absolute;right:calc(100% + 3px);width:clamp(12px,3.6vw,36px);height:2px;top:calc(50% - 1px);
+ border-radius:2px;background:var(--accent);opacity:var(--open)}
 .wheelNeedle:after{content:"";position:absolute;right:-3px;top:-2px;border-radius:50%;width:6px;height:6px;background:inherit}
+#destinations{position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
+ padding-block:calc(var(--hub) - .5*var(--pitch));touch-action:pan-y;scroll-snap-type:y mandatory;
+ mask-image:linear-gradient(transparent,black 20% 80%,transparent)}
+#destinations::-webkit-scrollbar{display:none}
+#destinations.turning,.moving #destinations{scroll-snap-type:none}
+#destinations:focus{outline:none}
+#destinations button{width:100%;height:var(--pitch);display:flex;align-items:center;
+ gap:clamp(5px,1.4vw,13px);padding-inline:5%;border-radius:16px;text-align:left;scroll-snap-align:center;
+ color:var(--mid);font-size:clamp(14px,3.85vw,23px);line-height:1.14;letter-spacing:-.025em;white-space:normal}
+#destinations button:disabled{display:none}
+#destinations data,#destinations small{font:var(--font-xs) var(--mono);letter-spacing:0;color:var(--muted);opacity:var(--open)}
+#destinations small{margin-left:auto}
+#destinations strong{font-weight:500;overflow-wrap:anywhere;min-width:0}
+#destinations time{display:block;margin-top:3px;opacity:var(--open)}
+#destinations button[aria-selected=true]{background:var(--tint);color:var(--accent)}
+#destinations button[aria-selected=true] :is(time,small,data){color:inherit}
+#destinations:focus-visible [aria-selected=true]{outline:2px solid var(--accent);outline-offset:-2px}
+.wheelActions{display:flex;justify-content:center;align-items:center;gap:12px;position:absolute;inset:auto 0 10px}
+.wheelActions button{display:flex;height:44px;border-radius:22px;align-items:center;justify-content:center;gap:7px;font-size:var(--font-md)}
+.wheelActions svg{width:18px;height:18px}
+.wheelCancel{width:44px;border:1px solid var(--border);background:var(--panel)}
+.wheelConfirm{padding-inline:20px;background:var(--accent);color:var(--bg);font-weight:500}
+@media(max-height:400px){
+ #destinations time{display:inline-block;margin-left:6px}
+ #destinations button{font-size:var(--font-md)}
+}
