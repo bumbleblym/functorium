@@ -103,8 +103,15 @@ def check_appearance(browser, url):
         else:
             assert all(value==0 for value in result[0]),result
 
+    # Discover the large JSON module with the document. A generic fetch
+    # preload can start a second transfer when the module graph reaches it.
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
     page.goto(url)
     check(True, initial=True)
+    catalogue = urljoin(url, "catalogue.json")
+    assert page.locator('head link[rel=modulepreload][as=json][href="catalogue.json"]').count() == 1
+    assert requests.count(catalogue) == 1, requests
     faces(12)
     page.emulate_media(color_scheme="dark")
     check(False)
