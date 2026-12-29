@@ -4,7 +4,7 @@ import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, navigate, constellation, horizon, duration, ease } from './stations.js'
+import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, vessel, navigate, constellation, horizon, duration, ease } from './stations.js'
 
 const floors=Object.keys(levelKinds)
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
@@ -176,6 +176,43 @@ function journeyCamera(width,height,rail,home,walk){
   return {unit,ground,foot,launchY,at,project}
 }
 
+// WebKit pays for the length of an effect even on its straight
+// stretches. Retain bends and the exact ends of holds. Bound the
+// interpolation error in screen space on each independent channel.
+// Fades use one part in 512. Distances use a fifth of a CSS pixel.
+function keyframes(samples,prop,value,coordinates){
+  const values=samples.map(value)
+  const paths=coordinates?coordinates.map(f=>samples.map(f)):
+    [values.map(v=>prop==='visibility'?Number(v==='visible'):v*100)]
+  const end=samples.length-1
+  const frames=[]
+  function keep(i){
+    frames.push({offset:i/end,[prop]:values[i]})
+  }
+  function segment(a,b){
+    let worst=.2,split
+    for(const path of paths){
+      const slope=(path[b]-path[a])/(b-a)
+      for(let i=a+1;i<b;i++){
+        const error=Math.abs(path[i]-path[a]-slope*(i-a))
+        if(error>worst){worst=error;split=i}
+      }
+    }
+    if(split){segment(a,split);segment(split,b)}
+    else keep(a)
+  }
+  let from=0
+  for(let i=1;i<end;i++){
+    if(paths.some(v=>(v[i-1]===v[i])!==(v[i]===v[i+1]))){
+      segment(from,i)
+      from=i
+    }
+  }
+  segment(from,end)
+  keep(end)
+  return frames
+}
+
 // Give the finger immediate feedback. Leave scrolling and activation
 // native. Touch implicitly captures the pointer, so a drag can finish
 // outside the button without ever delivering pointerleave.
@@ -223,7 +260,8 @@ export function showFrontier(root,{mode,finding}){
   const single=row?.pages.includes(mode)
   const climb=mode==='mondrian', walk=mode==='bifrost'
   const travel=climb||walk
-  root.onclick=root.onkeydown=root.onscroll=root.ontouchstart=root.onwheel=null
+  root._endFlight?.()
+  root.onclick=root.onkeydown=root.onscroll=null
   root._viewSize?.disconnect()
   // Mobile WebKit can clip fixed descendants of the journey's scroller.
   // Give just the globe a viewport layer behind the journey controls.
@@ -292,6 +330,7 @@ export function showFrontier(root,{mode,finding}){
   fit()
   let terminal,stopIndex=0,origin,wheel
   function draw(edit=false){
+    root._endFlight?.()
     wheel?.remove()
     // Articles survive filtering. Restore the old terminal to its card.
     if(terminal)terminal.style.translate=''
@@ -382,6 +421,7 @@ export function showFrontier(root,{mode,finding}){
     // after reflow (including when a disclosure opens), never per frame.
     let h,width,rail,home,ascentLimit,maximum,stages,endingAt,docking,shift=0,viewport
     const lookAhead=.41
+    let departure,linked=[],script,range,animation
     function measure(){
       if(!panel.isConnected)return
       fit()
@@ -450,82 +490,164 @@ export function showFrontier(root,{mode,finding}){
           root.scrollTop=maximum-stages[leg].at-fraction*stages[leg].height
         }
       }
+      if(departure&&!resized&&range===maximum)return
+      const elapsed=departure?.[0].currentTime
+      if(departure){
+        cancelAnimationFrame(animation)
+        for(const player of departure)player.cancel()
+        departure=undefined
+        root.scrollTop=maximum
+      }
+      if(stages.length&&(!script||resized||range!==maximum)){
+        range=maximum
+        prepareFlight()
+      }
       previous=launch=pose=undefined
       follow()
       if(resized){
         if(wheel)wheel.resize()
         else wheelFrame.park()
       }
+      if(elapsed!==undefined)depart(elapsed)
     }
-    function follow(y=root.scrollTop,departure){
-      if(!panel.isConnected)return
-      if(previous===y)return
-      previous=y
-      const altitude=maximum-y
-      // The final empty screen sits above the last article. It is a
-      // camera transition, never a fabricated level or milestone.
-      const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
-      // Native scrolling rounds at the waypoint. During launch the
-      // fractional pan still moves after scrollTop reaches its last pixel.
-      const t=departure??(altitude>=h-1 ? 1 : Math.max(0,altitude/h))
-      const previousPose=pose
-      if(launch!==t)pose=lens.at(t)
-      const {ascent,zoom,flight}=pose
-      const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
+    function location(altitude){
       const focus=altitude+h*lookAhead
       const stage=stages.findLast(s=>s.at<=focus)??stages[0]
       const i=stage?.index??0
       const fraction=stage?Math.max(0,Math.min(1,(focus-stage.at)/stage.height)):0
+      const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
+      return {focus,i,fraction,progress}
+    }
+    function field(ascent,{i,fraction,progress},finish){
+      const high=Math.min(1,(i+fraction)/(floors.length-1))
+      const depth=walk?1:Math.max(0,high*2.5-1.5)
+      const light=.54*(1-ascent)+depth*ascent*.56
+      return {light,far:light*(1-ascent*(1-finish)),
+        drift:ascent*85+(walk?progress/stops.length:high)*200}
+    }
+    function lift({flight,ascent,zoom},{i,fraction}){
+      const rise=ascentLimit*(i+fraction)/floors.length
+      return {rise,size:1-.27*flight,centre:lens.launchY*(1-flight)+.2*h*flight-rise*ascent/zoom}
+    }
+    const pan=p=>p.pan+'px 0px'
+    const zoomAt=p=>`translateY(${p.offset}px) scale(${p.zoom})`
+    const carriageAt=p=>`translateY(${p.centre}px) scale(${p.size})`
+    const shiftY=y=>'translateY('+y+'px)'
+    function sample(t){
+      const altitude=t*h, here=location(altitude), p=lens.at(t)
+      const craft=walk?vessel(points,p.flight):lift(p,here)
+      return {...p,...field(p.ascent,here,0),...craft,altitude}
+    }
+    // These channels hold their final values throughout later stages.
+    // They also paint directly on browsers without scroll timelines.
+    const across=[p=>p.pan]
+    const lensPath=[p=>p.offset,p=>p.zoom*h]
+    const fixed=[
+      [vehicle,'translate',pan,across],[frame,'translate',pan,across],
+      [camera,'transform',zoomAt,lensPath],[globe,'transform',zoomAt,lensPath],
+      [title,'opacity',p=>p.title],[start,'opacity',p=>p.title],
+      [title,'visibility',p=>p.title?'visible':'hidden'],
+      [start,'visibility',p=>p.title?'visible':'hidden']
+    ]
+    if(firstLanding)fixed.push([firstLanding,'opacity',p=>p.reading])
+    if(walk)fixed.push(
+      [map,'transform',p=>shiftY(p.mapY)+' scale('+p.mapScale+')',[p=>p.mapY,p=>p.mapScale*h]],
+      [surface,'translate',p=>'0px '+h*.44*p.flight+'px',[p=>h*.44*p.flight]],
+      [globe,'filter',p=>'opacity('+p.surface+')',[p=>100*p.surface]],
+      [frame,'visibility',p=>p.surface?'visible':'hidden'],
+      [planets,'opacity',p=>Math.max(0,6*p.ascent-5)],
+      [exhaust,'opacity',p=>Math.min(1,p.flight*12)])
+    else fixed.push([cable,'opacity',p=>1-p.ascent*.58])
+
+    // Use the same projected geometry with the document clock on
+    // departure and the last screen of the scroll timeline on return.
+    function prepareFlight(){
+      for(const effect of linked)effect.cancel()
+      linked=[]
+      const scene=[...fixed,
+        [stars,'transform',p=>shiftY(p.drift),[p=>p.drift]],
+        [stars.firstElementChild,'opacity',p=>p.light],
+        [stars.lastElementChild,'opacity',p=>p.far]
+      ]
+      if(walk)scene.push(
+        [map.querySelector('.wanderer'),'transform',p=>`translate(${p.x}px,${p.y}px) scale(${p.size})`,
+          [p=>p.x,p=>p.y,p=>p.size*36]],
+        [map.querySelector('.ship'),'transform',p=>'rotate('+p.angle+'rad)',[p=>p.angle*72]],
+        [map.querySelector('.trailWindow'),'transform',p=>shiftY(p.y),[p=>p.y]],
+        [map.querySelector('.trail'),'transform',p=>shiftY(-p.y),[p=>p.y]])
+      else scene.push(
+        [carriage,'transform',carriageAt,[p=>p.centre,p=>p.size*lens.foot]],
+        [surface,'translate',p=>'0px '+(p.centre+lens.foot*p.size)+'px',[p=>p.centre+lens.foot*p.size]],
+        [cable,'transform',p=>'scaleY('+(.52+.48*p.flight)+')',[p=>p.flight*h*.48]])
+      const knots=path=>Array.from({length:129},(_,i)=>sample(path(i/128)))
+      if(typeof ScrollTimeline!=='undefined'&&'rangeStart' in Animation.prototype&&h>0&&maximum>=h){
+        const timeline=new ScrollTimeline({source:root})
+        const reverse=knots(x=>1-x)
+        const rangeStart=100*(1-h/maximum)+'%'
+        linked=scene.map(([el,...track])=>el.animate(keyframes(reverse,...track),
+          {timeline,rangeStart,id:'return'}))
+      }
+      // The landing normally moves with the scroller. Only on the button
+      // trip does it need a transform. Commit the scroll at handoff.
+      const forward=knots(launchPath)
+      scene.push([firstLanding,'transform',p=>shiftY(p.altitude),[p=>p.altitude]])
+      const timing={duration:duration(h,h)+800,fill:'both'}
+      script=scene.map(([el,...track])=>new KeyframeEffect(el,keyframes(forward,...track),timing))
+      // Animate the small controls independently. Writing an inherited
+      // property here would restyle the whole key on every refresh.
+      const reveal=keyframes(forward,'opacity',p=>p.controls)
+      const stops=dock.querySelector('.stops')
+      const backing={...timing,pseudoElement:'::before'}
+      script.push(new KeyframeEffect(stops,reveal,backing),
+        new KeyframeEffect(search.parentElement,reveal,timing))
+      if(walk)script.push(new KeyframeEffect(picker,reveal,timing))
+      else{
+        const grow=f=>keyframes(forward,'transform',p=>'scaleY('+f(p.controls)+')',[p=>p.controls*84])
+        const caption=keyframes(forward,'opacity',p=>Math.max(0,4*p.controls-3))
+        script.push(new KeyframeEffect(dock.querySelector('.openKey'),reveal,timing),
+          new KeyframeEffect(stops,grow(v=>(1+v)/2),backing),
+          new KeyframeEffect(picker,grow(v=>v),timing),
+          new KeyframeEffect(picker,caption,timing))
+      }
+    }
+    function follow(y=root.scrollTop,departing){
+      if(!panel.isConnected||previous===y)return
+      previous=y
+      const altitude=maximum-y
+      // The final empty screen sits above the last article.
+      const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
+      const t=departing??(altitude>=h-1?1:Math.max(0,altitude/h))
+      const previousPose=pose
+      if(launch!==t)pose=lens.at(t)
+      const {ascent,zoom,flight}=pose
+      const here=location(altitude)
+      const {focus,i,progress}=here
+      const direct=departing===undefined&&(!linked.length||!previousPose||t===0||t===1)
       if(launch!==t){
         launch=t
-        if(previousPose?.title!==pose.title){
-          title.style.opacity=start.style.opacity=pose.title
-          if(!previousPose || (previousPose.title===0)!==(pose.title===0))
-            title.style.visibility=start.style.visibility=pose.title?'':'hidden'
-        }
-        vehicle.style.translate=frame.style.translate=`${pose.pan}px 0`
-        if(walk){
-          if(previousPose?.mapScale!==pose.mapScale||previousPose?.mapY!==pose.mapY)
-            map.style.transform=`translateY(${pose.mapY}px) scale(${pose.mapScale})`
-          if(previousPose?.flight!==flight){
-            exhaust.style.opacity=Math.min(1,flight*12)
-            if(pose.surface)surface.style.translate=`0 ${h*.44*flight}px`
-          }
-          if(previousPose?.surface!==pose.surface){
-            globe.style.filter='opacity('+pose.surface+')'
-            frame.style.visibility=pose.surface===0?'hidden':''
-          }
-          // Wait until the planets clear the text column.
-          const light=a=>Math.max(0,6*a-5)
-          if(!previousPose||light(previousPose.ascent)!==light(ascent))planets.style.opacity=light(ascent)
-        }else{
-          cable.style.opacity=1-ascent*.58
-          if(previousPose?.flight!==flight)cable.style.setProperty('--stretch',.52+.48*flight)
-        }
+        if(direct)for(const [el,prop,f] of fixed)el.style[prop]=f(pose)
+        if(!walk&&previousPose?.flight!==flight)cable.style.setProperty('--stretch',.52+.48*flight)
         if(firstLanding&&previousPose?.reading!==pose.reading){
-          firstLanding.style.opacity=pose.reading
           firstLanding.style.pointerEvents=pose.reading?'':'none'
           panel.classList.toggle('flying',pose.reading>0)
         }
         if(previousPose?.controls!==pose.controls){
-          dock.style.setProperty('--reveal',pose.controls)
+          if(departing===undefined)dock.style.setProperty('--reveal',pose.controls)
           if(dock.inert!==!pose.controls){
             dock.inert=!pose.controls
             if(dock.inert)wheel?.remove()
           }
         }
-        camera.style.transform=globe.style.transform=`translateY(${pose.offset}px) scale(${zoom})`
       }
-      const high=Math.min(1,(i+fraction)/(floors.length-1))
-      const depth=walk?1:Math.max(0,high*2.5-1.5)
-      // Use disjoint surfaces. Group opacity here would require a
-      // viewport-sized intermediate texture on every frame.
-      const light=.54*(1-ascent)+depth*ascent*.56
-      stars.firstElementChild.style.opacity=light
-      stars.lastElementChild.style.opacity=light*(1-ascent*(1-finish))
-      stars.style.transform=`translateY(${ascent*85+(walk?progress/stops.length:high)*200}px)`
+      if(direct){
+        const {light,far,drift}=field(ascent,here,finish)
+        stars.firstElementChild.style.opacity=light
+        stars.lastElementChild.style.opacity=far
+        stars.style.transform=shiftY(drift)
+      }
       let craft
       if(walk){
+        if(departing!==undefined)return
         // Leave the pad only after the camera move. At the first stop
         // rejoin the unmodified scroll bearing for all the planet hops.
         const next=progress<1?flight:progress
@@ -566,28 +688,29 @@ export function showFrontier(root,{mode,finding}){
         }
         // Meet the last module as it scrolls down. Stop both together
         // before the module can disappear below the viewport.
-        const rise=ascentLimit*(i+fraction)/floors.length
-        let dy=.2*h*flight-rise*ascent/zoom
+        let {centre,size,rise}=lift(pose,here)
         if(docking && (finish || shift)){
           const top=docking.at-y
           shift=Math.min(0,docking.limit-top)
           terminal.style.translate=shift?`0 ${shift}px`:''
           const contact=top+shift-docking.halfCab
-          dy+=Math.max(0,contact-(home-rise))/zoom
+          centre+=Math.max(0,contact-(home-rise))/zoom
         }
         // Keep the horizon at the foot of the gantry. They share the
         // carriage transform through Carriers, then recede together in
         // screen pixels. Move the cached texture without changing its SVG.
-        const size=1-.27*flight
-        const centre=lens.launchY*(1-flight)+dy
+        if(departing!==undefined){
+          cable.style.setProperty('--horizon',centre+lens.foot*size+'px')
+          return
+        }
         craft=lens.project(pose,0,centre,1.8*lens.unit*size)
-        carriage.style.transform=`translateY(${centre}px) scale(${size})`
+        if(direct)carriage.style.transform=carriageAt({centre,size})
         const release=Math.max(0,altitude-h-1)
         frame.style.visibility=gantry.style.visibility=release>h?'hidden':''
         if(release<=h){
           gantry.style.transform=`translateY(${release/(zoom*size)}px)`
           const horizon=(centre+lens.foot*size+release/zoom)+'px'
-          surface.style.translate=`0 ${horizon}`
+          if(direct)surface.style.translate=`0 ${horizon}`
           cable.style.setProperty('--horizon',horizon)
         }else cable.style.removeProperty('--horizon')
       }
@@ -618,11 +741,49 @@ export function showFrontier(root,{mode,finding}){
         if(!atEnd)vehicle.querySelector('[data-star="'+i+'"]').setAttribute('aria-current','step')
       }
     }
-    let animation
     const stop=()=>{
       cancelAnimationFrame(animation)
       animation=undefined
+      root.removeEventListener('wheel',stop)
+      root.removeEventListener('touchstart',stop)
+      if(departure){
+        const progress=departure[0].effect.getComputedTiming().progress
+        for(const track of departure)track.cancel()
+        departure=undefined
+        root.scrollTop=maximum-h*launchPath(progress)
+        for(const effect of linked)effect.play()
+        previous=launch=pose=undefined
+        follow()
+      }
       if(!wheel)panel.classList.remove('moving')
+    }
+    root._endFlight=()=>{
+      stop()
+      for(const effect of linked)effect.cancel()
+      root._endFlight=null
+    }
+    function depart(elapsed=0){
+      // The scroll timeline still points to the pad on the frame that
+      // commits the new scroll offset. Reattach it at the new position.
+      for(const effect of linked)effect.cancel()
+      const origin=document.timeline.currentTime-elapsed
+      departure=script.map(effect=>{
+        const player=new Animation(effect,document.timeline)
+        player.id='departure'
+        player.startTime=origin
+        return player
+      })
+      const lead=departure[0]
+      lead.finished.then(()=>{if(departure?.[0]===lead)stop()},()=>{})
+      // Passive details (bird bands, cable cutoff and input availability)
+      // follow the same position. They never pace the camera or reading.
+      function details(){
+        if(!panel.isConnected){stop();return}
+        const t=launchPath(lead.effect.getComputedTiming().progress)
+        follow(maximum-h*t,t)
+        animation=requestAnimationFrame(details)
+      }
+      animation=requestAnimationFrame(details)
     }
     function targetY(dest){
       if(dest.hasAttribute('data-end'))return 0
@@ -646,10 +807,13 @@ export function showFrontier(root,{mode,finding}){
       const distance=top-from
       // Give the two phases of a departure room to gather speed and
       // settle. Longer journeys retain the same bounded cruise.
+      panel.classList.add('moving')
+      root.addEventListener('wheel',stop,{passive:true})
+      root.addEventListener('touchstart',stop,{passive:true})
+      if(begin&&from===maximum)return depart()
       const ms=duration(distance,h)+(from===maximum?800:0)
       const path=from===maximum?launchPath:glide
       const began=performance.now()
-      panel.classList.add('moving')
       function frame(now){
         if(!panel.isConnected)return
         const t=Math.min(1,Math.max(0,(now-began)/ms))
@@ -659,13 +823,12 @@ export function showFrontier(root,{mode,finding}){
         root.scrollTop=y
         // At rest, anchor the wheel at the browser's actual landing.
         // A trailing scroll notification then leaves that pose intact.
-        follow(t===1?root.scrollTop:y,begin&&from===maximum?progress:undefined)
+        follow(t===1?root.scrollTop:y)
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
       animation=requestAnimationFrame(frame)
     }
-    root.onwheel=root.ontouchstart=stop
     root.onclick=e=>{
       if(e.target.closest('.stopWheel'))return
       stop()
@@ -709,7 +872,7 @@ export function showFrontier(root,{mode,finding}){
     // callback would leave the ship a frame behind direct manipulation.
     // Ignore the browser clamping scrollTop before ResizeObserver
     // can project the previous position into the resized viewport.
-    root.onscroll=()=>{if(!animation&&viewport===root.clientHeight)follow()}
+    root.onscroll=()=>{if(!animation&&!departure&&viewport===root.clientHeight)follow()}
     root._viewSize?.disconnect()
     root._viewSize=new ResizeObserver(measure)
     root._viewSize.observe(root)

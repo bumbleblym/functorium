@@ -357,8 +357,16 @@ const cartesian=(i,x,y)=>[x,y]
 export function trailPath(points,progress=points.length,project=cartesian){
   return flight(points,progress,project).path
 }
-export function navigate(svg,points,progress,projection){
+export function vessel(points,progress){
   const {x,y,angle}=flight(points,progress)
+  // The long hull projects more of its length across the rail as it
+  // banks. Release the launch magnification with that horizontal component.
+  const size=1+2*Math.max(0,1-progress)*(1-Math.abs(Math.sin(angle)))
+  return {x,y,angle,size}
+}
+
+export function navigate(svg,points,progress,projection){
+  const {x,y,angle,size}=vessel(points,progress)
   const project=projection?.move??cartesian
   const chart=svg.querySelector('.chartStars')
   const shift=progress<1?0:-y
@@ -376,15 +384,12 @@ export function navigate(svg,points,progress,projection){
   const lift=`translate(0 ${-y})`
   if(trail.getAttribute('transform')!==lift)trail.setAttribute('transform',lift)
   const [tipX,tipY]=project(points.length-1,x,y)
-  // The long hull projects more of its length across the rail as it
-  // banks. Release the launch magnification with that horizontal component.
-  const extra=2*Math.max(0,1-progress)*(1-Math.abs(Math.sin(angle)))
   svg.querySelector('.wanderer').setAttribute('transform',
-    `translate(${tipX} ${tipY+shift}) scale(${1+extra})`)
+    `translate(${tipX} ${tipY+shift}) scale(${size})`)
   const ship=svg.querySelector('.ship')
   const bank=`rotate(${angle*180/Math.PI})`
   if(ship.getAttribute('transform')!==bank)ship.setAttribute('transform',bank)
-  return {x:tipX,y:tipY+shift,angle,size:1+extra}
+  return {x:tipX,y:tipY+shift,angle,size}
 }
 
 // Scatter the waypoints into the available sky. Leave space above for

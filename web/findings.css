@@ -171,7 +171,7 @@
 /* The first landing is at least a screen tall. Only it can enter
    during launch. Keep the rest of the reading in its normal layers:
    changing group opacity rebuilds the whole stream mid-pan in WebKit. */
-:is(.mondrian,.bifrost) .findingStream section:first-of-type .landing{will-change:opacity}
+:is(.mondrian,.bifrost) .findingStream section:first-of-type .landing{will-change:transform,opacity}
 :is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
 
 :is(.mondrian,.bifrost) .findingCards{display:flex;flex-direction:column-reverse}
@@ -191,16 +191,17 @@
 /* Keep the readings above the sky, the rail clear for the cabin and
    picker, and the open menu above both. */
 .mondrian .findingStream :is(.landing,article>:not(.skyNode)){z-index:3}
-/* Fade and clip each plane separately. Group opacity on the level
-   would put both flights in the same stacking context behind the cab. */
+/* Clip each plane separately but fade only the little silhouettes.
+   Fading a plane composites a full-height surface at reading reveal. */
 .scenery{display:contents}
 .skyPlane{position:absolute;inset:0 auto 0 0;width:var(--rail);container-type:size;
- overflow:hidden;opacity:0;visibility:hidden;
- transition:opacity 450ms ease,visibility 450ms}
+ overflow:hidden;visibility:hidden;transition:visibility 450ms}
 .skyPlane.near{z-index:1}
-.flying .scenery.present .skyPlane{visibility:visible;opacity:1}
+.flying .scenery.present .skyPlane{visibility:visible}
+.flypast svg{opacity:0;transition:opacity 450ms ease}
+.flying .scenery.present .flypast svg{opacity:1}
 /* A wheel jump may open a level before it comes within scrolling range. */
-@starting-style{.flying .scenery.present .skyPlane{opacity:0}}
+@starting-style{.flying .scenery.present .flypast svg{opacity:0}}
 .skyBand{position:absolute;inset:0}
 /* Keep only the active level’s two pairs of moving bands on layers.
    Earlier levels keep their paused pose without reserving textures. */
@@ -464,7 +465,7 @@
    On a jump, swap skies behind the opaque wheel. Cross-fading them
    there would continue to composite both levels during the return. */
 .stations.choosing .scenery.present .flypast{animation-play-state:paused}
-.stations.choosing .skyPlane{transition:none}
+.stations.choosing :is(.skyPlane,.flypast svg){transition:none}
 .stations.choosing :is(.cab,.wanderer){visibility:hidden}
 .wheelFrame,.wheelSky{position:absolute;inset:0}
 /* Keep the native list in layout while closed. Its offstage elements

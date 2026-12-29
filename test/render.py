@@ -4096,9 +4096,9 @@ def check_mobile_globe(page, url):
                 page.locator('.findTabs a[href="#frontier=bifrost"]').click()
             page.locator('.'+mode+' .begin').wait_for()
             for fraction in ((0,.25,.5,.75,1) if mode=='mondrian' else (0,.25,.5)):
-                page.locator('#frontier').evaluate("""(root,t)=>{
+                page.locator('#frontier').evaluate("""async(root,t)=>{
                   root.scrollTop=root.scrollHeight-root.clientHeight-t*root.querySelector('.stations').offsetHeight
-                  root.dispatchEvent(new Event('scroll'))
+                  await new Promise(repaint)
                 }""",fraction)
                 if mode=='mondrian':
                     assert page.locator('.scenery:not(.present)').evaluate_all("""layers=>
@@ -4146,7 +4146,7 @@ def check_picker(page):
 
 
 def wheel_clock(page):
-    """Step native wheel effects alongside Playwright's JavaScript clock.
+    """Step native departure and wheel effects alongside Playwright's JavaScript clock.
 
     The page clock owns rAF but leaves the document timeline running.
     Seek the actual effects at each simulated presentation, including
@@ -4159,7 +4159,7 @@ def wheel_clock(page):
       // Driver latency between commands must not advance native time.
       Object.defineProperty(proto,'startTime',{...native,set(start){
         native.set.call(this,start)
-        if(this.effect?.target?.closest('.wheelFrame')){
+        if(this.id==='departure'||this.effect?.target?.closest('.wheelFrame')){
           const position=this.currentTime
           this.pause()
           this.currentTime=position
@@ -4168,7 +4168,8 @@ def wheel_clock(page):
       return elapsed=>{
         if(elapsed===null){Object.defineProperty(proto,'startTime',native);return}
         const wheel=document.querySelector('.wheelFrame')
-        for(const a of wheel.getAnimations({subtree:true})){
+        const departure=document.getAnimations().filter(a=>a.id==='departure')
+        for(const a of [...departure,...wheel.getAnimations({subtree:true})]){
           const timing=a.effect.getTiming()
           const next=a.currentTime+elapsed
           if(next>=timing.duration)a.finish()
@@ -4297,7 +4298,8 @@ def check_stop_wheel(page):
             assert page.locator('.present .flypast').evaluate_all("""flights=>flights.length>0 &&
               flights.every(f=>getComputedStyle(f).animationPlayState==='paused' &&
                 getComputedStyle(f.querySelector('svg')).animationPlayState==='paused' &&
-                getComputedStyle(f.closest('.skyPlane')).transitionDuration==='0s')""")
+                getComputedStyle(f.closest('.skyPlane')).transitionDuration==='0s' &&
+                getComputedStyle(f.querySelector('svg')).transitionDuration==='0s')""")
         step(96)
         assert math.dist(start,pose(True))>10
         # A late callback must not restart a 480 ms animation from zero.
@@ -4491,6 +4493,8 @@ def check_stop_wheel(page):
 
 def frontier_page(browser):
     page = browser.new_page(reduced_motion="reduce")
+    # Scroll timelines advance on browser refreshes, outside the script clock.
+    page.context.add_init_script("window.repaint=requestAnimationFrame.bind(window)")
     page.clock.install()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -4512,39 +4516,51 @@ def check_launch_motion(page):
     # even when the underlying SVG scale is perfectly differentiable.
     page.clock.pause_at(page.evaluate('Date.now()/1000 + 1'))
     try:
-        page.evaluate("""()=>{
+        path=page.evaluate("""()=>{
           const camera=document.querySelector('.planetCamera')
           const title=document.querySelector('.launchTitle')
-          const root=document.querySelector('#frontier')
+          const root=document.querySelector('#frontier'), base=root.scrollTop
+          const panel=document.querySelector('.stations')
+          const landing=document.querySelector('.findingStream .landing')
           const craft=document.querySelector('.ship,.cab')
-          const began=performance.now()
           const vehicle=document.querySelector('.vehicle')
           const controls=[title,document.querySelector('.begin')]
           const layers=controls.map(e=>getComputedStyle(e).transform)
-          window.flightPath=[]
-          function sample(){
+          const path=[]
+          controls[1].click()
+          const effects=document.getAnimations().filter(a=>a.id==='departure')
+          const duration=effects[0]?.effect.getTiming().duration
+          if(!effects.length || !Number.isFinite(duration) || !effects.every(a=>
+            a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
+            a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
+          for(const a of effects)a.pause()
+          function sample(time){
+            for(const a of effects)a.currentTime=time
+            if(root.scrollTop!==base)throw Error('Native scroll competed with the camera')
             const m=craft.getScreenCTM()
             const box=craft.getBoundingClientRect()
             const lens=camera.getBoundingClientRect()
-            flightPath.push({time:performance.now()-began, scale:Math.hypot(m.a,m.b),
+            path.push({time, scale:Math.hypot(m.a,m.b),
               fades:controls.map((e,i)=>{
                 const style=getComputedStyle(e)
                 if(style.transform!==layers[i] || style.filter!=='none' || style.maskImage!=='none')
                   throw Error('Departure must only change title and button opacity')
                 return +style.opacity
               }),
-              pan:parseFloat(vehicle.style.translate),
-              height:box.height, width:box.width, x:m.e, scroll:root.scrollTop,
+              pan:parseFloat(getComputedStyle(vehicle).translate),
+              scroll:panel.getBoundingClientRect().bottom-landing.getBoundingClientRect().bottom,
+              reading:+getComputedStyle(landing).opacity,
+              height:box.height, width:box.width, x:m.e,
               top:lens.top, centre:lens.left+lens.width/2, zoom:lens.width,
               hidden:getComputedStyle(title).visibility==='hidden'})
-            if(document.querySelector('.stations.moving'))requestAnimationFrame(sample)
           }
-          document.querySelector('.begin').click()
-          sample()
+          for(let t=0;t<duration;t+=16)sample(t)
+          sample(duration)
+          for(const a of effects)a.finish()
+          return path
         }""")
-        page.clock.run_for(2200)
-        path=page.evaluate("flightPath")
         assert len(path)>80 and path[-1]['time']<2200
+        assert abs(path[-1]['scroll'])<1 and path[-1]['reading']==1
         # Rounding the camera with scrollTop used to leave the last
         # refreshes stationary even with perfectly punctual callbacks.
         tail=[r['pan'] for r in path[-4:]]
@@ -4569,7 +4585,7 @@ def check_launch_motion(page):
             assert channel[0]==1 and channel[-1]==0 and len(set(channel))>40
             assert all(0<=a-b<.05 for a,b in zip(channel,channel[1:])), 'Fade jumped or reversed'
             fades.append(path[channel.index(0)]['time'])
-        assert len(fades)==2 and max(fades)<=hidden, 'Title cut off before the fade finished'
+        assert len(fades)==2 and max(fades)==hidden, 'Title visibility and fade disagree'
         for fade in fades:
             assert fade<fastest[0]-75 or fade>fastest[-1]+75, ('Fade ends at peak speed',fade,fastest)
         # Until the lens begins braking, equal pan distances must buy
@@ -4598,8 +4614,40 @@ def check_launch_motion(page):
         assert jerk<.011*max(size), (jerk, size)
     finally:
         page.clock.resume()
-    page.locator('#frontier').evaluate("root=>root.scrollTop=root.scrollHeight")
-    page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
+    page.wait_for_function("()=>!document.querySelector('.stations.moving')")
+    root=page.locator('#frontier')
+    def reset():
+        root.evaluate("e=>e.scrollTop=e.scrollHeight")
+        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
+    reset()
+    # Interrupt during the reveal. Derive the scroll to restore from the
+    # reading's actual travel, independently of either camera timeline.
+    moment=min(path,key=lambda r:abs(r['reading']-.5))
+    before,after=root.evaluate("""async(root,time)=>{
+      const q=s=>document.querySelector(s)
+      const panel=q('.stations'), landing=q('.findingStream .landing'), craft=q('.ship,.cab')
+      const base=root.scrollTop, origin=landing.getBoundingClientRect().bottom
+      const pose=()=>{
+        const m=craft.getScreenCTM(), card=landing.getBoundingClientRect()
+        return {x:m.e,y:m.f,width:craft.getBoundingClientRect().width,
+          scroll:root.scrollTop,reading:+getComputedStyle(landing).opacity,top:card.top,
+          altitude:card.bottom-origin}
+      }
+      q('.begin').click()
+      const effects=document.getAnimations().filter(a=>a.id==='departure')
+      for(const a of effects){a.pause();a.currentTime=time}
+      const before=pose()
+      root.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:1}))
+      await new Promise(repaint)
+      if(panel.classList.contains('moving') || document.getAnimations().some(a=>a.id==='departure'))
+        throw Error('Interrupted departure still active')
+      if(before.scroll!==base)throw Error('Scroll moved before handoff')
+      return [before,pose()]
+    }""",moment['time'])
+    assert .25<before['reading']<.75 and abs(before['reading']-after['reading'])<.015, (before,after)
+    assert abs(before['scroll']-before['altitude']-after['scroll'])<=1, (before,after)
+    assert all(abs(before[k]-after[k])<2 for k in ('x','y','width','top')), (before,after)
+    reset()
 
 
 @contextmanager
@@ -4708,7 +4756,7 @@ def findings_journey(browser, url, w, h):
         check_surface(page,w,h)
         # Sample the actual visible layers through departure. A smooth
         # scrollTop can still hide a one-frame cut to the first reading.
-        frames=root.evaluate("""root=>{
+        frames=root.evaluate("""async root=>{
           const find=s=>document.querySelector(s)
           const alpha=e=>{
             let a=1
@@ -4727,7 +4775,7 @@ def findings_journey(browser, url, w, h):
           const frames=[]
           for(let i=0;i<=20;i++){
             root.scrollTop=base-i*h/20
-            root.dispatchEvent(new Event('scroll'))
+            await new Promise(repaint)
             // Group opacity makes WebKit rebuild every article in one
             // frame, even if the first landing is still transparent.
             if(alpha(stream)!==1)throw Error('Hidden reading stream during launch')
@@ -4767,7 +4815,7 @@ def findings_journey(browser, url, w, h):
             frames.push([alpha(find('.planet')),visible])
           }
           root.scrollTop=base
-          root.dispatchEvent(new Event('scroll'))
+          await new Promise(repaint)
           return frames
         }""")
         # Only the ship leaves its pad on launch. The cab is still
@@ -4777,12 +4825,13 @@ def findings_journey(browser, url, w, h):
             assert 0<=a-c<.29 and 0<=d-b<.29, (craft,frames)
         # A smooth scroll is insufficient. Sample the rendered centre in
         # both directions, checking the handoff and the coupling itself.
-        path=root.evaluate("""(root,craft)=>{
+        path=root.evaluate("""async(root,craft)=>{
           const h=root.querySelector('.stations').offsetHeight, base=root.scrollHeight-root.clientHeight
           const point=(s,y)=>new DOMPoint(0,y).matrixTransform(document.querySelector(s).getScreenCTM())
-          return Array.from({length:41},(_,i)=>{
+          const path=[]
+          for(let i=0;i<=40;i++){
             root.scrollTop=base-(20-Math.abs(20-i))*h/20
-            root.dispatchEvent(new Event('scroll'))
+            await new Promise(repaint)
             const {x,y}=point(craft,0)
             if(craft==='.cab'){
               const c=point('.coupling',35), g=point('.gantry',-30)
@@ -4790,8 +4839,9 @@ def findings_journey(browser, url, w, h):
               const foot=point('.gantry',0), horizon=point('.planet',0)
               if(Math.hypot(foot.x-horizon.x,foot.y-horizon.y)>1)throw Error('Floating gantry')
             }
-            return [x,y]
-          })
+            path.push([x,y])
+          }
+          return path
         }""",craft)
         for a,b in zip(path,reversed(path)):
             assert math.dist(a,b)<1, (craft,a,b)
@@ -4830,8 +4880,10 @@ def findings_journey(browser, url, w, h):
         return size
 
     def travel(control):
-        if control.evaluate("e=>e.matches('.begin')"):
+        launch=control.evaluate("e=>e.matches('.begin')")
+        if launch:
             check_launch_motion(page)
+            start=page.locator('.planetCamera').bounding_box()['width']
         before = root.evaluate("e=>e.scrollTop")
         index=control.get_attribute("data-stop")
         height=page.locator(".stations").bounding_box()['height']
@@ -4862,10 +4914,14 @@ def findings_journey(browser, url, w, h):
                     page.clock.resume()
                 return
         control.click()
-        page.wait_for_function("""y=>{
-          const el=document.querySelector('#frontier')
-          return document.querySelector('.stations.moving') && Math.abs(el.scrollTop-y)>2
-        }""", arg=before)
+        if launch:
+            page.wait_for_function("""width=>document.querySelector('.stations.moving') &&
+              document.querySelector('.planetCamera').getBoundingClientRect().width>width+2""",arg=start)
+        else:
+            page.wait_for_function("""y=>{
+              const el=document.querySelector('#frontier')
+              return document.querySelector('.stations.moving') && Math.abs(el.scrollTop-y)>2
+            }""", arg=before)
         if control.evaluate("e=>e.matches('.begin,.nextStop')"):
             assert not page.locator('.stopWheel').count()
         # Exercise real departure frames and the cruise. Advance the browser
@@ -4917,7 +4973,8 @@ def findings_journey(browser, url, w, h):
         page.wait_for_function("""()=>{
           const pair=[...document.querySelectorAll('.scenery.present .skyPlane')]
           return pair.length===2 && pair.every(plane=>+getComputedStyle(plane).opacity>.99 &&
-            getComputedStyle(plane.querySelector('.flypast')).visibility==='visible')
+            getComputedStyle(plane.querySelector('.flypast')).visibility==='visible' &&
+            +getComputedStyle(plane.querySelector('.flypast svg')).opacity>.99)
         }""")
         # Sample the real paint stack at a crossing. Removing the front
         # plane's elevation must put both flights behind the shaft.
@@ -4935,6 +4992,11 @@ def findings_journey(browser, url, w, h):
             const stack=document.elementsFromPoint(c.left+c.width/2,r.top+r.height/2)
             if(!stack.includes(el)||!stack.includes(cable))throw Error('Missed the shaft: '+el.className+' '+JSON.stringify([c,r,stack.map(x=>x.className)]))
             return stack.indexOf(el)<stack.indexOf(cable)
+          }
+          for(const f of figures){
+            const fades=e=>getComputedStyle(e).transitionProperty.split(', ').includes('opacity')
+            if(fades(f.closest('.skyPlane')) || !fades(f.querySelector('svg')))
+              throw Error('Expected only the silhouette to fade')
           }
           const [far,near]=figures, front=near.closest('.skyPlane')
           const depth=!ahead(far)&&ahead(near)
@@ -5242,7 +5304,7 @@ def findings_journey(browser, url, w, h):
         assert abs(center()-w/2)<2
         cab_height=check_launch(".cab")
         page.locator("#frontier").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
-        page.wait_for_function("()=>document.querySelector('.launchTitle').style.visibility!=='hidden' && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
+        page.wait_for_function("()=>getComputedStyle(document.querySelector('.launchTitle')).visibility!=='hidden' && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
         assert page.locator(".launchTitle").evaluate("e=>+getComputedStyle(e).opacity>0")
         pill=page.locator(".begin")
         pill.hover()
@@ -5794,7 +5856,7 @@ def leave_gantry(page):
       return box('.cab').bottom+10<box('.gantry').top &&
         Math.hypot(foot.x-horizon.x,foot.y-horizon.y)<1
     }""")
-    root.evaluate("(e,y)=>{e.scrollTop=y;e.dispatchEvent(new Event('scroll'))}",start)
+    root.evaluate("async(e,y)=>{e.scrollTop=y;await new Promise(repaint)}",start)
     assert panel.evaluate(docked)
 
 
@@ -5864,14 +5926,14 @@ def check_corners(page, url):
             page.locator('.begin').wait_for()
             assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
             if mode=='mondrian' and w==320:
-                assert page.evaluate("""()=>{
+                assert page.evaluate("""async()=>{
                   const root=document.querySelector('#frontier')
                   const h=document.querySelector('.stations').offsetHeight
                   const base=root.scrollHeight-root.clientHeight
                   const box=s=>document.querySelector(s).getBoundingClientRect()
-                  const at=i=>{
+                  const at=async i=>{
                     root.scrollTop=base-i*h/20
-                    root.dispatchEvent(new Event('scroll'))
+                    await new Promise(repaint)
                     const k=box('.openKey'),s=box('.findSearch')
                     if(!document.querySelector('.findDock').inert){
                       const p=box('.position')
@@ -5882,9 +5944,10 @@ def check_corners(page, url):
                     }
                     return 0
                   }
-                  const up=Array.from({length:21},(_,i)=>at(i))
+                  const up=[],back=[]
+                  for(let i=0;i<=20;i++)up.push(await at(i))
                   const height=box('.findSearch').height
-                  const back=Array.from({length:21},(_,i)=>at(20-i)).reverse()
+                  for(let i=20;i>=0;i--)back[i]=await at(i)
                   return up[0]===0 && up.at(-1)===height &&
                     new Set(up).size>2 && up.every((y,i)=>y===back[i] && (!i || y>=up[i-1]))
                 }"""), 'Level must extend above Key and retract'

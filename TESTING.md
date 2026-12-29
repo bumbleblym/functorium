@@ -1312,7 +1312,7 @@ relative to the expanding horizon. Each must follow the same scale.
 Measure the projected centres through both directions of the launch, including
 the handoff at full zoom. On a fixed clock, require motion in the first
 100 ms and a sustained pan at peak scale. Compare the top of the
-projected planet camera with the scroll speed. Through the zoom, check
+projected planet camera with the speed of the first reading. Through the zoom, check
 that equal pan distances give equal changes in magnification until
 the lens slows. The opacity fade must finish clear of the fastest pan.
 Bound changes in the projected hull’s height per frame and check both
@@ -1323,7 +1323,11 @@ Check the gantry’s foot against the projected horizon through the pan and on
 departure. Probe the lower cable above and below that horizon. Scroll to lift off. Time that leg independently, including compositor draws.
 Check the observed acceleration and deceleration against elapsed time.
 On a fixed clock require fractional pan to continue through the last
-pixel of scrolling, ending at the rail on the final frame.
+pixel of travel, ending at the rail on the final frame. Interrupt at
+partial reading opacity. Require the scroll offset to take over at the
+projected altitude with no jump in craft, reading position or fade.
+Keep the sky clips stationary in opacity. Only the small silhouettes
+fade in and out as levels change.
 Sample the planet and the first landing through departure. Keep the
 reading stream at full opacity throughout. Only its first landing can
 enter the viewport during launch, and that landing fades in gradually.
@@ -1417,12 +1421,21 @@ during motion. A cold failure must survive a successful warm run.
 
 Use a third process with its own empty caches to check the pixels of
 successive launch, wheel, selection and return poses. Advance the
-page clock and the wheel's Web Animations together. A repeated image
+page clock and the native launch and wheel animations together. A repeated image
 must fail. Close those pages before measuring both
 journeys warm, including reopening the wheel and cancelling. Run all
 independent visits even after a failure. The isolation control injects
 a single 201 ms gap in a cold launch and in a first opening. Require
 both failures even though the warm samples pass.
+
+After the warm budgets, withhold application frame callbacks on a
+fresh launch. Require the moving hull, surface, camera, stars and
+reading to advance together on actual browser refreshes. Withhold
+scroll notifications while stepping back to the pad. Require each
+layer to move on each step and check the reading fade independently.
+Freeze each measured channel in turn to check these probes. These
+checks expose mismatched clocks even when callback timings look good.
+They cannot establish a physical phone’s display refresh rate.
 
 Each timed trip starts in a fresh 3× iPhone 13 context with a real
 clock. Count intervals from the tap through the first refresh after

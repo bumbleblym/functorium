@@ -47,7 +47,7 @@ TRIP = """async ()=>{
                            ['confirm','.wheelConfirm'],['reopen','.position'],['cancel','.wheelCancel']]){
     const button=q(sel)
     const opening=button===picker
-    const snapshot=()=>name==='launch'?parseFloat(camera.style.translate):
+    const snapshot=()=>name==='launch'?parseFloat(getComputedStyle(camera).translate):
       name==='pick'?menu.scrollTop:scale(getComputedStyle(vessel).transform)
     if(opening){
       mark(name+'-press')

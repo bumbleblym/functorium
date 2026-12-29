@@ -730,8 +730,14 @@ of occurrence. Preserve lexical scope across nested quantifiers. One
 bag can therefore have several display signatures.
 
 The two Frontier journeys share a [camera](web/elevator.js) and
-[selector](web/transit.js). A single scroll position determines the
-vehicle’s pose, its surroundings and the reading. Keep the dock and
+[selector](web/transit.js). A single altitude determines the
+vehicle’s pose, its surroundings and the reading. During a button launch
+the browser interpolates their paths on one document timeline. Commit
+the native scroll position once at landing or interruption. During a
+manual return the reading scrolls natively. Project the same path onto
+its scroll timeline, with a direct scroll handler for engines without
+that API. Script callbacks may update control availability and scenery
+without pacing the launch. Keep the dock and
 horizon together through the launch. The cab reaches Carriers still
 on its gantry. The ship leaves its pad for the first milestone. A
 single camera projection drives title, rail, planet, landing and controls.

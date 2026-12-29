@@ -16,19 +16,19 @@ from render import site, sync_playwright
 
 # Measure callback arrivals, including time in the click handler, backing
 # store allocation and the first refresh after the final DOM changes.
-# Native scrolling and launch update inline styles. The wheel's Web
-# Animations change the computed transform without touching that style.
+# Web Animations change the computed transforms without touching the
+# inline style. Sample the actual camera for the whole launch.
 TRACE = """async selector=>{
   const q=s=>document.querySelector(s), panel=q('.stations'), menu=q('#destinations')
   const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now())))
   const gaps=[], poses=new Set(), turning=()=>menu.classList.contains('turning')
   const moving=()=>panel.classList.contains('moving')
-  const subject=q(selector==='.begin'?'.planetCamera':
+  const subject=q(selector==='.begin'?'.launchScene':
     selector?.startsWith('#destinations')?'.wheelSky svg':'.wheelVessel')
   const button=selector && q(selector)
   const zoom=selector && subject.matches('.wheelVessel')
   const dock=selector==='.begin' && q('.findDock'), phases={}
-  const pose=()=>zoom?getComputedStyle(subject).transform:subject.style.transform
+  const pose=()=>zoom||dock?getComputedStyle(subject).transform:subject.style.transform
   const start=await frame()
   // Opening writes the camera's current pose before playback. Returning
   // starts at the selected close-up. Neither needs a synchronous reflow.
@@ -47,7 +47,7 @@ TRACE = """async selector=>{
     previous=now
     if(now-start>4000)throw Error('Did not settle: '+selector)
     if(dock){
-      if(button.style.visibility==='hidden')phases.departed??=now-start
+      if(getComputedStyle(button).visibility==='hidden')phases.departed??=now-start
       if(panel.classList.contains('flying'))phases.flights??=now-start
       if(!dock.inert)phases.controls??=now-start
     }
@@ -63,6 +63,98 @@ TRACE = """async selector=>{
   gaps.push((await frame())-previous)
   return {gaps,handler,motion,firstChange,phases,poses:poses.size}
 }"""
+
+
+# Withhold the application's animation callbacks. The probe alone still
+# receives native refreshes. During the first part of departure the hull
+# remains centred over its pad, and the first reading travels towards it.
+INDEPENDENT = """async ()=>{
+  const q=s=>document.querySelector(s), native=window.requestAnimationFrame
+  const frame=()=>new Promise(resolve=>native.call(window,resolve))
+  const pose=()=>({
+    hull:q('.cab,.ship').getScreenCTM().e,
+    planet:q('.planet').getScreenCTM().e,
+    camera:new DOMMatrixReadOnly(getComputedStyle(q('.launchScene')).transform).a,
+    landing:q('.landing').getBoundingClientRect().bottom,
+    sky:q('.starlight').getBoundingClientRect().top
+  })
+  await frame()
+  const poses=[pose()], reveal=[]
+  window.requestAnimationFrame=()=>0
+  try{
+    q('.begin').click()
+    const start=await frame()
+    let now=start
+    while(now-start<550){
+      now=await frame()
+      poses.push(pose())
+    }
+    while(q('.stations').classList.contains('moving')){
+      if((await frame())-start>3000)throw Error('Launch requires application callbacks')
+      const ink=+getComputedStyle(q('.landing')).opacity
+      if(ink>0 && ink<1)reveal.push({...pose(),ink})
+    }
+  }finally{
+    window.requestAnimationFrame=native
+  }
+  return {poses,reveal}
+}"""
+
+
+def independent(poses):
+    # Count joint motion on distinct frames. A moving backdrop cannot
+    # conceal a ship, planet or reading stuck at the initial pose.
+    for p in poses:
+        assert abs(p["hull"] - p["planet"]) < 1, ("separated from pad", p)
+    moving = sum(all(y[k] > x[k] for k in ("camera", "landing", "sky")) and
+                 all(y[k] < x[k] for k in ("hull", "planet"))
+                 for x, y in zip(poses, poses[1:]))
+    assert moving >= 4, ("launch waits for application frame callbacks", moving, poses)
+
+
+def reading(reveal):
+    assert len(reveal) >= 4, ('missing reading transition', reveal)
+    for a,b in zip(reveal,reveal[1:]):
+        assert b["ink"] > a["ink"] and b["landing"] > a["landing"], ('stalled text', a, b)
+        assert b["planet"] < a["planet"] and b["hull"] < a["hull"], ('stalled pan', a, b)
+
+
+# Reverse through the reading reveal without delivering scroll events.
+# A native reading can move at twice the rate of a JS camera. Check
+# consecutive frames, including the surface as it returns into view.
+RETURN = """async ()=>{
+  const q=s=>document.querySelector(s), root=q('#frontier')
+  const frame=()=>new Promise(requestAnimationFrame)
+  const base=root.scrollHeight-root.clientHeight, h=q('.stations').clientHeight
+  root.scrollTop=base-h
+  await frame()
+  const block=e=>e.stopImmediatePropagation()
+  root.addEventListener('scroll',block,true)
+  const poses=[]
+  try{
+    for(let i=18;i>=0;i--){
+      root.scrollTop=base-h*i/20
+      await frame()
+      poses.push({
+        x:q('.ship,.cab').getScreenCTM().e,
+        ground:q('.planet').getScreenCTM().e,
+        sky:q('.starlight').getBoundingClientRect().top,
+        reading:q('.landing').getBoundingClientRect().bottom,
+        ink:+getComputedStyle(q('.landing')).opacity
+      })
+    }
+  }finally{root.removeEventListener('scroll',block,true)}
+  return poses
+}"""
+
+
+def returning(poses):
+    assert len(poses)==19 and poses[0]['ink']>.7 and poses[-1]['ink']==0, poses
+    for a,b in zip(poses,poses[1:]):
+        assert a['x']<b['x'] and a['ground']<b['ground'], ('stalled camera',a,b)
+        assert a['sky']>b['sky'] and a['reading']>b['reading'], ('stalled reading',a,b)
+        if a['ink']>0:
+            assert 0<a['ink']-b['ink']<.29, ('reading jump',a,b)
 
 
 # Probe a cancellable touch separately, after the timed trip. No pressed
@@ -228,6 +320,25 @@ def controls():
             return
         raise AssertionError(("accepted timing regression", args))
 
+    poses = [dict(hull=80-i, planet=80-i, camera=1+i/100, landing=30+i, sky=i) for i in range(12)]
+    independent(poses)
+    for key in poses[0]:
+        reject(independent, [{**p, key: poses[0][key]} for p in poses])
+
+    reveal = [dict(hull=80-i, planet=80-i, landing=30+i, ink=i/12) for i in range(1,12)]
+    reading(reveal)
+    for key in reveal[0]:
+        held = [*reveal]
+        held[2] = {**held[2], key:held[1][key]}
+        reject(reading, held)
+
+    descent = [dict(x=i,ground=i,sky=-i,reading=-i,ink=max(0,1-i/5)) for i in range(19)]
+    returning(descent)
+    for key in descent[0]:
+        held = [*descent]
+        held[2] = {**held[2], key:held[1][key]}
+        reject(returning, held)
+
     still = Image.new("RGB", (16, 16))
     reject(moved, still, still.copy())
     press = dict(opacity=[0, 1, 1, 0], open="false", response=0, callback=17)
@@ -354,6 +465,13 @@ def visit(page, url, mode, stage):
             raise
     else:
         raise AssertionError("accepted a blocked WebKit opening")
+    page.reload()
+    page.locator(".begin").wait_for()
+    page.evaluate("document.fonts.ready")
+    flight = page.evaluate(INDEPENDENT)
+    independent(flight['poses'])
+    reading(flight['reveal'])
+    returning(page.evaluate(RETURN))
     assert not errors, errors
 
 

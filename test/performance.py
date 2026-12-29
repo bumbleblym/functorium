@@ -294,6 +294,7 @@ def check_journeys(browser, url):
             stage.getBoundingClientRect=()=>{reads++;return rect()}
           }
           const first=stages[0].querySelector('.landing'), dock=find('.findDock'), title=find('.launchTitle')
+          const pad=first.getBoundingClientRect().bottom, stop=panel.getBoundingClientRect().bottom
           const destination=stages.at(-1).dataset.stage
           async function sample(button,phase){
             const choosing=phase==='travel'
@@ -316,18 +317,20 @@ def check_journeys(browser, url):
               then=now
               check(phase)
               if(phase==='launch'){
-                ramp.push(start-root.scrollTop)
+                // The reading moves on a native transform. Native scroll
+                // takes over at the landing, with the same displacement.
+                ramp.push(first.getBoundingClientRect().bottom-pad)
                 // Observe the changes themselves. Their time depends on
                 // the real scroll geometry and the frames the browser ran.
-                if(departing&&title.style.visibility==='hidden'){
+                if(departing&&getComputedStyle(title).visibility==='hidden'){
                   departing=false
                   performance.mark('flight-departure')
                 }
-                if(!selector && mode==='mondrian' && +dock.style.getPropertyValue('--reveal')>.75){
+                if(!selector && mode==='mondrian' && +getComputedStyle(find('.position')).opacity>0){
                   selector=true
                   performance.mark('flight-selector')
                 }
-                if(!reading&&+first.style.opacity>0){
+                if(!reading&&+getComputedStyle(first).opacity>0){
                   reading=true
                   performance.mark('flight-reading')
                 }
@@ -358,7 +361,8 @@ def check_journeys(browser, url):
                     find('.wheelConfirm').click()
                   }
                 }
-              }else positions.add(button||phase==='lift'?root.scrollTop:step?band.getBoundingClientRect().y:star.getBoundingClientRect().x)
+              }else if(phase==='launch')positions.add(ramp.at(-1))
+              else positions.add(button||phase==='lift'?root.scrollTop:step?band.getBoundingClientRect().y:star.getBoundingClientRect().x)
             } while(choosing?times.length<240:button?panel.classList.contains('moving'):times.length<48)
             if(choosing&&(!confirmed||find('.stopWheel')||times.reduce((a,b)=>a+b)>3000))
               throw Error('The selector did not settle within three seconds')
@@ -366,6 +370,8 @@ def check_journeys(browser, url):
             if(ramp.length){
               // Compare distance with elapsed time, independently of refresh rate.
               const total=times.reduce((a,b)=>a+b), distance=ramp.at(-1)
+              if(Math.abs(pad+distance-stop)>2 || Math.abs(start-root.scrollTop-distance)>2)
+                throw Error('The reading did not hand off to native scroll at the first landing')
               let elapsed=0, takeoff=false, approach=false
               for(const [i,ms] of times.entries()){
                 const t=(elapsed+=ms)/total, p=ramp[i]/distance
