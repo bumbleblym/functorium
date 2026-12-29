@@ -4882,7 +4882,7 @@ def findings_journey(browser, url, w, h):
             // The planet can rise as the camera pans. Its backing store
             // must still cover the bottom at the highest visible pose.
             const planet=find('.planet')
-            if(alpha(planet)>0 && planet.getBoundingClientRect().bottom<panel.getBoundingClientRect().bottom)
+            if(alpha(planet)>0 && planet.getBoundingClientRect().bottom<innerHeight)
               throw Error('Cropped planet exposed the bottom of the sky')
             frames.push([alpha(planet),visible])
           }

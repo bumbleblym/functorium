@@ -424,14 +424,16 @@ export function showFrontier(root,{mode,finding}){
     // after reflow (including when a disclosure opens), never per frame.
     let h,width,rail,home,ascentLimit,maximum,stages,endingAt,docking,shift=0,viewport
     const lookAhead=.41
-    let departure,linked=[],script,range,animation
+    let departure,linked=[],script,range,animation,inset
     function measure(){
       if(!panel.isConnected)return
       fit()
       // A phone keyboard can shorten the stream by many screens.
       // Save the leg and fraction travelled before replacing its geometry.
       const box=panel.getBoundingClientRect()
-      const resized=h!==undefined&&(h!==box.height||width!==box.width)
+      const bottom=Math.max(0,innerHeight-box.bottom)
+      const resized=h!==undefined&&(h!==box.height||width!==box.width||inset!==bottom)
+      inset=bottom
       const altitude=maximum-previous
       const leg=resized?stages.findLastIndex(s=>s.at<=altitude+1):-1
       const old=stages?.[leg]
@@ -592,12 +594,11 @@ export function showFrontier(root,{mode,finding}){
       // The landing normally moves with the scroller. Only on the button
       // trip does it need a transform. Commit the scroll at handoff.
       const forward=knots(launchPath)
-      // Invert the lens at the bottom of the screen. Keep the deepest
-      // visible strip of ground, with a spare pixel at either end of
-      // the interpolated trip. Short skies need more of the globe.
+      // Invert the lens at the physical screen edge, below the safe
+      // area. Keep two spare pixels for rounding and interpolation.
       const depth=Math.max(...forward.map(p=>{
         const horizon=walk?lens.ground-h/2+h*.44*p.flight:p.centre+lens.foot*p.size
-        return (h/2-p.offset)/p.zoom-horizon
+        return (h/2+inset-p.offset)/p.zoom-horizon
       }))
       const crop=Math.min(450,60+Math.ceil((depth+2)*750/h))
       if(surface.viewBox.baseVal.height!==crop){
