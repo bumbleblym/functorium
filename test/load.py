@@ -97,7 +97,7 @@ class Phone(BaseHTTPRequestHandler):
     def do_POST(self):
         data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         link = self.server.link
-        self.server.report.put((data, link.bytes, "catalogue.json" in link.completed))
+        self.server.report.put((data, link.bytes, link.completed.copy()))
         self.send_response(204)
         self.end_headers()
 
@@ -135,6 +135,13 @@ class Phone(BaseHTTPRequestHandler):
         self.server.link.completed.add(name)
 
 
+def projection(route, delivered):
+    frontier = route.startswith('#frontier=')
+    assert ('frontier.json' in delivered) == frontier, (route, delivered)
+    assert 'catalogue.json' not in delivered, 'Loaded full publication'
+    return 'views.json' in delivered
+
+
 def check(elapsed, size, delivered):
     # Reject a cached catalogue, a probe that stops at the shell and a
     # bypassed throttle. Bound payload growth even on a fast renderer.
@@ -150,6 +157,16 @@ def controls():
     assert link.reserve(0, BLOCK) == first*2
     assert link.bytes == 2*BLOCK
     check(3600, 600_000, True)
+    assert projection('#atlas', {'views.json'})
+    assert not projection('#atlas', set())
+    for route, files in [('#atlas', {'views.json', 'frontier.json'}),
+                         ('#frontier=mondrian', {'views.json'}),
+                         ('#atlas', {'views.json', 'catalogue.json'})]:
+        try:
+            projection(route, files)
+        except AssertionError:
+            continue
+        raise AssertionError(('accepted wrong projection', route, files))
     for sample in [(3600, LIMIT_BYTES+1, True), (LIMIT_MS+1, 600_000, True),
                    (100, 600_000, True), (100, 5000, False)]:
         try:
@@ -198,7 +215,7 @@ def check_load(engine, chrome=None):
             assert "error" not in report, (name, report)
             elapsed = report["elapsed"]
             print(f"{engine} {name} mobile load {elapsed:.0f} ms, {size} compressed bytes", flush=True)
-            check(elapsed, size, delivered)
+            check(elapsed, size, projection(VIEWS[name][0], delivered))
 
         run_all(phones, result)
 

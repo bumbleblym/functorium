@@ -130,9 +130,23 @@ def check_appearance(browser, url):
     page.on("request", lambda request: requests.append(request.url))
     page.goto(url)
     check(True, initial=True)
-    catalogue = urljoin(url, "catalogue.json")
-    assert page.locator('head link[rel=modulepreload][as=json][href="catalogue.json"]').count() == 1
+    catalogue = urljoin(url, "views.json")
+    assert page.locator('head link[rel=modulepreload][as=json][href="views.json"]').count() == 1
     assert requests.count(catalogue) == 1, requests
+    for path in ('catalogue.json','elevator.js','frontier.json'):
+        assert urljoin(url,path) not in requests, ('eager data on Atlas',path)
+    # Return to the atlas in the same turn as the first Frontier request.
+    # Even a cached import resolves later and must respect the new route.
+    assert page.evaluate("""async()=>{
+      const {navigate}=await import('./app.js')
+      const reading=document.querySelector('#frontier')
+      const loading=navigate('#frontier=mondrian')
+      if(!reading.matches('[aria-busy=true]'))throw Error('No cold Frontier request')
+      navigate('#atlas')
+      await loading
+      return reading.hidden && !reading.matches('[aria-busy]') &&
+        !reading.querySelector('.stations') && !document.querySelector('#operations').hidden
+    }"""), 'A late Frontier response replaced the current route'
     faces(12)
     page.emulate_media(color_scheme="dark")
     check(False)
@@ -5592,10 +5606,8 @@ def findings_journey(browser, url, w, h):
         }""")==0
         # On tap the actual stars disperse before the title resolves.
         question=page.locator(".starQuestion")
-        names=page.evaluate("""async()=>{
-            const {catalogue}=await import('./data.js')
-            return catalogue.findings.notes.filter(n=>n.basis==='Question').map(n=>n.headline)
-        }""")
+        notes=json.loads(Path('dist/catalogue.json').read_text())['findings']['notes']
+        names=[note['headline'] for note in notes if note['basis']=='Question']
         def bright():
             return question.locator("canvas").evaluate("""c=>{
                 const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data

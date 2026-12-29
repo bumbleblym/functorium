@@ -1,6 +1,5 @@
 import { childrenOf, orionArticle, orionTitle, geminiArticle, branchMenu, guideArticle, showGap, readingBody, reasonsMarkup, qualification } from './articles.js'
 import { findingViews } from './model.js'
-import { showFrontier } from './elevator.js'
 import { icon } from './icons.js'
 import { esc } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
@@ -28,7 +27,7 @@ function update(change,replace=false) {
   }
   state={...state,...change}
   history[replace?'replaceState':'pushState'](null,'',writeRoute(state))
-  render(old)
+  return render(old)
 }
 function choose(id) {
   if (!entries[id] && !candidates.has(id)) return
@@ -715,6 +714,18 @@ function showSlice(id, before){
                {transform:'none',width:after.width+'px'}],timing)
  if(!projections) fadingTitle=$('#sliceName').animate([{opacity:0},{opacity:1}],timing)
 }
+let showFrontier
+function readFrontier(route){
+ const root=$('#frontier')
+ if(showFrontier)return showFrontier(root,route)
+ root.setAttribute('aria-busy','true')
+ return import('./elevator.js').then(view=>{
+   showFrontier=view.showFrontier
+   // A slow response must never replace a newer route or selection.
+   if(route===state)showFrontier(root,route)
+ }).finally(()=>root.removeAttribute('aria-busy'))
+}
+
 // Keep the last mounted hierarchy across tab switches. A new operation,
 // presentation, layer, library filter or viewport invalidates this view.
 let mounted
@@ -765,7 +776,7 @@ function render(old){
    if(!same)showDetails()
    mounted={state,lastOperation}
    setDrawer()
- }else if(reading)showFrontier($('#frontier'),state)
+ }else if(reading)return readFrontier(state)
  else renderGemini()
 }
 $('#slice').innerHTML=[...slices.values()].map(s=>
@@ -791,6 +802,7 @@ document.addEventListener('keydown',e=>{
  if (e.target.matches('input,textarea,select,[contenteditable]') && e.key !== 'Escape') return
  if(e.key==='/' && findingViews[state.mode]){
   e.preventDefault()
+  if(!showFrontier)return
   if(state.finding)update({finding:null})
   // The shortcut also opens search from the launch screen.
   $('#frontier .findDock').inert=false
@@ -819,7 +831,7 @@ export function navigate(hash){
   closeMenus()
   if(modal.open)modal.close()
   drawer=small.matches && state.mode==='orion' && (state.focused||!!state.operation)
-  render(old)
+  return render(old)
 }
 const followLocation=()=>navigate(location.hash)
 window.addEventListener('hashchange',followLocation)

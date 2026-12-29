@@ -4,8 +4,9 @@ import { catalogue as c, entries, lawAddress, lawReadings, pinLink } from './dat
 import { proposalClaims, candidates, proposed } from './hierarchy.js'
 import { prose } from './markup.js'
 import { locate, prerequisites } from './model.js'
+import findings from './frontier.json' with { type: 'json' }
 
-const {atlas,findings,lawBook}=c
+const {atlas,lawBook}=c
 const {members,bags,slots}=atlas.parallel
 const contexts=new Map(lawBook.contexts)
 const laws=new Map(c.lawSets.map(s=>[s.id,s.conditions]))

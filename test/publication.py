@@ -34,6 +34,8 @@ def check(root):
     for name in dist.iterdir():
         assert name.read_bytes() == (site / name.name).read_bytes()
     assert not (root / "dist-newstyle").exists()
+    pin_check = run("node", "test/exports.mjs")
+    assert pin_check.returncode == 0, pin_check.stderr
     # A drift in either public node field must independently break the pin.
     path = dist / "catalogue.json"
     original = path.read_bytes()
@@ -42,7 +44,7 @@ def check(root):
         edit(data)
         path.write_text(json.dumps(data))
         changed = run("node", "test/exports.mjs")
-        assert changed.returncode != 0 and "Catalogue content changed" in changed.stderr, field
+        assert changed.returncode != 0 and "Catalogue content changed" in changed.stderr, (field, changed.stderr)
 
     for field in ("name", "signature"):
         check_pin(field, lambda d: d["atlas"]["operations"][0].update({field: "changed"}))

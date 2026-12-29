@@ -1293,7 +1293,10 @@ starts. Measure navigation through two consecutive refreshes with
 populated content visible. Reject a missing catalogue transfer or
 implausibly short network time. The 3.5–3.6 s baseline leaves 0.6 s
 to the 4.2 s ceiling. Also limit total gzip transfer to 615,000 bytes.
-Keep the shared catalogue while those budgets hold.
+The site keeps the complete publication for download. Load the shared
+view data once, then load the Frontier code and findings only for its
+three routes. Check the requests on cold origins. Reassemble both JSON
+projections and compare every field with the pinned catalogue in Node.
 
 The full WebKit and Chromium commands run `test/mobile.py` and
 `test/performance.py` respectively in fresh interpreters before starting

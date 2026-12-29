@@ -17,10 +17,18 @@ in [References](REFERENCES.md), outside the exported catalogue.
 
 | Document | Source and interpretation |
 | --- | --- |
-| `catalogue.json` | Class declarations, packages, presentations, law index and operation atlas. [data.js](web/data.js) indexes the entire catalogue for search and comparison before filtering the graph. |
+| `catalogue.json` | Class declarations, packages, presentations, law index and operation atlas. The complete publication stays available as a download. |
 | `operations.json` | Standalone projection of the cube cells in the atlas. [Operations](src/Functorium/Operations.hs) derives signatures from coordinates. [Ty](src/core/Functorium/Ty.hs) defines and renders the syntax. A bare operation encodes structural fields. [Model](src/Functorium/Model.hs) selects the first binary provider as the primary link to Orion. |
 | `guide.json` | [Guide](src/Functorium/Guide.hs) links each operation and unit to all its providers, sources, diagram paths and examples. The build embeds marked definitions from [Constructions](src/evidence/Functorium/Constructions.hs) so the displayed code is what Cabal compiles. |
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
+
+The web build separates the findings in `frontier.json` from the common
+model in `views.json`. The latter stores repeated trial and context columns
+as dictionaries. [The decoder](web/columns.js) preserves row order and
+distinguishes absent fields from explicit nulls. Reassembling both assets
+must reproduce the entire catalogue. [The application](web/app.js) loads
+the Frontier module on entry and checks the route again before drawing.
+A direct link starts those downloads with the common model.
 
 [Evidence](src/Functorium/Evidence.hs) records a class, the exact closed
 type it supplies and a named Haskell witness. Seed one [reduction graph](REDUCTION.md#search-and-matching)

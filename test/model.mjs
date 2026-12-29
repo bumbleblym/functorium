@@ -1,3 +1,4 @@
+import findings from '../dist/frontier.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { branchesFor, branchFrame, nodeH, nodeW } from '../dist/branches.js'
 import { separators, catalogue, entries, pairings, sourceRoots } from '../dist/data.js'
@@ -366,7 +367,7 @@ if (hasLayers) {
       name.includes('Writer')?/True,False.*≠.*False,True/:/Left True.*≠.*Left False/)
   }
   for(const [experiment,pass] of Object.entries({'cofree-old':false,'cofree-repair':true,'map-unit':true,'map-partial-unit':false}))
-    assert.equal(catalogue.findings.experiments[experiment].counterexample===null,pass)
+    assert.equal(findings.experiments[experiment].counterexample===null,pass)
   const atList=(m,n)=>trials.find(t=>t.methods[0]===m&&t.domain.carrier==='[]'&&t.law.lawName===n)
   for(const m of ['Applicative.pure','Repeat.repeat','Apply.<.>','Zip.zip']) assert.equal(atList(m,'Naturality').failure,null)
   assert(atList('Apply.<.>','Diagonal').failure)

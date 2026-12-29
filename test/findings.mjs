@@ -1,3 +1,4 @@
+import findings from '../dist/frontier.json' with { type: 'json' }
 import {glide,nearestStop} from '../dist/transit.js'
 // Build the expected keys from the catalogue relations, without the
 // page generators or their membership and status predicates.
@@ -38,7 +39,7 @@ for(const [id,slot] of Object.entries(c.atlas.parallel.slots)){
 }
 
 const expected=new Set(),errata=new Set(),roadmap=new Set()
-const {atlas,findings,lawBook,concepts}=c
+const {atlas,lawBook,concepts}=c
 const a=atlas.parallel
 // Relevance is an editorial judgment. Audit the actual links against
 // the reviewed premises separately from resolving their destinations.

@@ -1,8 +1,8 @@
+import findings from '../dist/frontier.json' with { type: 'json' }
 import assert from 'node:assert/strict'
-import {catalogue} from '../dist/data.js'
 import {openQuestions,lines,orderOf} from '../dist/questions.js'
 
-const titles=openQuestions(catalogue.findings.notes)
+const titles=openQuestions(findings.notes)
 assert(new Set(titles).size>=2)
 const example=openQuestions([
   {basis:'Question',headline:'A topic'},

@@ -5,9 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Functorium · Haskell</title>
 <meta name="description" content="Explore functor operations, follow Haskell typeclass hierarchies and compare laws and examples.">
-<link rel="modulepreload" as="json" href="catalogue.json">
+<link rel="modulepreload" as="json" href="views.json">
 <link rel="modulepreload" href="app.js">
 <link rel="modulepreload" href="data.js">
+<script>
+if (new URLSearchParams(location.hash.slice(1)).has('frontier')) {
+  for (const [href,as] of [['frontier.json','json'],['elevator.js','script']]) {
+    document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',as,href}))
+  }
+}
+</script>
 <script src="appearance.js"></script>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">

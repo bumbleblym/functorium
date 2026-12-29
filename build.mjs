@@ -1,4 +1,31 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mapTables } from './web/columns.js'
+
+// A column stores each distinct JSON value once. An absent property
+// uses -1 so it remains distinct from null, false and an empty string.
+function pack(rows) {
+  const keys = new Set(rows.flatMap(Object.keys))
+  const columns = Object.fromEntries(Array.from(keys, key => {
+    const dictionary = new Map(), values = []
+    const indices = rows.map(row => {
+      if (!Object.hasOwn(row, key)) return -1
+      const value = row[key], encoded = JSON.stringify(value)
+      if (!dictionary.has(encoded)) {
+        dictionary.set(encoded, values.length)
+        values.push(value)
+      }
+      return dictionary.get(encoded)
+    })
+    return [key, { values, indices }]
+  }))
+  return { size: rows.length, columns }
+}
+
+export function buildViews() {
+  const { findings, ...shared } = JSON.parse(readFileSync('dist/catalogue.json', 'utf8'))
+  writeFileSync('dist/views.json', JSON.stringify(mapTables(shared, pack)))
+  writeFileSync('dist/frontier.json', JSON.stringify(findings))
+}
 
 export function buildFrontend() {
   mkdirSync('dist', { recursive: true })
@@ -17,6 +44,7 @@ export function buildFrontend() {
     'graph.js',
     'branches.js',
     'data.js',
+    'columns.js',
     'laws.js',
     'facts.js',
     'model.js',
@@ -81,6 +109,7 @@ if (import.meta.main && process.argv[2]==='--planets') {
   buildFrontend()
   const { installPublication } = await import('./publication.mjs')
   installPublication()
+  buildViews()
   if (process.argv[2]==='--modules') {
     const { allocateModules } = await import('./dist/stations.js')
     const { inventory } = await import('./dist/findings.js')

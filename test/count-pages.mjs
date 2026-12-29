@@ -14,7 +14,8 @@ async()=>{
   function go(route){
     hash='#'+new URLSearchParams(route)
     countAudit.at(hash)
-    navigate(hash)
+    const pending=navigate(hash)
+    if(pending)return pending.then(flush)
     flush()
   }
   function open(panel){
@@ -153,7 +154,7 @@ async()=>{
   for(const id of ids)if(!covered.has(id))gemini(id,ids.find(k=>k!==id),[])
   check(comparisons===mixed.length+bags.reduce((n,b)=>n+b.pairs.length,0),'Missing parallel pairs')
   for(const frontier of Object.keys(findingViews)){
-    go({frontier})
+    await go({frontier})
     if(frontier==='bifrost'){
       const stops=all('#destinations button[data-stop]')
       check(stops.length===all('[data-milestone]').length&&$('#destinations [data-end]:first-child'),'Missing journey destination')

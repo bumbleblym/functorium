@@ -1,5 +1,5 @@
 import { prose } from './markup.js'
-import { catalogue } from './data.js'
+import findings from './frontier.json' with { type: 'json' }
 
 // The note's basis selects it. Show its question verbatim, including the question mark.
 export const openQuestions=notes=>notes.filter(n=>n.basis==='Question').map(n=>n.headline)
@@ -76,7 +76,7 @@ function inscription(text,w,h){
 
 const smooth=t=>t*t*(3-2*t)
 export function questions(panel){
-  const titles=openQuestions(catalogue.findings.notes)
+  const titles=openQuestions(findings.notes)
   if(!titles.length)return ()=>{}
   const button=document.createElement('button')
   button.className='starQuestion'

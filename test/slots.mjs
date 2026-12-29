@@ -1,3 +1,4 @@
+import findings from '../dist/frontier.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { catalogue } from '../dist/data.js'
 import { carriers, expected } from './slot-matrix.mjs'
@@ -61,4 +62,4 @@ for (const test of [choice,is('Alt.<!>','Right unit','Alternative.empty'),
   assert.match(io.failure,/ErrorCall|IOException/)
 }
 for(const k of ['cofree-cartesian','cofree-zip-identity'])
-  assert(catalogue.findings.experiments[k].counterexample,k)
+  assert(findings.experiments[k].counterexample,k)
