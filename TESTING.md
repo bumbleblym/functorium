@@ -1320,12 +1320,25 @@ the previous pose can precede the stall. At 60 Hz even one missed draw
 takes 33 ms. Remove one, two or three successive draws from a steady 60 Hz trace and require the local check to reject
 it even though the launch-wide percentile still passes.
 
+Across the whole launch, report the peak interval and the elapsed time
+of each gap over 30 ms for both animation callbacks and compositor draws.
+Include the intervals from the click to the first draw and from the last
+draw to arrival. If there are gaps, isolate just that launch on a fresh
+page. Stop once none recur. Fail if a gap recurs on three launches in
+the same series, with its midpoint within one 60 Hz refresh of the
+original. Test a missing refresh at the beginning, in flight and at the
+end, and unrelated delays at different points. These probes cannot
+override a failure of the single-run budgets.
+
 Check layer paint counts too, including the title, start button and cable. Check
 the fade’s keyframes for opacity alone. Inspect styles at rest, during
 launch, travel and scenery motion, through the pullback and at the
 ending. Run mask and transform mutations outside the timed samples.
-Restoring the sky mask or dropping the cab’s transform hint must fail
-even under budget. Check that the camera zoom stays local to its layer,
+Restoring the sky mask or dropping the transform hint on the cab or
+map frame must fail even under budget. Keep the planet texture within
+one sky height while its ink reaches the bottom corners. Leave distant
+flights and the final map caption out of layout during launch. Fade
+the planets together and the two corners separately. Check that the camera zoom stays local to its layer,
 the hidden flights pause and distant milestones stay outside the wheel
 as it unfolds. Moving the cab, planet and star field must reuse their
 pixels, and Bifrost may repaint the trail only within the rail until the

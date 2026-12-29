@@ -152,12 +152,12 @@ const stars=[field(96),field(258)].map(dots=>`<svg fill="currentColor">${dots}</
 // Alternate two stretches of sky. Stagger their paths so that a new
 // stretch does not look like a copy of the one passing below.
 const scenery=Object.keys(icons).map((kind,i)=>
-  `<div class="scenery" aria-hidden="true" data-sky="${i}">${range(2,j=>
+  `<div class="scenery" hidden aria-hidden="true" data-sky="${i}">${range(2,j=>
     `<div class="skyPlane${j?' near':''}">${range(2,band=>
       `<div class="skyBand"><div class="flypast ${kind}${(i+j+band)%2?' reverse':''}"
         style="--height:${j?69-i*4:21+i*3}%;--delay:-${(j?2:6)+band*5}s">
         <svg viewBox="0 0 36 32"><use href="#sky-${kind}"/></svg></div></div>`)}</div>`)}</div>`).join('')
-export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 -120 1000 1250" aria-hidden="true" ${trace}>
+export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 -120 1000 750" aria-hidden="true" ${trace}>
   <defs><radialGradient id="air"><stop offset=".94" stop-color="currentColor" stop-opacity=".03"/>
   <stop offset=".956" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
   <linearGradient id="earth" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset="1" stop-color="currentColor" stop-opacity=".04"/></linearGradient>
@@ -286,12 +286,12 @@ export function road(stops,points){
   const control=x+Math.sign(x)*gap*bank/3
   return `<span class="mapFrame"><svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
     <g class="voyage"><g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
-    ${stops.map(({id},i)=>{
+    <g class="waypoints">${stops.map(({id},i)=>{
       return `<g data-star="${i}" data-planet="${slots[id]}" transform="${atPlanet(points[i])}">${world(id,slots)}
         <g class="starlit" stroke="none" fill="currentColor"><circle r="18"/>
           <path d="M-36 0Q-6-6 0-38Q6-6 36 0Q6 6 0 38Q-6 6-36 0"/>
         </g></g>`
-    }).join('')}
+    }).join('')}</g>
     <g class="beyond">
       <path class="bridge" d="M${x},${y} Q${control},${y-gap/3} 0,${y-gap}" stroke="var(--accent)"/>
       <g transform="translate(0 ${y-gap})"><g class="beacon" stroke="none" fill="var(--accent)">

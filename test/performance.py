@@ -23,6 +23,27 @@ def transition_gap(label, draws, mark):
     return enforce(label, gaps, 30, fraction=1)
 
 
+def launch_hitches(label, intervals):
+    # Use elapsed time from the click, not frame number. A dropped
+    # frame shifts every later index. Record even isolated stalls.
+    elapsed = 0
+    late = []
+    for gap in intervals:
+        if gap > 30:
+            late.append(elapsed + gap/2)
+        elapsed += gap
+    print(label, 'peak gap', round(max(intervals), 1), 'ms, over 30 ms at',
+          [round(t) for t in late], 'ms', flush=True)
+    return late
+
+
+def recurring(first, other):
+    # A pause in the same part of the launch can straddle a refresh
+    # boundary. Compare to the original trace to avoid accumulating drift.
+    return {key: [x for x in times if any(abs(x-y) <= 1000/60 for y in other[key])]
+            for key, times in first.items()}
+
+
 def compositor(page, mode):
     # The animation clock advances even on frames which never get drawn.
     # Track actual compositor draws and paints of the large static assets.
@@ -55,7 +76,7 @@ def compositor(page, mode):
     cdp.on('Tracing.tracingComplete', lambda e: done.append(e))
     cdp.send('Tracing.start', dict(categories='-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'))
 
-    def check(phases):
+    def check(phases, launch_only=False):
         cdp.send('Tracing.end')
         for _ in range(100):
             if done:
@@ -72,6 +93,13 @@ def compositor(page, mode):
             print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
                   'dropped', sum(e['name']=='DroppedFrame' and a<=e['ts']<=b for e in events), flush=True)
             if phase=='launch':
+                # Include the lead-in and the tail, even if the first
+                # or last draw was itself missed.
+                whole = [(draws[0]-a)/1000, *gaps, (b-draws[-1])/1000]
+                late = {'draw': launch_hitches(mode+' draw', whole),
+                        'callback': launch_hitches(mode+' callback', phases[phase])}
+                if launch_only:
+                    return late
                 previous = a
                 for event in ('departure','reading','controls'):
                     mark = marks['flight-'+event]
@@ -91,6 +119,7 @@ def compositor(page, mode):
                 rail = page.locator('.vehicle').bounding_box()
                 assert all(l['width']<=rail['width']+2 and l['height']<=rail['height']+2 for l in surfaces), surfaces
             print(mode, label, 'paints', paints, flush=True)
+        return late
     return check
 
 
@@ -98,12 +127,13 @@ def layer_guard(page, mode):
     # Probe the real styles even if a cheap mask happens to pass the
     # timing budget. Keep mutations outside the compositor trace.
     return page.locator('.stations').evaluate_handle("""(panel,mode)=>{
-      const sky=panel.querySelector('.starlight'), cab=panel.querySelector('.cab')
+      const sky=panel.querySelector('.starlight')
+      const camera=panel.querySelector(mode==='mondrian'?'.cab':'.mapFrame')
       const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll(
         '.launchFrame,.scenery,.skyPlane,.skyBand,.starQuestion,.starQuestion canvas')]
       const masked=el=>getComputedStyle(el).maskImage!=='none'
       const moving=new Set()
-      const promoted=()=>getComputedStyle(cab).willChange.split(',').some(p=>p.trim()==='transform')
+      const promoted=()=>getComputedStyle(camera).willChange.split(',').some(p=>p.trim()==='transform')
       function reject(element,property,value,accepted){
         const old=element.style.cssText
         element.style.setProperty(property,value,'important')
@@ -117,7 +147,7 @@ def layer_guard(page, mode):
         const extra=panel.querySelectorAll('.stopWheel,.wheelSky,.wheelSky svg,.starMap.wide,.mapFrame:has(.wide)')
         const clear=()=>!surfaces.some(masked)&&![...extra].some(masked)
         if(!clear())throw Error('Masked Frontier sky during '+mode+' '+phase)
-        if(mode==='mondrian'&&!promoted())throw Error('Missing cab transform hint during '+phase)
+        if(!promoted())throw Error('Missing '+mode+' transform hint during '+phase)
         if(panel.classList.contains('moving'))moving.add(phase)
         if(controls){
           if(phase==='arrival'&&(!moving.has('launch')||!moving.has('travel')))
@@ -126,7 +156,7 @@ def layer_guard(page, mode):
           reject(sky,'mask-image',mask,clear)
           for(const el of panel.querySelectorAll('.wheelSky,.starQuestion:not([inert]),.starMap.wide'))
             reject(el,'mask-image',mask,clear)
-          if(cab)reject(cab,'will-change','auto',promoted)
+          reject(camera,'will-change','auto',promoted)
         }
       }
     }""",mode)
@@ -165,7 +195,7 @@ def check_journeys(browser, url):
         guard = layer_guard(page, mode)
         page.evaluate("check=>check('docked',true)", guard)
         check_draws = compositor(page, mode)
-        traces = page.evaluate("""async check=>{
+        journey = """async ({check,launchOnly})=>{
           const find=s=>document.querySelector(s)
           const panel=find('.stations'), root=find('#frontier')
           const next=()=>new Promise(done=>requestAnimationFrame(()=>done(performance.now())))
@@ -255,6 +285,7 @@ def check_journeys(browser, url):
             return times
           }
           const launch=await sample(find('.begin'),'launch')
+          if(launchOnly)return {launch}
           const lift=find('.cab')?await sample(null,'lift'):null
           if(dock.inert||!find('.position').checkVisibility({visibilityProperty:true,opacityProperty:true}))
             throw Error('Failed to reach the first stop')
@@ -267,13 +298,28 @@ def check_journeys(browser, url):
             throw Error('Expected shooting stars without a full-screen mask')
           const scenery=await sample(null,'scenery')
           return {launch,lift,travel,scenery,parallax:await sample(null,'parallax')}
-        }""",guard)
+        }"""
+        traces = page.evaluate(journey, dict(check=guard, launchOnly=False))
         for phase in ("lift","scenery","parallax"):
             assert (phase in traces) == (mode == "mondrian")
-        check_draws(traces)
+        late = check_draws(traces)
         check_ending(page, guard)
         for phase, samples in traces.items():
             print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
+        # Keep all the single-run checks above. When a frame is late,
+        # isolate only that launch on fresh documents. Reject pauses
+        # recurring in all three traces, even far from a transition.
+        for _ in range(2):
+            if not any(late.values()):
+                break
+            page.goto('about:blank')
+            page.goto(url + '#frontier=' + mode)
+            page.locator('.begin').wait_for()
+            guard = layer_guard(page, mode)
+            check_draws = compositor(page, mode)
+            probe = page.evaluate(journey, dict(check=guard, launchOnly=True))
+            late = recurring(late, check_draws(probe, launch_only=True))
+        assert not any(late.values()), (mode, 'recurring launch hitch (ms)', late)
         page.close()
 
 
@@ -285,6 +331,19 @@ def check_budget(browser, url):
         except AssertionError:
             continue
         raise AssertionError("Accepted an over-budget trace")
+
+    # A single lost refresh anywhere can escape the percentile. A busy
+    # runner delaying unrelated frames must not look phase-locked.
+    steady = [1000/60]*120
+    def lose(i):
+        gaps = steady[:i] + [2000/60] + steady[i+2:]
+        enforce('control', gaps, 35)
+        return {'draw': launch_hitches('control', gaps)}
+    for i in (0, 35, 93, 118):
+        first = lose(i)
+        shifted = {'draw': [first['draw'][0]+12]}
+        assert recurring(recurring(first, shifted), first)['draw']
+        assert not recurring(first, {'draw': [first['draw'][0]+80]})['draw']
 
     # One missed draw and the two- and three-frame freezes from the
     # phone recording all fit comfortably inside the whole-flight p90.

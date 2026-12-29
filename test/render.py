@@ -3930,6 +3930,7 @@ def check_surface(page, w, h):
         return Image.open(BytesIO(page.screenshot(
             clip=dict(x=0,y=h-6,width=w,height=6),scale="css"))).convert("RGB")
     planet=page.locator('.planet')
+    assert planet.evaluate("e=>e.clientHeight<=e.closest('.planetFrame').clientHeight+1"), 'Oversized planet texture'
     shown=strip()
     planet.evaluate("e=>e.style.visibility='hidden'")
     delta=ImageChops.difference(shown,strip()).convert('L')
@@ -4016,6 +4017,10 @@ def check_mobile_globe(page, url):
                   root.scrollTop=root.scrollHeight-root.clientHeight-t*root.querySelector('.stations').offsetHeight
                   root.dispatchEvent(new Event('scroll'))
                 }""",fraction)
+                if mode=='mondrian':
+                    assert page.locator('.scenery:not(.present)').evaluate_all("""layers=>
+                      layers.length && layers.every(s=>getComputedStyle(s).display==='none' &&
+                        !s.getAnimations({subtree:true}).length)"""), 'Distant flights allocated during launch'
                 check_surface(page,w,h)
             if mode=='mondrian':
                 # Probe just the lower cable. Its line must end at the surface,
@@ -4430,7 +4435,7 @@ def findings_journey(browser, url, w, h):
             }
             return a
           }
-          const stream=find('.findingStream'), landing=find('.landing')
+          const stream=find('.findingStream'), landing=find('.landing'), dock=find('.findDock')
           const panel=find('.stations'), camera=find('.ship')&&find('.planetCamera')
           const h=panel.offsetHeight,base=root.scrollHeight-root.clientHeight
           const frames=[]
@@ -4444,6 +4449,7 @@ def findings_journey(browser, url, w, h):
               throw Error('Reading above the first landing entered the launch')
             if(camera&&!getComputedStyle(camera).filter.startsWith('opacity('))
               throw Error('Planet fade was not prepared before lift-off')
+            if(+getComputedStyle(dock).opacity!==1)throw Error('Fading both corners as one layer')
             const visible=alpha(landing)
             if(!visible && getComputedStyle(landing).pointerEvents!=='none')
               throw Error('Invisible landing intercepts clicks')
@@ -5167,6 +5173,7 @@ def findings_journey(browser, url, w, h):
         assert 'Changed definitions' not in root.inner_text()
         assert page.locator('.starMap').evaluate("""svg=>{
           return svg.querySelector('.trail').getTotalLength()===0 &&
+             getComputedStyle(svg.querySelector('.beacon text')).display==='none' &&
              svg.querySelectorAll('.world').length===svg.querySelectorAll('[data-star]').length &&
              svg.querySelector('[data-star="0"][aria-current=step]')!==null
         }""")
@@ -5208,7 +5215,13 @@ def findings_journey(browser, url, w, h):
         }""")
         ship_at_tip()
         assert sky['width']*.18<center()-sky['x']<sky['width']*.45
-        assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===0")
+        def waypoint_opacity(expected):
+            assert page.locator('.waypoints').evaluate('''(group,expected)=>{
+              const stops=document.querySelectorAll('[data-star]')
+              return stops.length>0 && +getComputedStyle(group).opacity===expected &&
+                [...stops].every(s=>s.parentElement===group && +getComputedStyle(s).opacity===1)
+            }''', expected)
+        waypoint_opacity(0)
         # Manual departure unlocks the same picker. Scrolling back to the
         # pad must dismiss its menu and take the picker out of tab order.
         root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.4")
@@ -5223,7 +5236,7 @@ def findings_journey(browser, url, w, h):
         assert page.locator('.position b').inner_text()=='Foundry'
         check_stop_wheel(page)
         ship_at_tip()
-        assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===1")
+        waypoint_opacity(1)
         assert page.locator('.planet').is_hidden()
         assert page.locator('.exhaust').evaluate("e=>+getComputedStyle(e).opacity===1")
         flying=page.locator('.ship').bounding_box()

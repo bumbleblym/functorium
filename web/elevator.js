@@ -273,7 +273,7 @@ export function showFrontier(root,{mode,finding}){
     const title=panel.querySelector('.launchTitle')
     const map=panel.querySelector('.mapFrame')
     const exhaust=panel.querySelector('.exhaust')
-    const planets=panel.querySelectorAll('.chartStars [data-star]')
+    const planets=panel.querySelector('.waypoints')
     const surface=globe.querySelector('.planet')
     const firstLanding=sections[0]?.querySelector('.landing')
     const cab=panel.querySelector('.cab')
@@ -415,7 +415,7 @@ export function showFrontier(root,{mode,finding}){
           exhaust.style.opacity=Math.min(1,flight*12)
           // Wait until the planets clear the text column.
           const light=Math.max(0,6*ascent-5)
-          for(const planet of planets)planet.style.opacity=light
+          planets.style.opacity=light
           const ground=1-smoothStep(Math.max(0,Math.min(1,(t-takeoff)/.3)))
           surface.style.translate=`0 ${h*.44*flight}px`
           // Keep a filter on the camera even at full opacity. Switching
@@ -475,6 +475,12 @@ export function showFrontier(root,{mode,finding}){
         // at the same altitude on the way back as on the climb.
         const gap=h*1.25
         for(const {index,at} of stages){
+          // Even paused animations cost WebKit layers. Prepare a level
+          // one sky ahead, then keep its paused pose for the return.
+          if(scenes[index].hidden){
+            if(at>focus+h && index!==i)continue
+            scenes[index].hidden=false
+          }
           bands[index].forEach((plane,depth)=>{
             const distance=(altitude-at)/(1.75+index*.6-depth*.25)
             plane.forEach((band,j)=>{

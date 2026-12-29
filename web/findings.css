@@ -63,9 +63,9 @@
 .launchScene{display:grid;place-items:center}
 .planetFrame{position:fixed;width:var(--rail);height:var(--skyHeight);pointer-events:none}
 .planetFrame:empty,#frontier[hidden]+.planetFrame,#frontier:has(.moduleKey:popover-open)+.planetFrame{display:none}
-/* Keep 750 SVG units per sky height. The horizon is 120 units into
-   a 1250-unit globe, leaving grid below even a short landscape sky. */
-.planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:calc(500% / 3);top:var(--ground);transform:translate(-50%,-9.6%);
+/* Keep the planet texture one sky high. The horizon stays 120 units
+   below the top at the same scale of 750 units per sky. */
+.planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:100%;top:var(--ground);transform:translate(-50%,-16%);
  will-change:transform,opacity}
 /* On Mondrian the horizon travels with the cab into the left rail.
    Leave enough arc to cover the opposite corner even there. */
@@ -94,7 +94,10 @@
 .findDock{position:fixed;z-index:6;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
  height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;pointer-events:none;
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;
- padding:4px var(--gap);gap:10px;container-type:inline-size;opacity:var(--reveal,1)}
+ padding:4px var(--gap);gap:10px;container-type:inline-size}
+/* Composite the two corners separately. A group fade would blend an
+   empty strip the width of the screen over the moving planet. */
+.stops::before,.findSearch,.openKey,.position{opacity:var(--reveal,1)}
 /* Reserve the controls' layout before they fade in. */
 .findDock[inert]{visibility:hidden}
 .stops,.findSearch{border:0}
@@ -106,8 +109,8 @@
 .stops::before{content:"";position:absolute;inset:0;background:var(--panel);border-radius:inherit;z-index:-1}
 .stops:has(.openKey)::before{transform-origin:bottom;transform:scaleY(calc((1 + var(--reveal))/2))}
 .position,.openKey{pointer-events:auto;display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
-.position:has(+.openKey){border-radius:21px 21px 0 0;opacity:var(--reveal);transform-origin:bottom;transform:scaleY(var(--reveal))}
-.position:has(+.openKey)>*{opacity:calc(4*var(--reveal) - 3)}
+.position:has(+.openKey){border-radius:21px 21px 0 0;transform-origin:bottom;
+ transform:scaleY(var(--reveal));opacity:calc(4*var(--reveal) - 3)}
 .position{gap:0;--arrow:16px}
 .position .ic{rotate:-90deg}
 .position .ic,.position:before{width:var(--arrow);height:var(--arrow)}
@@ -137,8 +140,10 @@
  .findSearch input{transition:opacity 110ms ease-in}
  .findSearch input:focus{transition:opacity 150ms ease-out 120ms}
 }
-/* The individual planets only move as the chart pans. */
-.chartStars .world{--discovery:0;will-change:transform}
+/* Fade the planets together. Keep the final caption out of SVG text
+   layout during the zoom, even while its parent is transparent. */
+.chartStars .world{--discovery:0}
+.starMap:not(.wide) :is(.beacon text,.starlit){display:none}
 .wanderer{color:var(--accent)}
 /* At rest the ship's fins are 140 + 3 × 14 map units below the centre.
    Meet the horizon at every rail width, then leave the pad behind. */
@@ -148,7 +153,7 @@
    screens above the ship and only opens out at the final pullback. */
 .mapFrame{
  transform:translateY(calc((var(--ground) - .5*var(--skyHeight) - 182*var(--unit))*(1 - var(--flight)))) scale(calc(1 + var(--flight)*(1 / var(--zoom) - 1)));
- height:90%;width:100%;position:absolute}
+ height:90%;width:100%;position:absolute;will-change:transform}
 /* Keep the fixed fade off the surface repainted by the moving trail. */
 .mapFrame:not(:has(.wide)){mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
 .starMap{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;will-change:transform}
@@ -191,6 +196,8 @@
  transition:opacity 450ms ease,visibility 450ms}
 .skyPlane.near{z-index:1}
 .flying .scenery.present .skyPlane{visibility:visible;opacity:1}
+/* A wheel jump may open a level before it comes within scrolling range. */
+@starting-style{.flying .scenery.present .skyPlane{opacity:0}}
 .skyBand{position:absolute;inset:0}
 /* Put both ends of each flight outside the rail. The return to its
    starting point is invisible even with the widest tilted wings. */
