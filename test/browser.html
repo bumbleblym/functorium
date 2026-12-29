@@ -1389,6 +1389,9 @@
     frame.contentWindow.location.reload()
     await reloaded
     const fresh = frame.contentDocument
+    check(fresh.querySelector('#toOrion').getAttribute('aria-current') === 'true' &&
+      !fresh.querySelector('#view-perspective'), 'Reload in Orion leaves the cube editor unmounted')
+    fresh.querySelector('#toOperations').click()
     check(fresh.querySelector('#view-perspective').value === '0', 'Orthographic setting survives reload')
     check(!fresh.querySelector('#view-background'), 'Retired controls are absent')
     fresh.querySelector('#viewRestore').click()
