@@ -3950,12 +3950,22 @@ def check_mobile_globe(page, url):
             if mode=='bifrost':
                 page.locator('.findTabs a[href="#frontier=bifrost"]').click()
             page.locator('.'+mode+' .begin').wait_for()
-            for fraction in (0,.25,.5):
+            for fraction in ((0,.25,.5,.75,1) if mode=='mondrian' else (0,.25,.5)):
                 page.locator('#frontier').evaluate("""(root,t)=>{
                   root.scrollTop=root.scrollHeight-root.clientHeight-t*root.querySelector('.stations').offsetHeight
                   root.dispatchEvent(new Event('scroll'))
                 }""",fraction)
                 check_surface(page,w,h)
+            if mode=='mondrian':
+                # Probe just the lower cable. Its line must end at the surface,
+                # even though its layout box extends through the whole rail.
+                probe=page.add_style_tag(content='.cable::after{pointer-events:auto}')
+                assert page.locator('.cable').evaluate("""cable=>{
+                  const {x,y}=new DOMPoint().matrixTransform(document.querySelector('.planet').getScreenCTM())
+                  const hit=dy=>document.elementsFromPoint(x,y+dy).includes(cable)
+                  return hit(-8) && !hit(8)
+                }""")
+                probe.evaluate("e=>e.remove()")
             assert page.locator('.planet').evaluate("e=>getComputedStyle(e).pointerEvents==='none'")
         page.locator('#toOperations').click()
         page.locator('.planet').wait_for(state='hidden')
@@ -4027,14 +4037,16 @@ def check_findings(browser, url):
           root.dispatchEvent(new Event('scroll'))
           return frames
         }""")
-        assert frames[0]==[1,0] and frames[-1]==[0,1], frames
+        # Only the ship leaves its pad on launch. The cab is still
+        # connected to the visible surface when Carriers is readable.
+        assert frames[0]==[1,0] and frames[-1]==[int(craft=='.cab'),1], frames
         for (a,b),(c,d) in zip(frames,frames[1:]):
             assert 0<=a-c<.29 and 0<=d-b<.29, (craft,frames)
         # A smooth scroll is insufficient. Sample the rendered centre in
         # both directions, checking the handoff and the coupling itself.
         path=root.evaluate("""(root,craft)=>{
           const h=root.querySelector('.stations').offsetHeight, base=root.scrollHeight-root.clientHeight
-          const point=(s,y)=>new DOMPoint(0,y).matrixTransform(root.querySelector(s).getScreenCTM())
+          const point=(s,y)=>new DOMPoint(0,y).matrixTransform(document.querySelector(s).getScreenCTM())
           return Array.from({length:41},(_,i)=>{
             root.scrollTop=base-(20-Math.abs(20-i))*h/20
             root.dispatchEvent(new Event('scroll'))
@@ -4042,6 +4054,8 @@ def check_findings(browser, url):
             if(craft==='.cab'){
               const c=point('.coupling',35), g=point('.gantry',-30)
               if(Math.hypot(c.x-g.x,c.y-g.y)>1)throw Error('Cab left the gantry during the pan')
+              const foot=point('.gantry',0), horizon=point('.planet',0)
+              if(Math.hypot(foot.x-horizon.x,foot.y-horizon.y)>1)throw Error('Floating gantry')
             }
             return [x,y]
           })
@@ -4954,6 +4968,7 @@ def leave_gantry(page):
       const cab=p.querySelector('.cab').getBoundingClientRect()
       const landing=p.parentElement.querySelector('.landing')
       return Math.hypot(a.x-b.x,a.y-b.y)<1 && Math.abs(a.x-sky.x-p.querySelector('.vehicle').offsetWidth/2)<1 &&
+        p.querySelector('.gantry').getBoundingClientRect().bottom<=document.querySelector('.stops').getBoundingClientRect().top &&
         +getComputedStyle(landing).opacity===1 && cab.right<=landing.getBoundingClientRect().left &&
         parseFloat(getComputedStyle(p.querySelector('.launchScene')).getPropertyValue('--zoom'))>1.5 &&
         p.closest('#frontier')===document.activeElement
@@ -4964,7 +4979,10 @@ def leave_gantry(page):
     root.evaluate("e=>e.scrollTop-=e.querySelector('.stations').offsetHeight/4")
     page.wait_for_function("""()=>{
       const box=s=>document.querySelector(s).getBoundingClientRect()
-      return box('.cab').bottom+10<box('.gantry').top
+      const point=s=>new DOMPoint().matrixTransform(document.querySelector(s).getScreenCTM())
+      const foot=point('.gantry'),horizon=point('.planet')
+      return box('.cab').bottom+10<box('.gantry').top &&
+        Math.hypot(foot.x-horizon.x,foot.y-horizon.y)<1
     }""")
     root.evaluate("(e,y)=>{e.scrollTop=y;e.dispatchEvent(new Event('scroll'))}",start)
     assert panel.evaluate(docked)

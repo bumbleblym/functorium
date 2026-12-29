@@ -250,8 +250,8 @@ export function showFrontier(root,{mode,finding}){
     const gantry=panel.querySelector('.gantry')
     // Offsets from the centre. The ship's fins extend 42 units below it.
     // The gantry stands 4% of the sky above the horizon.
-    const launchY=walk?'var(--ground) - .5*var(--skyHeight) - 42*var(--unit)':
-      'var(--ground) - .54*var(--skyHeight) - 63*var(--unit)'
+    const foot=walk?'42*var(--unit)':'63*var(--unit) + .04*var(--skyHeight)'
+    const launchY=`var(--ground) - .5*var(--skyHeight) - (${foot})`
     const cable=panel.querySelector('.cable')
     terminal=climb&&sections.at(-1)?.querySelector('article:last-child .skyNode')
     const start=panel.querySelector('.begin')
@@ -270,7 +270,7 @@ export function showFrontier(root,{mode,finding}){
     }
     // The landing altitudes are fixed between resizes. Measure the stream
     // after reflow (including when a disclosure opens), never per frame.
-    let h,width,rail,maximum,stages,endingAt,docking,shift=0
+    let h,width,rail,home,maximum,stages,endingAt,docking,shift=0
     function measure(){
       if(!panel.isConnected)return
       fit()
@@ -279,6 +279,10 @@ export function showFrontier(root,{mode,finding}){
       h=box.height
       width=box.width
       rail=vehicle.getBoundingClientRect().width
+      // The cab, coupling and gantry need at most 17% of the sky
+      // below the cab centre at the first landing, clear of the controls.
+      const controls=parseFloat(getComputedStyle(root).getPropertyValue('--dock'))
+      if(climb)home=Math.min(.63*h,.83*h-controls)
       frame.style.left=box.left+'px'
       frame.style.top=box.top+'px'
       frame.style.setProperty('--rail',rail+'px')
@@ -289,7 +293,7 @@ export function showFrontier(root,{mode,finding}){
         const module=terminal.getBoundingClientRect()
         // Keep the last module clear of the floating selector even
         // when we measure the sky before the controls have appeared.
-        const available=h-parseFloat(getComputedStyle(root).getPropertyValue('--dock'))
+        const available=h-controls
         docking={at:module.top-box.top+root.scrollTop-shift,
           limit:.96*available-module.height, halfCab:cab.clientHeight*.73*1.55/2}
         // Move the inscription alongside the dock when it cannot fit above it.
@@ -336,16 +340,14 @@ export function showFrontier(root,{mode,finding}){
         panel.style.setProperty('--ascent',ascent)
         frame.style.translate=`${(width-rail)*.5*(1-ascent)}px 0`
         panel.classList.toggle('departing',ascent<.25)
-        // The horizon recedes before the first reading becomes opaque.
-        // Only the first landing is in view. Never fade the entire stream.
-        const ground=1-smoothStep(Math.max(0,Math.min(1,(t-.5)/.3)))
+        // Only Bifrost leaves its planet during launch.
+        if(walk){
+          const ground=1-smoothStep(Math.max(0,Math.min(1,(t-.5)/.3)))
+          surface.style.translate=`0 ${h*.44*flight}px`
+          surface.style.opacity=ground
+          frame.style.visibility=ground===0?'hidden':''
+        }
         const arrival=smoothStep(Math.max(0,Math.min(1,(t-.7)/.3)))
-        // Transform the surface itself. Letting the changing flight
-        // variables reach its SVG invalidates the texture on every frame.
-        surface.style.translate=`0 ${h*.44*flight}px`
-        surface.style.opacity=ground
-        panel.classList.toggle('aloft',ground===0)
-        frame.style.visibility=ground===0?'hidden':''
         if(firstLanding)firstLanding.style.opacity=arrival
         dock.style.setProperty('--reveal',arrival)
         const flying=arrival>0
@@ -359,7 +361,7 @@ export function showFrontier(root,{mode,finding}){
         // dock to rail on a single arc. Subtract its projected offset
         // inside the camera, including the map's counter-zoom around
         // the ship's 140-unit starting position.
-        const target=`(${launchY})*${1-ascent} + ${walk?0:.13*h*ascent}px`
+        const target=`(${launchY})*${1-ascent} + ${walk?0:(home-.5*h)*ascent}px`
         const offset=walk?`140*var(--unit)*${(1-zoom)*flight*(1-flight)}`:`${.2*h*zoom*flight}px`
         const projected=`(${launchY})*${zoom*(1-flight)} + ${offset}`
         for(const layer of [camera,globe]){
@@ -402,22 +404,29 @@ export function showFrontier(root,{mode,finding}){
         }
         // Meet the last module as it scrolls down. Stop both together
         // before the module can disappear below the viewport.
-        const rise=h*.44*(i+fraction)/floors.length
+        const rise=Math.min(.44*h,home-.14*h)*(i+fraction)/floors.length
         let dy=.2*h*flight-rise*ascent/zoom
         if(docking && (finish || shift)){
           const top=docking.at-y
           shift=Math.min(0,docking.limit-top)
           terminal.style.translate=shift?`0 ${shift}px`:''
           const contact=top+shift-docking.halfCab
-          dy+=Math.max(0,contact-(.63*h-rise))/zoom
+          dy+=Math.max(0,contact-(home-rise))/zoom
         }
-        // Carry the whole dock into Carriers. Only scrolling past
-        // this landing separates the coupling from the gantry.
+        // Keep the horizon at the foot of the gantry. They share the
+        // carriage transform through Carriers, then recede together in
+        // screen pixels. Move the cached texture without changing its SVG.
         const size=1-.27*flight
-        carriage.style.transform=`translateY(calc((${launchY})*(1 - var(--flight)) + ${dy}px)) scale(${size})`
+        const centre=`calc((${launchY})*${1-flight} + ${dy}px)`
+        carriage.style.transform=`translateY(${centre}) scale(${size})`
         const release=Math.max(0,altitude-h-1)
-        gantry.style.transform=`translateY(${Math.min(h,release)/(zoom*size)}px)`
-        gantry.style.visibility=release>h?'hidden':''
+        frame.style.visibility=gantry.style.visibility=release>h?'hidden':''
+        if(release<=h){
+          gantry.style.transform=`translateY(${release/(zoom*size)}px)`
+          const horizon=`calc(${centre} + (${foot})*${size} + ${release/zoom}px)`
+          surface.style.translate=`0 ${horizon}`
+          cable.style.setProperty('--horizon',horizon)
+        }else cable.style.removeProperty('--horizon')
       }
       if(endingAt!==finish){
         endingAt=finish

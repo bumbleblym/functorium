@@ -61,13 +61,18 @@
    a 1250-unit globe, leaving grid below even a short landscape sky. */
 .planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:calc(500% / 3);top:var(--ground);transform:translate(-50%,-9.6%);
  will-change:transform,opacity}
+/* On Mondrian the horizon travels with the cab into the left rail.
+   Leave enough arc to cover the opposite corner even there. */
+.planet:not([data-planet]){top:50%;width:158vw}
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y;
  transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent,0))))}
-.cable{will-change:transform,opacity;position:absolute;inset:0 calc(50% - 2px);transform:scaleY(calc(.52 + .48*var(--flight)));
+.cable{will-change:transform,opacity;position:absolute;inset:0 calc(50% - 2px);--stretch:calc(.52 + .48*var(--flight));transform:scaleY(var(--stretch));
  opacity:calc(1 - var(--ascent)*.58);mask-image:linear-gradient(transparent,black 13%)}
 .cable::before,.cable::after{content:"";position:absolute;inset:0;border-inline:1px solid var(--line)}
 .cable::before{bottom:32%;opacity:var(--upper,1)}
-.cable::after{top:68%}
+/* End the lower cable at the horizon. Undo the cable's own stretch
+   when clipping in local coordinates. */
+.cable::after{clip-path:inset(68% 0 max(0px,50% - var(--horizon,100%)/var(--stretch)) 0)}
 /* Both docked hulls stand 108 map units tall. The cab's hull spans 60
    of its 72 viewBox units. Its coupling meets the gantry at y = 35,
    63 map units below its centre. */

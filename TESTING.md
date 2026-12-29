@@ -1228,14 +1228,16 @@ relative to the expanding horizon. Each must follow the same scale.
 Measure the projected centres through both directions of the launch, including
 the handoff at full zoom. Verify the cab stays on its gantry until it reaches
 the left rail with Carriers visible, including after Start the ascent settles.
-Scroll to lift off. Time that leg independently, including compositor draws.
+Check the gantry’s foot against the projected horizon through the pan and on
+departure. Probe the lower cable above and below that horizon. Scroll to lift off. Time that leg independently, including compositor draws.
 Check the observed acceleration and deceleration against elapsed time.
-Sample the planet and the first landing through departure. Their visible
-opacity must change gradually in both directions of the handoff.
+Sample the planet and the first landing through departure. The first landing
+appears gradually. Bifrost’s planet fades away. Mondrian’s stays opaque.
 Compare painted pixels with and without the planet at both lower corners
 and below the dock to catch clipping by the scrollport or the controls.
 Repeat in both orientations with phone safe areas and a hard clip on
 the station frame, at rest and through the first half of each launch.
+In Mondrian continue through the second half and the arrival at Carriers.
 
 Check that both depths of each active sky contribute pixels. Compare
 the figure with and without its paint, including the opacity of its
