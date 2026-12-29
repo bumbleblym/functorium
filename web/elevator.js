@@ -79,6 +79,8 @@ export function itinerary(list){
 
 // Git records a calendar day. Keep it the same day in every viewer's zone.
 const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
+const milestoneStar=reached=>`<svg class="milestoneStar" viewBox="-12 -12 24 24"
+  role="img" aria-label="${reached?'Reached':'Ahead'}"><path d="M0-10Q1-2 10 0Q1 2 0 10Q-1 2-10 0Q-1-2 0-10Z"/></svg>`
 const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'">'+day.format(new Date(date))+'</time>':'')
 
 export function milestone(m,i,byId) {
@@ -209,8 +211,10 @@ export function showFrontier(root,{mode,finding}){
     const visits=(stop,i)=>walk||stop.stars.length||(climb&&empty&&i===stopIndex)
     const points=walk&&course(stops)
     const ending='The stars'
-    const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${visits(stop,i)?'':'disabled'}>
-      <data value="${i}">${walk?i+1:i}</data> <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
+    const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${visits(stop,i)?'':'disabled'}
+        ${walk?`data-reached="${stop.reached}"`:''}>
+      <data value="${i}">${walk?milestoneStar(stop.reached)+(i+1):i}</data>
+      <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
     if(menu){
       menu.hidden=picker.hidden=true
       picker.setAttribute('aria-expanded','false')

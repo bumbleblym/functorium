@@ -460,9 +460,18 @@
 #destinations data,#destinations small{font:var(--font-xs) var(--mono);letter-spacing:0;color:var(--muted);opacity:var(--open,1)}
 #destinations small{margin-left:auto}
 #destinations strong{font-weight:500;overflow-wrap:anywhere;min-width:0}
-#destinations time{display:block;margin-top:3px;opacity:var(--open,1)}
+#destinations time{display:block;margin-top:3px;opacity:var(--open,1);color:inherit;
+ font:500 clamp(14px,3.1vw,17px)/1.15 var(--mono)}
+/* The distance fade acts on the whole row. Keep milestone status
+   independent of proximity, including when the row is selected. */
+#destinations [data-reached] data{display:grid;justify-items:center;gap:2px;color:inherit}
+#destinations [data-reached=true]{color:var(--text)}
+#destinations [data-reached=false]{color:var(--muted)}
+.milestoneStar{width:18px;height:18px;stroke:currentColor;stroke-width:2;stroke-linejoin:round;fill:none}
+[data-reached=true] .milestoneStar{fill:currentColor}
 #destinations button[aria-selected=true]{background:var(--tint);color:var(--accent)}
 #destinations button[aria-selected=true] :is(time,small,data){color:inherit}
+#destinations button[data-reached=false][aria-selected=true]{color:var(--muted)}
 #destinations:focus-visible [aria-selected=true]{outline:2px solid var(--accent);outline-offset:-2px}
 .wheelActions{display:flex;justify-content:center;align-items:center;gap:12px;position:absolute;inset:auto 0 10px}
 .wheelActions button{display:flex;height:44px;border-radius:22px;align-items:center;justify-content:center;gap:7px;font-size:var(--font-md)}

@@ -4122,6 +4122,30 @@ def check_stop_wheel(page):
             assert math.dist(button,centre(current))>50
             assert abs(centre(current)[1]-centre(sibling)[1])>40
             check_picker(page)
+            # Read status from the itinerary, independently of distance
+            # opacity and the previewed stop's highlight.
+            if origin==0 and page.locator('.bifrost').count():
+                assert menu.evaluate("""async menu=>{
+                  const {milestones}=(await import('./findings.js')).journey
+                  const swatch=document.createElement('span')
+                  menu.append(swatch)
+                  const colour=token=>{
+                    swatch.style.color='var(--'+token+')'
+                    return getComputedStyle(swatch).color
+                  }
+                  const full=colour('text'),muted=colour('muted'),selected=colour('accent')
+                  swatch.remove()
+                  return full!==muted && new Set(milestones.map(m=>m.reached)).size===2 &&
+                    milestones.every(({date,reached},i)=>{
+                      const row=menu.querySelector('[data-stop="'+i+'"]')
+                      const star=row.querySelector('svg[role=img]'),time=row.querySelector('time')
+                      const text=getComputedStyle(row.querySelector('strong')).color
+                      return star?.clientWidth>=14 && star.getAttribute('aria-label')===(reached?'Reached':'Ahead') &&
+                        (getComputedStyle(star.querySelector('path')).fill!=='none')===reached &&
+                        text===(!reached?muted:i?full:selected) &&
+                        (!date || (parseFloat(getComputedStyle(time).fontSize)>=14 && getComputedStyle(time).color===text))
+                    })
+                }""")
             target=menu.locator(f'[data-stop="{index}"]')
             target.evaluate('e=>e.click()')
             assert target.get_attribute('aria-selected')=='true'
