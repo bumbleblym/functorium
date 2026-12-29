@@ -7,7 +7,13 @@ available. Include a regression control in each change. Keep unrelated
 work separate. Integrate the commits in dependency order on a linear
 history. Resolve overlaps and review the integrated diff before release.
 
-Start relevant checks as soon as their inputs are ready. Use the pinned
+During development, run targeted checks as soon as their inputs are
+ready. Demonstrate the failure with a control, then check the fix.
+For UI changes include the affected browser groups and count walk.
+Isolate timing probes from CPU-heavy work. Separate wall intervals,
+measured rendering work and scheduler delay in the report.
+
+Reserve full verification for a settled candidate. Use the pinned
 Nix environment and reuse its store for identical derivations. Run every
 deliberate rebuild comparison. A changed input invalidates its dependants.
 Keep every commit independently buildable. Include the matching publication
@@ -15,9 +21,10 @@ pin and reviewed output in each catalogue change. Verify the predecessor
 before publishing its successor.
 
 For an authorised release follow [the release workflow](TESTING.md#release-workflow).
-Overlap the local Linux checks with hosted verification. Start local
+Freeze the clean integrated commit after the focused checks and review.
+Overlap full local verification with hosted verification for that commit. Start local
 browser checks on the matching packaged site as soon as it is available.
-Keep the frame budget isolated. Follow the [local Linux workflow](TESTING.md#local-linux-workflow)
+Keep all load and frame budgets isolated. Follow the [local Linux workflow](TESTING.md#local-linux-workflow)
 and [browser matrix](TESTING.md#iterate-locally) from the checkout.
 Fast-forward main only to the exact verified commit. Verify Pages against that build.
 Launch local verification with `exec` from a disposable shell. In a wait

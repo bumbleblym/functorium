@@ -798,7 +798,7 @@ Read `result.json` for the launcher's PID and exit alongside the wrapper's
 record. A missing final status indicates interruption. The wrapper also
 checkpoints `matrix.json` as engines run. A failed or unfinished worker
 identifies its batch and PID. The wrapper reports an unfinished or failed
-WebKit or Chromium budget separately and retains simultaneous worker failures.
+load or motion budget separately and retains simultaneous worker failures.
 A missing harness completion or a nonzero process exit after the last
 worker is a harness failure. A spawn or log
 error belongs to the wrapper. A launcher that fails after a successful
@@ -1158,8 +1158,10 @@ both declared application and zip.
 ### Release workflow
 
 Start from the remote main tip. Use independent worktrees for parallel
-development and keep the commit graph linear. Run targeted checks as
-changes land. For catalogue changes first publish the [reviewed
+development and keep the commit graph linear. During development run
+targeted checks, including the controls for each change. Use the pinned
+tools and the same inputs as the release where applicable. Reuse a result
+only for identical inputs. Always perform deliberate rebuild comparisons. For catalogue changes first publish the [reviewed
 pin](LAW.md#verify-the-changes). Keep a tag's commit immutable.
 
 During a UI change, exercise the affected groups and the count walk
@@ -1167,7 +1169,11 @@ on the integrated site while other work continues. Repeat the affected
 checks after a late markup or style change. A focused run can catch
 bad input early, but does not certify a candidate.
 
-Freeze the clean integrated tree. As soon as its pinned inputs are
+Reserve the full matrix for a settled candidate. Review the integrated
+diff and freeze the clean tree once focused checks pass. For a failure,
+preserve the logs, reproduce with the relevant probe, correct the cause
+and settle the revised candidate before full verification. Never run the
+whole matrix solely to collect timings. As soon as the pinned inputs are
 available on GitHub, run the same commit through Actions in parallel
 with local verification.
 
@@ -1178,9 +1184,11 @@ git push origin "$rev:refs/heads/candidate/$rev"
 
 On a shared CPU, build the pinned site first with
 `nix build --no-update-lock-file .#web`. Check its revision and run the
-local browser matrix on a private copy. WebKit runs its budget first and
-waits at the worker barrier. Chromium runs its budget next. Both samples
-precede every engine’s worker pool. Start the full
+local browser matrix on a private copy. Chrome, Firefox, WebKit and
+Chromium take turns timing the site, each waiting at the worker barrier.
+The last engine to finish its budgets starts workers first. A harness
+that dies before its barrier must still leave the remaining engines
+able to run. Start the full
 [local Linux workflow](#local-linux-workflow) once the budget process
 has exited (look for `Budget finished chromium` or `Budget failed chromium`
 in the new log). The remaining browser checks can overlap it. Keep both
@@ -1273,6 +1281,19 @@ statuses, including concurrent failures.
 
 ### Browser performance budgets
 
+Every full engine job runs [the load probe](test/load.py). Time Atlas,
+a table, Orion, Gemini, Mondrian, Bifrost and Errata separately. For a
+focused check use `python3 -B test/load.py webkit`, another Playwright
+engine, or `python3 -B test/load.py chrome google-chrome`. Use a cold
+origin per 390 × 844 frame. Charge every compressed body to the same
+1.6 Mbit/s link for that phone, including concurrent preloads, with
+60 ms request latency. Overlap independent transfers and stagger their
+starts. Measure navigation through two consecutive refreshes with
+populated content visible. Reject a missing catalogue transfer or
+implausibly short network time. The 3.5–3.6 s baseline leaves 0.6 s
+to the 4.2 s ceiling. Also limit total gzip transfer to 615,000 bytes.
+Keep the shared catalogue while those budgets hold.
+
 The full WebKit and Chromium commands run `test/mobile.py` and
 `test/performance.py` respectively in fresh interpreters before starting
 their render workers. Running the pool first puts the timing
@@ -1290,7 +1311,11 @@ Completed phases also report these clocks if an in-page assertion fails.
 Compare timestamps only within the same process and thread. A long interval
 with little CPU use can include waits for other threads, the GPU, display
 refresh or scheduling. Check independent runner activity before attributing
-a stall to contention. CPU time is diagnostic. All limits use elapsed time.
+a stall to contention. Bound each launch and wheel frame to less than
+30 ms of work. In Chromium use the union of recorded renderer tasks
+between frame starts, including the frames containing the input and
+completion marks. Separately bound compositor CPU between draws.
+Enforce the existing elapsed-time checks independently.
 
 Use a fresh browser context for each view. On loopback the second
 animation callback following load must arrive by 1,500 ms. Check that
@@ -1329,7 +1354,15 @@ projected altitude with no jump in craft, reading position or fade.
 Keep the sky clips stationary in opacity. Only the small silhouettes
 fade in and out as levels change.
 Sample the planet and the first landing through departure. Keep the
-reading stream at full opacity throughout. Only its first landing can
+reading stream and its ancestors visible at full opacity throughout.
+Sample the rendered reading, planet and vehicle at uniform increments
+on departure, handoff, manual return and direct travel. Check the
+wheel hull separately. Reject a displacement over three CSS pixels
+from the midpoint of adjacent samples. Verify the checks by hiding the
+stream for a sample and moving each drawing by twelve pixels. Interrupt
+with both wheel and touch, including an unrelated wheel event outside
+the reader. On the open wheel sample both sides of the halo and both
+ends of Mondrian’s shaft for a progressive fade. Only the first landing can
 enter the viewport during launch, and that landing fades in gradually.
 Reserve the controls’ layout while keeping them hidden and unfocusable.
 Require hidden controls to stay out of paint and hit testing until
@@ -1398,8 +1431,8 @@ Test the old search-icon selector in a separate invalidation trace. It
 must detect the extra style work on Mondrian’s offscreen artwork.
 
 On this controlled timeline require press feedback within one refresh,
-motion within two, p95 within 1.2 periods and no gap greater than two.
-Every wheel refresh must be present. Charge the renderer main thread
+motion within two, p95 within 1.2 periods and each gap below 1.5.
+Every launch and wheel refresh must be present. Charge the renderer main thread
 one period per frame for measured work, including input, style, layout
 and paint. Count the union of nested task spans once. Exercise
 the deadlines at 60 and 120 Hz with missing frames, delayed feedback,
@@ -1445,7 +1478,21 @@ deadline, report the count, and preserve every positive interval. Replay a
 burst around a 201 ms stall and require the stall to fail the check.
 Apply the same limits to each cold and warm action. For each
 launch, open, confirmation, reopen and cancellation require a mean at
-most 35 ms and no gap over 200 ms. For every opening, require the first
+most 35 ms and no gap over 120 ms. Require the launch camera to move
+within two callbacks and 100 ms. Limit the interval into the first
+visible reading and the following interval to 75 ms each. Reject a
+single 77 ms gap on either side even with little CPU work.
+
+For Linux WebKit, sample the content thread’s `/proc` scheduler counters
+outside the page. Interpolate cumulative CPU and runnable wait at the
+callback boundaries. Keep the click and final refresh. Reject missing
+measurements. A gap with little foreground work can include software
+compositing or other waits. Only the run-queue counter directly records
+scheduler delay. Charge every frame independently against the 30 ms
+work limit. Replay single 30 and 60 ms overruns and inject a real 60 ms
+stall at the first reading and in the wheel after warm measurements.
+
+For every opening, require the first
 animation callback within 100 ms of the click, including its handler.
 Test a single 101 ms first interval with a 1 ms handler on the cold
 opening, warm opening and warm reopening independently. Each must
