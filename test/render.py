@@ -4155,18 +4155,29 @@ def wheel_clock(page):
     advance=page.evaluate_handle("""()=>{
       const proto=Animation.prototype
       const native=Object.getOwnPropertyDescriptor(proto,'startTime')
+      // rAF timestamps and the document clock have the same origin.
+      // Playwright advances only the former. Expose that clock to the
+      // roll and translate starts back into native timeline coordinates.
+      const timeline=document.timeline
+      const frameTime=performance.now.bind(performance)
+      const nativeTime=Object.getOwnPropertyDescriptor(AnimationTimeline.prototype,'currentTime').get
+      Object.defineProperty(timeline,'currentTime',{get:frameTime,configurable:true})
       // Preserve the actual start time, including a mid-flight reversal.
       // Driver latency between commands must not advance native time.
       Object.defineProperty(proto,'startTime',{...native,set(start){
-        native.set.call(this,start)
         if(this.id==='departure'||this.effect?.target?.closest('.wheelFrame')){
+          native.set.call(this,nativeTime.call(timeline)-(frameTime()-start))
           const position=this.currentTime
           this.pause()
           this.currentTime=position
-        }
+        }else native.set.call(this,start)
       }})
       return elapsed=>{
-        if(elapsed===null){Object.defineProperty(proto,'startTime',native);return}
+        if(elapsed===null){
+          delete timeline.currentTime
+          Object.defineProperty(proto,'startTime',native)
+          return
+        }
         const wheel=document.querySelector('.wheelFrame')
         const departure=document.getAnimations().filter(a=>a.id==='departure')
         for(const a of [...departure,...wheel.getAnimations({subtree:true})]){
