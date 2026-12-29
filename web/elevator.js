@@ -611,6 +611,29 @@ export function showFrontier(root,{mode,finding}){
       scene.push([dock,'--dock-reveal',p=>p.controls])
       script=scene.map(([el,...track])=>new KeyframeEffect(el,keyframes(forward,...track),timing))
     }
+    function moveBands(altitude,focus,i){
+      // Anchor each pair to its landing. Distant layers pass more slowly
+      // than the shaft. Recycle a band only when clear of both edges,
+      // at the same altitude on the way back as on the climb.
+      const gap=h*1.25
+      for(const {index,at} of stages){
+        // Even paused animations cost WebKit layers. Prepare a level
+        // one sky ahead, then keep its paused pose for the return.
+        // A direct jump can skip several whole levels. Mount only
+        // the landing and its neighbours, also on the return trip.
+        if(scenes[index].hidden){
+          if(index!==i && Math.abs(at-focus)>h)continue
+          scenes[index].hidden=false
+        }
+        bands[index].forEach((plane,depth)=>{
+          const distance=(altitude-at)/(1.75+index*.6-depth*.25)
+          plane.forEach((band,j)=>{
+            const travel=distance+j*gap
+            band.style.transform=`translateY(${travel-2*gap*Math.round(travel/(2*gap))}px)`
+          })
+        })
+      }
+    }
     function follow(y=root.scrollTop,departing){
       if(!panel.isConnected||previous===y)return
       previous=y
@@ -666,27 +689,9 @@ export function showFrontier(root,{mode,finding}){
         // Pullback centres the rail outside the camera's magnification.
         craft.x+=(width-rail)*finish/2
       }else {
-        // Anchor each pair to its landing. Distant layers pass more slowly
-        // than the shaft. Recycle a band only when clear of both edges,
-        // at the same altitude on the way back as on the climb.
-        const gap=h*1.25
-        for(const {index,at} of stages){
-          // Even paused animations cost WebKit layers. Prepare a level
-          // one sky ahead, then keep its paused pose for the return.
-          // A direct jump can skip several whole levels. Mount only
-          // the landing and its neighbours, also on the return trip.
-          if(scenes[index].hidden){
-            if(index!==i && Math.abs(at-focus)>h)continue
-            scenes[index].hidden=false
-          }
-          bands[index].forEach((plane,depth)=>{
-            const distance=(altitude-at)/(1.75+index*.6-depth*.25)
-            plane.forEach((band,j)=>{
-              const travel=distance+j*gap
-              band.style.transform=`translateY(${travel-2*gap*Math.round(travel/(2*gap))}px)`
-            })
-          })
-        }
+        // Scenery starts with the first reading. While scrolling back,
+        // keep the bands moving through their fade out.
+        if(departing===undefined||pose.reading)moveBands(altitude,focus,i)
         // Meet the last module as it scrolls down. Stop both together
         // before the module can disappear below the viewport.
         let {centre,size,rise}=lift(pose,here)
@@ -747,12 +752,15 @@ export function showFrontier(root,{mode,finding}){
       animation=undefined
       if(departure){
         const progress=departure[0].effect.getComputedTiming().progress
+        // Commit and read the browser's rounded offset before changing
+        // effects. A scroll read after cancellation forces another layout.
+        root.scrollTop=maximum-h*launchPath(progress)
+        const y=root.scrollTop
         for(const track of departure)track.cancel()
         departure=undefined
-        root.scrollTop=maximum-h*launchPath(progress)
         for(const effect of linked)effect.play()
         previous=launch=pose=undefined
-        follow()
+        follow(y)
       }
       if(!wheel)panel.classList.remove('moving')
     }

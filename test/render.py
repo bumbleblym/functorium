@@ -4751,14 +4751,49 @@ def check_launch_motion(page):
               return EventTarget.prototype[fn].call(this,type,...args)
             }
           }
-          q('.begin').click()
+          // Step the passive details at the same times as the native camera.
+          const pending=[], request=window.requestAnimationFrame
+          const step=f=>{
+            window.requestAnimationFrame=cb=>{
+              const id=request.call(window,cb)
+              pending.push(()=>{cancelAnimationFrame(id);cb(performance.now())})
+              return id
+            }
+            try{f()}finally{window.requestAnimationFrame=request}
+          }
+          step(()=>q('.begin').click())
           const effects=document.getAnimations().filter(a=>a.id==='departure')
-          for(const a of effects){a.pause();a.currentTime=time}
+          const bands=[...panel.querySelectorAll('.skyBand')]
+          const snapshot=()=>bands.map(b=>b.style.transform).join()
+          const advance=t=>{
+            for(const a of effects){a.pause();a.currentTime=t}
+            step(()=>pending.splice(0).forEach(run=>run()))
+          }
+          const initial=snapshot()
+          advance(time/2)
+          if(snapshot()!==initial)throw Error('Moving hidden scenery')
+          advance(time)
+          if(q('.cab')&&snapshot()===initial)throw Error('Scenery did not join the departure')
           const before=pose(), start=monitor.pose()
           document.body.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:1}))
           if(!panel.classList.contains('moving'))throw Error('Wheel outside the reader interrupted launch')
+          const scroll=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
+          const accesses=[]
+          Object.defineProperty(root,'scrollTop',{configurable:true,
+            get(){accesses.push('read');return scroll.get.call(root)},
+            set(v){accesses.push('write');scroll.set.call(root,v)}
+          })
+          for(const a of effects)a.cancel=()=>{
+            accesses.push('cancel')
+            Animation.prototype.cancel.call(a)
+          }
           root.dispatchEvent(input==='wheel'?new WheelEvent('wheel',{bubbles:true,deltaY:1}):
             new Event('touchstart',{bubbles:true}))
+          delete root.scrollTop
+          const commit=accesses.indexOf('write'), cancel=accesses.indexOf('cancel')
+          if(commit<0||cancel<0||accesses.indexOf('read',commit)<0||
+              accesses.slice(cancel).some(a=>a!=='cancel'))
+            throw Error('Scroll forced layout after changing effects '+accesses)
           delete root.addEventListener
           delete root.removeEventListener
           if(edits.length)throw Error('Event regions changed in flight '+JSON.stringify(edits))
