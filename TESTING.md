@@ -1386,8 +1386,13 @@ Each timed trip starts in a fresh 3× iPhone 13 context with a real
 clock. Count intervals from the tap through the first refresh after
 settling. Apply the same limits to each cold and warm action. For each
 launch, open, confirmation, reopen and cancellation require a mean at
-most 35 ms and no gap over 200 ms. Limit the launch to 3 s and each
-wheel transition to 900 ms. Require distinct camera or craft poses.
+most 35 ms and no gap over 200 ms. For every opening, require the first
+animation callback within 100 ms of the click, including its handler.
+Test a single 101 ms first interval with a 1 ms handler on the cold
+opening, warm opening and warm reopening independently. Each must
+fail even when the mean, p90 and general maximum pass. Limit the
+launch to 3 s and each wheel transition to 900 ms. Require distinct
+camera or craft poses.
 The short row selection has its own 50 ms mean and 600 ms limit.
 Also bound warm callback p90 to 50 ms for each journey’s ascent,
 its two openings together and its two returns together. Never subtract

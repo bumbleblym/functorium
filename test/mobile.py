@@ -50,6 +50,10 @@ def budget(label, data):
     if len(gaps) < frames or data["poses"] < poses:
         raise AssertionError((label, "missing motion", data))
     enforce(label + " worst gap", gaps, 200, fraction=1)
+    if label in ("open", "reopen"):
+        # The first callback includes both the handler and WebKit's wait
+        # for the opening frame. A single stall can pass the mean and p90.
+        enforce(label + " tap to first callback", [gaps[0]], 100)
     enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
     enforce(label + " elapsed", [sum(gaps)], deadline)
 
@@ -114,8 +118,8 @@ def isolation_control():
         def sample(name, selector):
             gaps = [17] * (120 if name == "launch" else 29)
             if stage == "cold" and name == ("launch" if mode == "mondrian" else "open"):
-                # Only the maximum fails. The mean, elapsed time, frame
-                # and pose counts and the p90 all stay within budget.
+                # Exceed the maximum but stay within the mean, elapsed
+                # time, frame and pose counts and p90 budgets.
                 gaps[len(gaps)//2 if name == "launch" else 0] = 201
             return dict(gaps=gaps, poses=len(gaps))
 
@@ -135,8 +139,29 @@ def isolation_control():
                       (3, "warm", "mondrian"), (3, "warm", "bifrost")], visits
 
 
+def opening_control(cold, delayed):
+    # Keep the handler fast and delay only the first callback of one
+    # opening. All general motion budgets still pass, even for that tap.
+    def sample(name, selector):
+        gaps = [17] * (120 if name == "launch" else 29)
+        if name == delayed:
+            gaps[0] = 101
+        return dict(gaps=gaps, handler=1, poses=len(gaps))
+
+    try:
+        check_trip(sample, cold)
+    except* AssertionError as failures:
+        failure, = failures.exceptions
+        assert str(failure).startswith(delayed + " tap to first callback"), failure
+    else:
+        raise AssertionError(("accepted late first callback", cold, delayed))
+
+
 def controls():
     isolation_control()
+    opening_control(True, "open")
+    opening_control(False, "open")
+    opening_control(False, "reopen")
 
     def reject(check, *args):
         try:
@@ -149,6 +174,8 @@ def controls():
     reject(moved, still, still.copy())
     good = dict(gaps=[17]*29, poses=26)
     budget("open", good)
+    for label in ("open", "reopen"):
+        budget(label, dict(good, gaps=[100, *good["gaps"][1:]]))
     cadence("opening", [good, good])
     reject(budget, "open", dict(good, poses=1))
     reject(budget, "launch", good)
@@ -218,7 +245,7 @@ def visit(page, url, mode, stage):
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
         print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
-              f"handler={trace['handler']}ms mean={mean(gaps):.1f}ms "
+              f"handler={trace['handler']}ms first={gaps[0]}ms mean={mean(gaps):.1f}ms "
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)
         return trace
 
