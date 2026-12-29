@@ -4153,7 +4153,7 @@ def check_findings(browser, url):
 
     def anchored_menu():
         assert page.evaluate("""()=>{
-          const a=document.querySelector('.position').getBoundingClientRect()
+          const a=document.querySelector('.stops').getBoundingClientRect()
           const b=document.querySelector('#destinations').getBoundingClientRect()
           const stops=[...document.querySelectorAll('#destinations [data-stop]')]
           return a.top>=b.bottom && a.top-b.bottom<10 && Math.abs(b.left-a.left)<2 &&
@@ -4927,7 +4927,7 @@ def leave_gantry(page):
 def check_corners(page, url):
     # The menu occupies only the rail. Even a populated, unfocused
     # search and an open picker must leave the cards clear together.
-    for w,h in ((320,568),(568,320),(851,700),(1280,820)):
+    for w,h in ((320,568),(568,320),(851,700),(1280,820),(1728,900)):
         page.set_viewport_size(dict(width=w,height=h))
         fresh_document(page,url+f"?corners={w}#frontier=mondrian")
         if w==320:
@@ -4938,6 +4938,44 @@ def check_corners(page, url):
             if mode=='bifrost':
                 page.locator('.findTabs a[href="#frontier=bifrost"]').click()
                 page.locator('.bifrost .begin').wait_for()
+            page.locator('.begin').wait_for()
+            # The corners belong to the safe viewport, even when the
+            # reading column is narrower. The button row stays put.
+            corners=page.evaluate("""()=>{
+              const box=s=>document.querySelector(s).getBoundingClientRect()
+              const s=box('.findSearch'),style=getComputedStyle(document.body)
+              const right=innerWidth-parseFloat(style.paddingRight)-s.right
+              const bottom=innerHeight-parseFloat(style.paddingBottom)-s.bottom
+              if(right<0 || right>16 || bottom<0 || bottom>10)return false
+              const left=parseFloat(style.paddingLeft)+right
+              if(document.querySelector('.openKey')){
+                const k=box('.openKey')
+                if(Math.abs(k.left-left)>1 || k.bottom!==s.bottom || k.right>=s.left)return false
+              }
+              return [left,s.top,s.right,s.bottom]
+            }""")
+            assert corners, (w,h,mode,'bottom corners')
+            if mode=='mondrian' and w==320:
+                assert page.evaluate("""()=>{
+                  const root=document.querySelector('#frontier')
+                  const h=document.querySelector('.stations').offsetHeight
+                  const base=root.scrollHeight-root.clientHeight
+                  const box=s=>document.querySelector(s).getBoundingClientRect()
+                  const at=i=>{
+                    root.scrollTop=base-i*h/20
+                    root.dispatchEvent(new Event('scroll'))
+                    const k=box('.openKey'),s=box('.findSearch')
+                    if(!document.querySelector('.position').hidden){
+                      const p=box('.position')
+                      if(Math.abs(k.bottom-p.top)>.1 || Math.abs(p.bottom-s.bottom)>.1)throw Error('Detached controls')
+                    }
+                    return s.bottom-k.bottom
+                  }
+                  const up=Array.from({length:21},(_,i)=>at(i))
+                  const back=Array.from({length:21},(_,i)=>at(20-i)).reverse()
+                  return up[0]===0 && up.at(-1)===box('.findSearch').height &&
+                    new Set(up).size>2 && up.every((y,i)=>y===back[i] && (!i || y>=up[i-1]))
+                }"""), 'Key must rise and return with the selector'
             page.locator('.begin').click()
             if mode=='mondrian':
                 leave_gantry(page)
@@ -4970,16 +5008,16 @@ def check_corners(page, url):
             box=page.evaluate("""()=>{
               const box=s=>document.querySelector(s).getBoundingClientRect()
               const p=box('.position'),s=box('.findSearch'),r=box('#frontier'),m=box('#destinations')
-              const a=box('.findingCards article'),head=box('.findHead')
+              const a=box('.findingCards article'),head=box('.findHead'),stops=box('.stops')
               const frame=box('.launchFrame'),sky=box('.stations')
               if(['top','bottom','left','right'].some(side=>Math.abs(frame[side]-sky[side])>1))return false
               const down=getComputedStyle(document.querySelector('.position svg')).transform==='none'
-              return down && s.width>2*s.height && p.right<s.left && p.left>=head.left && s.right<=head.right &&
-                Math.abs(p.top-s.top)<3 && p.bottom<=innerHeight && p.top>=r.bottom && s.top>=r.bottom &&
-                m.top>=head.bottom-1 && m.bottom<=p.top && m.right<=a.left &&
-                [p.left,p.top,s.right,s.top]
+              return down && s.width>2*s.height && p.right<s.left && p.left>=0 && s.right<=innerWidth &&
+                p.top===s.top && p.bottom===s.bottom && p.bottom<=innerHeight && stops.top>=r.bottom && s.top>=r.bottom &&
+                m.top>=head.bottom-1 && m.bottom<=stops.top && m.right<=a.left &&
+                [p.left,p.top,s.right,s.bottom]
             }""")
-            assert box, (w,mode)
+            assert box and all(abs(x-y)<1 for x,y in zip(box,corners)), (w,mode,box,corners)
             positions.append(box)
             page.keyboard.press('Escape')
             if mode=='mondrian':
@@ -4995,8 +5033,8 @@ def check_corners(page, url):
                   const close=box('.moduleKey button')
                   const last=box('.moduleLegend section:first-child ul:last-child li:last-child')
                   return close.top>=k.top && close.bottom<=last.top && last.bottom<=k.bottom &&
-                    Math.abs(a.bottom-b.top)<2 && a.left===b.left && b.bottom<=innerHeight &&
-                    k.bottom<=a.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
+                    Math.abs(a.top-b.bottom)<2 && a.left===b.left && a.bottom<=innerHeight &&
+                    k.bottom<=b.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
                     getComputedStyle(document.querySelector('.findBody')).visibility==='hidden'
                 }"""), w
                 assert page.locator('.moduleLegend section:last-child li').all_text_contents()==[

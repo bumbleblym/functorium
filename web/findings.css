@@ -81,22 +81,23 @@
 .stations:not(.departing) :is(.begin,.launchTitle){visibility:hidden}
 /* Pin the selector at the same height in both journeys. The menu
    opens within the rail, leaving the text column and search clear. */
-.findDock{position:fixed;z-index:6;bottom:env(safe-area-inset-bottom);height:var(--dock);
- --gap:clamp(6px,1vw,14px);--control:42px;display:flex;align-items:flex-start;
- padding:6px var(--gap) 0;gap:10px;container-type:inline-size}
-.stops,.findSearch{box-shadow:0 3px 12px #0000000a}
-.stops{position:relative;flex:none;width:min(42%,164px);overflow:visible}
+.findDock{position:fixed;z-index:6;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;display:flex;align-items:flex-end;
+ padding:4px var(--gap);gap:10px;container-type:inline-size}
+.stops,.findSearch{border:0;box-shadow:0 0 0 1px var(--border),0 3px 12px #0000000a}
+/* Grow the selector from the bottom edge. Key rides its top edge,
+   then returns to the bottom when the selector retracts. */
+.stops{position:relative;flex:none;width:min(42%,164px);display:flex;flex-direction:column-reverse}
 .stops:has(.position[hidden]):not(:has(.openKey)){display:none}
 .position,.openKey{display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px;gap:4px}
 .position:has(+.openKey){opacity:var(--reveal);height:calc(var(--control)*var(--reveal));overflow:hidden}
 .position:has(+.openKey)>*{opacity:calc(4*var(--reveal) - 3)}
 .stops:not(:has(.openKey)){opacity:var(--reveal)}
-.position:not([hidden]):has(+.openKey){border-radius:21px 21px 0 0}
+.position:not([hidden]):has(+.openKey){border-radius:0 0 21px 21px}
 .position b{min-width:0;line-height:1.2;font-weight:500;white-space:normal;overflow-wrap:anywhere}
 .position svg{width:16px;height:16px;transform:rotate(180deg)}
 .position[aria-expanded=true] svg{transform:none}
-.position:not([hidden])+.openKey{border-radius:0 0 18px 18px;border-top:1px solid var(--border);
- height:calc(var(--control) + (var(--dock) - 2*var(--control) - 14px)*var(--reveal));color:var(--mid)}
+.position:not([hidden])+.openKey{border-radius:21px 21px 0 0;border-bottom:1px solid var(--border);color:var(--mid)}
 #destinations{position:absolute;bottom:calc(100% + 5px);left:0;width:min(282px,calc(var(--rail) - var(--gap) - 6px));
  max-height:calc(var(--skyHeight) - 4px);overflow:auto;overscroll-behavior:contain;
  padding:4px;background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--border);border-radius:16px}
@@ -338,8 +339,7 @@
 }
 @media(max-height:450px){
  #frontier:has(.findDock){--dock:74px}
- .findDock{--control:34px;padding-top:4px}
- .position:not([hidden])+.openKey{height:30px}
+ .findDock{--control:34px;padding-block:3px}
  .findHead{min-height:38px;padding-block:2px}
  .findHead select{height:32px}
 }

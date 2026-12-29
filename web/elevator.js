@@ -180,10 +180,8 @@ export function showFrontier(root,{mode,finding}){
   }
   const head=root.querySelector('.findHead')
   function fit(){
-    const {left,width,height}=head.getBoundingClientRect()
+    const {height}=head.getBoundingClientRect()
     root.style.setProperty('--skyHeight',Math.max(120,root.clientHeight-height)+'px')
-    dock.style.left=left+'px'
-    dock.style.width=width+'px'
   }
   fit()
   let terminal

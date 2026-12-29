@@ -976,7 +976,10 @@ the Errata and Bifrost subsets, the rendered links and each shareable
 route. Delete a finding, invent one, substitute its status, break its
 citation and move it to the wrong page. Each mutation must fail.
 Compare the Frontier controls across both journeys in portrait, landscape
-and on desktop. Check the menu direction, order and chevron, the key’s
+and on desktop. Measure both corners against the safe viewport, including
+on screens wider than the readings. Key rises from the bottom left as
+the selector takes its place directly opposite search. Check the menu
+direction, order and chevron, the key’s
 two columns, the slash shortcut and the search field’s focus and blur
 behaviour. Keep an expanded search and the open menu clear of one
 another and the reading pane. Check Bifrost still labels the cards
