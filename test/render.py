@@ -13,10 +13,9 @@ import math
 from pathlib import Path
 import os
 import re
-import subprocess
 import sys
 
-from browser import run_all, run_batches, timed, viewport, worker_option
+from browser import performance, worker_barrier, run_all, run_batches, timed, viewport, worker_option
 from browsers import BUDGETS
 
 from PIL import Image, ImageChops
@@ -6347,19 +6346,6 @@ def run(engine, url, groups, sizes):
     print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)
 
 
-def performance(engine):
-    # Use the standalone interpreter entry point, before creating any pool
-    # or Playwright driver. Wait for full browser teardown before rendering.
-    command = [sys.executable, "-B", Path(__file__).with_name(BUDGETS[engine])]
-    print(f"Budget started {engine}", flush=True)
-    try:
-        subprocess.run(command, check=True)
-    except (OSError, subprocess.CalledProcessError) as exc:
-        print(f"Budget failed {engine} {exc}", file=sys.stderr, flush=True)
-        raise
-    print(f"Budget finished {engine}", flush=True)
-
-
 def main():
     parser = ArgumentParser(description=__doc__, allow_abbrev=False)
     engines = ("chromium", "firefox", "webkit")
@@ -6405,16 +6391,12 @@ def main():
 
     def check_budget(name):
         failed.add(name)
-        performance(name)
+        performance(name, Path(__file__).parent)
         failed.remove(name)
 
     def check_engine(name):
         if args.wait_for_workers:
-            # The local matrix puts Chromium's budget between WebKit's
-            # budget and its workers. A lost wrapper cannot release them.
-            print("Workers ready", flush=True)
-            if sys.stdin.readline() != "start\n":
-                raise RuntimeError("Missing worker release")
+            worker_barrier()
         run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS), name)
         if name not in failed:
             print(f"Harness finished {name}", flush=True)

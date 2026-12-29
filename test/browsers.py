@@ -9,8 +9,8 @@ import sys
 import time
 
 
-# A combined run must finish both budgets before workers or builds start.
-BUDGETS = {"webkit": "mobile.py", "chromium": "performance.py"}
+# Every engine times loading. The two motion probes also run alone.
+BUDGETS = {"webkit": "mobile.py", "chromium": "performance.py", "firefox": None, "chrome": None}
 
 
 def diagnose(engine, status, lines):
@@ -77,15 +77,15 @@ def run_matrix(directory, commands, *, isolate=False):
                     engine_run["pid"] = proc.pid
                     record(checkpoint, engines=engines)
                     if between:
-                        # Hold WebKit at the worker boundary while Chromium
-                        # runs. Charge the waiting time only to Chromium.
+                        # Each engine parks after its own budgets. Release
+                        # in worker order, excluding time spent parked.
                         released = False
                         for line in proc.stdout:
                             stream.write(line)
                             stream.flush()
                             if line == b"Workers ready\n" and not released:
                                 paused = time.monotonic()
-                                run(*between)
+                                isolated(between)
                                 start += time.monotonic()-paused
                                 proc.stdin.write(b"start\n")
                                 proc.stdin.close()
@@ -108,12 +108,23 @@ def run_matrix(directory, commands, *, isolate=False):
             errors.append(engine_run["error"])
         record(checkpoint, engines=engines)
 
+    def isolated(pending):
+        *others, (engine, command) = pending
+        if not others:
+            run(engine, command)
+            return
+        # Chrome's executable and arguments are a positional remainder.
+        # Insert the barrier flag before them.
+        command = command.copy()
+        command.insert(command.index("--workers") if engine == "chrome" else len(command),
+                       "--wait-for-workers")
+        run(engine, command, between=others)
+        if not engines[others[-1][0]]:  # A harness died before reaching its barrier.
+            isolated(others)
+
     if isolate:
-        chromium, webkit, *commands = commands
-        assert tuple(BUDGETS) == (webkit[0], chromium[0])
-        run(webkit[0], [*webkit[1], "--wait-for-workers"], between=chromium)
-        if not engines["chromium"]:  # WebKit failed before the barrier.
-            run(*chromium)
+        isolated([c for c in commands if c[0] in BUDGETS])
+        commands = [c for c in commands if c[0] not in BUDGETS]
     for command in commands:
         run(*command)
     for error in errors:

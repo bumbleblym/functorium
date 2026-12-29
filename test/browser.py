@@ -21,6 +21,8 @@ import time
 import traceback
 from urllib.parse import urlencode, urlsplit
 
+from browsers import BUDGETS
+
 
 class Handler(SimpleHTTPRequestHandler):
     # Reuse connections for the page and its module graph.
@@ -221,17 +223,52 @@ def run_chrome(chrome, sizes, workers):
                     lambda i: f"chrome/{i} {batches[i][1]}")
 
 
+def performance(engine, root, chrome=()):
+    # Use fresh standalone interpreters. A failed motion budget must
+    # neither mask load regressions nor prevent the worker groups.
+    scripts = []
+    if BUDGETS[engine]:
+        scripts.append([BUDGETS[engine]])
+    scripts.append(["load.py", engine, *chrome])
+
+    def launch(args):
+        subprocess.run([sys.executable, "-B", root / args[0], *args[1:]], check=True)
+
+    print(f"Budget started {engine}", flush=True)
+    try:
+        run_all(scripts, launch)
+    except Exception as exc:
+        print(f"Budget failed {engine} {exc}", file=sys.stderr, flush=True)
+        raise
+    print(f"Budget finished {engine}", flush=True)
+
+
+def worker_barrier():
+    print("Workers ready", flush=True)
+    if sys.stdin.readline() != "start\n":
+        raise RuntimeError("Missing worker release")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      usage="%(prog)s [--workers N] [--viewport WIDTHxHEIGHT]... [browser [args...]]")
     worker_option(parser)
+    parser.add_argument("--wait-for-workers", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--viewport", action="append", type=viewport, default=[],
                         help="run only this size (repeat for multiple sizes)")
     parser.add_argument("browser", nargs=argparse.REMAINDER, help="browser executable and flags")
     options = parser.parse_args()
     chrome = options.browser or ["google-chrome"]
     sizes = options.viewport or ["1440x900", "1024x768", "660x850", "390x844", "320x568", "568x320"]
-    run_chrome(chrome, sizes, options.workers)
+
+    def workers():
+        if options.wait_for_workers:
+            worker_barrier()
+        run_chrome(chrome, sizes, options.workers)
+
+    phases = {} if options.viewport else {"load": lambda: performance("chrome", Path(__file__).parent, chrome)}
+    phases["workers"] = workers
+    run_all(phases, lambda name: phases[name]())
     print("Harness finished chrome", flush=True)
 
 
