@@ -4379,6 +4379,9 @@ def check_stop_wheel(page):
             }'''), 'Centred list scrolled again on confirm'
             step(96)
             assert current.get_attribute('data-stop')==str(index) and root.evaluate('e=>e.scrollTop')!=before
+            if origin==0 and page.locator('.mondrian').count():
+                assert page.locator('.scenery[data-sky="2"]').evaluate('''s=>
+                  s.hidden && !s.getAnimations({subtree:true}).length'''), 'Jump mounted the skipped sky'
             assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>{
               return +getComputedStyle(jets).opacity>.9 &&
                 jets.childElementCount===(document.querySelector('.bifrost')?1:2) &&
@@ -5250,6 +5253,13 @@ def findings_journey(browser, url, w, h):
         check_stop_wheel(page)
         jump(4)
         high=page.locator('.cab').bounding_box()['y']
+        # Jumping over a level no longer creates its animations. Visit
+        # every sky before seeking all the paths in the same document.
+        page.emulate_media(reduced_motion="reduce")
+        for level in range(5):
+            jump(level)
+            assert page.locator(f'.scenery.present[data-sky="{level}"]:not([hidden])').count()==1
+        page.emulate_media(reduced_motion="no-preference")
         scenery()
         jump(0)
         low=page.locator('.cab').bounding_box()['y']
