@@ -199,6 +199,23 @@ def layer_guard(page, mode):
         if(!promoted())throw Error('Missing '+mode+' transform hint during '+phase)
         if(panel.classList.contains('moving'))moving.add(phase)
         if(controls){
+          if(mode==='mondrian'){
+            const hinted=el=>getComputedStyle(el).willChange.includes('transform')
+            const bands=[...panel.querySelectorAll('.skyBand')]
+            const current=band=>!!band.closest('.present')
+            if(!bands.length||bands.some(band=>hinted(band)!==current(band)))
+              throw Error('Incorrect sky band layers during '+phase)
+            if(phase==='docked'){
+              // Catch both losing a moving layer and keeping every level
+              // on the compositor after it passes out of view.
+              const correct=()=>bands.every(band=>hinted(band)===current(band))
+              reject(bands.find(current),'will-change','auto',correct)
+              reject(bands.find(band=>!current(band)),'will-change','transform',correct)
+              const backing=getComputedStyle(document.querySelector('.stops'),'::before')
+              if(!backing.willChange.includes('transform')||!backing.willChange.includes('opacity'))
+                throw Error('Missing level background layer hints')
+            }
+          }
           if(phase==='arrival'&&(!moving.has('launch')||!moving.has('travel')))
             throw Error('Layer check missed motion during launch or travel')
           const mask='linear-gradient(to right,black,transparent)'

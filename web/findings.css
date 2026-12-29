@@ -107,7 +107,10 @@
 .stops{position:relative;width:min(164px,var(--rail) - 2*var(--gap));display:flex;flex-direction:column;
  background:none;isolation:isolate;pointer-events:none}
 .stops::before{content:"";position:absolute;inset:0;background:var(--panel);border-radius:inherit;z-index:-1}
-.stops:has(.openKey)::before{transform-origin:bottom;transform:scaleY(calc((1 + var(--reveal))/2))}
+/* Reuse the growing background instead of painting the entire selector
+   on each frame while the level rises above Key. */
+.stops:has(.openKey)::before{will-change:transform,opacity;
+ transform-origin:bottom;transform:scaleY(calc((1 + var(--reveal))/2))}
 .position,.openKey{pointer-events:auto;display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
 .position:has(+.openKey){border-radius:21px 21px 0 0;transform-origin:bottom;
  transform:scaleY(var(--reveal));opacity:calc(4*var(--reveal) - 3)}
@@ -199,6 +202,11 @@
 /* A wheel jump may open a level before it comes within scrolling range. */
 @starting-style{.flying .scenery.present .skyPlane{opacity:0}}
 .skyBand{position:absolute;inset:0}
+/* Keep only the active level’s two pairs of moving bands on layers.
+   Earlier levels keep their paused pose without reserving textures. */
+@media(prefers-reduced-motion:no-preference){
+ .scenery.present .skyBand{will-change:transform}
+}
 /* Put both ends of each flight outside the rail. The return to its
    starting point is invisible even with the widest tilted wings. */
 .flypast{--direction:1;--reach:calc(50cqw + 85%);position:absolute;width:clamp(21px,3vw,32px);
