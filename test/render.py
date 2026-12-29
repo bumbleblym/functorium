@@ -8,14 +8,13 @@ from io import BytesIO
 from threading import Thread
 from time import monotonic
 from urllib.parse import unquote, urljoin
-import faulthandler
 import json
 import math
 from pathlib import Path
 import os
 import re
 
-from browser import run_all, run_batches, viewport, worker_option
+from browser import run_all, run_batches, timed, viewport, worker_option
 
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -5601,46 +5600,33 @@ def check_nested_wires(page):
 # Each group starts with an independent session. Ordered page checks within
 # a group can share a gesture sequence (e.g. entering Nested then inspecting it).
 # Browser checks already create contexts with their own media and input options.
-# Interleave the longest groups across CI's four workers. Keep the
-# gestures within each group ordered, including in single-group runs.
+# Start the count walk and all three Frontier groups immediately. Each
+# block below is one round across the four CI workers. Balance whole
+# groups by their logged durations, keeping gestures in their original order.
 GROUPS = {
-    "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
-    "settings": (check_adjustments, check_settings_camera, check_desktop_editor,
-                 check_overrides, check_view_dependencies, check_setting_samples),
-    "coordinates": (check_coordinates,),
-    "selectors": (check_switches, check_switch_spring, check_slide),
-    "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
-    "formula": (check_disclosures, check_providers, check_formula),
-    "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
-    "catalogue": (check_atlas, check_catalogue, check_orion_sheet, check_inspector_actions),
-    "branches": (check_branches, check_hierarchy, check_orion_frame),
-    "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
-    "appearance": (check_appearance, check_halos),
-    "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
-    "typography": (check_typography,),
     "counts": (check_counts,),
-    # Keep each journey intact, with its own page, worker and watchdog.
+    "frontier_controls": (check_frontier_controls,),
     "frontier_phone": (check_frontier_phone,),
     "frontier_desktop": (check_frontier_desktop,),
-    "frontier_controls": (check_frontier_controls,),
+
+    "branches": (check_branches, check_hierarchy, check_orion_frame),
+    "settings": (check_adjustments, check_settings_camera, check_desktop_editor,
+                 check_overrides, check_view_dependencies, check_setting_samples),
+    "catalogue": (check_atlas, check_catalogue, check_orion_sheet, check_inspector_actions),
+    "coordinates": (check_coordinates,),
+
+    "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
+    "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
+    "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
+    "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
+
+    "selectors": (check_switches, check_switch_spring, check_slide),
+    "appearance": (check_appearance, check_halos),
+    "typography": (check_typography,),
+    "formula": (check_disclosures, check_providers, check_formula),
+
+    "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
 }
-
-
-@contextmanager
-def timed(label, command):
-    print(f"Start {label}", flush=True)
-    start = monotonic()
-    # page.evaluate can otherwise wait forever on a stalled animation frame.
-    faulthandler.dump_traceback_later(120, exit=True)
-    try:
-        yield
-    except Exception:
-        print(f"Failed after {monotonic()-start:.1f}s. Reproduce with {command}", flush=True)
-        raise
-    else:
-        print(f"Passed {label} in {monotonic()-start:.1f}s", flush=True)
-    finally:
-        faulthandler.cancel_dump_traceback_later()
 
 
 class AuditedBrowser:
@@ -5741,11 +5727,14 @@ def main():
         if groups and "coordinates" not in groups:
             parser.error("--viewport applies to the coordinates group")
         groups = groups or ["coordinates"]
-    assert GROUPS.get("counts") == (check_counts,), "Missing browser count walk"
-    # A single combined case exhausted the two-minute watchdog in WebKit.
-    # Check the full CI partition even on a focused or sharded run.
-    for check in (check_frontier_phone, check_frontier_desktop, check_frontier_controls):
-        assert GROUPS.get(check.__name__.removeprefix("check_")) == (check,), check
+    # Check the full CI partition even on a focused or sharded run. The
+    # journeys each need their own watchdog, and none should queue behind
+    # an unrelated group before a failure can be seen.
+    first = (check_counts, check_frontier_phone, check_frontier_desktop, check_frontier_controls)
+    for check in first:
+        name = check.__name__.removeprefix("check_")
+        assert GROUPS.get(name) == (check,), check
+        assert name in list(GROUPS)[:len(first)], name
     groups = groups or list(GROUPS)
     try:
         part, count = map(int, args.shard.split("/"))

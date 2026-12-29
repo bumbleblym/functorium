@@ -1,6 +1,6 @@
 """Exercise the same process boundary as the browser jobs, without a browser."""
 
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
 import os
@@ -12,7 +12,7 @@ import json
 from types import SimpleNamespace
 
 from browsers import run_matrix
-from browser import open_windows, run_all, run_batches
+from browser import open_windows, run_all, run_batches, timed
 
 
 def reject(item):
@@ -22,6 +22,28 @@ def reject(item):
 
 def batch(items):
     run_all(items, reject)
+
+
+def check_early_report():
+    log = StringIO()
+
+    def fail(case):
+        if case == "second":
+            # The first cause must already be visible while the worker
+            # can still discover another independent failure.
+            message = log.getvalue()
+            assert f"engine/first pid={os.getpid()}" in message
+            assert "Reproduce with run first" in message and "AssertionError: bad first" in message
+        with timed(f"engine/{case}", f"run {case}"):
+            raise AssertionError("bad " + case)
+
+    with redirect_stdout(log):
+        try:
+            run_all(["first", "second"], fail)
+        except ExceptionGroup as failures:
+            assert [str(exc) for exc in failures.exceptions] == ["bad first", "bad second"]
+        else:
+            raise AssertionError("early logging swallowed browser failures")
 
 
 def check_windows():
@@ -139,6 +161,7 @@ exit 19
 
 
 if __name__ == "__main__":
+    check_early_report()
     check_windows()
     check_wrapper()
     check_launcher()

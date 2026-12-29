@@ -4,6 +4,7 @@ import argparse
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import ExitStack, contextmanager
 import errno
+import faulthandler
 import functools
 import json
 import os
@@ -17,6 +18,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import traceback
 from urllib.parse import urlencode, urlsplit
 
 
@@ -71,6 +73,27 @@ def viewport(value):
 def worker_option(parser):
     parser.add_argument("--workers", type=int, default=1, metavar="N",
                         help="run independent batches in N browsers on this machine")
+
+
+@contextmanager
+def timed(label, command):
+    print(f"Start {label}", flush=True)
+    start = time.monotonic()
+    # page.evaluate can otherwise wait forever on a stalled animation frame.
+    faulthandler.dump_traceback_later(120, exit=True)
+    try:
+        yield
+    except Exception as exc:
+        # Other groups keep running. Show the cause now and retain the
+        # exception and its full traceback for the final aggregate.
+        detail = "".join(traceback.format_exception(exc, limit=-1, chain=False))
+        print(f"Failed after {time.monotonic()-start:.1f}s. Reproduce with {command}\n"
+              f"{label} pid={os.getpid()}\n{detail[:1200]}", flush=True)
+        raise
+    else:
+        print(f"Passed {label} in {time.monotonic()-start:.1f}s", flush=True)
+    finally:
+        faulthandler.cancel_dump_traceback_later()
 
 
 def run_all(items, check, label=str):
