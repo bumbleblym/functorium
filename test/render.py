@@ -3944,6 +3944,20 @@ def check_findings(browser, url):
         assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
         layout()
 
+    def surface():
+        # Real ink must reach the viewport edges even outside the scrollport
+        # and the reserved dock. A large but clipped SVG would pass a box test.
+        def strip():
+            return Image.open(BytesIO(page.screenshot(
+                clip=dict(x=0,y=h-6,width=w,height=6),scale="css"))).convert("RGB")
+        planet=page.locator('.planet')
+        shown=strip()
+        planet.evaluate("e=>e.style.visibility='hidden'")
+        delta=ImageChops.difference(shown,strip()).convert('L')
+        planet.evaluate("e=>e.style.removeProperty('visibility')")
+        for left in (0,w//2,w-6):
+            assert delta.crop((left,0,left+6,6)).getextrema()[0]>3, (w,h,left,'clipped planet')
+
     def launch_geometry(craft):
         # In a single camera move every distance from the horizon and
         # every dimension is multiplied by the very same scale.
@@ -3959,6 +3973,7 @@ def check_findings(browser, url):
         }""",craft)
 
     def check_launch(craft):
+        surface()
         # Sample the actual visible layers through departure. A smooth
         # scrollTop can still hide a one-frame cut to the first reading.
         frames=root.evaluate("""root=>{
@@ -4826,6 +4841,8 @@ def check_corners(page, url):
               const box=s=>document.querySelector(s).getBoundingClientRect()
               const p=box('.position'),s=box('.findSearch'),r=box('#frontier'),m=box('#destinations')
               const a=box('.findingCards article'),head=box('.findHead')
+              const frame=box('.launchFrame'),sky=box('.stations')
+              if(['top','bottom','left','right'].some(side=>Math.abs(frame[side]-sky[side])>1))return false
               const down=getComputedStyle(document.querySelector('.position svg')).transform==='none'
               return down && s.width>2*s.height && p.right<s.left && p.left>=head.left && s.right<=head.right &&
                 Math.abs(p.top-s.top)<3 && p.bottom<=innerHeight && p.top>=r.bottom && s.top>=r.bottom &&

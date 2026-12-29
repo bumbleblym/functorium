@@ -1217,6 +1217,8 @@ relative to the expanding horizon. Each must follow the same scale.
 Check the observed acceleration and deceleration against elapsed time.
 Sample the planet and the first landing through departure. Their visible
 opacity must change gradually in both directions of the handoff.
+Compare painted pixels with and without the planet at both lower corners
+and below the dock to catch clipping by the scrollport or the controls.
 
 Check that each active scenery layer contributes pixels in flight. Compare
 the figure with and without its paint, including the opacity of its

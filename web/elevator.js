@@ -200,9 +200,9 @@ export function showFrontier(root,{mode,finding}){
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
          <p>${launchSummary(walk,chosen)}</p>
         </div>
-        <div class="vehicle" aria-hidden="true">
+        <div class="launchFrame"><div class="vehicle" aria-hidden="true">
           <span class="launchScene" aria-hidden="true">${planet(walk&&stops[0].id)}
-            ${walk?road(stops,points):elevator()}</span></div>
+            ${walk?road(stops,points):elevator()}</span></div></div>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
         ${walk?'<div class="horizon" role="status"></div>':''}
       </aside>`:''
@@ -348,7 +348,7 @@ export function showFrontier(root,{mode,finding}){
           bearingAt=next
         }
       }else {
-        // The gantry stands 30/300 of the planet's 40% height above
+        // The gantry stands 30/1000 of the planet's 4/3 height above
         // the horizon. Keep the coupling on it until the zoom finishes.
         const dock='var(--ground) - .54*var(--skyHeight) - 63*var(--unit)'
         // At full zoom the camera pivots at 70% and rises by 7%.

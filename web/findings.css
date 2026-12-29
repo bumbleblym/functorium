@@ -51,7 +51,11 @@
 .launchTitle h1{letter-spacing:-.055em;font-size:clamp(32px,6vh,68px);line-height:1.2;font-weight:500}
 .launchTitle p,.findTotal{color:var(--muted);font-size:var(--font-sm);letter-spacing:.02em}
 .launchScene{position:absolute;inset:0;display:grid;place-items:center;transform-origin:50% 70%;pointer-events:none}
-.planet{position:absolute;left:50%;width:100cqw;min-width:770px;max-width:none;height:40%;top:var(--ground);transform:translate(-50%,-40%);
+/* Let the launch camera bleed outside the scrollport, including the
+   reserved control strip. The horizon is 120 units down the globe. */
+.launchFrame{position:fixed;bottom:calc(var(--dock) + env(safe-area-inset-bottom));width:100cqw;height:var(--skyHeight)}
+.aloft .launchFrame{overflow:clip}
+.planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:calc(400% / 3);top:var(--ground);transform:translate(-50%,-12%);
  translate:0 calc(var(--skyHeight)*.44*var(--flight))}
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y;
  transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent))))}
@@ -72,7 +76,7 @@
    opens within the rail, leaving the text column and search clear. */
 .findDock{position:fixed;z-index:6;bottom:env(safe-area-inset-bottom);height:var(--dock);
  --gap:clamp(6px,1vw,14px);--control:42px;display:flex;align-items:flex-start;
- padding:6px var(--gap) 0;gap:10px;container-type:inline-size;background:var(--bg)}
+ padding:6px var(--gap) 0;gap:10px;container-type:inline-size}
 .stops,.findSearch{box-shadow:0 3px 12px #0000000a}
 .stops{position:relative;flex:none;width:min(42%,164px);overflow:visible}
 .stops:has(.position[hidden]):not(:has(.openKey)){display:none}
