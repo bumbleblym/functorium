@@ -173,6 +173,7 @@
 .nearby button,.nextStop{padding:10px 0;text-align:left;font-size:var(--font-sm);border-top:1px solid var(--border);display:flex;gap:8px;justify-content:space-between;line-height:1.45}
 .nearby span,.nextStop{color:var(--accent)}
 .nextStop{margin-top:15px}
+.noMatches button{padding-block:10px;text-decoration:underline}
 .landing button:hover{color:var(--accent)}
 .landing .introduced{line-height:1.45}
 

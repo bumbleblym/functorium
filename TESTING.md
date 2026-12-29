@@ -968,6 +968,12 @@ and invariant nouns, including phrases. Pass an already plural noun at
 zero, one and two and require rejection. Check that the verb agrees with
 the total when a part is also shown.
 
+Focus search on the first and a later landing in each journey. Reduce
+the viewport height as a phone keyboard does, then restore it. Verify the
+same landing stays in view and the ship stays off its pad. Check a hit,
+an empty result, clearing by touch and Escape, and returning to the stop
+where the search began.
+
 Run `node test/findings.mjs` on the built site. Enumerate expected keys
 from the notes, counting each placement once. Inject an unplaced note
 and a duplicate, remove a context and try an empty exclusion reason.

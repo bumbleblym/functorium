@@ -3939,6 +3939,67 @@ def check_surface(page, w, h):
         assert delta.crop((left,0,left+6,6)).getextrema()[0]>3, (w,h,left,'clipped planet')
 
 
+def check_flight_search(page, url):
+    # On a phone opening the keyboard can remove several screens of
+    # landing heights, clamping the old scrollTop to the launch pad.
+    def keyboard(shown):
+        page.set_viewport_size(dict(width=390,height=410 if shown else 720))
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+
+    def flying(index):
+        assert search.evaluate("e=>document.activeElement===e")
+        assert page.locator('.begin').is_hidden()
+        assert page.locator('.position').is_visible()
+        assert page.locator('#destinations [aria-current=true]').get_attribute('data-stop')==str(index)
+        if mode=='bifrost':
+            assert page.locator('.planet').is_hidden()
+            assert page.locator(f'[data-star="{index}"][aria-current=step]').count()==1
+
+    def landing(index):
+        flying(index)
+        assert page.locator(f'[data-stage="{index}"]').evaluate("""s=>Math.abs(
+            s.getBoundingClientRect().bottom-document.querySelector('.stations').getBoundingClientRect().bottom)<2""")
+
+    for mode in ('bifrost','mondrian'):
+        keyboard(False)
+        fresh_document(page,url+f"?keyboard={mode}#frontier={mode}")
+        page.locator('.begin').click()
+        search=page.get_by_label("Search findings")
+        search.click()
+        keyboard(True)
+        landing(0)
+        page.keyboard.press('Escape')
+        keyboard(False)
+        page.locator('.position').click()
+        page.locator('#destinations [data-stop="3"]').click()
+        page.keyboard.press('/')
+        keyboard(True)
+        landing(3)
+        search.fill("no-such-finding")
+        landing(3)
+        clear=page.locator('[data-stage="3"] [data-clear]')
+        assert clear.evaluate("""e=>{const b=e.getBoundingClientRect()
+          return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===e}""")
+        clear.click()
+        assert search.input_value()==''
+        landing(3)
+        search.fill("xyxzx")
+        hit=page.locator('#frontier article')
+        assert hit.count()==1 and hit.get_attribute('data-finding')=='note/position-band'
+        assert hit.evaluate("""e=>Math.abs(e.getBoundingClientRect().top-
+              document.querySelector('.stations').getBoundingClientRect().top)<2""")
+        assert page.locator('.begin').is_hidden()
+        search.fill("xyxzx-miss")
+        assert not hit.count() and page.locator('.position').is_visible()
+        page.keyboard.press('Escape')
+        assert search.input_value()==''
+        landing(3)
+        keyboard(False)
+        landing(3)
+        page.keyboard.press('Escape')
+        assert search.evaluate("e=>document.activeElement!==e")
+
+
 def check_mobile_globe(page, url):
     # Simulate the safe areas and the hard clip WebKit can impose on
     # fixed descendants of the journey's scrollport on iPhone.
@@ -4952,6 +5013,7 @@ def check_findings(browser, url):
         assert not errors, errors
     check_corners(page,url)
     check_mobile_globe(page,url)
+    check_flight_search(page,url)
     assert not errors, errors
     page.close()
 

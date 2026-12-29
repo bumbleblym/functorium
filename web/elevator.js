@@ -95,14 +95,15 @@ export function milestone(m,i,byId) {
       <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)} ↗︎</a>`:''}
     ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
-export function landing(stop,i,walk,byId) {
+export function landing(stop,i,walk,byId,empty=false) {
   const {stars}=stop
   const title=walk?milestone(stop,i,byId):levelHeader(i,true)
   const next=walk&&journey.milestones[i+1]
   const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${esc(r.heading)} <span>↑</span></button>`).join('')
   return `<div class="landing">${title}
     ${list?`<div class="nearby"><small>${prose.count(stars.length,'finding')} above</small>${list}</div>`:''}
-    ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${stopName(next)} ↑</button>`:''}</div>`
+    ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${stopName(next)} ↑</button>`:''}
+    ${empty?'<p class="noMatches">No matching findings. <button data-clear>Clear search</button></p>':''}</div>`
 }
 
 function selector(key,label,options) {
@@ -163,7 +164,17 @@ export function showFrontier(root,{mode,finding}){
   // The key takes the place of the sky and readings, leaving both
   // controls available. Closing it restores the exact scroll position.
   if(key)key.ontoggle=()=>{body.inert=key.matches(':popover-open')}
-  search.onkeydown=e=>{if(e.key==='Escape'&&!search.value)search.blur()}
+  function clearSearch(){
+    search.value=''
+    search.focus({preventScroll:true})
+    filter()
+  }
+  search.onkeydown=e=>{
+    if(e.key!=='Escape')return
+    e.preventDefault()
+    if(search.value)clearSearch()
+    else search.blur()
+  }
   const values={}
   // Reuse the actual articles across filter edits. Re-parsing all the
   // evidence and SVG icons for each keystroke is especially costly on phones.
@@ -183,15 +194,19 @@ export function showFrontier(root,{mode,finding}){
     root.style.setProperty('--skyHeight',Math.max(120,root.clientHeight-height)+'px')
   }
   fit()
-  let terminal
+  let terminal,stopIndex=0,origin
   function draw(edit=false){
     // Articles survive filtering. Restore the old terminal to its card.
     if(terminal)terminal.style.translate=''
     const chosen=list.filter(r=>includes(r,values))
+    // A miss retains the current landing. The search must remain
+    // reachable when every card has been filtered out.
+    const empty=!chosen.length
     const stops=walk?itinerary(chosen):floors.map((title,i)=>({title,stars:chosen.filter(r=>r.floor===i)}))
+    const visits=(stop,i)=>walk||stop.stars.length||(climb&&empty&&i===stopIndex)
     const points=walk&&course(stops)
     const ending='The stars'
-    const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${!walk&&!stop.stars.length?'disabled':''}>
+    const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${visits(stop,i)?'':'disabled'}>
       <data value="${i}">${walk?i+1:i}</data> <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
     if(menu){
       menu.hidden=picker.hidden=true
@@ -206,15 +221,15 @@ export function showFrontier(root,{mode,finding}){
         <div class="launchFrame"><div class="vehicle" aria-hidden="true">
           <span class="launchScene" aria-hidden="true">
             ${walk?road(stops,points):elevator()}</span></div></div>
-        <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
+        <button class="begin" data-stop="${stops.findIndex(visits)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
         ${walk?'<div class="horizon" role="status"></div>':''}
       </aside>`:''
     body.className='findBody '+mode
     body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${findingTotal(mode,chosen.length)}</div>
-      ${stops.map((m,i)=>!walk&&!m.stars.length?'':`<section data-stage="${i}">
-        ${travel?landing(m,i,walk,byId):levelHeader(i)}
+      ${stops.map((m,i)=>!visits(m,i)?'':`<section data-stage="${i}">
+        ${travel?landing(m,i,walk,byId,empty):levelHeader(i)}
         ${m.stars.length?'<div class="findingCards"></div>':''}</section>`).join('')}
-      ${chosen.length||walk?'':'<p>No matches. Try changing a filter.</p>'}</div>`
+      ${!empty||travel?'':'<p>No matches. Try changing a filter.</p>'}</div>`
     const panel=body.querySelector('.stations')
     const sections=[...body.querySelectorAll('[data-stage]')]
     for(const section of sections){
@@ -270,12 +285,19 @@ export function showFrontier(root,{mode,finding}){
     }
     // The landing altitudes are fixed between resizes. Measure the stream
     // after reflow (including when a disclosure opens), never per frame.
-    let h,width,rail,home,maximum,stages,endingAt,docking,shift=0
+    let h,width,rail,home,maximum,stages,endingAt,docking,shift=0,viewport
     function measure(){
       if(!panel.isConnected)return
       fit()
-      const parked=climb && launch===1 && Math.abs(maximum-previous-h)<=1
+      // A phone keyboard can shorten the stream by many screens.
+      // Save the leg and fraction travelled before replacing its geometry.
       const box=panel.getBoundingClientRect()
+      const resized=h!==undefined&&(h!==box.height||width!==box.width)
+      const altitude=maximum-previous
+      const leg=resized?stages.findLastIndex(s=>s.at<=altitude+1):-1
+      const old=stages?.[leg]
+      const sky=h
+      viewport=root.clientHeight
       h=box.height
       width=box.width
       rail=vehicle.getBoundingClientRect().width
@@ -299,15 +321,25 @@ export function showFrontier(root,{mode,finding}){
         // Move the inscription alongside the dock when it cannot fit above it.
         panel.classList.toggle('alongside',docking.limit-2*docking.halfCab<.58*available+4)
       }
-      maximum=root.scrollHeight-root.clientHeight
-      // A resize or a font change must not launch a parked cab.
-      if(launch===0)root.scrollTop=maximum
-      else if(parked)root.scrollTop=maximum-h
+      maximum=root.scrollHeight-viewport
       const base=box.bottom+maximum-root.scrollTop
       stages=sections.map(section=>{
         const {bottom,height}=section.getBoundingClientRect()
         return {index:Number(section.dataset.stage),at:base-bottom,height}
       })
+      if(launch===0)root.scrollTop=maximum
+      else if((climb||resized)&&launch===1&&Math.abs(altitude-sky)<=1)root.scrollTop=maximum-h
+      else if(resized){
+        if(previous<sky)root.scrollTop=previous*h/sky
+        else if(!old)root.scrollTop=maximum-h*launch
+        else {
+          // WebKit truncates scrollTop. Don't magnify that rounding
+          // error each time the keyboard resizes a short landing.
+          const offset=altitude-old.at
+          const fraction=offset<=1?0:offset/old.height
+          root.scrollTop=maximum-stages[leg].at-fraction*stages[leg].height
+        }
+      }
       previous=launch=undefined
       follow()
     }
@@ -439,6 +471,7 @@ export function showFrontier(root,{mode,finding}){
       const index=finish>.5?stops.length:i
       if(index===active)return
       active=index
+      stopIndex=i
       const atEnd=index===stops.length
       for(const scene of scenes)scene.classList.toggle('present',!atEnd&&Number(scene.dataset.sky)===i)
       for(const b of nav)b.setAttribute('aria-current',String(atEnd?b.hasAttribute('data-end'):+b.dataset.stop===i))
@@ -481,6 +514,7 @@ export function showFrontier(root,{mode,finding}){
       if(e.target.closest('.position')){reveal(menu.hidden);return}
       reveal(false)
       const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
+      if(e.target.closest('[data-clear]')){clearSearch();return}
       if(e.target.closest('[data-end]')){
         if(smooth)ascend(0)
         else {root.scrollTop=0;follow()}
@@ -513,7 +547,9 @@ export function showFrontier(root,{mode,finding}){
     dock.onfocusin=e=>{if(!e.target.closest('.stops'))reveal(false)}
     // Scroll events already arrive before paint. A second animation-frame
     // callback would leave the ship a frame behind direct manipulation.
-    root.onscroll=()=>{if(!animation)follow()}
+    // Ignore the browser clamping scrollTop before ResizeObserver
+    // can project the previous position into the resized viewport.
+    root.onscroll=()=>{if(!animation&&viewport===root.clientHeight)follow()}
     root._viewSize?.disconnect()
     root._viewSize=new ResizeObserver(measure)
     root._viewSize.observe(root)
@@ -521,17 +557,21 @@ export function showFrontier(root,{mode,finding}){
     root._viewSize.observe(panel)
     root._viewSize.observe(stream)
     for(const section of sections)root._viewSize.observe(section)
-    root.scrollTop=root.scrollHeight-root.clientHeight
-    if(edit&&chosen.length){
-      const first=sections.find(s=>s.querySelector('article'))?.querySelector('article')
-      if(first)root.scrollTop+=first.getBoundingClientRect().top-panel.getBoundingClientRect().top
-    }
+    if(edit){
+      const stage=empty?stopIndex:!values.search?origin:undefined
+      const landing=sections.find(s=>+s.dataset.stage===stage)
+      const target=landing??stream.querySelector('article')
+      const side=landing?'bottom':'top'
+      root.scrollTop+=target.getBoundingClientRect()[side]-panel.getBoundingClientRect()[side]
+    }else root.scrollTop=root.scrollHeight-root.clientHeight
     measure()
   }
   function filter(){
+    if(search.value&&!values.search)origin=stopIndex
     values.search=search.value
     values.status=status?.value
     draw(true)
+    if(!values.search)origin=undefined
   }
   search.oninput=filter
   if(status)status.oninput=filter
