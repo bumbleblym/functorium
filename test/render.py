@@ -17,6 +17,7 @@ import sys
 
 from browser import performance, worker_barrier, run_all, run_batches, timed, viewport, worker_option
 from browsers import BUDGETS
+from journey import JOURNEY
 
 from PIL import Image, ImageChops
 from press import check_press
@@ -4153,6 +4154,7 @@ def wheel_clock(page):
     the first (possibly delayed) frame of a newly opened wheel.
     """
     advance=page.evaluate_handle("""()=>{
+      const monitor=window.journeyProbe?.()
       const proto=Animation.prototype
       const native=Object.getOwnPropertyDescriptor(proto,'startTime')
       // rAF timestamps and the document clock have the same origin.
@@ -4180,7 +4182,9 @@ def wheel_clock(page):
         }
         const wheel=document.querySelector('.wheelFrame')
         const departure=document.getAnimations().filter(a=>a.id==='departure')
-        for(const a of [...departure,...wheel.getAnimations({subtree:true})]){
+        const effects=wheel.getAnimations({subtree:true})
+        monitor?.wheel(effects)
+        for(const a of [...departure,...effects]){
           const timing=a.effect.getTiming()
           const next=a.currentTime+elapsed
           if(next>=timing.duration)a.finish()
@@ -4541,6 +4545,7 @@ def frontier_page(browser):
     page = browser.new_page(reduced_motion="reduce")
     # Scroll timelines advance on browser refreshes, outside the script clock.
     page.context.add_init_script("window.repaint=requestAnimationFrame.bind(window)")
+    page.context.add_init_script(JOURNEY)
     page.clock.install()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -4562,7 +4567,10 @@ def check_launch_motion(page):
     # even when the underlying SVG scale is perfectly differentiable.
     page.clock.pause_at(page.evaluate('Date.now()/1000 + 1'))
     try:
-        path=page.evaluate("""()=>{
+        path=page.evaluate("""async()=>{
+          const monitor=journeyProbe()
+          monitor.controls()
+          const frames=[monitor.pose()]
           const camera=document.querySelector('.planetCamera')
           const title=document.querySelector('.launchTitle')
           const root=document.querySelector('#frontier'), base=root.scrollTop
@@ -4592,6 +4600,7 @@ def check_launch_motion(page):
           for(const a of effects)a.pause()
           function sample(time){
             for(const a of effects)a.currentTime=time
+            frames.push(monitor.pose())
             if(root.scrollTop!==base)throw Error('Native scroll competed with the camera')
             const ink=+getComputedStyle(dock.querySelector('.findSearch')).opacity
             const backing=+getComputedStyle(dock.querySelector('.stops'),'::before').opacity
@@ -4617,6 +4626,14 @@ def check_launch_motion(page):
           for(let t=0;t<duration;t+=16)sample(t)
           sample(duration)
           for(const a of effects)a.finish()
+          // Sample the first native scroll frame and its successor. The
+          // scroll timeline must never flash the old pose at the handoff.
+          for(let i=0;i<2;i++){
+            await new Promise(repaint)
+            frames.push(monitor.pose())
+          }
+          monitor.check('departure and handoff',frames)
+          monitor.trip()
           return path
         }""")
         assert len(path)>80 and path[-1]['time']<2200
@@ -4689,6 +4706,7 @@ def check_launch_motion(page):
     before,after=root.evaluate("""async(root,time)=>{
       const q=s=>document.querySelector(s)
       const panel=q('.stations'), landing=q('.findingStream .landing'), craft=q('.ship,.cab')
+      const monitor=journeyProbe()
       const base=root.scrollTop, origin=landing.getBoundingClientRect().bottom
       const pose=()=>{
         const m=craft.getScreenCTM(), card=landing.getBoundingClientRect()
@@ -4699,13 +4717,16 @@ def check_launch_motion(page):
       q('.begin').click()
       const effects=document.getAnimations().filter(a=>a.id==='departure')
       for(const a of effects){a.pause();a.currentTime=time}
-      const before=pose()
+      const before=pose(), start=monitor.pose()
       root.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:1}))
       await new Promise(repaint)
+      const first=monitor.pose(), after=pose()
       if(panel.classList.contains('moving') || document.getAnimations().some(a=>a.id==='departure'))
         throw Error('Interrupted departure still active')
       if(before.scroll!==base)throw Error('Scroll moved before handoff')
-      return [before,pose()]
+      await new Promise(repaint)
+      monitor.check('interruption',[start,first,monitor.pose()])
+      return [before,after]
     }""",moment['time'])
     assert .25<before['reading']<.75 and abs(before['reading']-after['reading'])<.015, (before,after)
     assert abs(before['scroll']-before['altitude']-after['scroll'])<=1, (before,after)
@@ -4899,10 +4920,13 @@ def findings_journey(browser, url, w, h):
         path=root.evaluate("""async(root,craft)=>{
           const h=root.querySelector('.stations').offsetHeight, base=root.scrollHeight-root.clientHeight
           const point=(s,y)=>new DOMPoint(0,y).matrixTransform(document.querySelector(s).getScreenCTM())
-          const path=[]
-          for(let i=0;i<=40;i++){
-            root.scrollTop=base-(20-Math.abs(20-i))*h/20
+          const monitor=journeyProbe(), frames=[], path=[]
+          // Retain the paired five-percent samples. On the way back also
+          // follow every refresh of a two-second, one-screen scroll.
+          for(let i=-20;i<=120;i++){
+            root.scrollTop=base-(i<0?1+i/20:1-i/120)*h
             await new Promise(repaint)
+            if(i>=0)frames.push(monitor.pose())
             const {x,y}=point(craft,0)
             if(craft==='.cab'){
               const c=point('.coupling',35), g=point('.gantry',-30)
@@ -4910,8 +4934,9 @@ def findings_journey(browser, url, w, h):
               const foot=point('.gantry',0), horizon=point('.planet',0)
               if(Math.hypot(foot.x-horizon.x,foot.y-horizon.y)>1)throw Error('Floating gantry')
             }
-            path.push([x,y])
+            if(i<=0||i%6===0)path.push([x,y])
           }
+          monitor.check('return',frames)
           return path
         }""",craft)
         for a,b in zip(path,reversed(path)):
@@ -4972,6 +4997,7 @@ def findings_journey(browser, url, w, h):
                         page.clock.fast_forward(300)
                         progress=(root.evaluate("e=>e.scrollTop")-before)/distance
                         assert previous<progress<=previous+.14, (step,previous,progress)
+                        page.evaluate("journeyProbe().requireStream()")
                         if step==5:
                             assert abs(progress-.5)<.01
                             assert page.locator(".stations.moving").count()==1
@@ -5004,7 +5030,12 @@ def findings_journey(browser, url, w, h):
             assert abs(root.evaluate("e=>e.scrollTop")-before)>abs(y-before)
             page.clock.fast_forward(2250)
             assert not page.locator(".stations.moving").count()
-        page.wait_for_function("()=>!document.querySelector('.stations.moving')")
+        # Native launch also runs passive callbacks between painted poses.
+        # Sample the actual cascade while the live gesture settles.
+        page.wait_for_function("""()=>{
+          journeyProbe().requireStream()
+          return !document.querySelector('.stations.moving')
+        }""")
 
     def choose(dest):
         lift.click()
