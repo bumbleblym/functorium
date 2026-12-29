@@ -4047,6 +4047,22 @@ def check_flight_search(page, url):
         page.keyboard.press('Escape')
         assert search.evaluate("e=>document.activeElement!==e")
 
+    # No document-level guard may survive a shortcut or a history change.
+    picker=page.locator('.position')
+    for key,field in [('/',search),('Control+k',page.locator('#q'))]:
+        picker.click()
+        check_picker(page)
+        page.keyboard.press(key)
+        assert field.evaluate('e=>document.activeElement===e')
+        assert not page.locator('.stopWheel').count()
+        page.keyboard.press('Escape')
+    picker.click()
+    check_picker(page)
+    page.evaluate("location.hash='#frontier=bifrost'")
+    page.locator('.bifrost .begin').click()
+    picker.wait_for()
+    assert not page.locator('.stopWheel').count()
+
 
 def check_mobile_globe(page, url):
     # Simulate the safe areas and the hard clip WebKit can impose on
@@ -4182,7 +4198,8 @@ def check_stop_wheel(page):
             parseFloat(glow.width)>0 && parseFloat(glow.height)>0 &&
             parseFloat(glow.width)<=sky.clientWidth*.5+1 &&
             parseFloat(glow.height)<=sky.clientHeight*.62+1 &&
-            document.querySelector('.findingStream').inert
+            !document.querySelector('.findingStream').inert &&
+            m.closest('[role=dialog][aria-modal=true]:not([aria-hidden])')?.getAttribute('aria-label')
         }""",track)
         if page.locator('.mondrian').count():
             assert page.locator('.present .flypast').evaluate_all("""flights=>flights.length>0 &&
@@ -4197,6 +4214,11 @@ def check_stop_wheel(page):
         settled(0)
         assert menu.evaluate("(m,track)=>m.parentElement===track",track)
         assert menu.is_hidden()
+        assert page.locator('.wheelFrame').get_attribute('aria-hidden')=='true'
+        assert page.locator('.wheelFrame').evaluate("""wheel=>
+          +getComputedStyle(wheel).opacity===0 && getComputedStyle(wheel).pointerEvents==='none' &&
+          getComputedStyle(wheel).willChange.includes('opacity') &&
+          [...wheel.querySelectorAll('button')].every(b=>getComputedStyle(b).visibility==='hidden')""")
         track.dispose()
         for origin,index in [(0,4),(4,0)]:
             start=pose()
@@ -4283,6 +4305,25 @@ def check_stop_wheel(page):
     before=root.evaluate("e=>e.scrollTop")
     picker.click()
     check_picker(page)
+    # Keep the reading unavailable without invalidating its whole subtree.
+    # Try to leave by keyboard, direct focus and a background activation.
+    for key,target in [('Shift+Tab','.wheelConfirm'),('Tab','#destinations'),
+                       ('Tab','.wheelCancel'),('Tab','.wheelConfirm'),('Tab','#destinations')]:
+        page.keyboard.press(key)
+        assert page.locator(target).evaluate("e=>document.activeElement===e"), (key,target)
+    assert menu.evaluate("""m=>{
+      const link=document.querySelector('.findingStream a[href]')
+      if(!link)return false
+      let reached=false
+      const record=e=>{reached=true;e.preventDefault()}
+      link.addEventListener('click',record)
+      link.focus({preventScroll:true})
+      link.click()
+      link.removeEventListener('click',record)
+      return !reached && document.activeElement===m &&
+        getComputedStyle(document.querySelector('#frontier')).overflowY==='hidden'
+    }"""), 'Modal wheel leaked focus or activation to the reading'
+    assert root.evaluate("e=>e.scrollTop")==before
     for index in [2,1]:
         menu.evaluate("""(list,i)=>{
           const row=list.querySelector('[data-stop="'+i+'"]')
@@ -4296,6 +4337,10 @@ def check_stop_wheel(page):
     assert craft.evaluate("e=>!e.querySelector('.thrusters')")
     assert picker.evaluate("e=>document.activeElement===e") and root.evaluate("e=>e.scrollTop")==before
     settled(0)
+    assert page.locator('.findingStream a[href]').first.evaluate("""a=>{
+      a.focus({preventScroll:true})
+      return document.activeElement===a
+    }"""), 'Background focus stayed blocked after dismissal'
     page.emulate_media(reduced_motion="reduce")
     try:
         picker.click()
@@ -5770,7 +5815,8 @@ def check_corners(page, url):
               const box=el=>el.getBoundingClientRect()
               const centre=el=>box(el).left+box(el).width/2
               const arrow=button.querySelector('svg[aria-hidden=true]')
-              return button.getAttribute('aria-haspopup')==='listbox' &&
+              return button.getAttribute('aria-haspopup')==='dialog' &&
+                document.getElementById(button.getAttribute('aria-controls'))?.contains(document.querySelector('#destinations')) &&
                 arrow && box(arrow).width>=12 && box(arrow).left>=box(name).right-.1 &&
                 box(arrow).right<=box(button).right && arrow.getBBox().height>0 &&
                 name.textContent.trim() && Math.abs(centre(name)-centre(button))<1 &&

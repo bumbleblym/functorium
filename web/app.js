@@ -598,6 +598,7 @@ function renderGemini(){
  for(let el of $$('[data-pick]'))el.onclick=()=>search(el.dataset.pick);
 }
 function openModal(css,body){
+ $('#frontier')._dismissWheel?.()
  closeMenus()
  modal.className=css;modal.innerHTML=body;
  if(css==='info'||css==='notation'){
@@ -732,6 +733,7 @@ function render(old){
    showSlice(ops?'cube':state.slice,before)
  $('#explore').hidden=!g
  const reading=findingViews[state.mode]
+ $('#frontier')._dismissWheel?.()
  $('#frontier').hidden=!reading
  $('#toFrontier').setAttribute('aria-current',!!reading)
  $('#gemini').hidden=state.mode!=='gemini'

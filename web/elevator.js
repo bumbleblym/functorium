@@ -148,8 +148,8 @@ export function showFrontier(root,{mode,finding}){
     ${single?'':`<div class="findDock">
       ${travel?`<div class="stops">
         <div id="destinations" role="listbox" tabindex="0" aria-label="${walk?'Milestones':'Levels'}" hidden></div>
-        <button class="position" aria-haspopup="listbox" aria-label="Jump to ${walk?'milestone':'level'}"
-          aria-expanded="false" aria-controls="destinations" aria-describedby="currentStop"><b id="currentStop"></b>${icon('down')}</button>
+        <button class="position" aria-haspopup="dialog" aria-label="Jump to ${walk?'milestone':'level'}"
+          aria-expanded="false" aria-controls="destinationPicker" aria-describedby="currentStop"><b id="currentStop"></b>${icon('down')}</button>
         ${climb?moduleGuide():''}
       </div>`:''}
       <div class="searchSlot"><label class="findSearch">${icon('search')}
@@ -604,7 +604,11 @@ export function showFrontier(root,{mode,finding}){
       if(e.target.closest('.stopWheel'))return
       stop()
       if(e.target.closest('.position')){
-        wheel=stopWheel(panel,menu,picker,walk,wheelFrame,land,()=>{wheel=undefined})
+        wheel=stopWheel(panel,menu,picker,walk,wheelFrame,land,()=>{
+          wheel=undefined
+          root._dismissWheel=null
+        })
+        root._dismissWheel=wheel.remove
         return
       }
       if(e.target.closest('[data-clear]')){clearSearch();return}

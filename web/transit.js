@@ -49,6 +49,11 @@ function ignite(hull,walk){
 export function prepareWheel(panel,menu,walk){
   const wheel=document.createElement('div')
   wheel.className='wheelFrame'
+  wheel.id='destinationPicker'
+  wheel.setAttribute('role','dialog')
+  wheel.setAttribute('aria-modal','true')
+  wheel.setAttribute('aria-hidden','true')
+  wheel.setAttribute('aria-label',walk?'Choose a milestone':'Choose a level')
   wheel.innerHTML=`<div class="wheelSky" aria-hidden="true"></div>
     <svg class="wheelVessel" viewBox="-40 -40 80 80" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></svg>
     <div class="wheelTrack"><div class="wheelNeedle"></div></div>
@@ -101,11 +106,27 @@ export function prepareWheel(panel,menu,walk){
   return {geometry,measure,options,current,park}
 }
 
+// Keep the reading painted while the picker is modal. Making the whole
+// stream inert on every tap invalidates thousands of nodes in WebKit.
+// The wheel covers the sky and the reading. Guard the surrounding chrome
+// and programmatic focus too, from the first pose until the last.
+function guardWheel(wheel,menu){
+  const guard=new AbortController()
+  function outside(e){
+    if(wheel.contains(e.target))return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if(e.type==='focus')menu.focus({preventScroll:true})
+  }
+  for(const type of ['focus','pointerdown','click','auxclick'])
+    document.addEventListener(type,outside,{capture:true,signal:guard.signal})
+  return guard
+}
+
 // The listbox travels with the close-up. Preview and current location
 // stay independent until confirmation, including on a partial ascent.
 export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
   const craft=panel.querySelector(walk?'.ship':'.cab')
-  const stream=panel.nextElementSibling
   const {geometry,options}=itinerary
   const current=itinerary.current()
   const track=menu.parentElement, wheel=track.parentElement
@@ -256,18 +277,28 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     for(const b of options)b.style.removeProperty('--open')
     menu.onscroll=menu.onwheel=menu.ontouchstart=menu.onpointerdown=null
     picker.setAttribute('aria-expanded','false')
-    stream.inert=false
+    guard.abort()
     if(restore)picker.focus({preventScroll:true})
-    else itinerary.park()
+    else {
+      if(wheel.contains(document.activeElement))document.activeElement.blur()
+      itinerary.park()
+    }
+    wheel.setAttribute('aria-hidden','true')
     done()
   }
   wheel.onclick=e=>{
     const b=e.target.closest('button')
     if(b&&menu.contains(b))pick(options.indexOf(b))
     else if(b)close(b.classList.contains('wheelConfirm'))
+    else menu.focus({preventScroll:true})
   }
+  const controls=[menu,...actions.querySelectorAll('button')]
   wheel.onkeydown=e=>{
-    if(e.key==='Escape')close(false)
+    if(e.key==='Tab'){
+      const step=e.shiftKey?-1:1
+      const i=controls.indexOf(e.target)
+      controls[(i+step+controls.length)%controls.length].focus({preventScroll:true})
+    }else if(e.key==='Escape')close(false)
     else if(e.target!==menu)return
     else if(e.key==='ArrowUp')pick(selected-1)
     else if(e.key==='ArrowDown')pick(selected+1)
@@ -283,6 +314,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
   picker.setAttribute('aria-expanded','true')
   panel.classList.add('moving','choosing')
   wheel.classList.add('stopWheel')
+  wheel.removeAttribute('aria-hidden')
   hull.classList.add('wheelCraft')
   select(current)
   menu.onscroll=()=>{
@@ -294,9 +326,10 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     roll(top/pitch)
   }
   menu.onwheel=menu.ontouchstart=menu.onpointerdown=interrupt
-  menu.focus({preventScroll:true})
-  stream.inert=true
+  const guard=guardWheel(wheel,menu)
+  // Apply the first pose before focus asks WebKit to resolve layout.
   animate(1)
+  menu.focus({preventScroll:true})
   return {remove,resize(){
     interrupt()
     layout()

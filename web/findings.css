@@ -473,8 +473,12 @@
 .stations.choosing .skyPlane{transition:none}
 .stations.choosing :is(.cab,.wanderer){visibility:hidden}
 .wheelFrame,.wheelSky{position:absolute;inset:0}
-.wheelFrame{contain:layout paint style}
-.wheelFrame:not(.stopWheel){visibility:hidden}
+/* Keep the sky on a transparent layer. Showing a whole new surface on
+   the opening tap stalls WebKit at phone scale. Hide the controls too
+   so a parked picker cannot receive focus, clicks or scrolling. */
+.wheelFrame{contain:layout paint style;will-change:opacity}
+.wheelFrame:not(.stopWheel){opacity:0;pointer-events:none}
+.wheelFrame:not(.stopWheel) :is(#destinations,.wheelActions){visibility:hidden}
 .stopWheel{z-index:3;pointer-events:auto;text-align:left}
 /* Tint individual stars, the rail and the disc behind the vehicle
    as they are painted. Only the finished sky needs an opacity layer.
