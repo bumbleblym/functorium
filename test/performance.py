@@ -293,7 +293,7 @@ def check_journeys(browser, url):
             const rect=stage.getBoundingClientRect.bind(stage)
             stage.getBoundingClientRect=()=>{reads++;return rect()}
           }
-          const first=stages[0].querySelector('.landing'), dock=find('.findDock')
+          const first=stages[0].querySelector('.landing'), dock=find('.findDock'), title=find('.launchTitle')
           const destination=stages.at(-1).dataset.stage
           async function sample(button,phase){
             const choosing=phase==='travel'
@@ -319,7 +319,7 @@ def check_journeys(browser, url):
                 ramp.push(start-root.scrollTop)
                 // Observe the changes themselves. Their time depends on
                 // the real scroll geometry and the frames the browser ran.
-                if(departing&&!panel.classList.contains('departing')){
+                if(departing&&title.style.visibility==='hidden'){
                   departing=false
                   performance.mark('flight-departure')
                 }

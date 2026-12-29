@@ -4244,7 +4244,9 @@ def check_stop_wheel(page):
               a.timeline===document.timeline && a.effect.getKeyframes().some(frame=>prop in frame))
             const effects=q('.wheelFrame').getAnimations({subtree:true})
             return !reads && !writes.takeRecords().length && q('.wheelVessel').style.transform &&
-              effects.every(a=>a.effect.getKeyframes().length<=5) &&
+              effects.every(a=>a.effect.getKeyframes().length<=5 &&
+                a.effect.getKeyframes().every(frame=>!frame.transform ||
+                  new DOMMatrixReadOnly(frame.transform).is2D)) &&
               ['.wheelVessel','.wheelTrack','#destinations [data-stop="1"]'].every(
                 sel=>animated(q(sel),'transform')) &&
               [q('.wheelSky'),q('.wheelActions'),q('.wheelNeedle'),...row.querySelectorAll('data,small,time')]
@@ -5221,7 +5223,7 @@ def findings_journey(browser, url, w, h):
         assert abs(center()-w/2)<2
         cab_height=check_launch(".cab")
         page.locator("#frontier").evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.19")
-        page.wait_for_function("()=>document.querySelector('.stations.departing') && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
+        page.wait_for_function("()=>document.querySelector('.launchTitle').style.visibility!=='hidden' && getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
         assert page.locator(".launchTitle").evaluate("e=>+getComputedStyle(e).opacity>0")
         pill=page.locator(".begin")
         pill.hover()
@@ -5757,8 +5759,9 @@ def leave_gantry(page):
       return Math.hypot(a.x-b.x,a.y-b.y)<1 && Math.abs(a.x-sky.x-p.querySelector('.vehicle').offsetWidth/2)<1 &&
         p.querySelector('.gantry').getBoundingClientRect().bottom<=document.querySelector('.stops').getBoundingClientRect().top &&
         +getComputedStyle(landing).opacity===1 && cab.right<=landing.getBoundingClientRect().left &&
-        parseFloat(getComputedStyle(p.querySelector('.launchScene')).getPropertyValue('--zoom'))>1.5 &&
-        parseFloat(getComputedStyle(p.querySelector('.cab')).getPropertyValue('--zoom'))===1 &&
+        new DOMMatrixReadOnly(getComputedStyle(p.querySelector('.launchScene')).transform).a>1.5 &&
+        getComputedStyle(p.querySelector('.cab')).transform==='none' &&
+        !getComputedStyle(p.querySelector('.cab')).getPropertyValue('--zoom') &&
         p.closest('#frontier')===document.activeElement
     }"""
     assert panel.evaluate(docked)

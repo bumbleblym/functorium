@@ -480,7 +480,8 @@ export function showFrontier(root,{mode,finding}){
         launch=t
         if(previousPose?.title!==pose.title){
           title.style.opacity=start.style.opacity=pose.title
-          panel.classList.toggle('departing',pose.title>0)
+          if(!previousPose || (previousPose.title===0)!==(pose.title===0))
+            title.style.visibility=start.style.visibility=pose.title?'':'hidden'
         }
         vehicle.style.translate=frame.style.translate=`${pose.pan}px 0`
         if(walk){
@@ -513,10 +514,7 @@ export function showFrontier(root,{mode,finding}){
             if(dock.inert)wheel?.remove()
           }
         }
-        for(const layer of [camera,globe]){
-          layer.style.transform=`translateY(${pose.offset}px) scale(var(--zoom))`
-          if(previousPose?.zoom!==zoom)layer.style.setProperty('--zoom',zoom)
-        }
+        camera.style.transform=globe.style.transform=`translateY(${pose.offset}px) scale(${zoom})`
       }
       const high=Math.min(1,(i+fraction)/(floors.length-1))
       const depth=walk?1:Math.max(0,high*2.5-1.5)

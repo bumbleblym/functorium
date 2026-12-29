@@ -56,7 +56,10 @@ function row(d,spread,{hub,pitch}){
   const dist=Math.abs(d), depth=Math.min(1,dist/4)
   const edge=clamp((hub-dist*pitch*spread)/(.4*hub))
   const opacity=dist<.5?1:Math.max(.18,1-dist*.25)*spread*edge
-  return {opacity,transform:`translateY(${-d*pitch*(1-spread)}px) rotateX(${depth*.95}rad) scale(${1-depth*.18})`}
+  // The wheel is orthographic. Project each tilted row directly onto
+  // its plane so a label never needs a 3D compositing context.
+  const scale=1-depth*.18
+  return {opacity,transform:`translateY(${-d*pitch*(1-spread)}px) scale(${scale},${scale*Math.cos(depth*.95)})`}
 }
 
 // When a row crosses the edge, its opacity rises and then falls.

@@ -47,7 +47,7 @@ TRACE = """async selector=>{
     previous=now
     if(now-start>4000)throw Error('Did not settle: '+selector)
     if(dock){
-      if(!panel.classList.contains('departing'))phases.departed??=now-start
+      if(button.style.visibility==='hidden')phases.departed??=now-start
       if(panel.classList.contains('flying'))phases.flights??=now-start
       if(!dock.inert)phases.controls??=now-start
     }
