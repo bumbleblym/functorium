@@ -4134,21 +4134,24 @@ def wheel_clock(page):
     the first (possibly delayed) frame of a newly opened wheel.
     """
     advance=page.evaluate_handle("""()=>{
-      const play=Animation.prototype.play, seen=new WeakSet()
-      // Freeze immediately, even if a screenshot or the next driver
-      // command takes longer than the whole transition.
-      Animation.prototype.play=function(){
-        play.call(this)
-        if(this.effect?.target?.closest('.wheelFrame'))this.pause()
-      }
+      const proto=Animation.prototype
+      const native=Object.getOwnPropertyDescriptor(proto,'startTime')
+      // Preserve the actual start time, including a mid-flight reversal.
+      // Driver latency between commands must not advance native time.
+      Object.defineProperty(proto,'startTime',{...native,set(start){
+        native.set.call(this,start)
+        if(this.effect?.target?.closest('.wheelFrame')){
+          const position=this.currentTime
+          this.pause()
+          this.currentTime=position
+        }
+      }})
       return elapsed=>{
-        if(elapsed===null){Animation.prototype.play=play;return}
+        if(elapsed===null){Object.defineProperty(proto,'startTime',native);return}
         const wheel=document.querySelector('.wheelFrame')
         for(const a of wheel.getAnimations({subtree:true})){
           const timing=a.effect.getTiming()
-          const opening=timing.direction==='normal' && !wheel.querySelector('.thrusters')
-          const next=a.currentTime+(opening&&!seen.has(a)?0:elapsed)
-          seen.add(a)
+          const next=a.currentTime+elapsed
           if(next>=timing.duration)a.finish()
           else a.currentTime=next
         }
@@ -4225,7 +4228,7 @@ def check_stop_wheel(page):
         assert picker.evaluate("""picker=>{
           const q=s=>document.querySelector(s)
           const menu=q('#destinations'), row=menu.querySelector('[aria-current=true]')
-          if(!row.matches('[aria-selected=true]') || !q('.wheelVessel').style.transform)return false
+          if(!row.matches('[aria-selected=true]'))return false
           const writes=new MutationObserver(()=>{})
           writes.observe(menu,{attributes:true,subtree:true,attributeFilter:['aria-selected']})
           const anchors=[[picker,'getBoundingClientRect'],[q('.stations'),'getBoundingClientRect'],
@@ -4239,7 +4242,9 @@ def check_stop_wheel(page):
             picker.click()
             const animated=(el,prop)=>el.getAnimations().some(a=>
               a.timeline===document.timeline && a.effect.getKeyframes().some(frame=>prop in frame))
-            return !reads && !writes.takeRecords().length &&
+            const effects=q('.wheelFrame').getAnimations({subtree:true})
+            return !reads && !writes.takeRecords().length && q('.wheelVessel').style.transform &&
+              effects.every(a=>a.effect.getKeyframes().length<=5) &&
               ['.wheelVessel','.wheelTrack','#destinations [data-stop="1"]'].every(
                 sel=>animated(q(sel),'transform')) &&
               [q('.wheelSky'),q('.wheelActions'),q('.wheelNeedle'),...row.querySelectorAll('data,small,time')]
@@ -4249,8 +4254,11 @@ def check_stop_wheel(page):
             for(const [el,key] of anchors)delete el[key]
           }
         }"""), 'Opening remeasured the parked wheel, reset the selection or lost a native animation'
-        step(144)
+        step(0)
         assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
+        step(144)
+        delayed=pose(True)
+        assert math.dist(start,delayed)>5 and math.dist(button,centre(current))>5
         assert menu.evaluate("""(m,track)=>{
           const sky=document.querySelector('.wheelSky')
           const glow=getComputedStyle(sky,'::before'),rail=getComputedStyle(sky,'::after')
@@ -4269,8 +4277,11 @@ def check_stop_wheel(page):
               flights.every(f=>getComputedStyle(f).animationPlayState==='paused' &&
                 getComputedStyle(f.querySelector('svg')).animationPlayState==='paused' &&
                 getComputedStyle(f.closest('.skyPlane')).transitionDuration==='0s')""")
-        step(240)
+        step(96)
         assert math.dist(start,pose(True))>10
+        # A late callback must not restart a 480 ms animation from zero.
+        at144=[x+(y-x)*2*.3**2*(3-2*.3) for x,y in zip(start,pose(True))]
+        assert math.dist(delayed,at144)<2, (delayed,at144)
         assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
         midway=pose(True)
         page.keyboard.press("Escape")
@@ -4283,7 +4294,8 @@ def check_stop_wheel(page):
         assert page.locator('.wheelFrame').get_attribute('aria-hidden')=='true'
         assert page.locator('.wheelFrame').evaluate("""wheel=>
           +getComputedStyle(wheel).opacity===0 && getComputedStyle(wheel).pointerEvents==='none' &&
-          getComputedStyle(wheel).willChange.includes('opacity') &&
+          !wheel.getAnimations({subtree:true}).length &&
+          [wheel,...wheel.querySelectorAll('*')].every(e=>getComputedStyle(e).willChange==='auto') &&
           [...wheel.querySelectorAll('button')].every(b=>getComputedStyle(b).visibility==='hidden')""")
         track.dispose()
         for origin,index in [(0,4),(4,0)]:
@@ -4291,7 +4303,7 @@ def check_stop_wheel(page):
             button=centre(picker)
             before=root.evaluate("e=>e.scrollTop")
             picker.evaluate('e=>e.click()')
-            step(16)
+            step(0)
             assert page.locator('.stations.moving').count()==1
             assert math.dist(start,pose(True))<2
             assert math.dist(button,centre(current))<4
@@ -4304,8 +4316,23 @@ def check_stop_wheel(page):
                   return b.getBoundingClientRect().bottom<h.top &&
                     getComputedStyle(b).transform==='none'
                 }""")
-            step(834)
-            assert pose(True)[2]>start[2]*1.25
+            # Check actual projected positions at equal time intervals.
+            # Repeating a pose and catching up later must fail even if
+            # both endpoints and every callback time are correct.
+            trajectory=[]
+            step(16)
+            assert math.dist(start,pose(True))>.05
+            for i in range(5):
+                step(80 if i else 64)
+                trajectory.append(pose(True))
+            step(434)
+            opened=pose(True)
+            for i,point in enumerate(trajectory,1):
+                t=i/6
+                fraction=t*t*(3-2*t)
+                expected=[a+(b-a)*fraction for a,b in zip(start,opened)]
+                assert math.dist(point,expected)<2, ('Discontinuous wheel',i,point,expected)
+            assert opened[2]>start[2]*1.25
             assert page.locator('.wheelCraft').is_visible()
             assert math.dist(button,centre(current))>50
             assert abs(centre(current)[1]-centre(sibling)[1])>40
@@ -4340,7 +4367,16 @@ def check_stop_wheel(page):
             step(400)
             assert current.get_attribute('data-stop')==str(origin)
             assert root.evaluate("e=>e.scrollTop")==before
-            page.locator('.wheelConfirm').evaluate('e=>e.click()')
+            assert menu.evaluate('''m=>{
+              const native=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
+              let writes=0
+              Object.defineProperty(m,'scrollTop',{configurable:true,get:native.get,
+                set(x){writes++;native.set.call(this,x)}})
+              try{
+                document.querySelector('.wheelConfirm').click()
+                return writes===0
+              }finally{delete m.scrollTop}
+            }'''), 'Centred list scrolled again on confirm'
             step(96)
             assert current.get_attribute('data-stop')==str(index) and root.evaluate('e=>e.scrollTop')!=before
             assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>{
@@ -4452,19 +4488,27 @@ def check_launch_motion(page):
     # even when the underlying SVG scale is perfectly differentiable.
     page.clock.pause_at(page.evaluate('Date.now()/1000 + 1'))
     try:
-        fades=page.evaluate("""()=>{
+        page.evaluate("""()=>{
           const camera=document.querySelector('.planetCamera')
           const title=document.querySelector('.launchTitle')
           const root=document.querySelector('#frontier')
           const craft=document.querySelector('.ship,.cab')
           const began=performance.now()
           const vehicle=document.querySelector('.vehicle')
+          const controls=[title,document.querySelector('.begin')]
+          const layers=controls.map(e=>getComputedStyle(e).transform)
           window.flightPath=[]
           function sample(){
             const m=craft.getScreenCTM()
             const box=craft.getBoundingClientRect()
             const lens=camera.getBoundingClientRect()
             flightPath.push({time:performance.now()-began, scale:Math.hypot(m.a,m.b),
+              fades:controls.map((e,i)=>{
+                const style=getComputedStyle(e)
+                if(style.transform!==layers[i] || style.filter!=='none' || style.maskImage!=='none')
+                  throw Error('Departure must only change title and button opacity')
+                return +style.opacity
+              }),
               pan:parseFloat(vehicle.style.translate),
               height:box.height, width:box.width, x:m.e, scroll:root.scrollTop,
               top:lens.top, centre:lens.left+lens.width/2, zoom:lens.width,
@@ -4473,13 +4517,6 @@ def check_launch_motion(page):
           }
           document.querySelector('.begin').click()
           sample()
-          return [...document.querySelectorAll('.begin,.launchTitle')].map(element=>{
-            const fade=element.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.opacity))
-            if(!fade || fade.effect.getKeyframes().some(k=>k.transform||k.filter||k.maskImage))
-              throw Error('Expected an independent opacity fade')
-            const last=fade.effect.getKeyframes().find(frame=>Number(frame.opacity)===0)
-            return last.computedOffset*fade.effect.getComputedTiming().duration
-          })
         }""")
         page.clock.run_for(2200)
         path=page.evaluate("flightPath")
@@ -4503,6 +4540,11 @@ def check_launch_motion(page):
         assert speed<=1.33*scroll, ('Camera surge',speed,scroll)
         fastest=[time for time,step in pan if step>=.97*speed]
         hidden=next(r['time'] for r in path if r['hidden'])
+        fades=[]
+        for channel in zip(*(r['fades'] for r in path)):
+            assert channel[0]==1 and channel[-1]==0 and len(set(channel))>40
+            assert all(0<=a-b<.05 for a,b in zip(channel,channel[1:])), 'Fade jumped or reversed'
+            fades.append(path[channel.index(0)]['time'])
         assert len(fades)==2 and max(fades)<=hidden, 'Title cut off before the fade finished'
         for fade in fades:
             assert fade<fastest[0]-75 or fade>fastest[-1]+75, ('Fade ends at peak speed',fade,fastest)
@@ -4658,7 +4700,6 @@ def findings_journey(browser, url, w, h):
           const panel=find('.stations'), camera=find('.ship')&&find('.planetCamera')
           const h=panel.offsetHeight,base=root.scrollHeight-root.clientHeight
           const map=find('.mapFrame')
-          let prepared=false
           const frames=[]
           for(let i=0;i<=20;i++){
             root.scrollTop=base-i*h/20
@@ -4694,11 +4735,9 @@ def findings_journey(browser, url, w, h):
               const backing=getComputedStyle(dock.querySelector('.stops'),'::before')
               if(targets.some(el=>alpha(el)>0) || +backing.opacity>0)
                 throw Error('Inert controls visible during launch')
-              if(!visible && !panel.classList.contains('departing') &&
-                 targets.every(el=>getComputedStyle(el).visibility==='visible') &&
-                 backing.visibility==='visible')prepared=true
+              if(targets.some(el=>getComputedStyle(el).visibility!=='hidden') ||
+                 backing.visibility!=='hidden')throw Error('Hidden controls staged during launch')
             }
-            if(visible && !prepared)throw Error('Control layers first prepared during the reading')
             if(!visible && getComputedStyle(landing).pointerEvents!=='none')
               throw Error('Invisible landing intercepts clicks')
             frames.push([alpha(find('.planet')),visible])
@@ -5420,23 +5459,40 @@ def findings_journey(browser, url, w, h):
           })
         }""")
         assert 'Changed definitions' not in root.inner_text()
+        # The flown prefix is the part of the static road behind the
+        # horizontal clip at the ship. Find its end on the actual path.
+        def flown():
+            return page.locator('.trail').evaluate("""trail=>{
+              const aperture=trail.parentElement
+              if(!getComputedStyle(aperture).clipPath.includes('#travelled'))
+                throw Error('Untravelled road exposed')
+              const edge=document.querySelector('#travelled rect').getBBox().y
+              const world=trail.getScreenCTM()
+              const cut=new DOMPoint(0,edge).matrixTransform(aperture.getScreenCTM())
+                .matrixTransform(world.inverse()).y
+              let low=0, high=trail.getTotalLength()
+              for(let i=0;i<28;i++){
+                const mid=(low+high)/2
+                if(trail.getPointAtLength(mid).y>cut)low=mid
+                else high=mid
+              }
+              const tip=trail.getPointAtLength(low).matrixTransform(world)
+              const craft=new DOMPoint().matrixTransform(document.querySelector('.wanderer .ship').getScreenCTM())
+              if(Math.hypot(tip.x-craft.x,tip.y-craft.y)>=1)throw Error('Ship left trail')
+              return low
+            }""")
+        assert flown()<.001
         assert page.locator('.starMap').evaluate("""svg=>{
-          return svg.querySelector('.trail').getTotalLength()===0 &&
-             getComputedStyle(svg.querySelector('.beacon text')).display==='none' &&
+          return getComputedStyle(svg.querySelector('.beacon text')).display==='none' &&
              svg.querySelectorAll('.world').length===svg.querySelectorAll('[data-star]').length &&
              svg.querySelector('[data-star="0"][aria-current=step]')!==null
         }""")
         check_planet_axes(page)
         def ship_at_tip():
+            flown()
             assert page.locator(".starMap").evaluate("""svg=>{
-              const trail=svg.querySelector(".trail"), ship=svg.querySelector(".wanderer .ship")
-              // Firefox's length approximation can land several pixels short
-              // of a fractional endpoint. Project the actual last vertex.
-              const [x,y]=trail.getAttribute("d").split(" ").at(-1).replace(/^[ML]/,"").split(",").map(Number)
-              const tip=new DOMPoint(x,y).matrixTransform(trail.getScreenCTM())
-              const craft=new DOMPoint(0,0).matrixTransform(ship.getScreenCTM())
-              return Math.hypot(tip.x-craft.x,tip.y-craft.y)<1 &&
-                ship.querySelector('circle').getBoundingClientRect().width>1 &&
+              const ship=svg.querySelector(".wanderer .ship")
+              return ship.querySelector('circle').getBoundingClientRect().width>1 &&
                 ship.querySelector('.exhaust').getBoundingClientRect().height>2 &&
                 ship.getBoundingClientRect().height>14 && !svg.querySelector('.needle')
             }""")
@@ -5449,7 +5505,7 @@ def findings_journey(browser, url, w, h):
           document.querySelector('#frontier').scrollTop-=document.querySelector('.stations').offsetHeight*.25
         }""")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
-        assert page.evaluate("()=>{watch.disconnect();return !writes.length}")
+        assert page.evaluate("()=>!writes.length")
         root.evaluate("e=>e.scrollTop=e.scrollHeight-e.clientHeight-document.querySelector('.stations').offsetHeight/2")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===0")
         # The second half of the camera move used to overlap lift-off.
@@ -5520,7 +5576,7 @@ def findings_journey(browser, url, w, h):
             root.evaluate("(e,y)=>e.scrollTop=y", arg=y-extent*fraction)
             page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')!==x",arg=previous)
             previous=page.locator('.wanderer').get_attribute('transform')
-            arcs.append(page.locator('.trail').evaluate("p=>p.getTotalLength()"))
+            arcs.append(flown())
             ship_at_tip()
         assert arcs[0]<arcs[1]<arcs[2] and arcs[3:5]==arcs[1::-1] and arcs[-1]<arcs[0]
         assert previous==before
@@ -5553,7 +5609,12 @@ def findings_journey(browser, url, w, h):
         assert "Depends on" not in root.inner_text()
         assert page.locator(".starMap .trail").evaluate("""p=>{
           const points=p.getAttribute("d").split(" C").map(c=>c.split(" ").at(-1).replace(/^[ML]/,"").split(",").map(Number))
-          return points.length===4 && points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
+          watch.disconnect()
+          const edge=p.parentElement.getScreenCTM().f
+          const m=p.getScreenCTM()
+          const visible=points.filter(([x,y])=>new DOMPoint(x,y).matrixTransform(m).y>=edge-.01)
+          return !writes.length && visible.length===4 && points.length===document.querySelectorAll('[data-star]').length+1 &&
+            points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
         }""")
         jump(page.locator('[data-stage]').count()-1)
         # Two controlled draws keep the fresh-sky check deterministic.
@@ -5604,7 +5665,7 @@ def findings_journey(browser, url, w, h):
             const star=new DOMPoint().matrixTransform(planet.getScreenCTM())
             return Math.hypot(star.x-end.x,star.y-end.y)<1
           })
-          return linked && svg.querySelector('.trail')===trail && legs.length===planets.length &&
+          return linked && getComputedStyle(trail.parentElement).clipPath==='none' && svg.querySelector('.trail')===trail && legs.length===planets.length &&
                  path.split(' C').length===planets.length+1 && visible(trail) &&
                  Math.hypot(trail.getScreenCTM().a,trail.getScreenCTM().b)<scale &&
                  planets.every(el=>svg.contains(el)&&visible(el.querySelector('.starlit'))) &&

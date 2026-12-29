@@ -734,11 +734,17 @@ The two Frontier journeys share a [camera](web/elevator.js) and
 vehicle’s pose, its surroundings and the reading. Keep the dock and
 horizon together through the launch. The cab reaches Carriers still
 on its gantry. The ship leaves its pad for the first milestone. A
-title fade runs independently of layout and yields to the scroll
-position on interruption. Keep the moving scene on separate layers
-so advancing one element never requires repainting the entire sky.
+single camera projection drives title, rail, planet, landing and controls.
+Measure the reading and the control anchors on reflow. Project the hull
+from the same pose for the close-up, including during a partial ascent.
+The monotone star road can pass through a window at the ship. Only the
+final constellation needs a new curve. Keep the moving scene on separate
+layers so advancing one element never requires repainting the entire sky.
 
-The selector names the current stop. Previewing another stop changes
+The selector names the current stop. Its native list stays in layout
+between visits. Run the zoom, row folds and fades on the same document
+timeline so reversal and resize preserve elapsed progress. A parked wheel
+owns no animations or active controls. Previewing another stop changes
 neither the reading nor the committed selection. Confirm places the
 camera at the destination under the close-up. Cancel restores the
 original view. The wheel and the reading agree on milestone status

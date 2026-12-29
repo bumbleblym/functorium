@@ -1328,9 +1328,8 @@ Sample the planet and the first landing through departure. Keep the
 reading stream at full opacity throughout. Only its first landing can
 enter the viewport during launch, and that landing fades in gradually.
 Reserve the controls’ layout while keeping them hidden and unfocusable.
-After the title retires, make their layers available at zero opacity,
-still inert, before the reading appears. Check the controls and the
-backdrop separately.
+Require hidden controls to stay out of paint and hit testing until
+their reveal. Check the controls and the backdrop separately.
 Check Bifrost’s camera is ready to fade before lift-off and include its
 filter in the measured opacity. Mondrian’s planet stays opaque.
 Compare painted pixels with and without the planet at both lower corners
@@ -1354,8 +1353,8 @@ against the actual planets and trail, including the unfinished last leg.
 
 Use Chromium’s compositor trace to check the same 35 ms budget between
 draws, even when the animation callbacks arrive on time. Also mark when
-the launch title retires, the corners are prepared, the first reading
-starts to appear and the controls become active. At each change apply a 30 ms limit to both
+the launch title retires, the first reading appears, the controls become
+active and Mondrian’s level name starts to appear above Key. At each change apply a 30 ms limit to both
 the draw interval spanning it and the next interval. A last draw of
 the previous pose can precede the stall. At 60 Hz even one missed draw
 takes 33 ms. Remove one, two or three successive draws from a steady 60 Hz trace and require the local check to reject
@@ -1375,9 +1374,35 @@ Keep the full travel budget and apply the same 35 ms draw p90 separately
 to each wheel opening and closing. Include the first and last partial
 intervals. A slow direction can disappear in a combined sample. Inject
 a pair of stalls at each end and check both cases. On the browser clock,
-delay the first callback by 144 ms. The craft and label must still start
-at the vehicle and picker positions. Check the same native list survives
+compare the craft and label with their starting anchors and delay the
+first callback by 144 ms. Expect the eased pose at that time. Dropping
+the first interval in the test clock would hide a stalled start. Check the same native list survives
 the trip and that only the rows fade at its edges.
+
+The Chromium budget also runs [the phone compositor check](test/smoothness.py).
+Use the pinned headless shell at 390 × 664 CSS pixels with a separate
+browser per journey. Pace BeginFrame at 60 Hz and wait for the compositor
+to finish each requested refresh. Include the press, first launch and
+opening, selection, confirmation, reopening and cancellation. Require
+damage and a display event in the same command. Check the hull against
+the complete easing curve, including its first and last steps. Require a
+different captured image at every wheel step and on the press itself.
+Test the old search-icon selector in a separate invalidation trace. It
+must detect the extra style work on Mondrian’s offscreen artwork.
+
+On this controlled timeline require press feedback within one refresh,
+motion within two, p95 within 1.2 periods and no gap greater than two.
+Every wheel refresh must be present. Charge the renderer main thread
+one period per frame for measured work, including input, style, layout
+and paint. Count the union of nested task spans once. Exercise
+the deadlines at 60 and 120 Hz with missing frames, delayed feedback,
+frozen and repeated poses and excessive rendering work.
+
+Keep the wall-clock checks. The controlled ticks measure delivery for
+given inputs and CPU cost. They cannot certify a physical display.
+The logged swap intervals include scheduling of the external driver,
+browser, software compositor and frame capture. Compare those with the ordinary
+unpaced Chromium trace and real-clock WebKit samples on the same build.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
 Measure Mondrian and Bifrost cold first. Each journey starts a separate
@@ -1409,7 +1434,9 @@ camera or craft poses. During each opening and return, sample the
 computed craft transform. Measure from the click to the first callback
 showing more than half a CSS pixel of translation from the parked pose.
 Reject both a stationary craft and one that first moves after 130 ms,
-even with a full sequence of timely callbacks.
+even with a full sequence of timely callbacks. Also require a measurable
+change in the scale of the hull within two callbacks, independently of
+how far the vehicle translates during that zoom.
 
 After each trip, dispatch a touch pointer press without opening the
 wheel. Check its highlight through computed opacity. It must appear
@@ -1436,7 +1463,7 @@ input handlers. Chromium draw events and WebKit callback times measure
 different parts of the frame.
 
 Check layer paint counts too, including the title, start button and cable. Check
-the fade’s keyframes for opacity alone. Inspect styles at rest, during
+the title and control fades against the camera position. Inspect styles at rest, during
 launch, travel and scenery motion, through the pullback and at the
 ending. Run mask and transform mutations outside the timed samples.
 Restoring the sky mask or dropping the transform hint on the cab or

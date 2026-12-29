@@ -157,7 +157,10 @@ def compositor(page, mode, journey, guard, launch_only=False):
                 if launch_only:
                     return late
                 previous = a
-                for event in ('departure','corners','reading','controls'):
+                for event in ('departure','reading','controls','selector'):
+                    if event=='selector' and mode=='bifrost':
+                        # Its single control starts with the rest of the dock.
+                        continue
                     mark = marks['flight-'+event]
                     assert previous < mark < b, (mode, 'out of order', event)
                     previous = mark
@@ -279,7 +282,7 @@ def check_journeys(browser, url):
         page.evaluate("check=>check('docked',true)", guard)
         journey = """async ({check,launchOnly})=>{
           const find=s=>document.querySelector(s)
-          const panel=find('.stations'), root=find('#frontier')
+          const panel=find('.stations'), root=find('#frontier'),mode=find('.mondrian')?'mondrian':'bifrost'
           const next=()=>new Promise(done=>requestAnimationFrame(()=>done(performance.now())))
           await next()
           await next()
@@ -295,7 +298,7 @@ def check_journeys(browser, url):
           async function sample(button,phase){
             const choosing=phase==='travel'
             let picked=false,confirmed=false
-            let departing=true, corners=false, reading=false, controls=false
+            let departing=true, selector=false, reading=false, controls=false
             const positions=new Set(), times=[], ramp=[]
             const start=root.scrollTop
             const star=find('.present .meteor'), band=find('.present .skyBand')
@@ -320,9 +323,9 @@ def check_journeys(browser, url):
                   departing=false
                   performance.mark('flight-departure')
                 }
-                if(!corners&&dock.classList.contains('approaching')){
-                  corners=true
-                  performance.mark('flight-corners')
+                if(!selector && mode==='mondrian' && +dock.style.getPropertyValue('--reveal')>.75){
+                  selector=true
+                  performance.mark('flight-selector')
                 }
                 if(!reading&&+first.style.opacity>0){
                   reading=true
@@ -520,6 +523,14 @@ def check_budget(browser, url):
 
 if __name__ == '__main__':
     from render import site, sync_playwright
-    with site() as origin, sync_playwright() as pw, pw.chromium.launch(executable_path=os.getenv("CHROMIUM")) as engine:
-        print("Chromium budget", engine.version, f"pid={os.getpid()}", flush=True)
-        check_budget(engine, origin)
+    from browser import run_all
+    from smoothness import reference
+
+    def desktop():
+        with pw.chromium.launch(executable_path=os.getenv("CHROMIUM")) as engine:
+            print("Chromium budget", engine.version, f"pid={os.getpid()}", flush=True)
+            check_budget(engine, origin)
+
+    with site() as origin, sync_playwright() as pw:
+        checks = {"desktop": desktop, "phone": lambda: reference(pw, origin)}
+        run_all(checks, lambda name: checks[name]())

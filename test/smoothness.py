@@ -1,0 +1,300 @@
+"""A paced 60 Hz compositor test, separate from the wall-clock budgets."""
+from bisect import bisect_right
+from math import ceil, isfinite
+from time import monotonic, sleep
+
+from browser import run_all
+
+
+HZ = 60
+PERIOD = 1000 / HZ
+ACTIONS = ('launch', 'open', 'pick', 'confirm', 'reopen', 'cancel')
+
+
+def delivery(action, gaps, *, hz, feedback, motion, missed):
+    assert gaps and all(isfinite(d) and d > 0 for d in gaps), (action, gaps)
+    period = 1000 / hz
+    p95 = sorted(gaps)[ceil(len(gaps)*.95)-1]
+    peak = max(gaps)
+    assert 0 <= feedback <= period, (action, 'press', feedback)
+    assert 0 < motion <= 2*period, (action, 'first movement', motion)
+    assert p95 <= 1.2*period, (action, 'p95', p95)
+    assert peak <= 2*period, (action, 'peak', peak)
+    if action != 'launch':
+        assert not missed and peak < 1.5*period, (action, 'missed refresh', missed, peak)
+    return p95, peak
+
+
+# One document clock for both the main thread and native effects. Sample
+# the camera or the scale of the actual hull, not an elapsed-time variable.
+# At the second landing the hull barely changes its vertical position.
+TRIP = """async ()=>{
+  const q=s=>document.querySelector(s)
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+  const panel=q('.stations'), menu=q('#destinations'), picker=q('.position')
+  const mark=name=>performance.mark('reference-'+name)
+  const vessel=q('.wheelVessel'), camera=q('.vehicle')
+  const scale=transform=>{
+    const {a,b}=new DOMMatrixReadOnly(transform)
+    return Math.hypot(a,b)
+  }
+  const send=type=>picker.dispatchEvent(new PointerEvent(type,{
+    pointerType:'touch',pointerId:1,isPrimary:true,button:0,bubbles:true
+  }))
+  const poses={}
+  await frame()
+  for(const [name,sel] of [['launch','.begin'],['open','.position'],['pick','#destinations [data-stop="2"]'],
+                           ['confirm','.wheelConfirm'],['reopen','.position'],['cancel','.wheelCancel']]){
+    const button=q(sel)
+    const opening=button===picker
+    const snapshot=()=>name==='launch'?parseFloat(camera.style.translate):
+      name==='pick'?menu.scrollTop:scale(getComputedStyle(vessel).transform)
+    if(opening){
+      mark(name+'-press')
+      send('pointerdown')
+      if(+getComputedStyle(picker,'::after').opacity!==1)throw Error('No press feedback')
+      await frame()
+      send('pointerup')
+    }
+    let start=opening?null:snapshot()
+    mark(name+'-start')
+    button.click()
+    if(opening)start=scale(vessel.style.transform||getComputedStyle(vessel).transform)
+    const series=poses[name]=[start]
+    do{
+      await frame()
+      series.push(snapshot())
+      if(series.length>240)throw Error('Did not settle '+name)
+    }while(panel.classList.contains('moving')||menu.classList.contains('turning'))
+    mark(name+'-end')
+    await frame()
+    await frame()
+  }
+  return poses
+}"""
+
+
+def finish_trace(page, session, done):
+    session.send('Tracing.end')
+    for _ in range(100):
+        if done:
+            break
+        page.wait_for_timeout(50)
+    assert done and not done[0].get('dataLossOccurred'), 'Incomplete frame trace'
+
+
+def focus_scope(page):
+    # Changing modal focus once invalidated every SVG in the reading.
+    # Trace separately so invalidation instrumentation never affects CPU
+    # samples. Exercise the previous selector against the same live DOM.
+    session = page.context.new_cdp_session(page)
+    events, done = [], []
+    session.on('Tracing.dataCollected', lambda batch: events.extend(batch['value']))
+    session.on('Tracing.tracingComplete', lambda event: done.append(event))
+
+    def invalidations():
+        events.clear()
+        done.clear()
+        session.send('Tracing.start', dict(categories=
+            '-*,disabled-by-default-devtools.timeline.invalidationTracking'))
+        page.evaluate("""()=>{
+          const button=document.querySelector('.position')
+          button.click()
+          document.querySelector('.wheelCancel').click()
+        }""")
+        finish_trace(page,session,done)
+        changes = [e['args']['data']['nodeName'] for e in events
+                   if e['name']=='StyleInvalidatorInvalidationTracking' and 'nodeName' in e['args']['data']]
+        assert changes, 'No invalidation tracking events'
+        return [node for node in changes if 'skyNode' in node]
+
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate("document.querySelector('.position').focus()")
+    assert not invalidations(), 'Opening invalidated the reading artwork'
+    page.add_style_tag(content='.findSearch:is(:focus-within,:has(input:not(:placeholder-shown))) svg{rotate:-1turn}')
+    assert invalidations(), 'Broad search selector missed by invalidation control'
+    session.detach()
+
+
+def record(page):
+    # A request waits for all compositor stages. Supply the same vsync to
+    # rAF and native animations, even when the CDP client wakes late. Do
+    # not count an acknowledgement or a JS callback as a displayed frame.
+    session = page.context.new_cdp_session(page)
+    tick = 'HeadlessExperimental.beginFrame'
+    for _ in range(2):
+        session.send(tick)
+    events, done = [], []
+    session.on('Tracing.dataCollected', lambda batch: events.extend(batch['value']))
+    session.on('Tracing.tracingComplete', lambda event: done.append(event))
+    session.send('Tracing.start', dict(categories='-*,blink.user_timing,devtools.timeline,'
+                       'disabled-by-default-display.framedisplayed,disabled-by-default-devtools.timeline.frame'))
+    page.evaluate('() => { window.trip = ('+TRIP+')() }')
+    start = monotonic()
+    ticks, damage, images = [], [], []
+    for i in range(5*HZ):
+        at = start + i/HZ
+        sleep(max(0, at-monotonic()))
+        ticks.append(monotonic()*1e6)
+        # Capture within this BeginFrame. A separate screenshot request
+        # would advance Chrome and could miss a repeated presentation.
+        result = session.send(tick, dict(frameTimeTicks=at*1000, interval=PERIOD,
+                                         screenshot=dict(format='jpeg', quality=96)))
+        damage.append(result['hasDamage'])
+        images.append(result.get('screenshotData'))
+    finish_trace(page, session, done)
+    session.detach()
+    poses = page.evaluate("""()=>Promise.race([trip,new Promise((_,reject)=>
+      setTimeout(()=>reject(Error('Unfinished trip')),1000))])""")
+    assert tuple(poses) == ACTIONS
+    return events, ticks, damage, images, poses
+
+
+def work(spans):
+    # DevTools durations are inclusive. An input callback can contain
+    # dispatch, JS and forced layout, and one Paint can contain another.
+    assert spans, "Missing rendering work"
+    total = end = 0
+    for a,b in sorted(spans):
+        total += max(0,b-max(a,end))
+        end = max(end,b)
+    return total/1000
+
+
+def frames(events, ticks, damage):
+    # BeginFrame.ts is the requested vsync, possibly ahead of the CPU
+    # or in the past. Attribute rendering by actual command boundaries.
+    assert sum(e['name']=='BeginFrame' for e in events)==len(ticks)
+    marks, shown, main = {}, {}, {}
+    for event in events:
+        name = event['name']
+        i = bisect_right(ticks, event['ts'])-1
+        if name.startswith('reference-'):
+            marks[name.removeprefix('reference-')] = i
+        if name=='Display::FrameDisplayed' and i>=0 and damage[i]:
+            shown[i] = event['ts']
+        if name=='BeginMainThreadFrame':
+            main[i] = event['tid']
+    # Account for all measured main-thread tasks. Gaps between events
+    # are unattributed and remain in the independent wall intervals.
+    spans = {i:[] for i in main}
+    for event in events:
+        i = bisect_right(ticks, event['ts'])-1
+        if event['tid']==main.get(i) and event.get('tdur',0)>0:
+            start = event['tts']
+            spans[i].append((start,start+event['tdur']))
+    return marks, shown, {i:work(v) for i,v in spans.items() if v}
+
+
+def assess(name, poses, marks, shown, cpu):
+    a,b = marks[name+'-start'], marks[name+'-end']
+    assert b-a+1==len(poses) and len(poses)>3, (name,a,b,len(poses))
+    assert all(isfinite(x) for x in poses) and poses[0]!=poses[-1], (name, poses)
+    assert a in shown and b in shown, (name, 'missing endpoint')
+    press = marks.get(name+'-press')
+    if name in ('open','reopen'):
+        assert press==a-1 and press in shown, (name,'no press frame')
+    samples = [i for i in range(a,b+1) if i in shown]
+    missed = b-a+1-len(samples)
+    first = next((i-a for i in samples if poses[i-a]!=poses[0]), None)
+    assert first, (name, 'stationary')
+    costs = [cpu[i] for i in range(press if press is not None else a,b+1)]
+    assert min(costs)>0, (name,'missing CPU time')
+    wall = [(shown[y]-shown[x])/1000 for x,y in zip(samples,samples[1:])]
+    delivery(name, [(y-x)*PERIOD for x,y in zip(samples,samples[1:])],
+             hz=HZ, feedback=PERIOD if press is not None else 0, motion=first*PERIOD, missed=missed)
+    assert max(costs)<=PERIOD, (name,'over-budget main thread',max(costs),costs.index(max(costs)))
+    if name in ('launch','pick'):
+        progress = [(x-poses[0])/(poses[-1]-poses[0]) for x in poses]
+        # Native list scroll rounds to whole pixels at the two ends.
+        for x,y in zip(progress,progress[1:]):
+            assert y>=x and (x in (0,1) or y>x), (name,'stalled or reversed',x,y)
+            assert y-x <= (.016 if name=='launch' else .18), (name,'jump',x,y)
+    else:
+        for i,x in enumerate(poses):
+            t = min(1,i*PERIOD/480)
+            progress = (x-poses[0])/(poses[-1]-poses[0])
+            assert abs(progress-t*t*(3-2*t))<.002, (name,i,progress,t)
+    print(f'{name} {len(samples)} presented, {missed} missed, motion {first} ticks, '
+          f'render CPU peak {max(costs):.1f} ms, swap wall peak {max(wall):.1f} ms', flush=True)
+
+
+def painted(name, images):
+    assert len(images)>1 and all(images), (name,'missing capture')
+    for i,(x,y) in enumerate(zip(images,images[1:])):
+        assert x!=y, (name,'repeated image',i)
+
+
+def controls():
+    # A blank or static surface can have perfect timestamps. Exercise
+    # each failure separately, including an isolated missed wheel frame.
+    def reject(fn, *args, **kwargs):
+        try:
+            fn(*args, **kwargs)
+        except AssertionError:
+            return
+        raise AssertionError(('accepted a frame regression',args,kwargs))
+
+    assert work([(10,110),(50,60),(10,70),(170,180),(90,120)])==.12
+    reject(work, [])
+    reject(painted, 'cancel', ['a','b','b','c'])
+    reject(painted, 'open', ['a',None,'b'])
+    for hz in (60, 120):
+        tick = 1000/hz
+        def try_trace(gaps, feedback=tick, motion=tick):
+            delivery('launch', gaps, hz=hz, feedback=feedback, motion=motion, missed=0)
+        steady = [tick]*120
+        try_trace([2*tick, *steady])
+        reject(try_trace, steady, 2*tick)
+        reject(try_trace, steady, tick, 3*tick)
+        reject(try_trace, [3*tick, *steady])
+        reject(try_trace, [1.3*tick]*8+steady)
+
+    poses = [0, *[min(1,i*PERIOD/480) for i in range(1,30)]]
+    poses = [x*x*(3-2*x) for x in poses]
+    marks = {'open-press':0, 'open-start':1, 'open-end':len(poses)}
+    swaps = {i:i*PERIOD*1000 for i in range(len(poses)+1)}
+    costs = dict.fromkeys(swaps, 3)
+    for lost in (0,1,15,len(poses)):
+        reject(assess, 'open', poses, marks, {i:t for i,t in swaps.items() if i!=lost}, costs)
+    reject(assess, 'open', poses, marks, swaps, {**costs, 15:PERIOD+1})
+    reject(assess, 'open', [0]*len(poses), marks, swaps, costs)
+    frozen = poses[:14]+poses[13:14]+poses[15:]
+    reject(assess, 'open', frozen, marks, swaps, costs)
+    reject(assess, 'pick', frozen, {'pick-start':1,'pick-end':len(poses)}, swaps, costs)
+
+
+def reference(pw, origin):
+    controls()
+    def journey(mode):
+        with pw.chromium.launch(args=['--enable-begin-frame-control',
+                                      '--run-all-compositor-stages-before-draw']) as browser:
+            page = browser.new_page(viewport=dict(width=390,height=664), is_mobile=True,
+                                    has_touch=True, reduced_motion='no-preference')
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(origin+'#frontier='+mode)
+            page.locator('.begin').wait_for(state='attached')
+            page.evaluate('document.fonts.ready')
+            print('Controlled compositor', mode, HZ, 'Hz', flush=True)
+            events, ticks, damage, images, poses = record(page)
+            assert not errors, errors
+            data = frames(events, ticks, damage)
+            def check(key):
+                assess(key, poses[key], *data)
+                a,b = data[0][key+'-start'], data[0][key+'-end']
+                if key in ('open','reopen','confirm','cancel'):
+                    painted(key, images[a:b+1])
+                if key in ('open','reopen'):
+                    painted(key+' press', images[a-2:a])
+            run_all(ACTIONS, check)
+            if mode=='mondrian':
+                focus_scope(page)
+
+    run_all(('mondrian','bifrost'), journey)
+
+
+if __name__ == '__main__':
+    from render import site, sync_playwright
+    with site() as origin, sync_playwright() as pw:
+        reference(pw, origin)

@@ -30,11 +30,14 @@ TRACE = """async selector=>{
   const dock=selector==='.begin' && q('.findDock'), phases={}
   const pose=()=>zoom?getComputedStyle(subject).transform:subject.style.transform
   const start=await frame()
-  // Read the parked transform at activation without flushing the scene.
-  if(zoom && !subject.style.transform)throw Error('Missing parked transform: '+selector)
-  const origin=zoom && new DOMMatrixReadOnly(subject.style.transform)
-  let motion=null
+  // Opening writes the camera's current pose before playback. Returning
+  // starts at the selected close-up. Neither needs a synchronous reflow.
+  const from=zoom && subject.style.transform
   if(selector)button.click()
+  const initial=selector==='.position'?subject.style.transform:from
+  if(zoom && !initial)throw Error('Missing initial transform: '+selector)
+  const origin=zoom && new DOMMatrixReadOnly(initial)
+  let motion=null, firstChange=null
   const handler=performance.now()-start
   if(selector && !moving() && !turning())throw Error('No motion for '+selector)
   let previous=start
@@ -44,7 +47,7 @@ TRACE = """async selector=>{
     previous=now
     if(now-start>4000)throw Error('Did not settle: '+selector)
     if(dock){
-      if(dock.classList.contains('approaching'))phases.corners??=now-start
+      if(!panel.classList.contains('departing'))phases.departed??=now-start
       if(panel.classList.contains('flying'))phases.flights??=now-start
       if(!dock.inert)phases.controls??=now-start
     }
@@ -52,11 +55,13 @@ TRACE = """async selector=>{
     poses.add(transform)
     if(zoom && motion===null){
       const at=new DOMMatrixReadOnly(transform)
+      if(Math.abs(Math.hypot(at.a,at.b)-Math.hypot(origin.a,origin.b))>.0001)
+        firstChange??=gaps.length
       if(Math.hypot(at.e-origin.e,at.f-origin.f)>.5)motion=now-start
     }
   }while(selector?moving()||turning():gaps.length<24)
   gaps.push((await frame())-previous)
-  return {gaps,handler,motion,phases,poses:poses.size}
+  return {gaps,handler,motion,firstChange,phases,poses:poses.size}
 }"""
 
 
@@ -94,9 +99,11 @@ def budget(label, data):
     # separately, so a warm reopen cannot rescue an unresponsive first tap.
     gaps = data["gaps"]
     frames, poses, deadline = {"launch": (48, 24, 3000), "pick": (4, 3, 600)}.get(label, (12, 8, 900))
+    # A blocked click can also leave too little of the shared timeline
+    # for the minimum pose count. Report its original cause first.
+    enforce(label + " worst gap", gaps, 200, fraction=1)
     if len(gaps) < frames or data["poses"] < poses:
         raise AssertionError((label, "missing motion", data))
-    enforce(label + " worst gap", gaps, 200, fraction=1)
     if label in ("open", "reopen"):
         # The first callback includes both the handler and WebKit's wait
         # for the opening frame. A single stall can pass the mean and p90.
@@ -104,6 +111,7 @@ def budget(label, data):
     if label in ("open", "reopen", "confirm", "cancel"):
         assert data["motion"] is not None, (label, "stationary craft", data)
         enforce(label + " first movement", [data["motion"]], 130)
+        assert data["firstChange"] in (1, 2), (label, "late zoom", data)
     enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
     enforce(label + " elapsed", [sum(gaps)], deadline)
 
@@ -171,7 +179,7 @@ def isolation_control():
                 # Exceed the maximum but stay within the mean, elapsed
                 # time, frame and pose counts and p90 budgets.
                 gaps[len(gaps)//2 if name == "launch" else 0] = 201
-            return dict(gaps=gaps, poses=len(gaps), motion=34)
+            return dict(gaps=gaps, poses=len(gaps), firstChange=1, motion=34)
 
         if stage != "keyframes":
             check_trip(sample, stage == "cold")
@@ -196,7 +204,7 @@ def opening_control(cold, delayed):
         gaps = [17] * (120 if name == "launch" else 29)
         if name == delayed:
             gaps[0] = 101
-        return dict(gaps=gaps, handler=1, poses=len(gaps), motion=gaps[0]+17)
+        return dict(gaps=gaps, handler=1, poses=len(gaps), firstChange=1, motion=gaps[0]+17)
 
     try:
         check_trip(sample, cold)
@@ -230,12 +238,13 @@ def controls():
     reject(feedback, dict(press, open="true"))
     reject(feedback, dict(press, response=17))
     reject(feedback, dict(press, callback=51))
-    good = dict(gaps=[17]*29, poses=26, motion=34)
+    good = dict(gaps=[17]*29, poses=26, firstChange=1, motion=34)
     budget("open", good)
     for label in ("open", "reopen"):
         budget(label, dict(good, gaps=[100, *good["gaps"][1:]], motion=117))
     # A responsive handler and many frames do not prove prompt motion.
     for label in ("open", "reopen", "confirm", "cancel"):
+        reject(budget, label, dict(good, firstChange=3))
         reject(budget, label, dict(good, motion=None))
         reject(budget, label, dict(good, motion=136))
     cadence("opening", [good, good])
@@ -310,7 +319,7 @@ def visit(page, url, mode, stage):
         trace = page.evaluate(TRACE, selector)
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
-        motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms "
+        motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms zoomTick={trace['firstChange']} "
         if name == "launch":
             peak = gaps.index(max(gaps))
             print(f"{stage} {mode} launch phases in ms {trace['phases']} "

@@ -4,7 +4,7 @@ import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, bearing, navigate, constellation, horizon, duration, ease } from './stations.js'
+import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, navigate, constellation, horizon, duration, ease } from './stations.js'
 
 const floors=Object.keys(levelKinds)
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
@@ -123,6 +123,58 @@ export function launchSummary(walk,chosen){
     ' · '+prose.count(chosen.length,'finding')+' · '+prose.count(chosen.filter(r=>r.novel).length,'novel finding')
 }
 export const findingTotal=(mode,n)=>prose.count(n,mode==='errata'?'correction':'finding')
+
+// A single projection drives the vehicle, surface, reading and wheel.
+// Keep all lengths in panel pixels until the final SVG projection.
+const magnification=1.51
+const smoothStep=x=>x*x*(3-2*x)
+const reveal=(t,from)=>smoothStep(Math.max(0,(t-from)/(1-from)))
+const controlsAt=.74
+function launchPath(x){
+  if(x>.5)return 1-launchPath(1-x)
+  const ramp=.165
+  const distance=x<ramp?x*x/ramp*(1-x/(3*ramp)):x-ramp/3
+  return distance/(1-2*ramp/3)
+}
+const fadeEnd=launchPath(.49)
+
+function journeyCamera(width,height,rail,home,walk){
+  const unit=Math.min(rail/220,.9*height/550)
+  const ground=Math.min(.82*height,.94*height-46)
+  // The fins extend 42 units below the ship. The gantry is 4% of
+  // the sky tall and begins 63 units below the centre of the cab.
+  const foot=walk?42*unit:63*unit+.04*height
+  const launchY=ground-.5*height-foot
+  function at(t){
+    // Pan and zoom share one distance. Ease the lens into a hold
+    // as the pan continues through the middle of the journey.
+    const ascent=.55*t+.45*ease(t)
+    const limit=.5, brake=.075
+    const remaining=Math.max(0,limit-ascent)
+    const reach=limit-brake/2
+    const lens=remaining<brake?reach-remaining*remaining/(2*brake):ascent
+    const zoom=1+(magnification-1)*lens/reach
+    const takeoff=.6
+    const flight=ease(Math.max(0,(t-takeoff)/(1-takeoff)))
+    const pan=(width-rail)*.5*(1-ascent)
+    const target=launchY*(1-ascent)+(home-.5*height)*ascent
+    // Undo the projected lift to keep the vehicle on its arc. The
+    // road counter-zooms about the ship's starting position.
+    const lift=walk?pad*unit*(1-zoom)*flight*(1-flight):.2*height*zoom*flight
+    const offset=target-zoom*launchY*(1-flight)-lift
+    return {ascent,flight,zoom,pan,offset,
+      title:1-smoothStep(Math.min(1,t/fadeEnd)),
+      surface:1-smoothStep(Math.max(0,Math.min(1,(t-takeoff)/.3))),
+      reading:reveal(t,.66),controls:reveal(t,controlsAt),
+      mapY:(launchY-pad*unit)*(1-flight),mapScale:1+flight*(1/zoom-1)}
+  }
+  // The same composed transform gives the starting pose of the
+  // unbanked close-up without asking either SVG for its screen CTM.
+  function project({pan,offset,zoom},x,y,size,angle=0){
+    return {x:pan+.5*rail+x*zoom,y:.5*height+offset+y*zoom,size:size*zoom,angle}
+  }
+  return {unit,ground,foot,launchY,at,project}
+}
 
 // Give the finger immediate feedback. Leave scrolling and activation
 // native. Touch implicitly captures the pointer, so a drag can finish
@@ -320,11 +372,7 @@ export function showFrontier(root,{mode,finding}){
     const cab=panel.querySelector('.cab')
     const carriage=panel.querySelector('.carriage')
     const gantry=panel.querySelector('.gantry')
-    const magnification=1.51
-    // Offsets from the centre. The ship's fins extend 42 units below it.
-    // The gantry stands 4% of the sky above the horizon.
-    const foot=walk?'42*var(--unit)':'63*var(--unit) + .04*var(--skyHeight)'
-    const launchY=`var(--ground) - .5*var(--skyHeight) - (${foot})`
+    let lens,pose,tip,projection
     const cable=panel.querySelector('.cable')
     terminal=climb&&sections.at(-1)?.querySelector('article:last-child .skyNode')
     const start=panel.querySelector('.begin')
@@ -341,7 +389,6 @@ export function showFrontier(root,{mode,finding}){
       // Save the leg and fraction travelled before replacing its geometry.
       const box=panel.getBoundingClientRect()
       const resized=h!==undefined&&(h!==box.height||width!==box.width)
-      if(resized||h===undefined)wheelFrame.measure(box)
       const altitude=maximum-previous
       const leg=resized?stages.findLastIndex(s=>s.at<=altitude+1):-1
       const old=stages?.[leg]
@@ -368,6 +415,10 @@ export function showFrontier(root,{mode,finding}){
       frame.style.top=box.top+'px'
       frame.style.setProperty('--rail',rail+'px')
       dock.style.setProperty('--rail',rail+'px')
+      lens=journeyCamera(width,h,rail,walk ? .5*h : home,walk)
+      panel.style.setProperty('--unit',lens.unit+'px')
+      globe.style.setProperty('--ground',lens.ground+'px')
+      wheelFrame.measure(box)
       frame.style.setProperty('--skyHeight',h+'px')
       endingAt=undefined
       if(terminal){
@@ -399,27 +450,14 @@ export function showFrontier(root,{mode,finding}){
           root.scrollTop=maximum-stages[leg].at-fraction*stages[leg].height
         }
       }
-      previous=launch=undefined
+      previous=launch=pose=undefined
       follow()
       if(resized){
         if(wheel)wheel.resize()
         else wheelFrame.park()
       }
     }
-    const smoothStep=x=>x*x*(3-2*x)
-    const reveal=(t,from)=>smoothStep(Math.max(0,(t-from)/(1-from)))
-    const controlsAt=.74
-    // Ramp to a steady speed, then mirror the ramp into the landing.
-    const launchPath=x=>{
-      if(x>.5)return 1-launchPath(1-x)
-      const ramp=.165
-      const distance=x<ramp?x*x/ramp*(1-x/(3*ramp)):x-ramp/3
-      return distance/(1-2*ramp/3)
-    }
-    // Keep the title fading through the cruise and into the lens brake.
-    const fadeTime=.49, fadeEnd=launchPath(fadeTime)
-    const opacityAt=t=>1-smoothStep(Math.min(1,t/fadeEnd))
-    function follow(y=root.scrollTop,{scrolling=false,departure}={}){
+    function follow(y=root.scrollTop,departure){
       if(!panel.isConnected)return
       if(previous===y)return
       previous=y
@@ -430,16 +468,9 @@ export function showFrontier(root,{mode,finding}){
       // Native scrolling rounds at the waypoint. During launch the
       // fractional pan still moves after scrollTop reaches its last pixel.
       const t=departure??(altitude>=h-1 ? 1 : Math.max(0,altitude/h))
-      // Pan and zoom share one distance. Ease just the last stretch
-      // of lens travel into a hold as the pan continues through it.
-      const ascent=.55*t+.45*ease(t)
-      const limit=.5, brake=.075
-      const remaining=Math.max(0,limit-ascent)
-      const reach=limit-brake/2
-      const lens=remaining<brake?reach-remaining*remaining/(2*brake):ascent
-      const zoom=1+(magnification-1)*lens/reach
-      const takeoff=.6
-      const flight=ease(Math.max(0,(t-takeoff)/(1-takeoff)))
+      const previousPose=pose
+      if(launch!==t)pose=lens.at(t)
+      const {ascent,zoom,flight}=pose
       const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
       const focus=altitude+h*lookAhead
       const stage=stages.findLast(s=>s.at<=focus)??stages[0]
@@ -447,56 +478,44 @@ export function showFrontier(root,{mode,finding}){
       const fraction=stage?Math.max(0,Math.min(1,(focus-stage.at)/stage.height)):0
       if(launch!==t){
         launch=t
-        // Move only the surfaces that consume the camera pose. An
-        // inherited ascent on the sky restyles every star on every tick.
-        if(!fades.length)title.style.opacity=start.style.opacity=opacityAt(t)
-        vehicle.style.translate=frame.style.translate=`${(width-rail)*.5*(1-ascent)}px 0`
-        // Retire only the launch controls once their fade is complete.
-        panel.classList.toggle('departing',t<.52)
-        // Only Bifrost leaves its planet during launch.
+        if(previousPose?.title!==pose.title){
+          title.style.opacity=start.style.opacity=pose.title
+          panel.classList.toggle('departing',pose.title>0)
+        }
+        vehicle.style.translate=frame.style.translate=`${pose.pan}px 0`
         if(walk){
-          map.style.setProperty('--flight',flight)
-          map.style.setProperty('--zoom',zoom)
-          exhaust.style.opacity=Math.min(1,flight*12)
+          if(previousPose?.mapScale!==pose.mapScale||previousPose?.mapY!==pose.mapY)
+            map.style.transform=`translateY(${pose.mapY}px) scale(${pose.mapScale})`
+          if(previousPose?.flight!==flight){
+            exhaust.style.opacity=Math.min(1,flight*12)
+            if(pose.surface)surface.style.translate=`0 ${h*.44*flight}px`
+          }
+          if(previousPose?.surface!==pose.surface){
+            globe.style.filter='opacity('+pose.surface+')'
+            frame.style.visibility=pose.surface===0?'hidden':''
+          }
           // Wait until the planets clear the text column.
-          const light=Math.max(0,6*ascent-5)
-          planets.style.opacity=light
-          const ground=1-smoothStep(Math.max(0,Math.min(1,(t-takeoff)/.3)))
-          if(ground)surface.style.translate=`0 ${h*.44*flight}px`
-          // Keep a filter on the camera even at full opacity. Switching
-          // the large SVG into translucent mode at lift-off stalls WebKit.
-          globe.style.filter='opacity('+ground+')'
-          frame.style.visibility=ground===0?'hidden':''
-        }else {
+          const light=a=>Math.max(0,6*a-5)
+          if(!previousPose||light(previousPose.ascent)!==light(ascent))planets.style.opacity=light(ascent)
+        }else{
           cable.style.opacity=1-ascent*.58
-          cable.style.setProperty('--stretch',.52+.48*flight)
+          if(previousPose?.flight!==flight)cable.style.setProperty('--stretch',.52+.48*flight)
         }
-        // Spread first paints across the approach instead of waking
-        // the first page, controls and passing scenery in the same frame.
-        // Let the corners participate in compositing while still
-        // transparent and inert, before the reading and their own fade.
-        dock.classList.toggle('approaching',t>.57 && t<=controlsAt)
-        if(firstLanding){
-          const reading=reveal(t,.66)
-          firstLanding.style.opacity=reading
-          firstLanding.style.pointerEvents=reading?'':'none'
+        if(firstLanding&&previousPose?.reading!==pose.reading){
+          firstLanding.style.opacity=pose.reading
+          firstLanding.style.pointerEvents=pose.reading?'':'none'
+          panel.classList.toggle('flying',pose.reading>0)
         }
-        panel.classList.toggle('flying',t>.7)
-        dock.style.setProperty('--reveal',reveal(t,controlsAt))
-        if(dock.inert!==(t<=controlsAt)){
-          dock.inert=t<=controlsAt
-          if(dock.inert)wheel?.remove()
+        if(previousPose?.controls!==pose.controls){
+          dock.style.setProperty('--reveal',pose.controls)
+          if(dock.inert!==!pose.controls){
+            dock.inert=!pose.controls
+            if(dock.inert)wheel?.remove()
+          }
         }
-        // Track the craft, not the zoom pivot. Move its centre from
-        // dock to rail on a single arc. Subtract its projected offset
-        // inside the camera, including the map's counter-zoom around
-        // the ship's 140-unit starting position.
-        const target=`(${launchY})*${1-ascent} + ${walk?0:(home-.5*h)*ascent}px`
-        const offset=walk?`140*var(--unit)*${(1-zoom)*flight*(1-flight)}`:`${.2*h*zoom*flight}px`
-        const projected=`(${launchY})*${zoom*(1-flight)} + ${offset}`
         for(const layer of [camera,globe]){
-          layer.style.transform=`translateY(calc(${target} - (${projected}))) scale(var(--zoom))`
-          layer.style.setProperty('--zoom',zoom)
+          layer.style.transform=`translateY(${pose.offset}px) scale(var(--zoom))`
+          if(previousPose?.zoom!==zoom)layer.style.setProperty('--zoom',zoom)
         }
       }
       const high=Math.min(1,(i+fraction)/(floors.length-1))
@@ -507,16 +526,24 @@ export function showFrontier(root,{mode,finding}){
       stars.firstElementChild.style.opacity=light
       stars.lastElementChild.style.opacity=light*(1-ascent*(1-finish))
       stars.style.transform=`translateY(${ascent*85+(walk?progress/stops.length:high)*200}px)`
+      let craft
       if(walk){
         // Leave the pad only after the camera move. At the first stop
         // rejoin the unmodified scroll bearing for all the planet hops.
         const next=progress<1?flight:progress
         const pullback=endingAt!==finish && (finish>0 || vehicle.querySelector('.wide'))
         if(next!==bearingAt || pullback){
-          const project=pullback?constellation(vehicle,points,finish,width,h,rail):undefined
-          navigate(vehicle,points,next,project)
+          if(pullback)projection=constellation(vehicle,points,finish,width,h,rail)
+          tip=navigate(vehicle,points,next,projection)
           bearingAt=next
         }
+        const {x=0,y=0,size=lens.unit,angle=0}=projection??{}
+        const dx=size*(tip.x*Math.cos(angle)-tip.y*Math.sin(angle))
+        const dy=size*(tip.x*Math.sin(angle)+tip.y*Math.cos(angle))
+        craft=lens.project(pose,(x+dx)*pose.mapScale,
+          pose.mapY+(y+dy)*pose.mapScale,size*tip.size*pose.mapScale,tip.angle+angle)
+        // Pullback centres the rail outside the camera's magnification.
+        craft.x+=(width-rail)*finish/2
       }else {
         // Anchor each pair to its landing. Distant layers pass more slowly
         // than the shaft. Recycle a band only when clear of both edges,
@@ -525,8 +552,10 @@ export function showFrontier(root,{mode,finding}){
         for(const {index,at} of stages){
           // Even paused animations cost WebKit layers. Prepare a level
           // one sky ahead, then keep its paused pose for the return.
+          // A direct jump can skip several whole levels. Mount only
+          // the landing and its neighbours, also on the return trip.
           if(scenes[index].hidden){
-            if(at>focus+h && index!==i)continue
+            if(index!==i && Math.abs(at-focus)>h)continue
             scenes[index].hidden=false
           }
           bands[index].forEach((plane,depth)=>{
@@ -552,13 +581,14 @@ export function showFrontier(root,{mode,finding}){
         // carriage transform through Carriers, then recede together in
         // screen pixels. Move the cached texture without changing its SVG.
         const size=1-.27*flight
-        const centre=`calc((${launchY})*${1-flight} + ${dy}px)`
-        carriage.style.transform=`translateY(${centre}) scale(${size})`
+        const centre=lens.launchY*(1-flight)+dy
+        craft=lens.project(pose,0,centre,1.8*lens.unit*size)
+        carriage.style.transform=`translateY(${centre}px) scale(${size})`
         const release=Math.max(0,altitude-h-1)
         frame.style.visibility=gantry.style.visibility=release>h?'hidden':''
         if(release<=h){
           gantry.style.transform=`translateY(${release/(zoom*size)}px)`
-          const horizon=`calc(${centre} + (${foot})*${size} + ${release/zoom}px)`
+          const horizon=(centre+lens.foot*size+release/zoom)+'px'
           surface.style.translate=`0 ${horizon}`
           cable.style.setProperty('--horizon',horizon)
         }else cable.style.removeProperty('--horizon')
@@ -572,7 +602,7 @@ export function showFrontier(root,{mode,finding}){
         }
       }
       const index=finish>.5?stops.length:i
-      if(!wheel)wheelFrame.moved(!animation&&!dock.inert,scrolling)
+      wheelFrame.project(craft,pose.controls)
       if(index===active)return
       active=index
       stopIndex=i
@@ -591,24 +621,21 @@ export function showFrontier(root,{mode,finding}){
       }
     }
     let animation
-    const fades=[]
     const stop=()=>{
       cancelAnimationFrame(animation)
-      if(fades.length){
-        title.style.opacity=start.style.opacity=opacityAt(launch)
-        for(const effect of fades)effect.cancel()
-        fades.length=0
-      }
-      if(animation&&!wheel)wheelFrame.moved(!dock.inert)
       animation=undefined
       if(!wheel)panel.classList.remove('moving')
     }
     function targetY(dest){
       if(dest.hasAttribute('data-end'))return 0
-      const target=dest.dataset.anchor?articles.get(dest.dataset.anchor):stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
+      if(!dest.dataset.anchor){
+        const stage=stages.find(s=>s.index===Number(dest.dataset.stop))
+        if(stage)return maximum-stage.at
+        return
+      }
+      const target=articles.get(dest.dataset.anchor)
       if(!target)return
-      const side=dest.dataset.anchor?'top':'bottom'
-      return root.scrollTop+target.getBoundingClientRect()[side]-panel.getBoundingClientRect()[side]
+      return root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top
     }
     function land(dest){
       const top=targetY(dest)
@@ -618,20 +645,11 @@ export function showFrontier(root,{mode,finding}){
     }
     function ascend(top,begin){
       const from=root.scrollTop
-      const height=panel.offsetHeight, distance=top-from
+      const distance=top-from
       // Give the two phases of a departure room to gather speed and
       // settle. Longer journeys retain the same bounded cruise.
-      const ms=duration(distance,height)+(from===maximum?800:0)
+      const ms=duration(distance,h)+(from===maximum?800:0)
       const path=from===maximum?launchPath:glide
-      // Run the two opacity animations on their own layers. A wheel
-      // or touch interruption hands the current pose back to scrolling.
-      if(from===maximum){
-        // Sample the same scroll curve for the compositor so stopping
-        // partway through the fade never switches easing functions.
-        const frames=Array.from({length:17},(_,i)=>({opacity:opacityAt(launchPath(fadeTime*i/16))}))
-        for(const element of [title,start])
-          fades.push(element.animate(frames,{duration:ms*fadeTime,fill:'forwards'}))
-      }
       const began=performance.now()
       panel.classList.add('moving')
       function frame(now){
@@ -643,7 +661,7 @@ export function showFrontier(root,{mode,finding}){
         root.scrollTop=y
         // At rest, anchor the wheel at the browser's actual landing.
         // A trailing scroll notification then leaves that pose intact.
-        follow(t===1?root.scrollTop:y,{departure:begin&&from===maximum?progress:undefined})
+        follow(t===1?root.scrollTop:y,begin&&from===maximum?progress:undefined)
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
@@ -654,7 +672,11 @@ export function showFrontier(root,{mode,finding}){
       if(e.target.closest('.stopWheel'))return
       stop()
       if(e.target.closest('.position')){
+        // Lock only this scroll box. Toggling the wheel must not make
+        // the cascade search the entire reading for a modal descendant.
+        root.style.overflowY='hidden'
         wheel=stopWheel(panel,menu,picker,walk,wheelFrame,land,()=>{
+          root.style.overflowY=''
           wheel=undefined
           root._dismissWheel=null
         })
@@ -689,7 +711,7 @@ export function showFrontier(root,{mode,finding}){
     // callback would leave the ship a frame behind direct manipulation.
     // Ignore the browser clamping scrollTop before ResizeObserver
     // can project the previous position into the resized viewport.
-    root.onscroll=()=>{if(!animation&&viewport===root.clientHeight)follow(root.scrollTop,{scrolling:true})}
+    root.onscroll=()=>{if(!animation&&viewport===root.clientHeight)follow()}
     root._viewSize?.disconnect()
     root._viewSize=new ResizeObserver(measure)
     root._viewSize.observe(root)

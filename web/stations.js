@@ -276,7 +276,8 @@ export function world(id,slots=issued){
   </g>`
 }
 export const horizon="What's out there?"
-const pad=140,bank=Math.hypot(1,1/rise)
+export const pad=140
+const bank=Math.hypot(1,1/rise)
 // Continue along the terminal tangent into a gap of three hops.
 const extension=points=>3*((points.at(-2)?.[1]??pad)-points.at(-1)[1])
 const railPosition=([x,y])=>[x+Math.sign(x)*60,y+20]
@@ -287,7 +288,10 @@ export function road(stops,points){
   const gap=extension(points)
   const control=x+Math.sign(x)*gap*bank/3
   return `<span class="mapFrame"><svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
-    <g class="voyage"><g class="chartStars"><path class="trail" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
+    <defs><clipPath id="travelled"><rect x="-110" width="220" height="550"/></clipPath></defs>
+    <g class="voyage"><g class="trailWindow" clip-path="url(#travelled)">
+      <path class="trail" d="${trailPath(points)}" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
+    </g><g class="chartStars">
     <g class="waypoints">${stops.map(({id},i)=>{
       return `<g data-star="${i}" data-planet="${slots[id]}" transform="${atPlanet(points[i])}">${world(id,slots)}
         <g class="starlit" stroke="none" fill="currentColor"><circle r="18"/>
@@ -311,12 +315,16 @@ export function road(stops,points){
       </g>
     </g></g></svg></span>`
 }
-export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
+// Drawing needs the whole course. Projecting a moving ship needs only
+// its current leg, using the same cubic and the same terminal tangent.
+function flight(points,progress,project){
   // Bow away from the chord on the departure side. Moving both inner
   // controls a third of the chord length sideways puts the midpoint a
   // quarter length out. Lift off vertically and join the first bank.
-  let x=0,y=pad,angle=0,path=`M${project(0,x,y)}`
-  for(let j=0;j<progress;j++){
+  const leg=project?0:Math.max(0,Math.ceil(progress)-1)
+  let [x,y]=leg?points[leg-1]:[0,pad]
+  let angle=0,path=project?`M${project(0,x,y)}`:''
+  for(let j=leg;j<progress;j++){
     const [a,b]=points[j]
     let t=Math.min(1,progress-j)
     if(!j){
@@ -326,7 +334,7 @@ export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
       const turn=3*Math.abs(a)/bank
       const remaining=(pad-b)*(1-t)
       y=b+Math.max(turn,remaining)
-      path+=' L'+project(0,x,y)
+      if(project)path+=' L'+project(0,x,y)
       if(remaining>=turn)break
       t=1-remaining/turn
     }
@@ -337,26 +345,46 @@ export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
     // is linear. The last interpolation gives both position and tangent.
     const l=u*x+t*c,m=u*c+t*d,n=u*d+t*a
     const p=u*l+t*m,q=u*m+t*n
-    path+=` C${project(Math.max(0,j-1),l,y+dy*t/3)} ${project(j,p,y+2*dy*t/3)}`
+    if(project)path+=` C${project(Math.max(0,j-1),l,y+dy*t/3)} ${project(j,p,y+2*dy*t/3)}`
     x=u*p+t*q
     y+=dy*t
     angle=Math.atan2(3*(q-p),-dy)
-    path+=` ${project(j,x,y)}`
+    if(project)path+=` ${project(j,x,y)}`
   }
+  return {x,y,angle,path}
+}
+const cartesian=(i,x,y)=>[x,y]
+export function trailPath(points,progress=points.length,project=cartesian){
+  return flight(points,progress,project).path
+}
+export function navigate(svg,points,progress,projection){
+  const {x,y,angle}=flight(points,progress)
+  const project=projection?.move??cartesian
   const chart=svg.querySelector('.chartStars')
   const shift=progress<1?0:-y
   // Only the ship and the end of the trail move during departure.
   // Rewriting an unchanged transform invalidates the entire star road.
   const translation=`translate(0 ${shift})`
   if(chart.getAttribute('transform')!==translation)chart.setAttribute('transform',translation)
-  chart.querySelector('.trail').setAttribute('d',path)
+  // Every leg rises monotonically. The lower half-plane at the ship
+  // therefore shows exactly the travelled prefix, including the bank.
+  // Move the whole path beneath this fixed aperture without rebuilding it.
+  const window=svg.querySelector('.trailWindow')
+  const origin=`translate(0 ${y+shift})`
+  if(window.getAttribute('transform')!==origin)window.setAttribute('transform',origin)
+  const trail=svg.querySelector('.trail')
+  const lift=`translate(0 ${-y})`
+  if(trail.getAttribute('transform')!==lift)trail.setAttribute('transform',lift)
   const [tipX,tipY]=project(points.length-1,x,y)
   // The long hull projects more of its length across the rail as it
   // banks. Release the launch magnification with that horizontal component.
   const extra=2*Math.max(0,1-progress)*(1-Math.abs(Math.sin(angle)))
   svg.querySelector('.wanderer').setAttribute('transform',
     `translate(${tipX} ${tipY+shift}) scale(${1+extra})`)
-  svg.querySelector('.ship').setAttribute('transform',`rotate(${angle*180/Math.PI})`)
+  const ship=svg.querySelector('.ship')
+  const bank=`rotate(${angle*180/Math.PI})`
+  if(ship.getAttribute('transform')!==bank)ship.setAttribute('transform',bank)
+  return {x:tipX,y:tipY+shift,angle,size:1+extra}
 }
 
 // Scatter the waypoints into the available sky. Leave space above for
@@ -426,6 +454,7 @@ export function constellation(vehicle,points,finish,width,height,rail){
     skies.delete(svg)
     scene.removeAttribute('transform')
     scene.removeAttribute('style')
+    if(wasWide)svg.querySelector('.trail').setAttribute('d',trailPath(points))
     if(wasWide)svg.querySelectorAll('[data-star]').forEach((star,i)=>
       star.setAttribute('transform',atPlanet(points[i])))
     return
@@ -472,5 +501,6 @@ export function constellation(vehicle,points,finish,width,height,rail){
   bridge.setAttribute('d',`M${start} Q${control} 0,${lastY-gap}`)
   bridge.setAttribute('stroke-width',1.7/zoom)
   bridge.setAttribute('stroke-dasharray',`0.1 ${5/zoom}`)
-  return move
+  svg.querySelector('.trail').setAttribute('d',trailPath(points,points.length,move))
+  return {move,x,y,angle:angle*Math.PI/180,size:zoom}
 }

@@ -18,43 +18,38 @@ export function nearestStop(scroll,pitch,count){
   return Math.round(Math.max(0,Math.min(count-1,scroll/pitch)))
 }
 
-function pose(craft,sky){
-  const {a,b,e,f}=craft.getScreenCTM()
-  return {x:e-sky.left,y:f-sky.top,size:Math.hypot(a,b),angle:Math.atan2(b,a)}
-}
-
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // The jets share the wheel craft's coordinates and rotation. The cab
 // has two side rails and the ship has one nozzle between its fins.
-function ignite(hull,walk){
+function thrusters(hull,walk){
   const outlets=walk?[0]:[-19,19]
   const nozzle=walk?12:9
   const flame=`<path d="M-3 0Q-5 7 0 22Q5 7 3 0Z" opacity=".3"/>
     <path d="M-2 0Q-3 6 0 16Q3 6 2 0Z"/>
     <path fill="var(--bg)" d="M-1 0L0 9L1 0Z"/>`
-  hull.insertAdjacentHTML('beforeend',`<g class="thrusters" fill="var(--accent)" stroke="none">
+  hull.insertAdjacentHTML('beforeend',`<g opacity="0" fill="var(--accent)" stroke="none">
     ${outlets.map(x=>`<g transform="translate(${x} 0)">${flame}</g>`).join('')}</g>`)
-  const jets=hull.lastElementChild
-  return path(jets,sample(t=>{
-    const strength=ramp(t*8)*ramp((.58-t)*3)
-    return {transform:`translateY(${nozzle}px) scaleY(${strength})`,opacity:strength}
-  }),false,'linear')
+  const burn=(offset,strength)=>({offset,easing:ease,opacity:strength,
+    transform:`translateY(${nozzle}px) scaleY(${strength})`})
+  // Rise, hold and exhaust. After the burn the jets stay dark.
+  return [hull.lastElementChild,[burn(0,0),burn(1/8,1),burn(.58-1/3,1),burn(.58,0),burn(1,0)]]
 }
 
-// Smoothstep is exactly a cubic with linear time. Use it once for the
-// whole zoom. Curved fades and folds are sampled in zoom space.
+// Smoothstep is exactly a cubic with linear time. Effect easing drives
+// the whole zoom. Each fold or fade eases within its part of that zoom.
 const zoomMs=480
-const ease='cubic-bezier(.333333,0,.666667,1)'
-const sample=fn=>Array.from({length:49},(_,i)=>fn(i/48))
+const cubic=(a,b)=>`cubic-bezier(${1/3},${a},${2/3},${b})`
+const ease=cubic(0,1)
+const fade=(a,b)=>[
+  ...a?[{opacity:0,offset:0}]:[],
+  {opacity:0,offset:a,easing:ease}, {opacity:1,offset:b},
+  ...b<1?[{opacity:1,offset:1}]:[]
+]
 
-// Setting up a keyframe effect can itself cost a frame on a phone.
-// Until play(), the animation is idle and leaves the parked pose alone.
-function path(el,frames,reverse,easing=ease){
-  const effect=new KeyframeEffect(el,frames,{
-    duration:zoomMs,easing,fill:'both',direction:reverse?'reverse':'normal'
-  })
-  return {el,frames,animation:new Animation(effect,document.timeline)}
+function apply(el,frame){
+  if('opacity' in frame)el.style.opacity=frame.opacity
+  if('transform' in frame)el.style.transform=frame.transform
 }
 
 function row(d,spread,{hub,pitch}){
@@ -62,6 +57,31 @@ function row(d,spread,{hub,pitch}){
   const edge=clamp((hub-dist*pitch*spread)/(.4*hub))
   const opacity=dist<.5?1:Math.max(.18,1-dist*.25)*spread*edge
   return {opacity,transform:`translateY(${-d*pitch*(1-spread)}px) rotateX(${depth*.95}rad) scale(${1-depth*.18})`}
+}
+
+// When a row crosses the edge, its opacity rises and then falls.
+// Split the fade where its centre enters and leaves the edge band.
+// Match the value and slope at the boundaries with cubic easing.
+function fold(d,geometry){
+  const start=.28
+  const closed=row(d,0,geometry), open=row(d,1,geometry)
+  const ratio=Math.abs(d)*geometry.pitch/geometry.hub
+  const move=[closed,{...closed,offset:start,easing:ease},open]
+  if(ratio<=.6)return [move]
+  const time=s=>.5-Math.sin(Math.asin(1-2*s)/3)
+  const offset=t=>start+(1-start)*t
+  const a=time(.6/ratio), b=time(Math.min(1,1/ratio))
+  const peak=row(d,.6/ratio,geometry).opacity
+  const slope=t=>6*t*(1-t)
+  const rate=t=>slope(t)*(1-2*ratio*ramp(t))/.4
+  const scale=(b-a)/3/(ramp(b)*clamp((1-ratio*ramp(b))/.4)-ramp(a))
+  const up=cubic(0,1-a*slope(a)/(3*ramp(a)))
+  const down=cubic(scale*rate(a),1-scale*rate(b))
+  return [move.map(({opacity,...frame})=>frame),[
+    {opacity:0},{offset:start,opacity:0,easing:up},
+    {offset:offset(a),opacity:peak,easing:down},
+    {offset:offset(b),opacity:open.opacity}, ...b<1?[{opacity:0}]:[]
+  ]]
 }
 
 // Reserve the native list and its sky once per itinerary. Moving a list
@@ -95,6 +115,7 @@ export function prepareWheel(panel,menu,picker,walk){
   for(const part of [body,...body.querySelectorAll('[class]')])part.removeAttribute('class')
   hull.append(...(walk?[body]:body.children))
 
+  const jets=thrusters(hull,walk)
   const track=wheel.querySelector('.wheelTrack')
   track.append(menu)
   menu.hidden=false
@@ -108,8 +129,12 @@ export function prepareWheel(panel,menu,picker,walk){
   const needle=wheel.querySelector('.wheelNeedle')
   const actions=wheel.querySelector('.wheelActions')
   const details=options.map(option=>option.querySelectorAll('data,time,small'))
-  for(const option of options)option.setAttribute('aria-selected','false')
-  let selected,plan,pending
+  for(const option of options){
+    option.setAttribute('aria-selected','false')
+    option.style.opacity=0
+  }
+  let selected,outer,reveal
+  let first=0,last=-1
   function select(i){
     if(i===selected)return
     if(selected!==undefined){
@@ -126,18 +151,18 @@ export function prepareWheel(panel,menu,picker,walk){
   // Preserve the native snap targets. Only fold the visible rows and
   // one neighbour on each side, even on the full milestone list.
   function rows(at,visit){
-    const reach=Math.ceil(geometry.hub/geometry.pitch)+1
-    for(const [j,b] of options.entries()){
-      const d=j-at
-      if(Math.abs(d)<=reach){
-        if(!b.style.willChange)b.style.willChange='transform, opacity'
-        visit(b,d)
-      }
-      else if(b.style.opacity!=='0'||b.style.transform){
-        b.style.willChange=b.style.transform=''
-        b.style.opacity=0
+    const {reach}=geometry
+    const left=Math.max(0,Math.ceil(at-reach))
+    const right=Math.min(options.length-1,Math.floor(at+reach))
+    for(let i=first;i<=last;i++){
+      if(i<left||i>right){
+        options[i].style.transform=''
+        options[i].style.opacity=0
       }
     }
+    first=left
+    last=right
+    for(let i=left;i<=right;i++)visit(options[i],i-at)
   }
   function roll(at){
     bearing(at)
@@ -147,7 +172,7 @@ export function prepareWheel(panel,menu,picker,walk){
     select(current())
     menu.scrollTop=selected*geometry.pitch
     bearing(selected)
-    plan=undefined
+    rows(selected,(b,d)=>apply(b,row(d,0,geometry)))
   }
   function measure(sky){
     const width=Math.min(780,sky.width),height=sky.height-64
@@ -161,58 +186,48 @@ export function prepareWheel(panel,menu,picker,walk){
     wheel.style.setProperty('--pitch',pitch+'px')
     wheel.style.setProperty('--axis',axis+'px')
     wheel.style.setProperty('--hub',hub+'px')
-    Object.assign(geometry,{width,axis,hub,size,radius,pitch})
+    // The selector grows from the bottom, so this edge stays fixed
+    // even when the level button is folded into Key.
+    const box=picker.getBoundingClientRect()
+    const button={x:box.left+box.width/2-sky.left,y:box.bottom-sky.top,
+      height:picker.offsetHeight,width:box.width}
+    const reach=Math.ceil(hub/pitch)+1
+    Object.assign(geometry,{width,axis,hub,size,radius,pitch,reach,button,
+      dx:button.x-sky.width/2-width*.185,folds:new Map()})
   }
-  // Read both moving anchors together after the camera settles. If a
-  // tap interrupts a scroll, use the current positions instead.
-  function layout(reverse=false){
-    const sky=panel.getBoundingClientRect()
-    const outer=pose(craft,sky)
-    const button=picker.getBoundingClientRect()
-    const {width,axis,hub,size,radius,pitch}=geometry
-    const dx=button.left+button.width/2-(sky.left+sky.width/2+width*.185)
-    const dy=button.top+button.height/2-(sky.top+hub)
-    const scale=Math.min(1,button.height/pitch,button.width/(width*.55))
+  // The camera projects the craft on every move. A tap during a scroll
+  // starts at that pose without measuring the scene or scheduling work.
+  function project(craft,visible){
+    outer=craft
+    reveal=visible
+  }
+  function layout(){
+    const {width,axis,hub,size,radius,pitch,dx,button,folds}=geometry
+    const height=button.height*(walk?1:reveal)
+    const dy=button.y-height/2-hub
+    const scale=Math.min(1,height/pitch,button.width/(width*.55))
     const atStars=walk&&options[selected].hasAttribute('data-end')
-    const vehicle=z=>{
-      const r=1-z, x=outer.x*r+axis*z, y=outer.y*r+hub*z
-      const transform=`translate(${x-radius}px,${y-radius}px) rotate(${outer.angle*r}rad) scale(${outer.size/size*r+z})`
-      return {transform,opacity:atStars?z:1}
-    }
+    const vehicle=(x,y,angle,scale,opacity)=>({
+      transform:`translate(${x-radius}px,${y-radius}px) rotate(${angle}rad) scale(${scale})`,
+      opacity
+    })
     const paths=[
-      [hull,[vehicle(0),vehicle(1)]],
+      [hull,[vehicle(outer.x,outer.y,outer.angle,outer.size/size,atStars?0:1),vehicle(axis,hub,0,1,1)]],
       [track,[{transform:`translate(${dx}px,${dy}px) scale(${scale})`},{transform:'translate(0px,0px) scale(1)'}]],
-      [backdrop,sample(z=>({opacity:ramp(z*2)}))],
-      [actions,sample(z=>({opacity:ramp((z-.4)/.6)}))]
+      [backdrop,fade(0,.5)],
+      [actions,fade(.4,1)]
     ]
     for(const el of [needle,...details[selected]])paths.push([el,[{opacity:0},{opacity:1}]])
     rows(selected,(b,d)=>{
-      if(d===0)Object.assign(b.style,row(0,1,geometry))
-      else paths.push([b,sample(z=>row(d,ramp((z-.28)/.72),geometry))])
+      if(d===0)apply(b,row(0,1,geometry))
+      else {
+        if(!folds.has(d))folds.set(d,fold(d,geometry))
+        for(const frames of folds.get(d))paths.push([b,frames])
+      }
     })
-    return paths.map(([el,frames])=>path(el,frames,reverse))
+    return paths
   }
-  function prepare(){
-    cancelAnimationFrame(pending)
-    if(!plan){
-      plan=layout()
-      for(const {el,frames} of plan)Object.assign(el.style,frames[0])
-    }
-    return plan
-  }
-  function moved(available,scrolling=false){
-    plan=undefined
-    cancelAnimationFrame(pending)
-    // A continuing scroll cancels this before it can build a new set
-    // of effects. A tap during the scroll takes the synchronous path.
-    function whenIdle(){
-      if(panel.isConnected&&!panel.classList.contains('choosing'))prepare()
-    }
-    if(available)pending=requestAnimationFrame(scrolling?()=>{
-      pending=requestAnimationFrame(whenIdle)
-    }:whenIdle)
-  }
-  return {geometry,measure,current,park,moved,prepare,layout,select,roll,bearing,options}
+  return {geometry,measure,current,park,project,layout,select,roll,bearing,options,jets}
 }
 
 // Keep the reading painted while the picker is modal. Making the whole
@@ -235,13 +250,14 @@ function guardWheel(wheel,menu){
 // The listbox travels with the close-up. Preview and current location
 // stay independent until confirmation, including on a partial ascent.
 export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
-  const {geometry,options,layout,roll,bearing}=itinerary
+  const {geometry,options,layout,roll,bearing,jets}=itinerary
   const current=itinerary.current()
   const wheel=menu.closest('.wheelFrame')
   const actions=wheel.querySelector('.wheelActions')
   const hull=wheel.querySelector('.wheelVessel')
   let selected=current, closing=false, motion=[], tap
   function select(i){
+    if(selected===i)return
     selected=i
     itinerary.select(i)
   }
@@ -256,7 +272,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     stopMotion()
     const ms=reduced()?0:zoomMs
     function finish(){
-      for(const {el,frames} of paths)Object.assign(el.style,frames.at(closing?0:-1))
+      for(const [el,frames] of paths)apply(el,frames.at(closing?0:-1))
       stopMotion()
       panel.classList.remove('moving')
       if(closing)remove(true)
@@ -267,12 +283,19 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     }
     if(ms<=elapsed){finish();return}
     panel.classList.add('moving')
-    motion=paths.map(p=>p.animation)
-    if(changed)motion.push(ignite(hull,walk).animation)
-    for(const a of motion){
-      a.play()
-      if(elapsed)a.currentTime=elapsed
+    const direction=closing?'reverse':'normal'
+    const origin=document.timeline.currentTime-elapsed
+    if(changed)jets[0].classList.add('thrusters')
+    function run([el,frames],burn=false){
+      const effect=new KeyframeEffect(el,frames,{
+        duration:ms,fill:'both',direction:burn?'normal':direction,easing:burn?'linear':ease
+      })
+      const animation=new Animation(effect,document.timeline)
+      animation.startTime=origin
+      motion.push(animation)
     }
+    for(const path of paths)run(path)
+    if(changed)run(jets,true)
     const lead=motion[0]
     lead.finished.then(()=>{if(motion[0]===lead)finish()},()=>{})
   }
@@ -307,14 +330,17 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     closing=true
     const {pitch}=geometry
     const elapsed=motion.length?zoomMs-motion[0].currentTime:0
-    if(!tap)select(nearestStop(menu.scrollTop,pitch,options.length))
+    const top=menu.scrollTop
+    if(!tap)select(nearestStop(top,pitch,options.length))
     interrupt()
     if(!commit)select(current)
-    else land(options[selected])
+    // A scroll write forces layout. Snap a partial roll before updating
+    // the reading, and leave an already centred native list alone.
+    if(top!==selected*pitch)menu.scrollTop=selected*pitch
+    if(commit)land(options[selected])
     panel.classList.add('moving')
-    menu.scrollTop=selected*pitch
     bearing(selected)
-    animate(layout(true),commit&&current!==selected,elapsed)
+    animate(layout(),commit&&current!==selected,elapsed)
   }
   function remove(restore=false){
     stopMotion()
@@ -323,7 +349,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     wheel.classList.remove('stopWheel')
     panel.classList.remove('choosing')
     hull.classList.remove('wheelCraft')
-    hull.querySelector('.thrusters')?.remove()
+    jets[0].classList.remove('thrusters')
     wheel.onclick=wheel.onkeydown=null
     menu.onscroll=menu.onwheel=menu.ontouchstart=menu.onpointerdown=null
     picker.setAttribute('aria-expanded','false')
@@ -335,7 +361,6 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     wheel.setAttribute('aria-hidden','true')
     done()
     itinerary.park()
-    itinerary.moved(true)
   }
   wheel.onclick=e=>{
     const b=e.target.closest('button')
@@ -360,7 +385,8 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     e.preventDefault()
     e.stopPropagation()
   }
-  const paths=itinerary.prepare()
+  const paths=layout()
+  for(const [el,frames] of paths)apply(el,frames[0])
   picker.setAttribute('aria-expanded','true')
   panel.classList.add('moving','choosing')
   wheel.classList.add('stopWheel')
@@ -383,7 +409,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     interrupt()
     menu.scrollTop=selected*geometry.pitch
     const elapsed=motion[0]?.currentTime??zoomMs
-    hull.querySelector('.thrusters')?.remove()
-    animate(layout(closing),closing&&current!==selected,elapsed)
+    jets[0].classList.remove('thrusters')
+    animate(layout(),closing&&current!==selected,elapsed)
   }}
 }

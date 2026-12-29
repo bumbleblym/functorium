@@ -4,7 +4,7 @@ import {glide,nearestStop} from '../dist/transit.js'
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,citation,journey,credit,result} from '../dist/findings.js'
-import {course,dock,bearing,allocateModules,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField} from '../dist/stations.js'
+import {course,dock,bearing,allocateModules,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField,trailPath} from '../dist/stations.js'
 import modules from '../dist/modules.json' with { type: 'json' }
 import issued from '../dist/planets.json' with { type: 'json' }
 import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
@@ -370,7 +370,8 @@ function auditRoad(plan,reviewedStops=road){
     navigate(element('svg'),points,.5)
     assert.equal(roadMoves,1,'Invalidated the stationary star road during lift-off')
     navigate(element('svg'),points,t)
-    const [lift,...segments]=props['.traild'].slice(1).split(' C')
+    assert(!('.traild' in props),'The star road must remain static along the rail')
+    const [lift,...segments]=trailPath(points,t).slice(1).split(' C')
     const xy=p=>p.split(',').map(Number)
     const [start,turn]=lift.split(' L').map(xy)
     const curves=segments.map(c=>c.split(' ').map(xy))
@@ -378,6 +379,8 @@ function auditRoad(plan,reviewedStops=road){
     const [x,y]=stops.at(-1),shift=t<1?0:-y
     assert(props['.wanderertransform'].startsWith(`translate(${x} ${y+shift})`))
     assert.equal(props['.chartStarstransform'],`translate(0 ${shift})`)
+    assert.equal(props['.trailWindowtransform'],`translate(0 ${y+shift})`)
+    assert.equal(props['.trailtransform'],`translate(0 ${-y})`)
     const angle=+props['.shiptransform'].slice(7,-1)
     if(!curves.length)assert.equal(angle,0)
     else{
@@ -388,6 +391,9 @@ function auditRoad(plan,reviewedStops=road){
     assert.deepEqual(stops.slice(1,1+Math.floor(t)),points.slice(0,Math.floor(t)))
     return {start,curves,stops}
   }
+  const artwork=starMap(plan.milestones,points)
+  assert(artwork.includes('class="trail" d="'+trailPath(points)+'"'))
+  assert(artwork.includes('class="trailWindow" clip-path="url(#travelled)"'))
   const route=flight(points.length)
   assert.equal(flight(0).stops[0][0],0)
   const pad=route.start[1], turn=route.stops[0][1]

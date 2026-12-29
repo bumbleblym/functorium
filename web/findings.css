@@ -51,7 +51,6 @@
 /* The camera and the map consume their own pose. Keep its changes
    out of the SVG artwork and the other layers of the sky. */
 @property --zoom{syntax:"<number>";inherits:false;initial-value:1}
-@property --flight{syntax:"<number>";inherits:false;initial-value:0}
 .launchTitle,.begin{will-change:opacity;position:absolute;left:50%;transform:translateX(-50%)}
 .launchTitle{top:8%;max-width:94%;width:max-content;z-index:2;background:var(--bg);border-radius:20px;padding:4px}
 .launchTitle h1{letter-spacing:-.055em;font-size:clamp(32px,6vh,68px);line-height:1.2;font-weight:500}
@@ -104,7 +103,7 @@
    backing stores as the first reading arrives stalls mobile WebKit. */
 .stops::before,.position,.openKey,.stops + .searchSlot .findSearch{will-change:transform,opacity}
 /* Reserve the controls' layout before they fade in. */
-.findDock[inert]:not(.approaching){visibility:hidden}
+.findDock[inert]{visibility:hidden}
 .stops,.findSearch{border:0}
 .findSearch{pointer-events:auto}
 /* A painted outline follows the rounded dock without a blur pass
@@ -141,11 +140,10 @@
 .searchSlot{grid-column:2;justify-self:end;width:min(310px,100%);display:flex;justify-content:end}
 .findSearch{position:relative;flex:none;width:var(--control);height:var(--control);overflow:hidden}
 .findSearch svg{position:absolute;left:calc(var(--control)/2);top:50%;pointer-events:none;
- transform:translate(-50%,-50%) rotate(0turn)}
+ transform:translate(-50%,-50%) rotate(var(--search-turn,0turn))}
 .findSearch input{display:block;width:100%;height:100%;padding:0 6px 0 calc(var(--control) - 6px);
  border:0;background:transparent;cursor:pointer;opacity:0;font-size:1rem}
-.findSearch:is(:focus-within,:has(input:not(:placeholder-shown))){width:100%}
-.findSearch:is(:focus-within,:has(input:not(:placeholder-shown))) svg{transform:translate(-50%,-50%) rotate(-1turn)}
+.findSearch:is(:focus-within,:has(input:not(:placeholder-shown))){width:100%;--search-turn:-1turn}
 .findSearch:focus-within{outline:2px solid var(--accent);outline-offset:1px}
 .findSearch input:is(:focus,:not(:placeholder-shown)){opacity:1;cursor:text;outline:none}
 @media(prefers-reduced-motion:no-preference){
@@ -159,15 +157,10 @@
 .chartStars .world{--discovery:0}
 .starMap:not(.wide) :is(.beacon text,.starlit){display:none}
 .wanderer{color:var(--accent)}
-/* At rest the ship's fins are 140 + 3 × 14 map units below the centre.
-   Meet the horizon at every rail width, then leave the pad behind. */
-.stations,.planetCamera{--ground:min(calc(.82*var(--skyHeight)),calc(.94*var(--skyHeight) - 46px));
- --unit:min(calc(var(--rail)/220),calc(.9*var(--skyHeight)/550))}
+.starMap.wide .trailWindow{clip-path:none}
 /* Keep the map layer bounded by the rail. The course extends many
    screens above the ship and only opens out at the final pullback. */
-.mapFrame{
- transform:translateY(calc((var(--ground) - .5*var(--skyHeight) - 182*var(--unit))*(1 - var(--flight)))) scale(calc(1 + var(--flight)*(1 / var(--zoom) - 1)));
- height:90%;width:100%;position:absolute;will-change:transform}
+.mapFrame{height:90%;width:100%;position:absolute;will-change:transform}
 /* Keep the fixed fade off the surface repainted by the moving trail. */
 .mapFrame:not(:has(.wide)){mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
 .starMap{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;will-change:transform}
@@ -224,7 +217,7 @@
  color:var(--text);opacity:.36;top:var(--height);left:50%;
  translate:-50% 0;animation:pass 16s var(--delay) linear infinite}
 .near .flypast{width:clamp(21px,3vw,38px);opacity:.4}
-.flypast svg{display:block;width:100%;transform:scaleX(var(--direction))}
+.flypast svg{animation-play-state:inherit;display:block;width:100%;transform:scaleX(var(--direction))}
 .flypast.reverse{--direction:-1;animation-direction:reverse}
 .flypast.bird{animation-name:swoop}
 .flypast.bird svg{animation:bob 2.6s ease-in-out alternate infinite;animation-play-state:inherit}
@@ -440,7 +433,7 @@
    question’s four-point star in place and fade before returning. */
 .questionLight{opacity:0;offset-rotate:0deg}
 @media(prefers-reduced-motion:no-preference){
- .findBody:not([inert]) .stations:not(:has(.stopWheel)) .starQuestion:not([inert]) .questionLight{
+ .findBody:not([inert]) .stations:not(.choosing) .starQuestion:not([inert]) .questionLight{
   animation:questionSweep var(--sweep) linear infinite}
 }
 @keyframes questionSweep{
@@ -469,39 +462,39 @@
 
 /* The whole picker fits between the tabs and the safe bottom edge.
    Keep a real momentum scroller under the curved rows. */
-#frontier:has(.stopWheel){overflow-y:hidden}
 .findDock:has(.position[aria-expanded=true]){visibility:hidden}
 .stations.choosing{z-index:4}
 /* Pause both the flight and its bob without discarding their positions.
    On a jump, swap skies behind the opaque wheel. Cross-fading them
    there would continue to composite both levels during the return. */
-.stations.choosing .flypast,.stations.choosing .flypast svg{animation-play-state:paused}
+.stations.choosing .scenery.present .flypast{animation-play-state:paused}
 .stations.choosing .skyPlane{transition:none}
 .stations.choosing :is(.cab,.wanderer){visibility:hidden}
 .wheelFrame,.wheelSky{position:absolute;inset:0}
-/* Keep the sky on a transparent layer. Showing a whole new surface on
-   the opening tap stalls WebKit at phone scale. Hide the controls too
-   so a parked picker cannot receive focus, clicks or scrolling. */
-.wheelFrame{contain:layout paint style;will-change:opacity}
+/* Keep the native list in layout while closed. Its offstage elements
+   have no active animation, input surface or dedicated texture. */
+.wheelFrame{contain:layout paint style;z-index:3;text-align:left}
+/* Only the interactive subtree changes visibility. Do not invalidate
+   inherited styles on the sky, every star and the two hulls on a tap. */
+.wheelSky,.wheelVessel{pointer-events:none}
 .wheelFrame:not(.stopWheel){opacity:0;pointer-events:none}
 .wheelFrame:not(.stopWheel) :is(#destinations,.wheelActions){visibility:hidden}
-.stopWheel{z-index:3;pointer-events:auto;text-align:left}
+.stopWheel{pointer-events:auto}
 /* Tint individual stars, the rail and the disc behind the vehicle
    as they are painted. Only the finished sky needs an opacity layer.
    No gradient shader or mask is needed when the wheel first moves. */
-.wheelSky{background:var(--bg);will-change:opacity;container-type:size}
+.wheelSky{background:var(--bg);container-type:size}
 .wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);fill-opacity:.26}
 .wheelSky:before{content:"";position:absolute;left:var(--axis);top:var(--hub);transform:translate(-50%,-50%);
  width:min(43%,380px,56cqh);aspect-ratio:1;border-radius:50%;
  background:color-mix(in srgb,var(--tint) 36%,transparent)}
 .mondrian .wheelSky:after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--axis) - 3px);width:6px;
  border-inline:1px solid color-mix(in srgb,var(--line) 42%,transparent)}
-.wheelActions,.wheelNeedle{will-change:opacity}
-.wheelVessel{max-width:none;position:absolute;top:0;left:0;will-change:transform}
+.wheelVessel{max-width:none;position:absolute;top:0;left:0}
 /* Keep the track's centre at 68.5% of the composition. Both the
    selected button and the hull return along their incoming paths. */
 .wheelTrack{contain:layout style;position:absolute;top:0;height:calc(2*var(--hub));width:min(55%,429px);
- left:calc(50% - min(9%,70.2px));will-change:transform}
+ left:calc(50% - min(9%,70.2px))}
 .wheelNeedle{position:absolute;right:calc(100% + 3px);width:clamp(12px,3.6vw,36px);height:2px;top:calc(50% - 1px);
  border-radius:2px;background:var(--accent)}
 .wheelNeedle:after{content:"";position:absolute;right:-3px;top:-2px;border-radius:50%;width:6px;height:6px;background:inherit}
