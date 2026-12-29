@@ -1363,20 +1363,30 @@ at the vehicle and picker positions. Check the same native list survives
 the trip and that only the rows fade at its edges.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
-Start with a private empty Mesa shader cache. First check the pixels of
+Measure Mondrian and Bifrost cold first. Each journey starts a separate
+WebKit process with empty private Mesa and XDG caches. Load only the
+landing page, record its idle intervals and time the first launch, wheel
+opening, selection and confirmation. Include any shader compilation
+during motion. A cold failure must survive a successful warm run.
+
+Use a third process with its own empty caches to check the pixels of
 successive launch, wheel, selection and return poses with the page clock.
-A repeated image must fail. This makes the Linux software driver compile
-its shaders during fixed poses, outside the real-time measurements.
-Close those pages. Each timed trip starts in a fresh 3× iPhone 13 context
-with a real clock and no shared document or site cache. Count intervals from
-the tap through the first refresh after settling. For each launch, open,
-confirmation, reopen and cancellation require a mean at most 35 ms and
-no gap over 200 ms. Limit the launch to 3 s and each wheel transition to
-900 ms. Require distinct camera or craft poses. The short row selection
-has its own 50 ms mean and 600 ms limit. Bound callback p90 to 50 ms for
-each journey’s ascent, its two openings together and its two returns
-together. Each individual visit must pass its own limits. Include cold
-paints. Never subtract idle time, discard slow samples or retry a failure.
+A repeated image must fail. Close those pages before measuring both
+journeys warm, including reopening the wheel and cancelling. Run all
+independent visits even after a failure. The isolation control injects
+a single 201 ms gap in a cold launch and in a first opening. Require
+both failures even though the warm samples pass.
+
+Each timed trip starts in a fresh 3× iPhone 13 context with a real
+clock. Count intervals from the tap through the first refresh after
+settling. Apply the same limits to each cold and warm action. For each
+launch, open, confirmation, reopen and cancellation require a mean at
+most 35 ms and no gap over 200 ms. Limit the launch to 3 s and each
+wheel transition to 900 ms. Require distinct camera or craft poses.
+The short row selection has its own 50 ms mean and 600 ms limit.
+Also bound warm callback p90 to 50 ms for each journey’s ascent,
+its two openings together and its two returns together. Never subtract
+idle time, discard slow samples or retry a failure.
 Inject a 225 ms input stall after measurement and require the sampler
 and budget to catch it. Inject a failing subprocess in `test/workers.py`
 to check propagation through the harness and wrapper.

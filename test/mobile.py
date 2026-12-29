@@ -1,7 +1,9 @@
 """Real-clock mobile WebKit frame budgets on the packaged site."""
+from contextlib import nullcontext
 from io import BytesIO
 from math import ceil
 import os
+from pathlib import Path
 from statistics import mean
 from tempfile import TemporaryDirectory
 
@@ -59,7 +61,83 @@ def cadence(direction, traces):
     enforce(direction + " callback p90", gaps, 50)
 
 
+def check_trip(sample, cold):
+    sample("idle", None)
+    actions = {
+        "launch": sample("launch", ".begin"),
+        "open": sample("open", ".position"),
+        "pick": sample("pick", '#destinations [data-stop="2"]'),
+        "confirm": sample("confirm", ".wheelConfirm"),
+    }
+    if not cold:
+        actions["reopen"] = sample("reopen", ".position")
+        actions["cancel"] = sample("cancel", ".wheelCancel")
+
+    # Never pool across processes or journeys. Only a warm visit has
+    # a second opening and return to include in the direction percentiles.
+    directions = {} if cold else dict(
+        ascent=[actions["launch"]],
+        opening=[actions["open"], actions["reopen"]],
+        closing=[actions["confirm"], actions["cancel"]])
+    run_all([*actions, *directions], lambda name:
+            budget(name, actions[name]) if name in actions else cadence(name, directions[name]))
+
+
+def run_visits(launch, check):
+    journeys = ("mondrian", "bifrost")
+    cold = [[("cold", mode)] for mode in journeys]
+    warm = [(stage, mode) for stage in ("keyframes", "warm") for mode in journeys]
+
+    def process(visits):
+        # A new context alone doesn't isolate GPU resources or disk shaders.
+        with (TemporaryDirectory() as mesa, TemporaryDirectory() as xdg,
+              launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": mesa, "XDG_CACHE_HOME": xdg}) as browser):
+            run_all(visits, lambda pair: check(browser, *pair))
+
+    run_all([*cold, warm], process)
+
+
+def isolation_control():
+    # A fast warm pass must never rescue an isolated cold hitch.
+    caches, visits = set(), []
+
+    def launch(*, env):
+        for key in ("MESA_SHADER_CACHE_DIR", "XDG_CACHE_HOME"):
+            directory = Path(env[key])
+            assert directory not in caches and not any(directory.iterdir())
+            caches.add(directory)
+        return nullcontext(len(caches)//2)
+
+    def check(process, stage, mode):
+        visits.append((process, stage, mode))
+
+        def sample(name, selector):
+            gaps = [17] * (120 if name == "launch" else 29)
+            if stage == "cold" and name == ("launch" if mode == "mondrian" else "open"):
+                # Only the maximum fails. The mean, elapsed time, frame
+                # and pose counts and the p90 all stay within budget.
+                gaps[len(gaps)//2 if name == "launch" else 0] = 201
+            return dict(gaps=gaps, poses=len(gaps))
+
+        if stage != "keyframes":
+            check_trip(sample, stage == "cold")
+
+    try:
+        run_visits(launch, check)
+    except* AssertionError as failures:
+        assert len(failures.exceptions) == 2
+        for failure, label in zip(failures.exceptions, ("launch", "open")):
+            assert failure.subgroup(lambda e: str(e).startswith(label + " worst gap"))
+    else:
+        raise AssertionError("cold WebKit hitch hidden by warm visits")
+    assert visits == [(1, "cold", "mondrian"), (2, "cold", "bifrost"),
+                      (3, "keyframes", "mondrian"), (3, "keyframes", "bifrost"),
+                      (3, "warm", "mondrian"), (3, "warm", "bifrost")], visits
+
+
 def controls():
+    isolation_control()
+
     def reject(check, *args):
         try:
             check(*args)
@@ -89,9 +167,7 @@ def moved(before, after):
 
 
 def keyframes(browser, profile, url, mode):
-    # Start with an empty driver cache. Exercise real paints at known
-    # poses, including the first reading, before timing a fresh document.
-    # On Linux llvmpipe otherwise compiles shaders in the middle of a trip.
+    # Only the warm run shares this driver cache.
     page = browser.new_page(**profile, reduced_motion="no-preference")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -126,7 +202,8 @@ def keyframes(browser, profile, url, mode):
         page.close()
 
 
-def visit(page, url, mode):
+def visit(page, url, mode, stage):
+    cold = stage == "cold"
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url + "#frontier=" + mode)
@@ -134,30 +211,23 @@ def visit(page, url, mode):
     page.evaluate("document.fonts.ready")
     scale = page.evaluate("devicePixelRatio")
     assert scale == 3, scale
-    print(f"WebKit {mode} {page.viewport_size} DPR {scale}", flush=True)
+    print(f"WebKit {stage} {mode} {page.viewport_size} DPR {scale}", flush=True)
 
     def sample(name, selector):
         trace = page.evaluate(TRACE, selector)
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
-        print(f"{mode} {name} frames={len(gaps)} poses={trace['poses']} "
+        print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
               f"handler={trace['handler']}ms mean={mean(gaps):.1f}ms "
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)
         return trace
 
-    sample("idle", None)
-    launch = sample("launch", ".begin")
-    opening = sample("open", ".position")
-    pick = sample("pick", '#destinations [data-stop="2"]')
-    close = sample("confirm", ".wheelConfirm")
-    reopen = sample("reopen", ".position")
-    cancel = sample("cancel", ".wheelCancel")
+    check_trip(sample, cold)
     assert page.locator('#destinations [aria-current=true]').get_attribute("data-stop") == "2"
     assert page.locator(".position").get_attribute("aria-expanded") == "false"
-    actions = dict(launch=launch, open=opening, pick=pick, confirm=close, reopen=reopen, cancel=cancel)
-    directions = dict(ascent=[launch], opening=[opening, reopen], closing=[close, cancel])
-    run_all([*actions, *directions], lambda name:
-            budget(name, actions[name]) if name in actions else cadence(name, directions[name]))
+    if cold:
+        assert not errors, errors
+        return
 
     # Prove the real sampler includes a synchronous stall *before* the
     # first requestAnimationFrame. Keep this out of the measured visits.
@@ -179,17 +249,18 @@ def visit(page, url, mode):
 
 if __name__ == "__main__":
     controls()
-    with (site() as url, sync_playwright() as pw, TemporaryDirectory() as cache,
-          pw.webkit.launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": cache}) as browser):
+    with site() as url, sync_playwright() as pw:
         profile = pw.devices["iPhone 13"]
-        journeys = ["mondrian", "bifrost"]
-        run_all(journeys, lambda mode: keyframes(browser, profile, url, mode))
 
-        def check(mode):
+        def check(browser, stage, mode):
+            if stage == "keyframes":
+                keyframes(browser, profile, url, mode)
+                return
             page = browser.new_page(**profile, reduced_motion="no-preference")
             try:
-                visit(page, url, mode)
+                visit(page, url, mode, stage)
             finally:
                 page.close()
-        run_all(journeys, check)
+
+        run_visits(pw.webkit.launch, check)
     print("Mobile WebKit budgets passed", flush=True)
