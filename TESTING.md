@@ -1549,7 +1549,11 @@ Check the ink at both lower corners and the bottom edge throughout the pan. Leav
 flights and the final map caption out of layout during launch. Fade
 the planets together and the two corners separately. Check that the camera zoom stays local to its layer,
 the hidden flights pause and distant milestones stay outside the wheel
-as it unfolds. Moving the cab, planet and star field must reuse their
+as it unfolds. In both journeys, opening must preserve the scene's
+stacking order and reuse the parked folds and fades. Rows beyond the
+rim must stay transparent without an animation. Check the committed
+row stays centred when native snapping resumes, including on short
+screens. Moving the cab, planet and star field must reuse their
 pixels, and Bifrost may repaint the trail only within the rail until the
 pullback. Check that entering the questions never reads pixels back to
 prepare the lettering. To investigate a hitch, run the journeys in a

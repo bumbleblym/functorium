@@ -4296,7 +4296,8 @@ def check_stop_wheel(page):
           }
           const Effect=window.KeyframeEffect
           window.KeyframeEffect=new Proxy(Effect,{construct(target,args){
-            if(args[0]?.matches('#destinations button'))throw Error('Parsed a parked row on tap')
+            if(args[0]?.closest('.wheelFrame')&&!args[0].matches('.wheelVessel,.wheelTrack'))
+              throw Error('Parsed a parked row or fade on tap')
             return Reflect.construct(target,args)
           }})
           try{

@@ -190,10 +190,23 @@ export function prepareWheel(panel,menu,picker,walk){
     if(!folds.has(d))folds.set(d,fold(d,geometry))
     return folds.get(d)
   }
+  // The hull and track start at the current scroll pose. All fades
+  // have known endpoints, even before the first tap on the picker.
+  const prepare=(el,frames)=>new KeyframeEffect(el,frames,{duration:zoomMs,fill:'both',easing:ease})
+  function dissolve(el,frames=[{opacity:0},{opacity:1}]){
+    return [el,frames,prepare(el,frames)]
+  }
+  const fades=[dissolve(backdrop,fade(0,.5)),dissolve(actions,fade(.4,1)),dissolve(needle)]
+  const labels=new Map()
+  function labelFades(){
+    if(!labels.has(selected))labels.set(selected,Array.from(details[selected],el=>dissolve(el)))
+    return labels.get(selected)
+  }
   const parked=new Map()
   let prepared,curvesAtRest
   function park(){
     select(current())
+    labelFades()
     menu.scrollTop=selected*geometry.pitch
     bearing(selected)
     // Cancelling leaves the selection and all its row paths unchanged.
@@ -202,7 +215,7 @@ export function prepareWheel(panel,menu,picker,walk){
     rows(selected,(b,d)=>{
       apply(b,row(d,0,geometry))
       if(changed&&d)for(const path of curves(d))
-        parked.set(path,new KeyframeEffect(b,path,{duration:zoomMs,fill:'both',easing:ease}))
+        parked.set(path,prepare(b,path))
     })
     prepared=selected
     curvesAtRest=geometry.folds
@@ -250,10 +263,8 @@ export function prepareWheel(panel,menu,picker,walk){
     const paths=[
       [hull,[vehicle(outer.x,outer.y,outer.angle,outer.size/size,atStars?0:1),vehicle(axis,hub,0,1,1)]],
       [track,[{transform:`translate(${dx}px,${dy}px) scale(${scale})`},{transform:'translate(0px,0px) scale(1)'}]],
-      [backdrop,fade(0,.5)],
-      [actions,fade(.4,1)]
+      ...fades,...labelFades()
     ]
-    for(const el of [needle,...details[selected]])paths.push([el,[{opacity:0},{opacity:1}]])
     rows(selected,(b,d)=>{
       if(d===0)apply(b,row(0,1,geometry))
       else for(const frames of curves(d)){

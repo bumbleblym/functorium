@@ -756,9 +756,12 @@ final constellation needs a new curve. Keep the moving scene on separate
 layers so advancing one element never requires repainting the entire sky.
 
 The selector names the current stop. Its native list stays in layout
-between visits. Run the zoom, row folds and fades on the same document
-timeline so reversal and resize preserve elapsed progress. A parked wheel
-owns no animations or active controls. Previewing another stop changes
+between visits, on a plane above the readings. Opening it leaves the
+journey's stacking order intact. Prepare the row folds and fades before
+the tap. Only the hull and track depend on the live scroll pose.
+Run all effects on the same document timeline so reversal and resize
+preserve elapsed progress. A parked wheel owns no animations or active
+controls. Previewing another stop changes
 neither the reading nor the committed selection. Confirm places the
 camera at the destination under the close-up. Cancel restores the
 original view. The wheel and the reading agree on milestone status
