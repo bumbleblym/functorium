@@ -14,7 +14,16 @@ export const journey={corners:findings.journey.corners,milestones:findings.journ
   ...m,entities:m.reached ? Object.entries(m.entities).flatMap(([path,names])=>
     Object.entries(names).map(([name,line])=>({name,path,line}))) : m.unlocks
 }))}
-const kinds=[['Observation'],['Law','LawClaim','LawErratum'],['Class','ClassErratum'],['Implication','Separator'],['Parallel']]
+// The same grouping orders the climb and the key, including the
+// corrections filed under the relevant level in Errata.
+export const levelKinds={
+  Carriers:['Observation'],
+  Laws:['Law','LawClaim','LawErratum'],
+  Classes:['Class','ClassErratum'],
+  Edges:['Implication','Separator'],
+  Parallels:['Parallel']
+}
+const kinds=Object.values(levelKinds)
 export const floorOf=kind=>kinds.findIndex(types=>types.includes(kind))
 export function orion(owner,proposal) {
   const subject=locate(owner)?owner:contexts.get(owner)

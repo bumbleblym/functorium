@@ -90,16 +90,20 @@ export function dock(row,rows=new Map([[row.id,row]])){
     ${arms}${hull(row.kind)}${row.novel?'':badge}</svg>`
 }
 
-export function moduleKey(label){
+export function moduleKey(levelKinds,label){
   const sample=(name,paths,box)=>`<li><svg viewBox="${box}" aria-hidden="true" ${trace} stroke-width="2">${paths}</svg>${name}</li>`
+  const groups=Object.entries(levelKinds).map(([level,kinds])=>
+    `<h4>${station(level,'keyStation')}${level}</h4>
+    <ul>${kinds.map(k=>sample(label(k),hull(k),'-22 -18 44 36')).join('')}</ul>`).join('')
   return `<button class="openKey" popovertarget="moduleKey" aria-label="Module key">Key</button>
     <aside class="moduleKey" id="moduleKey" popover aria-labelledby="keyHeading">
     <div><h2 id="keyHeading">Module key</h2>
     <button popovertarget="moduleKey" popovertargetaction="hide" aria-label="Close module key">×</button></div>
-    <div class="legend"><section><h3>Hull · kind of finding</h3><ul>${Object.keys(hulls).map(k=>sample(label(k),hull(k),'-22 -18 44 36')).join('')}</ul>
+    <div class="moduleLegend"><section><h3>Hulls by level</h3>${groups}
     </section><section><h3>Fitting · status</h3><ul>${Object.keys(fittings).map(k=>sample(k,fitting(k),'12 -14 34 28')).join('')}</ul>
     <ul class="discovery">${sample('Reproduces an earlier result',badge,'1 -37 34 26')}</ul>
-    </section></div><p>The end caps and arm angles distinguish individual findings.</p></aside>`
+    <p>Winged stations mark levels. Hulls identify kinds of findings.</p>
+    <p>Corrections appear in Errata.</p></section></div></aside>`
 }
 
 // Each station has a pair of wings around a larger version of the
@@ -127,9 +131,9 @@ const stations={
     <path fill="var(--bg)" d="M5-27H37L42-21L37-15H5ZM5 27H37L42 21L37 15H5ZM36-18H55V-9H36ZM36 18H55V9H36Z"/>
     <path stroke="var(--text)" d="M14-21H28M14 21H28M44-13H48M44 13H48"/>`]
 }
-export function station(level){
+export function station(level,style='levelStation'){
   const [kind,wing]=stations[level]
-  return `<svg class="levelStation" aria-hidden="true" viewBox="-60 -43 120 86" ${trace} stroke-width="2">
+  return `<svg class="${style}" aria-hidden="true" viewBox="-60 -43 120 86" ${trace} stroke-width="2">
     <path fill="var(--bg)" d="M-6-40H6V40H-6ZM-10-34H10V-29H-10ZM-10 34H10V29H-10Z"/>
     ${wing}<g transform="scale(-1 1)">${wing}</g><g transform="scale(1.32)">${hull(kind)}</g></svg>`
 }

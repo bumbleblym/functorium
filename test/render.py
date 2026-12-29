@@ -4276,8 +4276,20 @@ def check_findings(browser, url):
             (e.scrollHeight<=e.clientHeight || getComputedStyle(e).overflowY==='auto')
         }""")
         legend=key.locator('li').all_text_contents()
-        assert set(legend)>={"Observation","Separator","Implication","Law correction",
-            "Class correction","Parallel","Law","Class","Checked","Argued","Proved","Conjectured"}
+        # A station marks a level. Its module hulls follow in families,
+        # including the corrections visible only on the Errata page.
+        assert key.locator('.moduleLegend h4').evaluate_all("""headings=>{
+            const stops=[...document.querySelectorAll('.landing header')]
+            return headings.length===stops.length && headings.every((h,i)=>
+                h.textContent.trim()===stops[i].querySelector('h2').textContent &&
+                h.querySelector('svg').innerHTML===stops[i].querySelector('.levelStation').innerHTML)
+        }""")
+        assert key.locator('.moduleLegend h4 + ul').evaluate_all(
+            'uls=>uls.map(ul=>[...ul.children].map(li=>li.textContent))')==[
+            ['Observation'], ['Law','Law claim','Law correction'], ['Class','Class correction'],
+            ['Implication','Separator'], ['Parallel']]
+        assert set(legend)>={'Checked','Argued','Proved','Conjectured'}
+        assert 'end caps' not in key.inner_text()
         key.get_by_role("button",name="Close module key").click()
         assert key.is_hidden()
         at_base()
@@ -4859,12 +4871,17 @@ def check_corners(page, url):
                 assert page.evaluate("""()=>{
                   const box=s=>document.querySelector(s).getBoundingClientRect()
                   const a=box('.position'),b=box('.openKey'),k=box('.moduleKey')
-                  const left=box('.legend section'),right=box('.legend section:last-child')
-                  return Math.abs(a.bottom-b.top)<2 && a.left===b.left && b.bottom<=innerHeight &&
+                  const left=box('.moduleLegend section'),right=box('.moduleLegend section:last-child')
+                  const key=document.querySelector('.moduleKey')
+                  key.scrollTop=key.scrollHeight
+                  const close=box('.moduleKey button')
+                  const last=box('.moduleLegend section:first-child ul:last-child li:last-child')
+                  return close.top>=k.top && close.bottom<=last.top && last.bottom<=k.bottom &&
+                    Math.abs(a.bottom-b.top)<2 && a.left===b.left && b.bottom<=innerHeight &&
                     k.bottom<=a.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
                     getComputedStyle(document.querySelector('.findBody')).visibility==='hidden'
                 }"""), w
-                assert page.locator('.legend section:last-child li').all_text_contents()==[
+                assert page.locator('.moduleLegend section:last-child li').all_text_contents()==[
                     'Proved','Checked','Argued','Conjectured','Reproduces an earlier result']
                 page.keyboard.press('Escape')
                 selector.click()

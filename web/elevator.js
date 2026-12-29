@@ -1,19 +1,19 @@
 import { questions } from './questions.js'
-import { inventory, citation, journey } from './findings.js'
+import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
 import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, bearing, navigate, constellation, horizon, duration, ease } from './stations.js'
 
-const floors=['Carriers','Laws','Classes','Edges','Parallels']
+const floors=Object.keys(levelKinds)
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
 export const levelHeader=(i,climb=false)=>'<header>'+(climb?station(floors[i]):'')+'<small>Level '+i+'</small><h2>'+floors[i]+'</h2><p>'+subtitles[i]+'</p></header>'
 const link=(mode,finding)=>writeRoute({mode,finding})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
 const statuses=['Proved','Checked','Argued','Conjectured']
-const levels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim'}
-const kindLabel=kind=>levels[kind]??kind
-export const moduleGuide=()=>moduleKey(kindLabel)
+const labels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim'}
+const kindLabel=kind=>labels[kind]??kind
+export const moduleGuide=()=>moduleKey(levelKinds,kindLabel)
 function reference(ref,byId){
   const target=byId.get(ref)
   const entity=target??citation(ref)
