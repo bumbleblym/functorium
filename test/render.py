@@ -5149,6 +5149,16 @@ def leave_gantry(page):
 
 
 def check_corners(page, url):
+    def check_milestone():
+        gaps=page.evaluate("""()=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect()
+          const margin=parseFloat(getComputedStyle(document.querySelector('.nextStop')).scrollMarginBottom)
+          const bottom=box('.nextStop').bottom
+          return [box('.landing header').top-box('.findHead').bottom,
+                  box('.findSearch').top-bottom,box('#frontier').bottom+1-bottom-margin]
+        }""")
+        assert min(gaps)>=0, (w,h,'milestone hidden behind controls',gaps)
+
     # The menu occupies only the rail. A populated, unfocused
     # search and an open picker must leave each other clear.
     for w,h in ((320,568),(390,664),(568,320),(851,700),(1280,820),(1728,900)):
@@ -5221,13 +5231,7 @@ def check_corners(page, url):
                     station.top>=sky.top && station.bottom<=sky.bottom
                 }"""), (w,h,'header wrapped or station clipped')
             else:
-                assert page.evaluate("""()=>{
-                  const box=s=>document.querySelector(s).getBoundingClientRect()
-                  const margin=parseFloat(getComputedStyle(document.querySelector('.nextStop')).scrollMarginBottom)
-                  return box('.landing header').top>=box('.findHead').bottom &&
-                    box('.nextStop').bottom<=box('.findSearch').top &&
-                    box('.nextStop').bottom+margin<=box('#frontier').bottom+1
-                }"""), (w,h,'milestone hidden behind controls')
+                check_milestone()
             # A link beneath the old reserved strip must still be visible
             # and hittable in the gap between the floating buttons.
             assert page.locator('#frontier').evaluate("""root=>{
@@ -5328,6 +5332,12 @@ def check_corners(page, url):
                     assert page.locator('.questionTitle').text_content()!=title
                     assert page.locator('#frontier').evaluate('e=>e.scrollTop===0')
         assert positions[0]==positions[1], (w,positions)
+        if w==320:
+            # A wider system font adds a line to Foundry on some runners.
+            fresh_document(page,url+"?wide-type#frontier=bifrost")
+            page.add_style_tag(content='.bifrost {font-family:"DejaVu Sans",sans-serif;letter-spacing:.5px}')
+            page.locator('.begin').click()
+            check_milestone()
 
 
 def check_counts(page):
