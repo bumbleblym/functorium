@@ -592,6 +592,18 @@ export function showFrontier(root,{mode,finding}){
       // The landing normally moves with the scroller. Only on the button
       // trip does it need a transform. Commit the scroll at handoff.
       const forward=knots(launchPath)
+      // Invert the lens at the bottom of the screen. Keep the deepest
+      // visible strip of ground, with a spare pixel at either end of
+      // the interpolated trip. Short skies need more of the globe.
+      const depth=Math.max(...forward.map(p=>{
+        const horizon=walk?lens.ground-h/2+h*.44*p.flight:p.centre+lens.foot*p.size
+        return (h/2-p.offset)/p.zoom-horizon
+      }))
+      const crop=Math.min(450,60+Math.ceil((depth+2)*750/h))
+      if(surface.viewBox.baseVal.height!==crop){
+        surface.viewBox.baseVal.height=crop
+        surface.style.height=100*crop/750+'%'
+      }
       scene.push([firstLanding,'transform',p=>shiftY(p.altitude),[p=>p.altitude]])
       const timing={duration:duration(h,h)+800,fill:'both'}
       // One clock drives the CSS for both corners. Giving each part its

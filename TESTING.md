@@ -1489,7 +1489,8 @@ launch, travel and scenery motion, through the pullback and at the
 ending. Run mask and transform mutations outside the timed samples.
 Restoring the sky mask or dropping the transform hint on the cab or
 map frame must fail even under budget. Keep the planet texture within
-one sky height while its ink reaches the bottom corners. Leave distant
+40% of a full-height sky (60% for short skies), at the same map scale.
+Check the ink at both lower corners and the bottom edge throughout the pan. Leave distant
 flights and the final map caption out of layout during launch. Fade
 the planets together and the two corners separately. Check that the camera zoom stays local to its layer,
 the hidden flights pause and distant milestones stay outside the wheel

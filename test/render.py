@@ -3996,7 +3996,8 @@ def check_surface(page, w, h):
     assert planet.evaluate("e=>e.clientHeight<=e.closest('.planetFrame').clientHeight+1"), 'Oversized planet texture'
     assert planet.evaluate('''e=>{
       const h=e.closest('.planetFrame').clientHeight
-      return e.clientHeight<=.6*h+1 && Math.abs(e.clientHeight/e.viewBox.baseVal.height-h/750)<.004
+      const maxHeight=h>=460 ? .4 : .6
+      return e.clientHeight<=maxHeight*h+1 && Math.abs(e.clientHeight/e.viewBox.baseVal.height-h/750)<.004
     }'''), 'Both journeys must crop its off-screen texture without rescaling the planet'
     shown=strip()
     planet.evaluate("e=>e.style.visibility='hidden'")
@@ -4873,7 +4874,12 @@ def findings_journey(browser, url, w, h):
             }
             if(!visible && getComputedStyle(landing).pointerEvents!=='none')
               throw Error('Invisible landing intercepts clicks')
-            frames.push([alpha(find('.planet')),visible])
+            // The planet can rise as the camera pans. Its backing store
+            // must still cover the bottom at the highest visible pose.
+            const planet=find('.planet')
+            if(alpha(planet)>0 && planet.getBoundingClientRect().bottom<panel.getBoundingClientRect().bottom)
+              throw Error('Cropped planet exposed the bottom of the sky')
+            frames.push([alpha(planet),visible])
           }
           root.scrollTop=base
           await new Promise(repaint)

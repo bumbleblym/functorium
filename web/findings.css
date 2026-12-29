@@ -62,7 +62,7 @@
 /* Crop the backing store at the same scale of 750 units per sky.
    Keep the horizon 60 units below the top of the SVG. */
 .planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:60%;top:var(--ground);
- transform:translate(-50%,calc(-100% * 60 / 450));will-change:transform,opacity}
+ transform:translate(-50%,calc(-.08 * var(--skyHeight)));will-change:transform,opacity}
 /* On Mondrian the horizon travels with the cab into the left rail.
    Leave enough arc to cover the opposite corner even there. */
 .planet:not([data-planet]){top:50%;width:158vw}
