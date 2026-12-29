@@ -3997,7 +3997,12 @@ def check_surface(page, w, h):
     assert planet.evaluate('''e=>{
       const h=e.closest('.planetFrame').clientHeight
       const maxHeight=h>=460 ? .4 : .6
-      return e.clientHeight<=maxHeight*h+1 && Math.abs(e.clientHeight/e.viewBox.baseVal.height-h/750)<.004
+      // Keep the physical texture bound. Measure the drawing scale
+      // through the planet's own transform, before camera zoom.
+      const size=e.getBoundingClientRect().height
+      const zoom=e.parentElement.getBoundingClientRect().height/h
+      const unit=size/(zoom*e.viewBox.baseVal.height)
+      return e.clientHeight<=maxHeight*h+1 && Math.abs(unit-h/750)<.004
     }'''), 'Both journeys must crop its off-screen texture without rescaling the planet'
     shown=strip()
     planet.evaluate("e=>e.style.visibility='hidden'")
@@ -4575,6 +4580,7 @@ def check_launch_motion(page):
           monitor.controls()
           const frames=[monitor.pose()]
           const camera=document.querySelector('.planetCamera')
+          const drawings=document.querySelectorAll('.planet,.launchScene :is(.cab,.gantry,.starMap)')
           const title=document.querySelector('.launchTitle')
           const root=document.querySelector('#frontier'), base=root.scrollTop
           const panel=document.querySelector('.stations')
@@ -4601,6 +4607,13 @@ def check_launch_motion(page):
           if(corners.length!==1||corners[0].effect.target!==dock)
             throw Error('Separate control animations allocate textures at reveal')
           for(const a of effects)a.pause()
+          // Chromium retiles at 1.5 screen pixels per texture
+          // pixel. Leave room for layout rounding in either axis.
+          function withinBudget(drawing){
+            const texture=drawing.getBoundingClientRect(), style=getComputedStyle(drawing)
+            return Math.max(texture.width/parseFloat(style.width),
+              texture.height/parseFloat(style.height))<1.49
+          }
           function sample(time){
             for(const a of effects)a.currentTime=time
             frames.push(monitor.pose())
@@ -4612,6 +4625,8 @@ def check_launch_motion(page):
             const m=craft.getScreenCTM()
             const box=craft.getBoundingClientRect()
             const lens=camera.getBoundingClientRect()
+            for(const drawing of drawings)if(!withinBudget(drawing))
+              throw Error(drawing.classList+' needs new tiles at '+time+'ms')
             path.push({time, scale:Math.hypot(m.a,m.b),
               fades:controls.map((e,i)=>{
                 const style=getComputedStyle(e)
@@ -4628,6 +4643,17 @@ def check_launch_motion(page):
           }
           for(let t=0;t<duration;t+=16)sample(t)
           sample(duration)
+          // Return to the full zoom before the craft lifts off.
+          const peak=Math.max(...path.map(p=>p.zoom))
+          const time=path.find(p=>p.zoom>=peak*.999).time
+          for(const a of effects)a.currentTime=time
+          if(drawings.length<2)throw Error('Missing camera surfaces')
+          for(const drawing of drawings){
+            drawing.style.setProperty('--density','1')
+            if(withinBudget(drawing))throw Error('Missed tile replacement on '+drawing.classList)
+            drawing.style.removeProperty('--density')
+          }
+          for(const a of effects)a.currentTime=duration
           for(const a of effects)a.finish()
           // Sample the first native scroll frame and its successor. The
           // scroll timeline must never flash the old pose at the handoff.

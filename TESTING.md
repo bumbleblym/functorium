@@ -1539,6 +1539,9 @@ ending. Run mask and transform mutations outside the timed samples.
 Restoring the sky mask or dropping the transform hint on the cab or
 map frame must fail even under budget. Keep the planet texture within
 40% of a full-height sky (60% for short skies), at the same map scale.
+Measure the projected scale separately from the texture dimensions.
+Keep both axes below the Chromium tile replacement threshold through
+full zoom. Restoring the old texture size must trip that guard.
 Check the ink at both lower corners and the bottom edge throughout the pan. Leave distant
 flights and the final map caption out of layout during launch. Fade
 the planets together and the two corners separately. Check that the camera zoom stays local to its layer,

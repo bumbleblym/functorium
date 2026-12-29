@@ -59,13 +59,18 @@
 .launchScene{display:grid;place-items:center}
 .planetFrame{position:fixed;width:var(--rail);height:var(--skyHeight);pointer-events:none}
 .planetFrame:empty,#frontier[hidden]+.planetFrame,#frontier:has(.moduleKey:popover-open)+.planetFrame{display:none}
-/* Crop the backing store at the same scale of 750 units per sky.
-   Keep the horizon 60 units below the top of the SVG. */
-.planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:60%;top:var(--ground);
- transform:translate(-50%,calc(-.08 * var(--skyHeight)));will-change:transform,opacity}
+/* At 3:2 Chromium starts replacing tiles mid-pan. Give the drawings
+   1/32 extra resolution on both axes, then project them back around
+   their anchors. The lens and all screen positions stay unchanged. */
+.planet,.starMap,.cab,.gantry{--density:1.03125}
+.starMap,.cab,.gantry{scale:calc(1 / var(--density))}
+.planet{position:absolute;left:50%;width:calc(118vw * var(--density));
+ min-width:calc(770px * var(--density));max-width:none;height:calc(var(--crop,60%) * var(--density));
+ top:var(--ground);transform-origin:50% 0;will-change:transform,opacity;
+ transform:translate(-50%,calc(-.08 * var(--skyHeight))) scale(calc(1 / var(--density)))}
 /* On Mondrian the horizon travels with the cab into the left rail.
    Leave enough arc to cover the opposite corner even there. */
-.planet:not([data-planet]){top:50%;width:158vw}
+.planet:not([data-planet]){top:50%;width:calc(158vw * var(--density))}
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y}
 /* Fade the two one-pixel rails in their own ink. A mask would
    composite the entire stretched cable to fade just its top. */
@@ -82,8 +87,9 @@
    63 map units below its centre. */
 .carriage{position:relative;will-change:transform}
 .gantry{position:absolute;left:50%;translate:-50% 0;top:calc(50% + 63*var(--unit));will-change:transform;
- width:min(var(--rail),max(8.968vw,58.52px));height:calc(31*var(--skyHeight)/750);max-width:none}
-.cab{display:block;position:relative;width:calc(79.2*var(--unit));height:calc(129.6*var(--unit));will-change:transform}
+ width:calc(min(var(--rail),max(8.968vw,58.52px))*var(--density));height:calc(31*var(--skyHeight)*var(--density)/750);
+ transform-origin:50% 0;max-width:none}
+.cab{display:block;position:relative;width:calc(79.2*var(--unit)*var(--density));height:calc(129.6*var(--unit)*var(--density));will-change:transform}
 .begin{bottom:5%;padding-inline:18px;font-size:var(--font-sm);color:var(--bg);background:var(--text);border:none;white-space:nowrap;min-height:42px;z-index:1}
 .stations .begin:hover:not(:disabled){color:var(--bg)}
 .begin:disabled{display:none}
@@ -176,7 +182,8 @@
 .mapFrame{height:90%;width:100%;position:absolute;will-change:transform}
 /* Keep the fixed fade off the surface repainted by the moving trail. */
 .mapFrame:not(:has(.wide)){mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
-.starMap{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;will-change:transform}
+.starMap{position:absolute;inset:0;width:calc(100% * var(--density));height:calc(100% * var(--density));
+ transform-origin:0 0;overflow:hidden;will-change:transform}
 .findingStream{--text-start:var(--rail);width:min(100% - var(--text-start) - var(--gutter),810px);margin-left:var(--text-start)}
 /* The road bends right up to the edge of the rail. Inset both sides
    of the reading column equally before it reaches its width limit. */
@@ -461,7 +468,7 @@
  .questionTitle{position:static;clip-path:none;width:90%;height:auto;white-space:normal;font-size:1.5rem}
 }
 /* The planets become points of light on the original path. */
-.starMap.wide{width:100cqw;max-width:none;left:calc(50% - 50cqw)}
+.starMap.wide{--density:1;width:100cqw;max-width:none;left:calc(50% - 50cqw)}
 .starMap .beyond,.starMap .starlit{opacity:var(--discovery,0)}
 .starMap .bridge{opacity:.55}
 .starMap .beacon text{font-size:16px;font-weight:500}

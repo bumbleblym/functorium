@@ -126,8 +126,7 @@ export const findingTotal=(mode,n)=>prose.count(n,mode==='errata'?'correction':'
 
 // A single projection drives the vehicle, surface, reading and wheel.
 // Keep all lengths in panel pixels until the final SVG projection.
-// Stop at 3:2. Crossing this scale costs a fresh raster of both
-// cameras in Chromium just as the lens settles into its hold.
+// The scene artwork has its own raster allowance at full zoom.
 const magnification=1.5
 const smoothStep=x=>x*x*(3-2*x)
 const reveal=(t,from)=>smoothStep(Math.max(0,(t-from)/(1-from)))
@@ -445,7 +444,7 @@ export function showFrontier(root,{mode,finding}){
       // The cab, coupling and gantry need at most 17% of the sky
       // below the cab centre at the first landing, clear of the controls.
       const controls=parseFloat(getComputedStyle(root).getPropertyValue('--dock'))
-      const halfCab=climb&&cab.clientHeight*.73*magnification/2
+      const halfCab=climb&&cab.clientHeight*parseFloat(getComputedStyle(cab).scale)*.73*magnification/2
       if(climb){
         home=Math.min(.63*h,.83*h-controls)
         // A landing fills at least one screen, so at rest the last
@@ -603,7 +602,7 @@ export function showFrontier(root,{mode,finding}){
       const crop=Math.min(450,60+Math.ceil((depth+2)*750/h))
       if(surface.viewBox.baseVal.height!==crop){
         surface.viewBox.baseVal.height=crop
-        surface.style.height=100*crop/750+'%'
+        surface.style.setProperty('--crop',100*crop/750+'%')
       }
       scene.push([firstLanding,'transform',p=>shiftY(p.altitude),[p=>p.altitude]])
       const timing={duration:duration(h,h)+800,fill:'both'}
@@ -710,7 +709,7 @@ export function showFrontier(root,{mode,finding}){
         const release=Math.max(0,altitude-h-1)
         frame.style.visibility=gantry.style.visibility=release>h?'hidden':''
         if(release<=h){
-          gantry.style.transform=`translateY(${release/(zoom*size)}px)`
+          gantry.style.translate=`-50% ${release/(zoom*size)}px`
           const horizon=(centre+lens.foot*size+release/zoom)+'px'
           if(direct)surface.style.translate=`0 ${horizon}`
           cable.style.setProperty('--horizon',horizon)
