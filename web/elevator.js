@@ -204,7 +204,7 @@ export function showFrontier(root,{mode,finding}){
           <span class="launchScene" aria-hidden="true">${planet(walk&&stops[0].id)}
             ${walk?road(stops,points):elevator()}</span></div></div>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
-        ${walk?'<div class="horizon" role="status"></div>':'<span class="liftHint" role="status">Scroll up to lift off ↑</span>'}
+        ${walk?'<div class="horizon" role="status"></div>':''}
       </aside>`:''
     body.className='findBody '+mode
     body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${findingTotal(mode,chosen.length)}</div>
@@ -243,6 +243,12 @@ export function showFrontier(root,{mode,finding}){
     const surface=camera.querySelector('.planet')
     const firstLanding=sections[0]?.querySelector('.landing')
     const cab=panel.querySelector('.cab')
+    const carriage=panel.querySelector('.carriage')
+    const gantry=panel.querySelector('.gantry')
+    // Offsets from the centre. The ship's fins extend 42 units below it.
+    // The gantry stands 4% of the sky above the horizon.
+    const launchY=walk?'var(--ground) - .5*var(--skyHeight) - 42*var(--unit)':
+      'var(--ground) - .54*var(--skyHeight) - 63*var(--unit)'
     const cable=panel.querySelector('.cable')
     terminal=climb&&sections.at(-1)?.querySelector('article:last-child .skyNode')
     const start=panel.querySelector('.begin')
@@ -265,6 +271,7 @@ export function showFrontier(root,{mode,finding}){
     function measure(){
       if(!panel.isConnected)return
       fit()
+      const parked=climb && launch===1 && Math.abs(maximum-previous-h)<=1
       const box=panel.getBoundingClientRect()
       h=box.height
       width=box.width
@@ -279,7 +286,7 @@ export function showFrontier(root,{mode,finding}){
       }
       maximum=root.scrollHeight-root.clientHeight
       // A resize or a font change must not launch a parked cab.
-      if(climb && launch===.5)root.scrollTop=maximum-h/2
+      if(parked)root.scrollTop=maximum-h
       const base=box.bottom+maximum-root.scrollTop
       stages=sections.map(section=>{
         const {bottom,height}=section.getBoundingClientRect()
@@ -289,6 +296,9 @@ export function showFrontier(root,{mode,finding}){
       follow()
     }
     const smoothStep=x=>x*x*(3-2*x)
+    // Ease the lens and the handoff to flight to zero velocity and
+    // acceleration where they meet. The pan runs through both phases.
+    const blend=x=>x*x*x*(10+x*(6*x-15))
     function follow(y=root.scrollTop){
       if(!panel.isConnected)return
       if(previous===y)return
@@ -299,13 +309,11 @@ export function showFrontier(root,{mode,finding}){
       const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
       // As with the map's bearing, allow for the rounded scroll offset
       // at the first waypoint so the arrival actually finishes.
-      const halfway=Math.abs(altitude-h/2)<=.5
-      const t=halfway ? .5 : altitude>=h-1 ? 1 : Math.max(0,altitude/h)
+      const t=altitude>=h-1 ? 1 : Math.max(0,altitude/h)
       const ascent=smoothStep(t)
-      // Zoom to the pad, then lift off. Both phases share one boundary.
       const approach=Math.min(1,t*2)
-      const zoom=1+.55*smoothStep(approach)
-      const flight=smoothStep(t*2-approach)
+      const zoom=1+.55*blend(approach)
+      const flight=blend(t*2-approach)
       const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
       const focus=altitude+h*.41
       const stage=stages.findLast(s=>s.at<=focus)??stages[0]
@@ -314,15 +322,6 @@ export function showFrontier(root,{mode,finding}){
       if(launch!==t){
         launch=t
         panel.style.setProperty('--ascent',ascent)
-        // Pan off the gantry only on lift-off. Bring the shaft clear
-        // of the text column before the first reading comes into focus.
-        const pan=climb?smoothStep(Math.min(1,(t*2-approach)/.68)):ascent
-        panel.style.setProperty('--pan',pan)
-        if(climb){
-          const hint=smoothStep(Math.max(0,1-Math.abs(t-.5)*8))
-          panel.style.setProperty('--hint',hint)
-          panel.classList.toggle('prompt',hint>0)
-        }
         panel.classList.toggle('departing',ascent<.25)
         // The horizon recedes before the first reading becomes opaque.
         // Only the first landing is in view. Never fade the entire stream.
@@ -341,7 +340,14 @@ export function showFrontier(root,{mode,finding}){
           picker.hidden=!flying
           if(!flying)reveal(false)
         }
-        camera.style.transform=`translateY(${walk?0:-h*.07*flight}px) scale(var(--zoom))`
+        // Track the craft, not the zoom pivot. Move its centre from
+        // dock to rail on a single arc. Subtract its projected offset
+        // inside the camera, including the map's counter-zoom around
+        // the ship's 140-unit starting position.
+        const target=`(${launchY})*${1-ascent} + ${walk?0:.13*h*ascent}px`
+        const offset=walk?`140*var(--unit)*${(1-zoom)*flight*(1-flight)}`:`${.2*h*zoom*flight}px`
+        const projected=`(${launchY})*${zoom*(1-flight)} + ${offset}`
+        camera.style.transform=`translateY(calc(${target} - (${projected}))) scale(var(--zoom))`
         camera.style.setProperty('--zoom',zoom)
         camera.style.setProperty('--flight',flight)
       }
@@ -375,14 +381,10 @@ export function showFrontier(root,{mode,finding}){
             band.style.transform=`translateY(${travel-2*gap*Math.round(travel/(2*gap))}px)`
           })
         }
-        // The gantry stands 30/1000 of the planet's 4/3 height above
-        // the horizon. Keep the coupling on it until the zoom finishes.
-        const dock='var(--ground) - .54*var(--skyHeight) - 63*var(--unit)'
-        // At full zoom the camera pivots at 70% and rises by 7%.
         // Meet the last module as it scrolls down. Stop both together
         // before the module can disappear below the viewport.
         const rise=h*.44*(i+fraction)/floors.length
-        let dy=(.2*h-rise/zoom)*flight
+        let dy=.2*h*flight-rise*ascent/zoom
         if(docking && (finish || shift)){
           const top=docking.at-y
           shift=Math.min(0,docking.limit-top)
@@ -390,7 +392,13 @@ export function showFrontier(root,{mode,finding}){
           const contact=top+shift-docking.halfCab
           dy+=Math.max(0,contact-(.63*h-rise))/zoom
         }
-        cab.style.transform=`translateY(calc((${dock})*(1 - var(--flight)) + ${dy}px)) scale(${1-.27*flight})`
+        // Carry the whole dock into Carriers. Only scrolling past
+        // this landing separates the coupling from the gantry.
+        const size=1-.27*flight
+        carriage.style.transform=`translateY(calc((${launchY})*(1 - var(--flight)) + ${dy}px)) scale(${size})`
+        const release=Math.max(0,altitude-h-1)
+        gantry.style.transform=`translateY(${Math.min(h,release)/(zoom*size)}px)`
+        gantry.style.visibility=release>h?'hidden':''
       }
       if(endingAt!==finish){
         endingAt=finish
@@ -450,15 +458,7 @@ export function showFrontier(root,{mode,finding}){
         else {root.scrollTop=0;follow()}
         return
       }
-      if(climb && e.target.closest('.begin')){
-        // End the button's trip on the gantry. The next half screen
-        // belongs to the reader, including when motion is reduced.
-        root.focus({preventScroll:true})
-        const dock=maximum-h/2
-        if(smooth)ascend(dock)
-        else {root.scrollTop=dock;follow()}
-        return
-      }
+      if(e.target.closest('.begin'))root.focus({preventScroll:true})
       const dest=e.target.closest('[data-stop],[data-anchor]')
       if(!dest)return
       const target=dest.dataset.anchor?articles.get(dest.dataset.anchor):stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')

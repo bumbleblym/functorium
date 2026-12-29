@@ -10,6 +10,7 @@ from time import monotonic
 from urllib.parse import unquote, urljoin
 import faulthandler
 import json
+import math
 from pathlib import Path
 import os
 import re
@@ -4001,6 +4002,30 @@ def check_findings(browser, url):
         assert frames[0]==[1,0] and frames[-1]==[0,1], frames
         for (a,b),(c,d) in zip(frames,frames[1:]):
             assert 0<=a-c<.29 and 0<=d-b<.29, (craft,frames)
+        # A smooth scroll is insufficient. Sample the rendered centre in
+        # both directions, checking the handoff and the coupling itself.
+        path=root.evaluate("""(root,craft)=>{
+          const h=root.querySelector('.stations').offsetHeight, base=root.scrollHeight-root.clientHeight
+          const point=(s,y)=>new DOMPoint(0,y).matrixTransform(root.querySelector(s).getScreenCTM())
+          return Array.from({length:41},(_,i)=>{
+            root.scrollTop=base-(20-Math.abs(20-i))*h/20
+            root.dispatchEvent(new Event('scroll'))
+            const {x,y}=point(craft,0)
+            if(craft==='.cab'){
+              const c=point('.coupling',35), g=point('.gantry',-30)
+              if(Math.hypot(c.x-g.x,c.y-g.y)>1)throw Error('Cab left the gantry during the pan')
+            }
+            return [x,y]
+          })
+        }""",craft)
+        for a,b in zip(path,reversed(path)):
+            assert math.dist(a,b)<1, (craft,a,b)
+        # No initial dip, pause, direction change or surge as the lens
+        # reaches full zoom. Compare five-percent steps to the trip.
+        steps=[math.dist(a,b) for a,b in zip(path[:20],path[1:])]
+        span=math.dist(path[0],path[20])
+        assert max(steps)<.115*span+1 and min(steps[8:12])>.055*span-1, (craft,path)
+        assert all(b[1]<=a[1]+1 for a,b in zip(path[:20],path[1:])), (craft,path)
         before=launch_geometry(craft)
         root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.25")
         page.wait_for_function("()=>getComputedStyle(document.querySelector('.launchTitle')).opacity<.6")
@@ -4848,30 +4873,31 @@ def check_findings(browser, url):
 
 
 def leave_gantry(page):
-    # The old button zoomed through this exact pose and continued to
-    # Carriers, so a test sampling only the halfway point missed it.
+    # Start alone brings the whole assembly to the left with Carriers
+    # readable. No extra gesture should be needed to expose the selector.
     panel=page.locator('.stations')
-    assert panel.evaluate("""p=>{
-      const edge=(selector,bottom=false)=>{
-        const e=p.querySelector(selector), b=e.getBBox()
-        return new DOMPoint(0,b.y+(bottom?b.height:0)).matrixTransform(e.getScreenCTM())
-      }
-      const a=edge('.gantry'),b=edge('.coupling',true), sky=p.getBoundingClientRect()
-      const css=s=>getComputedStyle(p.querySelector(s))
-      return Math.hypot(a.x-b.x,a.y-b.y)<1 && Math.abs(a.x-sky.x-sky.width/2)<1 &&
-        +css('.planet').opacity===1 && +css('.liftHint').opacity===1 &&
-        parseFloat(css('.launchScene').getPropertyValue('--zoom'))>1.5 &&
-        p.closest('#frontier')===document.activeElement
-    }""")
-    assert page.locator('.position').is_hidden()
-    page.locator('#frontier').evaluate("e=>e.scrollTop-=e.querySelector('.stations').offsetHeight/2")
-    page.wait_for_function("()=>document.querySelector('.stations.aloft') && !document.querySelector('.position').hidden")
-    assert panel.evaluate("""p=>{
+    assert page.locator('.position').is_visible()
+    assert page.locator('.position b').inner_text()=="Carriers"
+    docked="""p=>{
+      const point=(s,y)=>new DOMPoint(0,y).matrixTransform(p.querySelector(s).getScreenCTM())
+      const a=point('.gantry',-30),b=point('.coupling',35), sky=p.getBoundingClientRect()
       const cab=p.querySelector('.cab').getBoundingClientRect()
-      return cab.bottom<p.querySelector('.gantry').getBoundingClientRect().top &&
-        cab.right<=p.parentElement.querySelector('.landing').getBoundingClientRect().left &&
-        getComputedStyle(p.querySelector('.liftHint')).visibility==='hidden'
+      const landing=p.parentElement.querySelector('.landing')
+      return Math.hypot(a.x-b.x,a.y-b.y)<1 && Math.abs(a.x-sky.x-p.querySelector('.vehicle').offsetWidth/2)<1 &&
+        +getComputedStyle(landing).opacity===1 && cab.right<=landing.getBoundingClientRect().left &&
+        parseFloat(getComputedStyle(p.querySelector('.launchScene')).getPropertyValue('--zoom'))>1.5 &&
+        p.closest('#frontier')===document.activeElement
+    }"""
+    assert panel.evaluate(docked)
+    root=page.locator('#frontier')
+    start=root.evaluate("e=>e.scrollTop")
+    root.evaluate("e=>e.scrollTop-=e.querySelector('.stations').offsetHeight/4")
+    page.wait_for_function("""()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect()
+      return box('.cab').bottom+10<box('.gantry').top
     }""")
+    root.evaluate("(e,y)=>{e.scrollTop=y;e.dispatchEvent(new Event('scroll'))}",start)
+    assert panel.evaluate(docked)
 
 
 def check_corners(page, url):

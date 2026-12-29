@@ -169,20 +169,23 @@ export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[hom
     <g stroke-width=".6" opacity=".34">${range(19,i=>`<path d="M${(i-9)*54} -10Q${(i-9)*140} 450 ${(i-9)*162} 880"/>`)}
     ${range(27,i=>`<path d="M-500 ${145+i*i*1.4}Q0 ${-145+i*i*1.37} 500 ${145+i*i*1.4}"/>`)}</g>
   </g><circle cy="920" r="920" stroke-width="1.6"/>
-  ${home?`<path class="pad" fill="var(--bg)" stroke-width="2" d="M-47 0H47L55 7H-55Z"/>`:
-  `<g class="gantry" fill="var(--bg)"><path d="M-38 1H38L33-3H-33ZM-24-3L-9-30H9L24-3Z"/>
-  <path d="M-15-5L10-25H-10L15-5ZM-13-30H13"/></g>`}
+  ${home?`<path class="pad" fill="var(--bg)" stroke-width="2" d="M-47 0H47L55 7H-55Z"/>`:''}
 </svg>`
 export function sky(home){
   return `<span class="starlight" aria-hidden="true">${stars}</span>
     ${home?'':scenery}`
 }
 export function elevator(){
-  return `<div class="cable"></div><svg class="cab" viewBox="-22 -36 44 72" ${trace} aria-hidden="true">
+  return `<div class="cable"></div><div class="carriage">
+    <svg class="gantry" viewBox="-38 -30 76 31" preserveAspectRatio="none" ${trace}>
+      <g fill="var(--bg)"><path d="M-38 1H38L33-3H-33ZM-24-3L-9-30H9L24-3Z"/>
+      <path d="M-15-5L10-25H-10L15-5ZM-13-30H13"/></g>
+    </svg>
+    <svg class="cab" viewBox="-22 -36 44 72" ${trace} aria-hidden="true">
     <path class="coupling" d="M-6-26V-35H6V-26M-6 26V35H6V26"/>
     <path class="cabin" fill="var(--bg)" stroke-width="1.6" d="M-14 20V-20L-5-30H5L14-20V20L5 30H-5Z"/>
     <path d="M-14-13H14M-14 13H14M-8 22H8M-8-22H8M-19 9V-9M19 9V-9"/>
-    <path stroke="var(--accent)" stroke-width="2" d="M-6 5L0-1L6 5M-6-2L0-8L6-2"/></svg>`
+    <path stroke="var(--accent)" stroke-width="2" d="M-6 5L0-1L6 5M-6-2L0-8L6-2"/></svg></div>`
 }
 
 // Keep a constant rise/run ratio as the lengths vary. That gives

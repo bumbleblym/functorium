@@ -1218,7 +1218,9 @@ during a jump to catch measuring the whole document per frame. Resize a
 stage without scrolling and require the ship to move and return. During
 launch, compare the dimensions and offsets of the vehicle, cable and pad
 relative to the expanding horizon. Each must follow the same scale.
-After Start the ascent has settled, verify contact between cab and gantry.
+Measure the projected centres through both directions of the launch, including
+the handoff at full zoom. Verify the cab stays on its gantry until it reaches
+the left rail with Carriers visible, including after Start the ascent settles.
 Scroll to lift off. Time that leg independently, including compositor draws.
 Check the observed acceleration and deceleration against elapsed time.
 Sample the planet and the first landing through departure. Their visible
