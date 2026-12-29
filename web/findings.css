@@ -62,8 +62,8 @@
 /* At 3:2 Chromium starts replacing tiles mid-pan. Give the drawings
    1/32 extra resolution on both axes, then project them back around
    their anchors. The lens and all screen positions stay unchanged. */
-.planet,.mapFrame,.cab,.gantry{--density:1.03125}
-.mapFrame,.cab,.gantry{scale:calc(1 / var(--density))}
+.planet,.mapFrame,.cab,.gantry,.cable{--density:1.03125}
+.mapFrame,.cab,.gantry,.cable{scale:calc(1 / var(--density))}
 .planet{position:absolute;left:50%;width:calc(118vw * var(--density));
  min-width:calc(770px * var(--density));max-width:none;height:calc(var(--crop,60%) * var(--density));
  top:var(--ground);transform-origin:50% 0;will-change:transform,opacity;
@@ -74,14 +74,16 @@
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y}
 /* Fade the two one-pixel rails in their own ink. A mask would
    composite the entire stretched cable to fade just its top. */
-.cable{will-change:transform,opacity;position:absolute;inset:0 calc(50% - 2px);transform:scaleY(var(--stretch))}
+.cable{will-change:transform,opacity;position:absolute;
+ inset:calc(50% * (1 - var(--density))) calc(50% - 2px * var(--density));
+ transform:scaleY(var(--stretch))}
 .cable::before,.cable::after{content:"";position:absolute;inset:0;border-inline:1px solid var(--line)}
 .cable::before{bottom:32%;opacity:var(--upper,1);
  border-image:linear-gradient(transparent,var(--line) calc(13% / .68)) 1}
 /* End the lower cable at the horizon. Undo the cable's own stretch
    when translating the lower rail in local coordinates. */
 .cable::after{top:68%;will-change:transform;
- transform:translateY(min(0px,calc(var(--horizon,var(--skyHeight))/var(--stretch) - .5*var(--skyHeight))))}
+ transform:translateY(min(0px,calc((var(--horizon,var(--skyHeight))/var(--stretch) - .5*var(--skyHeight))*var(--density))))}
 /* Both docked hulls stand 108 map units tall. The cab's hull spans 60
    of its 72 viewBox units. Its coupling meets the gantry at y = 35,
    63 map units below its centre. */
