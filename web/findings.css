@@ -509,7 +509,9 @@
 .wheelNeedle{position:absolute;right:calc(100% + 3px);width:clamp(12px,3.6vw,36px);height:2px;top:calc(50% - 1px);
  border-radius:2px;background:var(--accent)}
 .wheelNeedle:after{content:"";position:absolute;right:-3px;top:-2px;border-radius:50%;width:6px;height:6px;background:inherit}
-#destinations{--dock-reveal:1;position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
+/* The native snap viewport has fixed bounds. Keep snap layout and
+   the paint of newly selected rows inside it, including on cancel. */
+#destinations{contain:strict;position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
  padding-block:calc(var(--hub) - .5*var(--pitch));touch-action:pan-y;scroll-snap-type:y mandatory}
 #destinations::-webkit-scrollbar{display:none}
 .wheelFrame:not(.stopWheel) #destinations,#destinations.turning,.moving #destinations{scroll-snap-type:none}

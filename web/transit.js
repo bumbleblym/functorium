@@ -182,16 +182,21 @@ export function prepareWheel(panel,menu,picker,walk){
     return folds.get(d)
   }
   const parked=new Map()
+  let prepared,curvesAtRest
   function park(){
     select(current())
     menu.scrollTop=selected*geometry.pitch
     bearing(selected)
-    parked.clear()
+    // Cancelling leaves the selection and all its row paths unchanged.
+    const changed=prepared!==selected||curvesAtRest!==geometry.folds
+    if(changed)parked.clear()
     rows(selected,(b,d)=>{
       apply(b,row(d,0,geometry))
-      if(d)for(const path of curves(d))
+      if(changed&&d)for(const path of curves(d))
         parked.set(path,new KeyframeEffect(b,path,{duration:zoomMs,fill:'both',easing:ease}))
     })
+    prepared=selected
+    curvesAtRest=geometry.folds
   }
   function measure(sky){
     const width=Math.min(780,sky.width),height=sky.height-64
@@ -327,12 +332,16 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
   }
   function pick(i){
     if(i<0||i>=options.length||closing)return
-    interrupt()
-    select(i)
-    menu.focus({preventScroll:true})
+    // Read the snap position before changing selection or focus. Either
+    // change can make a subsequent scroll read resolve layout mid-tap.
+    // A delayed click handler can run after the next frame's timestamp.
+    // Measure the roll from the same clock as its animation callbacks.
+    const start=document.timeline.currentTime
     const {pitch}=geometry
     const from=menu.scrollTop, distance=i*pitch-from
-    const start=performance.now()
+    interrupt()
+    select(i)
+    if(document.activeElement!==menu)menu.focus({preventScroll:true})
     function tick(now){
       const t=clamp((now-start)/205)
       const top=from+distance*ramp(t)

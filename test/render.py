@@ -4317,6 +4317,7 @@ def check_stop_wheel(page):
         assert math.dist(delayed,at144)<2, (delayed,at144)
         assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
         midway=pose(True)
+        fold=sibling.evaluate_handle("b=>b.getAnimations().find(a=>a.effect.getKeyframes().some(f=>f.transform)).effect")
         page.keyboard.press("Escape")
         step(0)
         assert math.dist(midway,pose(True))<2, 'Cancelling mid-zoom jumped to the end'
@@ -4339,6 +4340,9 @@ def check_stop_wheel(page):
             step(0)
             assert page.locator('.stations.moving').count()==1
             assert math.dist(start,pose(True))<2
+            if origin==0:
+                assert sibling.evaluate(" (b,fold)=>b.getAnimations().some(a=>a.effect===fold)",fold), 'Cancel rebuilt the same row paths'
+                fold.dispose()
             assert math.dist(button,centre(current))<4
             assert math.dist(centre(current),centre(sibling))<4
             # Folds must not pull distant milestones into the paint area.
@@ -4395,7 +4399,23 @@ def check_stop_wheel(page):
                     })
                 }""")
             target=menu.locator(f'[data-stop="{index}"]')
-            target.evaluate('e=>e.click()')
+            assert target.evaluate("""e=>{
+              const m=e.closest('#destinations')
+              const native=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
+              let before=false
+              Object.defineProperty(m,'scrollTop',{configurable:true,get(){
+                before=e.getAttribute('aria-selected')==='false'
+                return native.get.call(this)
+              }})
+              // A handler can start late in its frame. Put the wall clock
+              // ahead of the frame clock, beyond the entire test step.
+              const now=performance.now
+              performance.now=()=>now.call(performance)+1000
+              try{
+                e.click()
+                return before && getComputedStyle(m).contain==='strict'
+              }finally{performance.now=now;delete m.scrollTop}
+            }"""), 'Picking a row forced a scroll read after selection or escaped containment'
             assert target.get_attribute('aria-selected')=='true'
             step(400)
             assert current.get_attribute('data-stop')==str(origin)
