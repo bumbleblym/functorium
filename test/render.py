@@ -5969,7 +5969,16 @@ def check_corners(page, url):
                   return up[0]===0 && up.at(-1)===height &&
                     new Set(up).size>2 && up.every((y,i)=>y===back[i] && (!i || y>=up[i-1]))
                 }"""), 'Level must extend above Key and retract'
-            page.locator('.begin').click()
+            # Inspect the reduced-motion jump in the click task itself.
+            # Waiting for the next paint can miss a stale scroll timeline.
+            if w==390:
+                assert page.locator('.begin').evaluate('''b=>{
+                  b.click()
+                  const at=s=>+getComputedStyle(document.querySelector(s)).opacity
+                  return at('.landing')===1 && at('.launchTitle')===0
+                }'''), (mode,'instant jump still showing the pad')
+            else:
+                page.locator('.begin').click()
             if mode=='mondrian':
                 leave_gantry(page)
             assert page.get_by_label('Status',exact=True).count()==int(mode=='mondrian')

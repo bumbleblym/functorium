@@ -787,8 +787,14 @@ export function showFrontier(root,{mode,finding}){
     function land(dest){
       const top=targetY(dest)
       if(top===undefined)return
+      // An instant jump can leave the scroll effects showing the pad
+      // until the next refresh. Commit the projected pose synchronously,
+      // as we do when handing a running departure to a finger.
+      const leaving=launch<1
+      if(leaving)for(const effect of linked)effect.cancel()
       root.scrollTop=top
       follow()
+      if(leaving)for(const effect of linked)effect.play()
     }
     function ascend(top,begin){
       const from=root.scrollTop
