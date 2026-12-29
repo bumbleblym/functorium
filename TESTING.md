@@ -1194,8 +1194,13 @@ changed bytes and a stale revision.
 
 From a clean checkout run `exec python3 -B test/linux.py --logs /tmp/check-REV`
 in a disposable shell, prefixing Python with the private Nix launcher if needed.
-Choose a fresh log directory outside the checkout. Both workflow branches run
-serially on the local CPU. CI chooses its native branch with `RUNNER_ARCH`.
+Choose a fresh log directory outside the checkout. Both local branches use the host toolchain. The ARM64 schedule owns
+the common builds, source checks, native comparisons and integration
+suites. The X64 schedule then runs its site job including development
+reload. Both site rebuilds run. The supervisor checks the revision after
+each branch. Nothing carries over between invocations except ordinary
+build caches. CI chooses its native branch with `RUNNER_ARCH` and runs
+each architecture’s full checks independently.
 Use `--component native` for the shared native job or select an individual
 `core`, `evidence`, `laws`, `catalogue`, `integration`, `web` or `sources` check.
 The native job runs the integration checks alongside the four native targets.
@@ -1206,7 +1211,9 @@ checks take turns writing `dist/`.
 Use [the dependency check](test/components.py) to verify that Nix resolves
 the component checks and their dependencies to the same derivations.
 [Supervisor controls](test/linux_test.py) simulate failures in a build,
-two comparisons and the combined shell together. Check the job summary
+two comparisons and the combined shell together. They compare the local
+commands with both standalone schedules, counting each deliberate
+rebuild even when the commands match. Check the job summary
 and each labelled log. On a fresh runner expect one ordinary build per
 library, plus all four deliberate ARM comparisons. Count exact Nix build
 starts separately from Cabal compilations and Haddock splices. Overlapping

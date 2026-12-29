@@ -1,4 +1,5 @@
 """Fault controls use small commands, never start a second Nix build."""
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 import io
@@ -7,7 +8,7 @@ from pathlib import Path
 import platform
 import tempfile
 
-from linux import Run, verify, inventory, schedule
+from linux import Run, verify, inventory, schedule, local_plan, check_revision
 
 checks = inventory(platform.machine() + "-linux")
 extra = dict(lane="native", requires=["laws"], rebuild="extra")
@@ -26,12 +27,15 @@ def check(path):
         jobs = [pool.submit(run.task, name, "bash", "-c", f"exit {code}")
                 for name, code in (("X64", 2), ("ARM64", 7))]
         assert [job.result() for job in jobs] == [False, False]
+    run.task("changed-checkout", "true")
+    check_revision(run, "changed-checkout", "wrong revision")
     run.task("wrapper-compare", "false")
     run.records["interrupted"] = {"pid": 123}
     run.task("bad-launch", str(path / "missing"))
     assert run.finish() == 1
     failures = json.loads((path / "result.json").read_text())["failures"]
     assert "FileNotFoundError" in failures.pop("wrapper/bad-launch")
+    assert failures.pop("wrapper/changed-checkout") == "revision changed during verification"
     assert failures == {"logout-19": 19, "X64": 2, "ARM64": 7, "wrapper-compare": 1,
                         "wrapper/interrupted": "missing completion"}, failures
 
@@ -83,9 +87,42 @@ def native(path, arch, failures, component="native"):
     assert set(calls) == set(expected), calls
 
 
+def check_local_plan(path):
+    # Compare commands, not branch labels. Any new difference between the
+    # two schedules must also appear in the local run. Even identical rebuild
+    # comparisons are deliberate, so compare those with multiplicity.
+    def commands(plan):
+        calls = Counter()
+        for arch, component in plan:
+            run = Run(path)
+
+            def task(name, *command):
+                calls[(name, command)] += 1
+                run.records[name] = dict(status=0)
+                return True
+
+            run.task = task
+            verify(run, arch, component, checks)
+        return calls
+
+    reference = commands([("ARM64", None), ("X64", None)])
+    actual = commands(local_plan(None))
+    assert actual.keys() == reference.keys(), actual.keys() ^ reference.keys()
+    for (name, command), count in actual.items():
+        if "--rebuild" in command:
+            assert count == reference[name, command], name
+        if name in ("haskell", "combined"):
+            assert count == 1 and reference[name, command] == 2
+    assert any("test/dev.py" in arg for _, cmd in actual for arg in cmd)
+    assert sum(n for (key, _), n in actual.items() if key == "site-rebuild") == 2
+    for component in ("native", "web", "integration"):
+        assert commands(local_plan(component)) == commands([("ARM64", component), ("X64", component)])
+
+
 with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     root = Path(tmp)
     check(root)
+    check_local_plan(root)
     native(root, "X64", {})
     native(root, "ARM64", {})
     checks["extra"] = extra

@@ -187,6 +187,19 @@ def verify(run, arch, component, checks=None):
     run.task("wrapper-clean", "bash", "-ec", 'state=$(git status --porcelain); echo "$state"; test -z "$state"')
 
 
+def local_plan(component):
+    # Both labels use the same host, checkout, Nix store and Cabal tree.
+    # The full ARM schedule includes the independent checks and all native
+    # rebuilds. The second site job has its own comparison and reload test.
+    # Keep explicit component requests and the two real CI runners intact.
+    return (("ARM64", component), ("X64", component or "site"))
+
+
+def check_revision(run, branch, head):
+    if subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() != head:
+        run.records[branch]["wrapper"] = "revision changed during verification"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--logs", type=Path)
@@ -206,13 +219,15 @@ def main():
         return run.finish()
     outer = Run(root)
     if args.arch == "both":
-        choose = ["--component", args.component] if args.component else []
-        for arch in ("ARM64", "X64"):
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        for arch, component in local_plan(args.component):
+            choose = ["--component", component] if component else []
             outer.task(arch, sys.executable, "-B", __file__, "--arch", arch, "--logs", str(root / arch), *choose)
             path = root / arch / "result.json"
             if not path.exists() or json.loads(path.read_text())["failures"]:
                 if not outer.records[arch].get("status"):
                     outer.records[arch]["wrapper"] = "missing or inconsistent branch completion"
+            check_revision(outer, arch, head)
     else:
         verify(outer, args.arch, args.component)
     return outer.finish(os.getenv("GITHUB_STEP_SUMMARY"))
