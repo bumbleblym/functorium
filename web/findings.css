@@ -163,7 +163,8 @@
 /* Fade the exhaust in the hull's paint. A standalone opacity
    animation requests a new raster on the first frame of thrust. */
 @property --thrust{syntax:"<number>";inherits:false;initial-value:0}
-.exhaust{opacity:var(--thrust)}
+.exhaust,.wheelCraft .thrusters{opacity:var(--thrust)}
+.wheelCraft .thrusters{transform:translateY(var(--nozzle)) scaleY(var(--thrust))}
 /* Keep the path and its aperture in the bounded map paint. Animating
    the SVG path's transform directly allocates a layer many skies tall. */
 @property --trailCut{syntax:"<length>";inherits:true;initial-value:0px}

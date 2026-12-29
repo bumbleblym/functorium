@@ -4448,6 +4448,11 @@ def check_stop_wheel(page):
                 assert page.locator('.scenery[data-sky="2"]').evaluate('''s=>
                   s.hidden && !s.getAnimations({subtree:true}).length'''), 'Jump mounted the skipped sky'
             assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>{
+              // A separate opacity or transform track promotes the
+              // flame mid-return, after the moving hull was rasterised.
+              const effects=jets.getAnimations()
+              if(!effects.length||effects.some(a=>a.effect.getKeyframes().some(
+                  f=>'opacity' in f||'transform' in f)))throw Error('Independent jet raster')
               return +getComputedStyle(jets).opacity>.9 &&
                 jets.childElementCount===(document.querySelector('.bifrost')?1:2) &&
                 [...jets.children].every(g=>g.getBoundingClientRect().height>5)
