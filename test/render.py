@@ -4269,6 +4269,41 @@ def check_launch_motion(page):
     page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
 
 
+@contextmanager
+def direct_link(button):
+    # Watch the whole trip. A wheel that opens and closes between sampled
+    # frames would escape a check of the destination or midpoint alone.
+    arrived=button.evaluate_handle("""link=>{
+      const panel=document.querySelector('.stations')
+      const {anchor,stop}=link.dataset
+      const target=anchor?document.querySelector('[data-finding="'+CSS.escape(anchor)+'"]'):
+        document.querySelector('[data-stage="'+stop+'"]')
+      const changes=[]
+      const opened=records=>records.some(r=>[...r.addedNodes].some(
+        node=>node.matches?.('.stopWheel') || node.querySelector?.('.stopWheel')))
+      const observer=new MutationObserver(records=>changes.push(...records))
+      observer.observe(document.body,{childList:true,subtree:true})
+      const probe=document.createElement('div')
+      probe.className='stopWheel'
+      panel.append(probe)
+      probe.remove()
+      if(!opened(observer.takeRecords()))throw Error('Missed a transient wheel')
+      const edge=anchor?'top':'bottom'
+      const aligned=()=>Math.abs(target.getBoundingClientRect()[edge]-panel.getBoundingClientRect()[edge])<2
+      if(aligned())throw Error('Expected a different destination')
+      return ()=>{
+        changes.push(...observer.takeRecords())
+        observer.disconnect()
+        return !opened(changes) && target.isConnected && aligned()
+      }
+    }""")
+    try:
+        yield
+        assert arrived.evaluate("check=>check()"), 'Reading link failed to reach its target directly'
+    finally:
+        arrived.dispose()
+
+
 def check_planet_axes(page):
     # Check every body, excluding the paths for the rings and moons.
     assert page.locator('.starMap').evaluate("""svg=>{
@@ -4990,7 +5025,9 @@ def findings_journey(browser, url, w, h):
         question.press("Enter")
         assert inscription(0)==seen[0]
         jump(0)
-        page.locator('[data-stage="0"] [data-anchor]').first.click()
+        nearby=page.locator('[data-stage="0"] [data-anchor]').first
+        with direct_link(nearby):
+            nearby.click()
         assert page.evaluate("firstArticle.isConnected")
         assert page.locator(".stations").evaluate("e=>e.scrollLeft===0")
         assert abs(page.locator('.skyNode').first.bounding_box()['x']+page.locator('.skyNode').first.bounding_box()['width']/2-center())<2
@@ -5179,7 +5216,9 @@ def findings_journey(browser, url, w, h):
         assert root.evaluate('e=>e.scrollTop')==y
         page.locator('#test-disclosure').evaluate('el=>el.remove()')
         page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')===x",arg=before)
-        travel(page.locator('[data-stage="0"] .nextStop'))
+        onward=page.locator('[data-stage="0"] .nextStop')
+        with direct_link(onward):
+            travel(onward)
         assert page.locator('.wanderer').get_attribute('transform')!=before
         assert page.locator('.position b').inner_text()=="Tesseract"
         jump(2)
