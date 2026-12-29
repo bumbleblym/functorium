@@ -147,7 +147,7 @@ export function showFrontier(root,{mode,finding}){
       ${travel?`<div class="stops">
         <div id="destinations" role="listbox" tabindex="0" aria-label="${walk?'Milestones':'Levels'}" hidden></div>
         <button class="position" aria-haspopup="listbox" aria-label="Jump to ${walk?'milestone':'level'}"
-          aria-expanded="false" aria-controls="destinations" aria-describedby="currentStop" hidden><b id="currentStop"></b></button>
+          aria-expanded="false" aria-controls="destinations" aria-describedby="currentStop" hidden><b id="currentStop"></b>${icon('down')}</button>
         ${climb?moduleGuide():''}
       </div>`:''}
       <div class="searchSlot"><label class="findSearch">${icon('search')}

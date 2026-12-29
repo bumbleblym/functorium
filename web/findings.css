@@ -84,22 +84,25 @@
 .stations .begin:hover:not(:disabled){color:var(--bg)}
 .begin:disabled{display:none}
 .stations:not(.departing) :is(.begin,.launchTitle){visibility:hidden}
-/* Pin the selector at the same height in both journeys. */
+/* Pin the control stacks to the same corners in both journeys. */
 .findDock{position:fixed;z-index:6;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
  height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;pointer-events:none;
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;
  padding:4px var(--gap);gap:10px;container-type:inline-size;opacity:var(--reveal,1)}
 .stops,.findSearch{pointer-events:auto;border:0;box-shadow:0 0 0 1px var(--border),0 3px 12px #0000000a}
-/* Grow the selector from the bottom edge. Key rides its top edge,
-   then returns to the bottom when the selector retracts. */
-.stops{position:relative;width:min(164px,var(--rail) - 2*var(--gap));display:flex;flex-direction:column-reverse}
+/* The level grows upward from Key, which stays on the bottom edge. */
+.stops{position:relative;width:min(164px,var(--rail) - 2*var(--gap));display:flex;flex-direction:column}
 .stops:has(.position[hidden]):not(:has(.openKey)){display:none}
 .position,.openKey{display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
 .position:has(+.openKey){opacity:var(--reveal);height:calc(var(--control)*var(--reveal));overflow:hidden}
 .position:has(+.openKey)>*{opacity:calc(4*var(--reveal) - 3)}
-.position:not([hidden]):has(+.openKey){border-radius:0 0 21px 21px}
+.position:not([hidden]):has(+.openKey){border-radius:21px 21px 0 0}
+.position{gap:0;--arrow:16px}
+.position .ic,.position:before{width:var(--arrow);height:var(--arrow)}
+/* Give the label matching space on the left, yielding first on long names. */
+.position:before{content:"";flex-shrink:999}
 .position b{min-width:0;line-height:1.2;font-weight:500;white-space:normal;overflow-wrap:anywhere}
-.position:not([hidden])+.openKey{border-radius:21px 21px 0 0;border-bottom:1px solid var(--border);color:var(--mid)}
+.position:not([hidden])+.openKey{border-radius:0 0 21px 21px;border-top:1px solid var(--border);color:var(--mid)}
 :is(.bifrost,#destinations) time{display:inline-block;font:var(--font-xs) var(--mono);color:var(--muted);white-space:nowrap}
 .bifrost h2 time{vertical-align:middle}
 .position:hover,.openKey:hover{background:var(--hover)}
@@ -323,7 +326,7 @@
  .findTabs{gap:clamp(9px,3vw,18px)}
  .findHead select{width:96px;padding-inline:4px}
  #frontier{--rail:clamp(96px,26cqw,178px)}
- .position{font-size:var(--font-xs);padding-inline:3px}
+ .position{--arrow:13px;font-size:var(--font-xs);padding-inline:3px}
  .findingCards article{padding:18px 0 25px}
  .findingCards h2{font-size:1.04rem}
  .findingMeta{flex-wrap:wrap;gap:4px}

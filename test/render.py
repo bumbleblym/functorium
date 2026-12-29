@@ -5302,16 +5302,17 @@ def check_corners(page, url):
                     const k=box('.openKey'),s=box('.findSearch')
                     if(!document.querySelector('.position').hidden){
                       const p=box('.position')
-                      if(Math.abs(k.bottom-p.top)>.1 || Math.abs(p.bottom-s.bottom)>.1)throw Error('Detached controls')
+                      if(Math.abs(p.bottom-k.top)>.1 || Math.abs(k.bottom-s.bottom)>.1)throw Error('Detached controls')
+                      return k.top-p.top
                     }
-                    return s.bottom-k.bottom
+                    return 0
                   }
                   const up=Array.from({length:21},(_,i)=>at(i))
                   const height=box('.findSearch').height
                   const back=Array.from({length:21},(_,i)=>at(20-i)).reverse()
                   return up[0]===0 && up.at(-1)===height &&
                     new Set(up).size>2 && up.every((y,i)=>y===back[i] && (!i || y>=up[i-1]))
-                }"""), 'Key must rise and return with the selector'
+                }"""), 'Level must extend above Key and retract'
             page.locator('.begin').click()
             if mode=='mondrian':
                 leave_gantry(page)
@@ -5330,10 +5331,10 @@ def check_corners(page, url):
               if(right<0 || right>16 || bottom<0 || bottom>10)return false
               const left=parseFloat(style.paddingLeft)+right
               const p=box('.position'),rail=box('.vehicle')
-              if(Math.abs(p.left-left)>1 || p.width>rail.width || p.right>rail.right || p.bottom!==s.bottom)return false
+              if(Math.abs(p.left-left)>1 || p.width>rail.width || p.right>rail.right || box('.stops').bottom!==s.bottom)return false
               if(document.querySelector('.openKey')){
                 const k=box('.openKey')
-                if(Math.abs(k.left-left)>1 || k.bottom!==p.top || k.right!==p.right || k.right>=s.left)return false
+                if(Math.abs(k.left-left)>1 || k.top!==p.bottom || k.right!==p.right || k.right>=s.left)return false
               }
               return [left,s.top,s.right,s.bottom]
             }""")
@@ -5416,20 +5417,23 @@ def check_corners(page, url):
               const name=document.getElementById(button.getAttribute('aria-describedby'))
               const box=el=>el.getBoundingClientRect()
               const centre=el=>box(el).left+box(el).width/2
+              const arrow=button.querySelector('svg[aria-hidden=true]')
               return button.getAttribute('aria-haspopup')==='listbox' &&
-                button.childElementCount===1 && name===button.firstElementChild &&
+                arrow && box(arrow).width>=12 && box(arrow).left>=box(name).right-.1 &&
+                box(arrow).right<=box(button).right && arrow.getBBox().height>0 &&
                 name.textContent.trim() && Math.abs(centre(name)-centre(button))<1 &&
                 box(name).height<=box(button).height+1
             }"""), (w,mode,'current stop should be centred and announced')
             search.evaluate("e=>e.blur()")
             box=page.evaluate("""()=>{
               const box=s=>document.querySelector(s).getBoundingClientRect()
-              const p=box('.position'),s=box('.findSearch'),r=box('#frontier')
+              const p=box('.stops'),s=box('.findSearch'),r=box('#frontier')
+              const bottom=box(document.querySelector('.openKey')?'.openKey':'.position')
               const frame=box('.launchFrame'),sky=box('.stations')
               if(['top','bottom','left','right'].some(side=>Math.abs(frame[side]-sky[side])>1))return false
               return s.width>2*s.height && p.right<s.left && p.left>=0 && s.right<=innerWidth &&
-                p.top===s.top && p.bottom===s.bottom && p.bottom<=innerHeight && p.bottom<=r.bottom+1 && s.bottom<=r.bottom+1 &&
-                [p.left,p.top,s.right,s.bottom]
+                bottom.top===s.top && p.bottom===s.bottom && p.bottom<=innerHeight && p.bottom<=r.bottom+1 && s.bottom<=r.bottom+1 &&
+                [p.left,bottom.top,s.right,s.bottom]
             }""")
             assert box and all(abs(x-y)<1 for x,y in zip(box,corners)), (w,mode,box,corners)
             positions.append(box)
@@ -5450,8 +5454,8 @@ def check_corners(page, url):
                   const close=box('.moduleKey button')
                   const last=box('.moduleLegend section:first-child ul:last-child li:last-child')
                   return close.top>=k.top && close.bottom<=last.top && last.bottom<=k.bottom &&
-                    Math.abs(a.top-b.bottom)<2 && a.left===b.left && a.bottom<=innerHeight &&
-                    k.bottom<=b.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
+                    Math.abs(a.bottom-b.top)<2 && a.left===b.left && b.bottom<=innerHeight &&
+                    k.bottom<=a.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
                     getComputedStyle(document.querySelector('.findBody')).visibility==='hidden'
                 }"""), w
                 assert page.locator('.moduleLegend section:last-child li').all_text_contents()==[
