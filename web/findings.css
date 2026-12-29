@@ -29,12 +29,12 @@
 .findTabs a[aria-current]{color:var(--text);border-color:currentColor}
 .findHead select,.begin,.stops,.findSearch{background:var(--panel);border:1px solid var(--border);border-radius:22px;
  color:var(--text);font-size:var(--font-sm)}
-/* Let the native select size itself to its longest option. Reserve
-   the chevron's space on both sides so the label stays centred. */
-.findFilter{display:flex;align-items:center;position:relative;--arrow:16px}
+/* Size to the longest option. Centre the label in the space before
+   the chevron, with equal margins around the pair. */
+.findFilter{display:flex;align-items:center;position:relative;--arrow:16px;--edge:10px;--gap:6px}
 .findFilter select{-webkit-appearance:none;appearance:none;cursor:pointer;height:36px;
- text-align:center;text-align-last:center;padding:0 calc(var(--arrow) + 5px)}
-.findFilter .ic{position:absolute;right:5px;width:var(--arrow);height:var(--arrow);pointer-events:none}
+ text-align:center;text-align-last:center;padding:0 calc(var(--edge) + var(--arrow) + var(--gap)) 0 var(--edge)}
+.findFilter .ic{position:absolute;right:calc(var(--edge) + 1px);width:var(--arrow);height:var(--arrow);pointer-events:none}
 .findHead{min-height:57px}
 .findBody{position:relative}
 /* The scroll box uses ordinary, positive scrollTop in all engines.
@@ -346,7 +346,7 @@
 @media(max-width:850px){
  .findHead{min-height:49px;gap:7px;padding:6px 10px}
  .findTabs{gap:clamp(9px,3vw,18px)}
- .findFilter{--arrow:13px}
+ .findFilter{--arrow:13px;--edge:9px;--gap:5px}
  #frontier{--rail:clamp(96px,26cqw,178px)}
  .position{--arrow:13px;font-size:var(--font-xs);padding-inline:3px}
  .findingCards article{padding:18px 0 25px}

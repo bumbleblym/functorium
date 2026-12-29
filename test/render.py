@@ -5472,9 +5472,13 @@ def check_frontier_selectors(page, mode, width):
           const s=getComputedStyle(el),ctx=document.createElement('canvas').getContext('2d')
           ctx.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily
           const longest=Math.max(...Array.from(el.options,o=>ctx.measureText(o.label).width))
-          const icon=el.nextElementSibling.getBoundingClientRect()
+          const icon=el.nextElementSibling.getBoundingClientRect(), box=el.getBoundingClientRect()
+          const left=box.left+parseFloat(s.borderLeftWidth)+parseFloat(s.paddingLeft)
+          const right=box.right-parseFloat(s.borderRightWidth)-parseFloat(s.paddingRight)
+          // Measure the actual margins around the label and chevron together.
           return s.appearance==='none' && s.textAlign==='center' && s.textAlignLast==='center' &&
-            s.paddingLeft===s.paddingRight && longest<=el.clientWidth-2*parseFloat(s.paddingRight)+1 &&
+            Math.abs((left-box.left)-(box.right-icon.right))<1 &&
+            right+4<=icon.left && longest<=right-left+1 &&
             document.elementFromPoint(icon.x+icon.width/2,icon.y+icon.height/2)===el
         }"""), (width,'Status needs a centred, unclipped label and clickable chevron')
 
