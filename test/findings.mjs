@@ -361,7 +361,14 @@ function auditRoad(plan,reviewedStops=road){
   }
   function flight(t){
     const props={}
-    const element=k=>({querySelector:element,setAttribute:(a,v)=>{props[k+a]=v}})
+    let roadMoves=0
+    const element=k=>({querySelector:element,getAttribute:a=>props[k+a],setAttribute:(a,v)=>{
+      if(k==='.chartStars'&&a==='transform')roadMoves++
+      props[k+a]=v
+    }})
+    navigate(element('svg'),points,0)
+    navigate(element('svg'),points,.5)
+    assert.equal(roadMoves,1,'Invalidated the stationary star road during lift-off')
     navigate(element('svg'),points,t)
     const [lift,...segments]=props['.traild'].slice(1).split(' C')
     const xy=p=>p.split(',').map(Number)

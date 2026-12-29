@@ -67,6 +67,8 @@
    below the top at the same scale of 750 units per sky. */
 .planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:100%;top:var(--ground);transform:translate(-50%,-16%);
  will-change:transform,opacity}
+/* Match the cropped Bifrost viewBox. The pad stays at --ground. */
+.planet[data-planet]{height:60%;transform:translate(-50%,calc(-100% * 60 / 450))}
 /* On Mondrian the horizon travels with the cab into the left rail.
    Leave enough arc to cover the opposite corner even there. */
 .planet:not([data-planet]){top:50%;width:158vw}
@@ -98,6 +100,9 @@
 /* Composite the two corners separately. A group fade would blend an
    empty strip the width of the screen over the moving planet. */
 .stops::before,.findSearch,.openKey,.position{opacity:var(--reveal,1)}
+/* Prepare the small corner surfaces before the reveal. Creating their
+   backing stores as the first reading arrives stalls mobile WebKit. */
+.stops::before,.position,.openKey,.stops + .searchSlot .findSearch{will-change:transform,opacity}
 /* Reserve the controls' layout before they fade in. */
 .findDock[inert]{visibility:hidden}
 .stops,.findSearch{border:0}
@@ -109,8 +114,7 @@
 .stops::before{content:"";position:absolute;inset:0;background:var(--panel);border-radius:inherit;z-index:-1}
 /* Reuse the growing background instead of painting the entire selector
    on each frame while the level rises above Key. */
-.stops:has(.openKey)::before{will-change:transform,opacity;
- transform-origin:bottom;transform:scaleY(calc((1 + var(--reveal))/2))}
+.stops:has(.openKey)::before{transform-origin:bottom;transform:scaleY(calc((1 + var(--reveal))/2))}
 .position,.openKey{pointer-events:auto;display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
 .position:has(+.openKey){border-radius:21px 21px 0 0;transform-origin:bottom;
  transform:scaleY(var(--reveal));opacity:calc(4*var(--reveal) - 3)}

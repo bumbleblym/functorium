@@ -3973,6 +3973,11 @@ def check_surface(page, w, h):
             clip=dict(x=0,y=h-6,width=w,height=6),scale="css"))).convert("RGB")
     planet=page.locator('.planet')
     assert planet.evaluate("e=>e.clientHeight<=e.closest('.planetFrame').clientHeight+1"), 'Oversized planet texture'
+    if planet.get_attribute('data-planet'):
+        assert planet.evaluate('''e=>{
+          const h=e.closest('.planetFrame').clientHeight
+          return e.clientHeight<=.6*h+1 && Math.abs(e.clientHeight/e.viewBox.baseVal.height-h/750)<.004
+        }'''), 'Bifrost must crop its off-screen texture without rescaling the planet'
     shown=strip()
     planet.evaluate("e=>e.style.visibility='hidden'")
     delta=ImageChops.difference(shown,strip()).convert('L')
@@ -4480,6 +4485,7 @@ def findings_journey(browser, url, w, h):
           const stream=find('.findingStream'), landing=find('.landing'), dock=find('.findDock')
           const panel=find('.stations'), camera=find('.ship')&&find('.planetCamera')
           const h=panel.offsetHeight,base=root.scrollHeight-root.clientHeight
+          const map=find('.mapFrame')
           const frames=[]
           for(let i=0;i<=20;i++){
             root.scrollTop=base-i*h/20
@@ -4492,6 +4498,14 @@ def findings_journey(browser, url, w, h):
             if(camera&&!getComputedStyle(camera).filter.startsWith('opacity('))
               throw Error('Planet fade was not prepared before lift-off')
             if(+getComputedStyle(dock).opacity!==1)throw Error('Fading both corners as one layer')
+            // Preparing layers only at the moment of reveal causes a
+            // cold first frame. Keep the rail fade stable through launch.
+            if(map && getComputedStyle(map).maskImage==='none')
+              throw Error('Late road mask during lift-off')
+            for(const c of dock.querySelectorAll('.findSearch,.position,.openKey')){
+              if(!getComputedStyle(c).willChange.includes('opacity'))
+                throw Error('Unprepared control surface '+c.className)
+            }
             const visible=alpha(landing)
             if(!visible && getComputedStyle(landing).pointerEvents!=='none')
               throw Error('Invisible landing intercepts clicks')

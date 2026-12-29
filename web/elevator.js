@@ -417,7 +417,7 @@ export function showFrontier(root,{mode,finding}){
           const light=Math.max(0,6*ascent-5)
           planets.style.opacity=light
           const ground=1-smoothStep(Math.max(0,Math.min(1,(t-takeoff)/.3)))
-          surface.style.translate=`0 ${h*.44*flight}px`
+          if(ground)surface.style.translate=`0 ${h*.44*flight}px`
           // Keep a filter on the camera even at full opacity. Switching
           // the large SVG into translucent mode at lift-off stalls WebKit.
           globe.style.filter='opacity('+ground+')'
