@@ -4540,10 +4540,18 @@ def check_launch_motion(page):
           if(!effects.length || !Number.isFinite(duration) || !effects.every(a=>
             a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
             a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
+          const dock=document.querySelector('.findDock')
+          const corners=effects.filter(a=>dock.contains(a.effect.target))
+          if(corners.length!==1||corners[0].effect.target!==dock)
+            throw Error('Separate control animations allocate textures at reveal')
           for(const a of effects)a.pause()
           function sample(time){
             for(const a of effects)a.currentTime=time
             if(root.scrollTop!==base)throw Error('Native scroll competed with the camera')
+            const ink=+getComputedStyle(dock.querySelector('.findSearch')).opacity
+            const backing=+getComputedStyle(dock.querySelector('.stops'),'::before').opacity
+            if(ink!==backing||time===0&&ink!==0||time===duration&&ink!==1)
+              throw Error('Corner reveals diverged from the camera')
             const m=craft.getScreenCTM()
             const box=craft.getBoundingClientRect()
             const lens=camera.getBoundingClientRect()
@@ -4572,6 +4580,9 @@ def check_launch_motion(page):
         # refreshes stationary even with perfectly punctual callbacks.
         tail=[r['pan'] for r in path[-4:]]
         assert tail[0]>tail[1]>tail[2]>=tail[3]==0, ('Premature landing',tail)
+        # Keep both projections at 3:2. Even 1.51 requested another
+        # backing raster during the pan on the controlled Chromium clock.
+        assert abs(max(row['zoom'] for row in path)/path[0]['zoom']-1.5)<.0001
         peak=max(row['scale'] for row in path)
         early=[row['scale'] for row in path if row['time']<=100]
         assert max(early)>1.005*path[0]['scale'], 'Delayed zoom'
@@ -5847,7 +5858,7 @@ def leave_gantry(page):
       return Math.hypot(a.x-b.x,a.y-b.y)<1 && Math.abs(a.x-sky.x-p.querySelector('.vehicle').offsetWidth/2)<1 &&
         p.querySelector('.gantry').getBoundingClientRect().bottom<=document.querySelector('.stops').getBoundingClientRect().top &&
         +getComputedStyle(landing).opacity===1 && cab.right<=landing.getBoundingClientRect().left &&
-        new DOMMatrixReadOnly(getComputedStyle(p.querySelector('.launchScene')).transform).a>1.5 &&
+        new DOMMatrixReadOnly(getComputedStyle(p.querySelector('.launchScene')).transform).a===1.5 &&
         getComputedStyle(p.querySelector('.cab')).transform==='none' &&
         !getComputedStyle(p.querySelector('.cab')).getPropertyValue('--zoom') &&
         p.closest('#frontier')===document.activeElement

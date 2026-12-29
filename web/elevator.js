@@ -126,7 +126,9 @@ export const findingTotal=(mode,n)=>prose.count(n,mode==='errata'?'correction':'
 
 // A single projection drives the vehicle, surface, reading and wheel.
 // Keep all lengths in panel pixels until the final SVG projection.
-const magnification=1.51
+// Stop at 3:2. Crossing this scale costs a fresh raster of both
+// cameras in Chromium just as the lens settles into its hold.
+const magnification=1.5
 const smoothStep=x=>x*x*(3-2*x)
 const reveal=(t,from)=>smoothStep(Math.max(0,(t-from)/(1-from)))
 const controlsAt=.74
@@ -591,23 +593,10 @@ export function showFrontier(root,{mode,finding}){
       const forward=knots(launchPath)
       scene.push([firstLanding,'transform',p=>shiftY(p.altitude),[p=>p.altitude]])
       const timing={duration:duration(h,h)+800,fill:'both'}
+      // One clock drives the CSS for both corners. Giving each part its
+      // own compositor effect drops a frame when the dock becomes visible.
+      scene.push([dock,'--dock-reveal',p=>p.controls])
       script=scene.map(([el,...track])=>new KeyframeEffect(el,keyframes(forward,...track),timing))
-      // Animate the small controls independently. Writing an inherited
-      // property here would restyle the whole key on every refresh.
-      const reveal=keyframes(forward,'opacity',p=>p.controls)
-      const stops=dock.querySelector('.stops')
-      const backing={...timing,pseudoElement:'::before'}
-      script.push(new KeyframeEffect(stops,reveal,backing),
-        new KeyframeEffect(search.parentElement,reveal,timing))
-      if(walk)script.push(new KeyframeEffect(picker,reveal,timing))
-      else{
-        const grow=f=>keyframes(forward,'transform',p=>'scaleY('+f(p.controls)+')',[p=>p.controls*84])
-        const caption=keyframes(forward,'opacity',p=>Math.max(0,4*p.controls-3))
-        script.push(new KeyframeEffect(dock.querySelector('.openKey'),reveal,timing),
-          new KeyframeEffect(stops,grow(v=>(1+v)/2),backing),
-          new KeyframeEffect(picker,grow(v=>v),timing),
-          new KeyframeEffect(picker,caption,timing))
-      }
     }
     function follow(y=root.scrollTop,departing){
       if(!panel.isConnected||previous===y)return
@@ -631,7 +620,7 @@ export function showFrontier(root,{mode,finding}){
           panel.classList.toggle('flying',pose.reading>0)
         }
         if(previousPose?.controls!==pose.controls){
-          if(departing===undefined)dock.style.setProperty('--reveal',pose.controls)
+          if(departing===undefined)dock.style.setProperty('--dock-reveal',pose.controls)
           if(dock.inert!==!pose.controls){
             dock.inert=!pose.controls
             if(dock.inert)wheel?.remove()

@@ -88,13 +88,14 @@
 .stations .begin:hover:not(:disabled){color:var(--bg)}
 .begin:disabled{display:none}
 /* Pin the control stacks to the same corners in both journeys. */
+@property --dock-reveal{syntax:"<number>";inherits:true;initial-value:1}
 .findDock{position:fixed;z-index:6;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
  height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;pointer-events:none;
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;
  padding:4px var(--gap);gap:10px;container-type:inline-size}
 /* Composite the two corners separately. A group fade would blend an
    empty strip the width of the screen over the moving planet. */
-.stops::before,.findSearch,.openKey,.position{opacity:var(--reveal,1)}
+.stops::before,.findSearch,.openKey,.position{opacity:var(--dock-reveal,1)}
 /* Prepare the small corner surfaces before the reveal. Creating their
    backing stores as the first reading arrives stalls mobile WebKit. */
 .stops::before,.position,.openKey,.stops + .searchSlot .findSearch{will-change:transform,opacity}
@@ -111,10 +112,10 @@
 .stops::before{content:"";position:absolute;inset:0;background:var(--panel);border-radius:inherit;z-index:-1}
 /* Reuse the growing background instead of painting the entire selector
    on each frame while the level rises above Key. */
-.stops:has(.openKey)::before{transform-origin:bottom;transform:scaleY(calc((1 + var(--reveal))/2))}
+.stops:has(.openKey)::before{transform-origin:bottom;transform:scaleY(calc((1 + var(--dock-reveal))/2))}
 .position,.openKey{pointer-events:auto;display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
 .position:has(+.openKey){border-radius:21px 21px 0 0;transform-origin:bottom;
- transform:scaleY(var(--reveal));opacity:calc(4*var(--reveal) - 3)}
+ transform:scaleY(var(--dock-reveal));opacity:calc(4*var(--dock-reveal) - 3)}
 .position{position:relative;gap:0;--arrow:16px;-webkit-tap-highlight-color:transparent}
 /* Tint without moving the selector or changing the wheel's launch point. */
 .position:active:not(:disabled){filter:none}
@@ -305,7 +306,7 @@
 /* The legend occupies the reading pane, independently of the dock. */
 #frontier:has(.moduleKey:popover-open) .findBody{visibility:hidden;opacity:0}
 /* The hidden legend never consumes the animated dock value. */
-.moduleKey{--reveal:initial;pointer-events:auto;inset:auto 0 calc(var(--dock) + env(safe-area-inset-bottom));width:min(100% - 24px,520px);max-height:calc(var(--skyHeight) - var(--dock));margin:0 auto;
+.moduleKey{--dock-reveal:initial;pointer-events:auto;inset:auto 0 calc(var(--dock) + env(safe-area-inset-bottom));width:min(100% - 24px,520px);max-height:calc(var(--skyHeight) - var(--dock));margin:0 auto;
  overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--bg);
  border-radius:18px;border:1px solid var(--border);box-shadow:var(--shadow);font-size:var(--font-sm);padding:6px 16px}
 .moduleKey>div:first-child{position:sticky;top:-6px;display:flex;align-items:center;justify-content:space-between;
@@ -500,7 +501,7 @@
 .wheelNeedle{position:absolute;right:calc(100% + 3px);width:clamp(12px,3.6vw,36px);height:2px;top:calc(50% - 1px);
  border-radius:2px;background:var(--accent)}
 .wheelNeedle:after{content:"";position:absolute;right:-3px;top:-2px;border-radius:50%;width:6px;height:6px;background:inherit}
-#destinations{--reveal:1;position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
+#destinations{--dock-reveal:1;position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
  padding-block:calc(var(--hub) - .5*var(--pitch));touch-action:pan-y;scroll-snap-type:y mandatory}
 #destinations::-webkit-scrollbar{display:none}
 .wheelFrame:not(.stopWheel) #destinations,#destinations.turning,.moving #destinations{scroll-snap-type:none}
