@@ -13,7 +13,7 @@ def diagnose(engine, status, lines):
     """A success line for a case is not a batch or process exit status."""
     active = set()
     failed = set()
-    budget = None
+    budget = []
     finished = False
     for line in lines:
         words = line.split()
@@ -26,12 +26,13 @@ def diagnose(engine, status, lines):
             if words[1] == "failed":
                 failed.add(key)
         if len(words) >= 3 and words[0] == "Budget" and words[2] == engine:
-            budget = words[1]
+            budget.append(words[1])
         if line.strip() == f"Harness finished {engine}":
             finished = True
     problems = []
-    if budget in ("started", "failed"):
-        problems.append("budget failed" if budget == "failed" else "budget unfinished")
+    if engine == "chromium" and budget != ["started", "finished"]:
+        problems.append("budget failed" if "failed" in budget else
+                        "budget unfinished" if budget == ["started"] else f"invalid budget record {budget}")
     if failed or active:
         problems.append("worker " + " ".join(f"{reason} [{name}]" for reason, keys in
                         (("failed", failed), ("unfinished", active)) for name in sorted(keys)))
@@ -132,9 +133,10 @@ def main():
     args.logs.mkdir(parents=True, exist_ok=True)
     if not args.matrix:
         return launch(args.logs, [args.launcher, "-B", __file__, "--matrix", *sys.argv[1:]])
-    commands = [("chrome", [sys.executable, "-B", "test/browser.py", "--workers", "6", args.chrome])]
-    commands += [(name, [args.playwright_python or sys.executable, "-B", "test/render.py", name, "--workers", args.workers])
-                 for name in ("webkit", "firefox", "chromium")]
+    # The timing sample must precede *all* worker pools, including other engines.
+    commands = [(name, [args.playwright_python or sys.executable, "-B", "test/render.py", name, "--workers", args.workers])
+                for name in ("chromium", "webkit", "firefox")]
+    commands.append(("chrome", [sys.executable, "-B", "test/browser.py", "--workers", "6", args.chrome]))
     return run_matrix(args.logs, commands)
 
 

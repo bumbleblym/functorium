@@ -1155,20 +1155,24 @@ on the integrated site while other work continues. Repeat the affected
 checks after a late markup or style change. A focused run can catch
 bad input early, but does not certify a candidate.
 
-Freeze the clean integrated tree. Start the full [local Linux
-workflow](#local-linux-workflow) and, as soon as its pinned inputs are
-available on GitHub, run the same commit through Actions in parallel.
+Freeze the clean integrated tree. As soon as its pinned inputs are
+available on GitHub, run the same commit through Actions in parallel
+with local verification.
 
 ```sh
 rev=$(git rev-parse HEAD)
 git push origin "$rev:refs/heads/candidate/$rev"
 ```
 
-Start the local browsers as soon as the packaged revision matches.
-Serve a private copy of that build while the shell checks write to
-`dist/`. Compare the copy with the final package. Avoid a fixed delay.
-If the local CPU is shared, let the last engine wait for the Linux
-process to finish before measuring Chromium’s frame budget.
+On a shared CPU, build the pinned site first with
+`nix build --no-update-lock-file .#web`. Check its revision and run the
+local browser matrix on a private copy. Chromium runs first so the
+timing sample precedes every engine’s worker pool. Start the full
+[local Linux workflow](#local-linux-workflow) once the budget process
+has exited (look for `Budget finished chromium` or `Budget failed chromium`
+in the new log). The remaining browser checks can overlap it. Keep both
+exit statuses. Compare the served copy with the final package since shell
+checks write to `dist/`. With separate runners start both jobs immediately.
 
 Verify native and site checks on both Linux architectures and every
 browser. Wait for both local and hosted success before fast-forwarding
@@ -1268,6 +1272,7 @@ Workers still run if the budget fails. Both phases must pass.
 Compare the elapsed time of a slow frame with its input handler time.
 For Frontier, the existing trace also records the elapsed and thread CPU
 time between successive main-thread frames and between compositor draws.
+Completed phases also report these clocks if an in-page assertion fails.
 Compare timestamps only within the same process and thread. A long interval
 with little CPU use can include waits for other threads, the GPU, display
 refresh or scheduling. Check independent runner activity before attributing

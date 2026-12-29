@@ -10,10 +10,10 @@ import tempfile
 from itertools import zip_longest
 import json
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from browsers import diagnose, run_matrix
-from performance import frame_intervals
+from performance import compositor, frame_intervals
 from browser import open_windows, run_all, run_batches, timed
 
 
@@ -117,6 +117,9 @@ def check_launcher():
             (test / script).write_text("""
 import os, sys
 name = "chrome" if __file__.endswith("browser.py") else sys.argv[1]
+if name == "chromium":
+    print("Budget started chromium")
+    print("Budget finished chromium")
 key = f"{name}/1 pid={os.getpid()}"
 print("Worker started", key)
 print("Passed", name)
@@ -140,7 +143,9 @@ print("Harness finished", name)
         assert old.returncode == 1 and "LOGOUT" in old.stderr and report["status"] == 0, old
         passed, report = shell(launch)
         assert passed.returncode == report["status"] == 0 and "LOGOUT" not in passed.stderr, passed
-        assert all(row["status"] == 0 for row in report["wrapper"]["engines"].values())
+        engines = report["wrapper"]["engines"]
+        assert next(iter(engines)) == "chromium" and set(engines) == {"chrome", "chromium", "firefox", "webkit"}
+        assert all(row["status"] == 0 for row in engines.values())
 
         # A real failure outside the matrix must survive even with a
         # complete success record from every harness.
@@ -207,6 +212,9 @@ raise SystemExit(int(os.getenv('BUDGET_EXIT')))
         assert full[1:] == ['chromium ' + ' '.join(render.GROUPS)]
         assert diagnose('chromium', 0, log) is None
         assert diagnose('chromium', 1, ['Budget started chromium']) == 'budget unfinished'
+        for records in ([], ['started', 'finished'] * 2):
+            messages = [f'Budget {s} chromium' for s in records] + ['Harness finished chromium']
+            assert 'invalid budget record' in diagnose('chromium', 0, messages)
         rows, _ = run()
         assert rows[0].startswith('budget ') and sorted(row.split()[0] for row in rows[1:]) == [
             'chromium', 'firefox', 'webkit']
@@ -241,6 +249,34 @@ def check_frame_clocks():
               tick(32, 200, tid=2), tick(81), tick(140, 90)]
     rows = list(frame_intervals(events, 'DrawFrame', 10_000, 90_000))
     assert rows == [(6, 49, 2), (55, 16, None)], rows
+
+    # An in-page assertion used to bypass Tracing.end and lose the clocks.
+    page = Mock()
+    cdp = page.context.new_cdp_session.return_value
+    callbacks = {}
+    cdp.on.side_effect = callbacks.__setitem__
+
+    def send(method, *_):
+        if method == 'Tracing.end':
+            callbacks['Tracing.dataCollected'](dict(value=[
+                dict(name='flight-launch-start', ts=10_000), *events,
+                dict(name='flight-launch-end', ts=90_000)]))
+            callbacks['Tracing.tracingComplete']({})
+        return dict(root=dict(nodeId=1), nodeId=2, node=dict(backendNodeId=3))
+
+    cdp.send.side_effect = send
+    failure = RuntimeError('failed trajectory')
+    page.evaluate.side_effect = failure
+    log = StringIO()
+    with redirect_stdout(log):
+        try:
+            compositor(page, 'mondrian', 'sample', None)
+        except RuntimeError as cause:
+            assert cause is failure
+        else:
+            raise AssertionError('lost the trajectory failure')
+    assert 'mondrian launch DrawFrame at 6.0 ms, wall 49.0 ms, thread CPU 2.0 ms' in log.getvalue()
+    cdp.detach.assert_called_once()
 
 
 if __name__ == "__main__":

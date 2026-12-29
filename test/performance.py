@@ -75,7 +75,7 @@ def report_frames(label, events, start, end):
                 print(f'{label} {kind} at {at:.1f} ms, wall {gap:.1f} ms, thread CPU {cost}', flush=True)
 
 
-def compositor(page, mode):
+def compositor(page, mode, journey, guard, launch_only=False):
     # The animation clock advances even on frames which never get drawn.
     # Track actual compositor draws and paints of the large static assets.
     cdp = page.context.new_cdp_session(page)
@@ -107,7 +107,7 @@ def compositor(page, mode):
     cdp.on('Tracing.tracingComplete', lambda e: done.append(e))
     cdp.send('Tracing.start', dict(categories='-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'))
 
-    def check(phases, launch_only=False):
+    def finish():
         cdp.send('Tracing.end')
         for _ in range(100):
             if done:
@@ -116,9 +116,16 @@ def compositor(page, mode):
         cdp.detach()
         assert done and not done[0].get('dataLossOccurred'), 'Incomplete compositor trace'
         marks = {e['name']: e['ts'] for e in events if e['name'].startswith('flight-')}
+        for name, start in marks.items():
+            if name.endswith('-start'):
+                prefix = name.removesuffix('-start')
+                if prefix+'-end' in marks:
+                    report_frames(mode+' '+prefix.removeprefix('flight-'), events, start, marks[prefix+'-end'])
+        return marks
+
+    def check(phases, marks):
         for phase in phases:
             a, b = (marks['flight-'+phase+s] for s in ('-start', '-end'))
-            report_frames(mode+' '+phase, events, a, b)
             draws = sorted(e['ts'] for e in events if e['name']=='DrawFrame' and a<=e['ts']<=b)
             gaps = [(y-x)/1000 for x,y in zip(draws, draws[1:])]
             assert len(gaps) >= 24, (mode, phase, 'too few draws', len(gaps))
@@ -152,7 +159,17 @@ def compositor(page, mode):
                 assert all(l['width']<=rail['width']+2 and l['height']<=rail['height']+2 for l in surfaces), surfaces
             print(mode, label, 'paints', paints, flush=True)
         return late
-    return check
+    try:
+        phases = page.evaluate(journey, dict(check=guard, launchOnly=launch_only))
+    except Exception as failure:
+        # A trajectory assertion can fire after the phase ended. Keep its
+        # trace and never let a diagnostic error replace the first failure.
+        try:
+            finish()
+        except Exception as diagnostic:
+            failure.add_note(f'Collecting compositor trace failed: {diagnostic}')
+        raise
+    return phases, check(phases, finish())
 
 
 def layer_guard(page, mode):
@@ -226,7 +243,6 @@ def check_journeys(browser, url):
         page.locator('.begin').wait_for()
         guard = layer_guard(page, mode)
         page.evaluate("check=>check('docked',true)", guard)
-        check_draws = compositor(page, mode)
         journey = """async ({check,launchOnly})=>{
           const find=s=>document.querySelector(s)
           const panel=find('.stations'), root=find('#frontier')
@@ -331,10 +347,9 @@ def check_journeys(browser, url):
           const scenery=await sample(null,'scenery')
           return {launch,lift,travel,scenery,parallax:await sample(null,'parallax')}
         }"""
-        traces = page.evaluate(journey, dict(check=guard, launchOnly=False))
+        traces, late = compositor(page, mode, journey, guard)
         for phase in ("lift","scenery","parallax"):
             assert (phase in traces) == (mode == "mondrian")
-        late = check_draws(traces)
         check_ending(page, guard)
         for phase, samples in traces.items():
             print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
@@ -348,9 +363,8 @@ def check_journeys(browser, url):
             page.goto(url + '#frontier=' + mode)
             page.locator('.begin').wait_for()
             guard = layer_guard(page, mode)
-            check_draws = compositor(page, mode)
-            probe = page.evaluate(journey, dict(check=guard, launchOnly=True))
-            late = recurring(late, check_draws(probe, launch_only=True))
+            _, probe = compositor(page, mode, journey, guard, launch_only=True)
+            late = recurring(late, probe)
         assert not any(late.values()), (mode, 'recurring launch hitch (ms)', late)
         page.close()
 
