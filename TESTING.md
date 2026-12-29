@@ -1092,7 +1092,14 @@ inside a stage. A jump across the full journey must finish within three seconds.
 Test both selectors with adjacent and distant stops, in both directions.
 Measure the close-up against the projected vehicle at both ends, align
 the names to the pointer, and check the current name travels out of
-the button as adjacent options unfold. Scroll the list in both directions.
+the button as adjacent options unfold. Compare the held selector with
+its idle image. A drag away and back, pointer cancellation or lost
+capture must clear the tint and suppress a trailing click. Check the
+parked selection and craft before opening. Instrument the anchors and
+the selection so remeasuring or reselecting on that tap fails. Check
+that the hull, track, neighbouring row and fades move on the document
+timeline. Cancel mid-zoom and check continuity at the reversal.
+Scroll the list in both directions.
 The selected option must change while the reading and committed stop
 stay put. Check the dates and compare the star fill and text contrast
 with each milestone’s status, independently of the distance fade.
@@ -1375,8 +1382,9 @@ opening, selection and confirmation. Include any shader compilation
 during motion. A cold failure must survive a successful warm run.
 
 Use a third process with its own empty caches to check the pixels of
-successive launch, wheel, selection and return poses with the page clock.
-A repeated image must fail. Close those pages before measuring both
+successive launch, wheel, selection and return poses. Advance the
+page clock and the wheel's Web Animations together. A repeated image
+must fail. Close those pages before measuring both
 journeys warm, including reopening the wheel and cancelling. Run all
 independent visits even after a failure. The isolation control injects
 a single 201 ms gap in a cold launch and in a first opening. Require
@@ -1392,7 +1400,19 @@ Test a single 101 ms first interval with a 1 ms handler on the cold
 opening, warm opening and warm reopening independently. Each must
 fail even when the mean, p90 and general maximum pass. Limit the
 launch to 3 s and each wheel transition to 900 ms. Require distinct
-camera or craft poses.
+camera or craft poses. During each opening and return, sample the
+computed craft transform. Measure from the click to the first callback
+showing more than half a CSS pixel of translation from the parked pose.
+Reject both a stationary craft and one that first moves after 130 ms,
+even with a full sequence of timely callbacks.
+
+After each trip, dispatch a touch pointer press without opening the
+wheel. Check its highlight through computed opacity. It must appear
+synchronously within 16 ms, remain through the next callback within
+50 ms, and disappear on cancellation. Test delayed and missing feedback
+and a highlight stuck after cancellation. These clocks measure style
+and callback availability. The painted poses are checked separately.
+
 The short row selection has its own 50 ms mean and 600 ms limit.
 Also bound warm callback p90 to 50 ms for each journey’s ascent,
 its two openings together and its two returns together. Never subtract

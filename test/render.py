@@ -4126,6 +4126,41 @@ def check_picker(page):
     }""")
 
 
+def wheel_clock(page):
+    """Step native wheel effects alongside Playwright's JavaScript clock.
+
+    The page clock owns rAF but leaves the document timeline running.
+    Seek the actual effects at each simulated presentation, including
+    the first (possibly delayed) frame of a newly opened wheel.
+    """
+    advance=page.evaluate_handle("""()=>{
+      const play=Animation.prototype.play, seen=new WeakSet()
+      // Freeze immediately, even if a screenshot or the next driver
+      // command takes longer than the whole transition.
+      Animation.prototype.play=function(){
+        play.call(this)
+        if(this.effect?.target?.closest('.wheelFrame'))this.pause()
+      }
+      return elapsed=>{
+        if(elapsed===null){Animation.prototype.play=play;return}
+        const wheel=document.querySelector('.wheelFrame')
+        for(const a of wheel.getAnimations({subtree:true})){
+          const timing=a.effect.getTiming()
+          const opening=timing.direction==='normal' && !wheel.querySelector('.thrusters')
+          const next=a.currentTime+(opening&&!seen.has(a)?0:elapsed)
+          seen.add(a)
+          if(next>=timing.duration)a.finish()
+          else a.currentTime=next
+        }
+      }
+    }""")
+    def step(elapsed):
+        if elapsed is not None:
+            page.clock.fast_forward(elapsed)
+        advance.evaluate("(advance, ms)=>advance(ms)",elapsed)
+    return step
+
+
 def check_stop_wheel(page):
     # The first destination comes out of the selector. It is the actual
     # button in the scrollable wheel, not a copy over a moving page.
@@ -4165,6 +4200,7 @@ def check_stop_wheel(page):
     current=menu.locator('[aria-current=true]')
     sibling=menu.locator('[data-stop="1"]')
     page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
+    step=wheel_clock(page)
     try:
         # A cold WebKit paint can arrive several refreshes late. Simulate
         # that gap independently of runner speed. The label and craft
@@ -4186,8 +4222,34 @@ def check_stop_wheel(page):
         assert track.evaluate("t=>t.classList.contains('wheelTrack')")
         start=pose()
         button=centre(picker)
-        picker.evaluate('e=>e.click()')
-        page.clock.fast_forward(144)
+        assert picker.evaluate("""picker=>{
+          const q=s=>document.querySelector(s)
+          const menu=q('#destinations'), row=menu.querySelector('[aria-current=true]')
+          if(!row.matches('[aria-selected=true]') || !q('.wheelVessel').style.transform)return false
+          const writes=new MutationObserver(()=>{})
+          writes.observe(menu,{attributes:true,subtree:true,attributeFilter:['aria-selected']})
+          const anchors=[[picker,'getBoundingClientRect'],[q('.stations'),'getBoundingClientRect'],
+            [q('.cab,.ship'),'getScreenCTM']]
+          let reads=0
+          for(const [el,key] of anchors){
+            const measure=el[key]
+            el[key]=function(){reads++;return measure.call(this)}
+          }
+          try{
+            picker.click()
+            const animated=(el,prop)=>el.getAnimations().some(a=>
+              a.timeline===document.timeline && a.effect.getKeyframes().some(frame=>prop in frame))
+            return !reads && !writes.takeRecords().length &&
+              ['.wheelVessel','.wheelTrack','#destinations [data-stop="1"]'].every(
+                sel=>animated(q(sel),'transform')) &&
+              [q('.wheelSky'),q('.wheelActions'),q('.wheelNeedle'),...row.querySelectorAll('data,small,time')]
+                .every(el=>animated(el,'opacity'))
+          }finally{
+            writes.disconnect()
+            for(const [el,key] of anchors)delete el[key]
+          }
+        }"""), 'Opening remeasured the parked wheel, reset the selection or lost a native animation'
+        step(144)
         assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
         assert menu.evaluate("""(m,track)=>{
           const sky=document.querySelector('.wheelSky')
@@ -4207,11 +4269,14 @@ def check_stop_wheel(page):
               flights.every(f=>getComputedStyle(f).animationPlayState==='paused' &&
                 getComputedStyle(f.querySelector('svg')).animationPlayState==='paused' &&
                 getComputedStyle(f.closest('.skyPlane')).transitionDuration==='0s')""")
-        page.clock.fast_forward(240)
+        step(240)
         assert math.dist(start,pose(True))>10
         assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
+        midway=pose(True)
         page.keyboard.press("Escape")
-        page.clock.fast_forward(600)
+        step(0)
+        assert math.dist(midway,pose(True))<2, 'Cancelling mid-zoom jumped to the end'
+        step(600)
         settled(0)
         assert menu.evaluate("(m,track)=>m.parentElement===track",track)
         assert menu.is_hidden()
@@ -4226,7 +4291,7 @@ def check_stop_wheel(page):
             button=centre(picker)
             before=root.evaluate("e=>e.scrollTop")
             picker.evaluate('e=>e.click()')
-            page.clock.fast_forward(16)
+            step(16)
             assert page.locator('.stations.moving').count()==1
             assert math.dist(start,pose(True))<2
             assert math.dist(button,centre(current))<4
@@ -4239,7 +4304,7 @@ def check_stop_wheel(page):
                   return b.getBoundingClientRect().bottom<h.top &&
                     getComputedStyle(b).transform==='none'
                 }""")
-            page.clock.fast_forward(834)
+            step(834)
             assert pose(True)[2]>start[2]*1.25
             assert page.locator('.wheelCraft').is_visible()
             assert math.dist(button,centre(current))>50
@@ -4272,23 +4337,23 @@ def check_stop_wheel(page):
             target=menu.locator(f'[data-stop="{index}"]')
             target.evaluate('e=>e.click()')
             assert target.get_attribute('aria-selected')=='true'
-            page.clock.fast_forward(400)
+            step(400)
             assert current.get_attribute('data-stop')==str(origin)
             assert root.evaluate("e=>e.scrollTop")==before
             page.locator('.wheelConfirm').evaluate('e=>e.click()')
-            page.clock.fast_forward(96)
+            step(96)
             assert current.get_attribute('data-stop')==str(index) and root.evaluate('e=>e.scrollTop')!=before
             assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>{
               return +getComputedStyle(jets).opacity>.9 &&
                 jets.childElementCount===(document.querySelector('.bifrost')?1:2) &&
                 [...jets.children].every(g=>g.getBoundingClientRect().height>5)
             }""")
-            page.clock.fast_forward(376)
+            step(376)
             assert page.locator('.wheelCraft .thrusters').evaluate('e=>+getComputedStyle(e).opacity===0')
             assert page.locator('.stations.moving').count()==1
             end=pose(True)
             label=centre(target)
-            page.clock.fast_forward(378)
+            step(378)
             settled(index)
             parked()
             if page.locator('.mondrian').count():
@@ -4298,6 +4363,7 @@ def check_stop_wheel(page):
             assert math.dist(label,centre(picker))<4
         hull.dispose()
     finally:
+        step(None)
         page.clock.resume()
 
     # Native scrolling alone selects a different option in each direction.

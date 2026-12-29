@@ -513,10 +513,10 @@
  gap:clamp(5px,1.4vw,13px);padding-inline:5%;border-radius:16px;text-align:left;scroll-snap-align:center;
  color:var(--mid);font-size:clamp(14px,3.85vw,23px);line-height:1.14;letter-spacing:-.025em;white-space:normal}
 #destinations button:disabled{display:none}
-#destinations data,#destinations small{font:var(--font-xs) var(--mono);letter-spacing:0;color:var(--muted);opacity:var(--open,1)}
+#destinations data,#destinations small{font:var(--font-xs) var(--mono);letter-spacing:0;color:var(--muted)}
 #destinations small{margin-left:auto}
 #destinations strong{font-weight:500;overflow-wrap:anywhere;min-width:0}
-#destinations time{display:block;margin-top:3px;opacity:var(--open,1);color:inherit;
+#destinations time{display:block;margin-top:3px;color:inherit;
  font:500 clamp(14px,3.1vw,17px)/1.15 var(--mono)}
 /* The distance fade acts on the whole row. Keep milestone status
    independent of proximity, including when the row is selected. */

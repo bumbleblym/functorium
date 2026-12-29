@@ -295,7 +295,7 @@ export function showFrontier(root,{mode,finding}){
       root._viewSize.observe(head)
       return
     }
-    const wheelFrame=prepareWheel(panel,menu,walk)
+    const wheelFrame=prepareWheel(panel,menu,picker,walk)
     const vehicle=panel.querySelector('.vehicle')
     const nav=[...menu.children]
     for(const [i,b] of nav.entries()){
@@ -419,7 +419,7 @@ export function showFrontier(root,{mode,finding}){
     // Keep the title fading through the cruise and into the lens brake.
     const fadeTime=.49, fadeEnd=launchPath(fadeTime)
     const opacityAt=t=>1-smoothStep(Math.min(1,t/fadeEnd))
-    function follow(y=root.scrollTop){
+    function follow(y=root.scrollTop,scrolling=false){
       if(!panel.isConnected)return
       if(previous===y)return
       previous=y
@@ -569,12 +569,16 @@ export function showFrontier(root,{mode,finding}){
         }
       }
       const index=finish>.5?stops.length:i
+      if(!wheel)wheelFrame.moved(!animation&&!dock.inert,scrolling)
       if(index===active)return
       active=index
       stopIndex=i
       const atEnd=index===stops.length
       for(const scene of scenes)scene.classList.toggle('present',!atEnd&&Number(scene.dataset.sky)===i)
-      for(const b of nav)b.setAttribute('aria-current',String(atEnd?b.hasAttribute('data-end'):+b.dataset.stop===i))
+      for(const b of nav){
+        const here=String(atEnd?b.hasAttribute('data-end'):+b.dataset.stop===i)
+        if(b.getAttribute('aria-current')!==here)b.setAttribute('aria-current',here)
+      }
       position.textContent=atEnd?ending:stops[i].title
       if(!wheel)wheelFrame.park()
       if(walk)message.textContent=atEnd?horizon:''
@@ -592,6 +596,7 @@ export function showFrontier(root,{mode,finding}){
         for(const effect of fades)effect.cancel()
         fades.length=0
       }
+      if(animation&&!wheel)wheelFrame.moved(!dock.inert)
       animation=undefined
       if(!wheel)panel.classList.remove('moving')
     }
@@ -633,7 +638,9 @@ export function showFrontier(root,{mode,finding}){
         // rounded scrollTop quantises a wide pan into visible steps.
         const y=from+distance*path(t)
         root.scrollTop=y
-        follow(y)
+        // At rest, anchor the wheel at the browser's actual landing.
+        // A trailing scroll notification then leaves that pose intact.
+        follow(t===1?root.scrollTop:y)
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
@@ -679,7 +686,7 @@ export function showFrontier(root,{mode,finding}){
     // callback would leave the ship a frame behind direct manipulation.
     // Ignore the browser clamping scrollTop before ResizeObserver
     // can project the previous position into the resized viewport.
-    root.onscroll=()=>{if(!animation&&viewport===root.clientHeight)follow()}
+    root.onscroll=()=>{if(!animation&&viewport===root.clientHeight)follow(root.scrollTop,true)}
     root._viewSize?.disconnect()
     root._viewSize=new ResizeObserver(measure)
     root._viewSize.observe(root)

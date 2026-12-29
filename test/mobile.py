@@ -16,7 +16,8 @@ from render import site, sync_playwright
 
 # Measure callback arrivals, including time in the click handler, backing
 # store allocation and the first refresh after the final DOM changes.
-# Reading the inline pose doesn't force layout or a computed style update.
+# Native scrolling and launch update inline styles. The wheel's Web
+# Animations change the computed transform without touching that style.
 TRACE = """async selector=>{
   const q=s=>document.querySelector(s), panel=q('.stations'), menu=q('#destinations')
   const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now())))
@@ -25,7 +26,13 @@ TRACE = """async selector=>{
   const subject=q(selector==='.begin'?'.planetCamera':
     selector?.startsWith('#destinations')?'.wheelSky svg':'.wheelVessel')
   const button=selector && q(selector)
+  const zoom=selector && subject.matches('.wheelVessel')
+  const pose=()=>zoom?getComputedStyle(subject).transform:subject.style.transform
   const start=await frame()
+  // Read the parked transform at activation without flushing the scene.
+  if(zoom && !subject.style.transform)throw Error('Missing parked transform: '+selector)
+  const origin=zoom && new DOMMatrixReadOnly(subject.style.transform)
+  let motion=null
   if(selector)button.click()
   const handler=performance.now()-start
   if(selector && !moving() && !turning())throw Error('No motion for '+selector)
@@ -35,11 +42,45 @@ TRACE = """async selector=>{
     gaps.push(now-previous)
     previous=now
     if(now-start>4000)throw Error('Did not settle: '+selector)
-    poses.add(subject.style.transform)
+    const transform=pose()
+    poses.add(transform)
+    if(zoom && motion===null){
+      const at=new DOMMatrixReadOnly(transform)
+      if(Math.hypot(at.e-origin.e,at.f-origin.f)>.5)motion=now-start
+    }
   }while(selector?moving()||turning():gaps.length<24)
   gaps.push((await frame())-previous)
-  return {gaps,handler,poses:poses.size}
+  return {gaps,handler,motion,poses:poses.size}
 }"""
+
+
+# Probe a cancellable touch separately, after the timed trip. No pressed
+# style, screenshot or additional activation can prime a cold opening.
+PRESS = """async ()=>{
+  const picker=document.querySelector('.position')
+  const {x,y,width,height}=picker.getBoundingClientRect()
+  const fire=type=>picker.dispatchEvent(new PointerEvent(type,{
+    pointerType:'touch',pointerId:1,isPrimary:true,button:0,bubbles:true,
+    clientX:x+width/2,clientY:y+height/2
+  }))
+  const opacity=()=>+getComputedStyle(picker,'::after').opacity
+  const frame=()=>new Promise(r=>requestAnimationFrame(()=>r(performance.now())))
+  const before=opacity()
+  const start=await frame()
+  fire('pointerdown')
+  const down=opacity(), response=performance.now()-start
+  const callback=(await frame())-start
+  const held=opacity()
+  fire('pointercancel')
+  return {response,callback,opacity:[before,down,held,opacity()],open:picker.getAttribute('aria-expanded')}
+}"""
+
+
+def feedback(data):
+    assert data["opacity"] == [0, 1, 1, 0] and data["open"] == "false", data
+    # WebKit can report zero milliseconds for a synchronous style change.
+    assert 0 <= data["response"] <= 16, data
+    enforce("pressed feedback callback", [data["callback"]], 50)
 
 
 def budget(label, data):
@@ -54,6 +95,9 @@ def budget(label, data):
         # The first callback includes both the handler and WebKit's wait
         # for the opening frame. A single stall can pass the mean and p90.
         enforce(label + " tap to first callback", [gaps[0]], 100)
+    if label in ("open", "reopen", "confirm", "cancel"):
+        assert data["motion"] is not None, (label, "stationary craft", data)
+        enforce(label + " first movement", [data["motion"]], 130)
     enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
     enforce(label + " elapsed", [sum(gaps)], deadline)
 
@@ -121,7 +165,7 @@ def isolation_control():
                 # Exceed the maximum but stay within the mean, elapsed
                 # time, frame and pose counts and p90 budgets.
                 gaps[len(gaps)//2 if name == "launch" else 0] = 201
-            return dict(gaps=gaps, poses=len(gaps))
+            return dict(gaps=gaps, poses=len(gaps), motion=34)
 
         if stage != "keyframes":
             check_trip(sample, stage == "cold")
@@ -146,7 +190,7 @@ def opening_control(cold, delayed):
         gaps = [17] * (120 if name == "launch" else 29)
         if name == delayed:
             gaps[0] = 101
-        return dict(gaps=gaps, handler=1, poses=len(gaps))
+        return dict(gaps=gaps, handler=1, poses=len(gaps), motion=gaps[0]+17)
 
     try:
         check_trip(sample, cold)
@@ -172,10 +216,22 @@ def controls():
 
     still = Image.new("RGB", (16, 16))
     reject(moved, still, still.copy())
-    good = dict(gaps=[17]*29, poses=26)
+    press = dict(opacity=[0, 1, 1, 0], open="false", response=0, callback=17)
+    feedback(press)
+    reject(feedback, dict(press, opacity=[0, 0, 1, 0]))
+    reject(feedback, dict(press, opacity=[0, 1, 1, 1]))
+    reject(feedback, dict(press, opacity=[0, 1, 0, 0]))
+    reject(feedback, dict(press, open="true"))
+    reject(feedback, dict(press, response=17))
+    reject(feedback, dict(press, callback=51))
+    good = dict(gaps=[17]*29, poses=26, motion=34)
     budget("open", good)
     for label in ("open", "reopen"):
-        budget(label, dict(good, gaps=[100, *good["gaps"][1:]]))
+        budget(label, dict(good, gaps=[100, *good["gaps"][1:]], motion=117))
+    # A responsive handler and many frames do not prove prompt motion.
+    for label in ("open", "reopen", "confirm", "cancel"):
+        reject(budget, label, dict(good, motion=None))
+        reject(budget, label, dict(good, motion=136))
     cadence("opening", [good, good])
     reject(budget, "open", dict(good, poses=1))
     reject(budget, "launch", good)
@@ -194,6 +250,8 @@ def moved(before, after):
 
 
 def keyframes(browser, profile, url, mode):
+    from render import wheel_clock
+
     # Only the warm run shares this driver cache.
     page = browser.new_page(**profile, reduced_motion="no-preference")
     errors = []
@@ -205,6 +263,8 @@ def keyframes(browser, profile, url, mode):
         page.evaluate("document.fonts.ready")
         page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
 
+        step = wheel_clock(page)
+
         def paint():
             return Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
 
@@ -212,7 +272,7 @@ def keyframes(browser, profile, url, mode):
             page.locator(selector).evaluate("b=>b.click()")
             previous = None
             for elapsed in deltas:
-                page.clock.fast_forward(elapsed)
+                step(elapsed)
                 image = paint()
                 if previous is not None:
                     moved(previous, image)
@@ -244,14 +304,18 @@ def visit(page, url, mode, stage):
         trace = page.evaluate(TRACE, selector)
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
+        motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms "
         print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
-              f"handler={trace['handler']}ms first={gaps[0]}ms mean={mean(gaps):.1f}ms "
+              f"handler={trace['handler']}ms first={gaps[0]}ms {motion}mean={mean(gaps):.1f}ms "
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)
         return trace
 
     check_trip(sample, cold)
     assert page.locator('#destinations [aria-current=true]').get_attribute("data-stop") == "2"
     assert page.locator(".position").get_attribute("aria-expanded") == "false"
+    press = page.evaluate(PRESS)
+    print(f"{stage} {mode} press {press}", flush=True)
+    feedback(press)
     if cold:
         assert not errors, errors
         return
