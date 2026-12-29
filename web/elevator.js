@@ -239,6 +239,8 @@ export function showFrontier(root,{mode,finding}){
     const stream=body.querySelector('.findingStream')
     const scenes=[...panel.querySelectorAll('.scenery')]
     const camera=panel.querySelector('.launchScene')
+    const surface=camera.querySelector('.planet')
+    const firstLanding=sections[0]?.querySelector('.landing')
     const cab=panel.querySelector('.cab')
     const cable=panel.querySelector('.cable')
     terminal=climb&&sections.at(-1)?.querySelector('article:last-child .skyNode')
@@ -284,16 +286,17 @@ export function showFrontier(root,{mode,finding}){
       follow()
     }
     const smoothStep=x=>x*x*(3-2*x)
-    function follow(){
+    function follow(y=root.scrollTop){
       if(!panel.isConnected)return
-      const y=root.scrollTop
       if(previous===y)return
       previous=y
       const altitude=maximum-y
       // The final empty screen sits above the last article. It is a
       // camera transition, never a fabricated level or milestone.
       const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
-      const t=Math.min(1,Math.max(0,altitude/h))
+      // As with the map's bearing, allow for the rounded scroll offset
+      // at the first waypoint so the arrival actually finishes.
+      const t=altitude>=h-1?1:Math.max(0,altitude/h)
       const ascent=smoothStep(t)
       // Zoom to the pad, then lift off. Both phases share one boundary.
       const approach=Math.min(1,t*2)
@@ -308,7 +311,15 @@ export function showFrontier(root,{mode,finding}){
         launch=t
         panel.style.setProperty('--ascent',ascent)
         panel.classList.toggle('departing',ascent<.25)
-        const flying=ascent>.65
+        // The horizon recedes before the first reading becomes opaque.
+        // Only the first landing is in view. Never fade the entire stream.
+        const ground=1-smoothStep(Math.max(0,Math.min(1,(t-.5)/.3)))
+        const arrival=smoothStep(Math.max(0,Math.min(1,(t-.6)/.4)))
+        surface.style.opacity=ground
+        panel.classList.toggle('aloft',ground===0)
+        if(firstLanding)firstLanding.style.opacity=arrival
+        picker.parentElement.style.setProperty('--reveal',arrival)
+        const flying=arrival>0
         panel.classList.toggle('flying',flying)
         if(picker.hidden===flying){
           picker.hidden=!flying
@@ -384,13 +395,18 @@ export function showFrontier(root,{mode,finding}){
     function ascend(top){
       const start=root.scrollTop, began=performance.now()
       const height=panel.offsetHeight, distance=top-start
-      const ms=duration(distance,height)
+      // Give the two phases of a departure room to gather speed and
+      // settle. Longer journeys retain the same bounded cruise.
+      const ms=duration(distance,height)+(start===maximum?440:0)
       panel.classList.add('moving')
       function frame(now){
         if(!panel.isConnected)return
         const t=Math.min(1,Math.max(0,(now-began)/ms))
-        root.scrollTop=start+distance*ease(t)
-        follow()
+        // Keep the camera on the fractional trajectory. Reading back a
+        // rounded scrollTop quantises a wide pan into visible steps.
+        const y=start+distance*ease(t)
+        root.scrollTop=y
+        follow(y)
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }

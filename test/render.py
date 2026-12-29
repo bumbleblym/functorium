@@ -3959,6 +3959,33 @@ def check_findings(browser, url):
         }""",craft)
 
     def check_launch(craft):
+        # Sample the actual visible layers through departure. A smooth
+        # scrollTop can still hide a one-frame cut to the first reading.
+        frames=root.evaluate("""root=>{
+          const find=s=>root.querySelector(s)
+          const alpha=e=>{
+            let a=1
+            for(;e!==root;e=e.parentElement){
+              const s=getComputedStyle(e)
+              if(s.visibility==='hidden'||s.display==='none')return 0
+              a*=+s.opacity
+            }
+            return a
+          }
+          const h=find('.stations').offsetHeight,base=root.scrollHeight-root.clientHeight
+          const frames=[]
+          for(let i=0;i<=20;i++){
+            root.scrollTop=base-i*h/20
+            root.dispatchEvent(new Event('scroll'))
+            frames.push([alpha(find('.planet')),alpha(find('.landing'))])
+          }
+          root.scrollTop=base
+          root.dispatchEvent(new Event('scroll'))
+          return frames
+        }""")
+        assert frames[0]==[1,0] and frames[-1]==[0,1], frames
+        for (a,b),(c,d) in zip(frames,frames[1:]):
+            assert 0<=a-c<.29 and 0<=d-b<.29, (craft,frames)
         before=launch_geometry(craft)
         root.evaluate("e=>e.scrollTop-=document.querySelector('.stations').offsetHeight*.25")
         page.wait_for_function("()=>getComputedStyle(document.querySelector('.launchTitle')).opacity<.6")

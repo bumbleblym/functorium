@@ -1214,6 +1214,9 @@ during a jump to catch measuring the whole document per frame. Resize a
 stage without scrolling and require the ship to move and return. During
 launch, compare the dimensions and offsets of the vehicle, cable and pad
 relative to the expanding horizon. Each must follow the same scale.
+Check the observed acceleration and deceleration against elapsed time.
+Sample the planet and the first landing through departure. Their visible
+opacity must change gradually in both directions of the handoff.
 
 Check that each active scenery layer contributes pixels in flight. Compare
 the figure with and without its paint, including the opacity of its

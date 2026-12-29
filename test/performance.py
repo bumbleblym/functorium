@@ -112,7 +112,8 @@ def check_journeys(browser, url):
             stage.getBoundingClientRect=()=>{reads++;return rect()}
           }
           async function sample(button,phase){
-            const positions=new Set(), times=[]
+            const positions=new Set(), times=[], ramp=[]
+            const start=root.scrollTop
             const star=find('.present .meteor')
             let then=await next()
             reads=0
@@ -122,9 +123,21 @@ def check_journeys(browser, url):
               const now=await next()
               times.push(now-then)
               then=now
+              if(phase==='launch')ramp.push(start-root.scrollTop)
               positions.add(button?root.scrollTop:star.getBoundingClientRect().x)
             } while(button?panel.classList.contains('moving'):times.length<48)
             performance.mark('flight-'+phase+'-end')
+            if(ramp.length){
+              // Compare distance with elapsed time, independently of refresh rate.
+              const total=times.reduce((a,b)=>a+b), distance=ramp.at(-1)
+              let elapsed=0, takeoff=false, approach=false
+              for(const [i,ms] of times.entries()){
+                const t=(elapsed+=ms)/total, p=ramp[i]/distance
+                if(t>.10 && t<.21 && p<t*.72)takeoff=true
+                if(t>.79 && t<.90 && 1-p<(1-t)*.72)approach=true
+              }
+              if(total<1350 || !takeoff || !approach)throw Error('Abrupt departure or arrival')
+            }
             if(positions.size<32)throw Error('No sustained motion')
             if(reads>stages.length*2)throw Error('Measured landings during travel: '+reads)
             return times
