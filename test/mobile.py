@@ -27,6 +27,7 @@ TRACE = """async selector=>{
     selector?.startsWith('#destinations')?'.wheelSky svg':'.wheelVessel')
   const button=selector && q(selector)
   const zoom=selector && subject.matches('.wheelVessel')
+  const dock=selector==='.begin' && q('.findDock'), phases={}
   const pose=()=>zoom?getComputedStyle(subject).transform:subject.style.transform
   const start=await frame()
   // Read the parked transform at activation without flushing the scene.
@@ -42,6 +43,11 @@ TRACE = """async selector=>{
     gaps.push(now-previous)
     previous=now
     if(now-start>4000)throw Error('Did not settle: '+selector)
+    if(dock){
+      if(dock.classList.contains('approaching'))phases.corners??=now-start
+      if(panel.classList.contains('flying'))phases.flights??=now-start
+      if(!dock.inert)phases.controls??=now-start
+    }
     const transform=pose()
     poses.add(transform)
     if(zoom && motion===null){
@@ -50,7 +56,7 @@ TRACE = """async selector=>{
     }
   }while(selector?moving()||turning():gaps.length<24)
   gaps.push((await frame())-previous)
-  return {gaps,handler,motion,poses:poses.size}
+  return {gaps,handler,motion,phases,poses:poses.size}
 }"""
 
 
@@ -305,6 +311,10 @@ def visit(page, url, mode, stage):
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
         motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms "
+        if name == "launch":
+            peak = gaps.index(max(gaps))
+            print(f"{stage} {mode} launch phases in ms {trace['phases']} "
+                  f"peak interval {sum(gaps[:peak])} to {sum(gaps[:peak+1])}", flush=True)
         print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
               f"handler={trace['handler']}ms first={gaps[0]}ms {motion}mean={mean(gaps):.1f}ms "
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)

@@ -473,6 +473,9 @@ export function showFrontier(root,{mode,finding}){
         }
         // Spread first paints across the approach instead of waking
         // the first page, controls and passing scenery in the same frame.
+        // Let the corners participate in compositing while still
+        // transparent and inert, before the reading and their own fade.
+        dock.classList.toggle('approaching',t>.57 && t<=controlsAt)
         if(firstLanding){
           const reading=reveal(t,.66)
           firstLanding.style.opacity=reading

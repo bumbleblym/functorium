@@ -157,7 +157,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
                 if launch_only:
                     return late
                 previous = a
-                for event in ('departure','reading','controls'):
+                for event in ('departure','corners','reading','controls'):
                     mark = marks['flight-'+event]
                     assert previous < mark < b, (mode, 'out of order', event)
                     previous = mark
@@ -295,7 +295,7 @@ def check_journeys(browser, url):
           async function sample(button,phase){
             const choosing=phase==='travel'
             let picked=false,confirmed=false
-            let departing=true, reading=false, controls=false
+            let departing=true, corners=false, reading=false, controls=false
             const positions=new Set(), times=[], ramp=[]
             const start=root.scrollTop
             const star=find('.present .meteor'), band=find('.present .skyBand')
@@ -319,6 +319,10 @@ def check_journeys(browser, url):
                 if(departing&&!panel.classList.contains('departing')){
                   departing=false
                   performance.mark('flight-departure')
+                }
+                if(!corners&&dock.classList.contains('approaching')){
+                  corners=true
+                  performance.mark('flight-corners')
                 }
                 if(!reading&&+first.style.opacity>0){
                   reading=true

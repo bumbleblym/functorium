@@ -104,7 +104,7 @@
    backing stores as the first reading arrives stalls mobile WebKit. */
 .stops::before,.position,.openKey,.stops + .searchSlot .findSearch{will-change:transform,opacity}
 /* Reserve the controls' layout before they fade in. */
-.findDock[inert]{visibility:hidden}
+.findDock[inert]:not(.approaching){visibility:hidden}
 .stops,.findSearch{border:0}
 .findSearch{pointer-events:auto}
 /* A painted outline follows the rounded dock without a blur pass
@@ -309,7 +309,8 @@
  right:calc(100% + 4px);top:39px;position:absolute;background:var(--border)}
 /* The legend occupies the reading pane, independently of the dock. */
 #frontier:has(.moduleKey:popover-open) .findBody{visibility:hidden;opacity:0}
-.moduleKey{pointer-events:auto;inset:auto 0 calc(var(--dock) + env(safe-area-inset-bottom));width:min(100% - 24px,520px);max-height:calc(var(--skyHeight) - var(--dock));margin:0 auto;
+/* The hidden legend never consumes the animated dock value. */
+.moduleKey{--reveal:initial;pointer-events:auto;inset:auto 0 calc(var(--dock) + env(safe-area-inset-bottom));width:min(100% - 24px,520px);max-height:calc(var(--skyHeight) - var(--dock));margin:0 auto;
  overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--bg);
  border-radius:18px;border:1px solid var(--border);box-shadow:var(--shadow);font-size:var(--font-sm);padding:6px 16px}
 .moduleKey>div:first-child{position:sticky;top:-6px;display:flex;align-items:center;justify-content:space-between;

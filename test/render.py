@@ -4652,6 +4652,7 @@ def findings_journey(browser, url, w, h):
           const panel=find('.stations'), camera=find('.ship')&&find('.planetCamera')
           const h=panel.offsetHeight,base=root.scrollHeight-root.clientHeight
           const map=find('.mapFrame')
+          let prepared=false
           const frames=[]
           for(let i=0;i<=20;i++){
             root.scrollTop=base-i*h/20
@@ -4682,6 +4683,16 @@ def findings_journey(browser, url, w, h):
                 throw Error('Unprepared control surface '+c.className)
             }
             const visible=alpha(landing)
+            if(dock.inert){
+              const targets=[...dock.querySelectorAll('.findSearch,.position,.openKey')]
+              const backing=getComputedStyle(dock.querySelector('.stops'),'::before')
+              if(targets.some(el=>alpha(el)>0) || +backing.opacity>0)
+                throw Error('Inert controls visible during launch')
+              if(!visible && !panel.classList.contains('departing') &&
+                 targets.every(el=>getComputedStyle(el).visibility==='visible') &&
+                 backing.visibility==='visible')prepared=true
+            }
+            if(visible && !prepared)throw Error('Control layers first prepared during the reading')
             if(!visible && getComputedStyle(landing).pointerEvents!=='none')
               throw Error('Invisible landing intercepts clicks')
             frames.push([alpha(find('.planet')),visible])
