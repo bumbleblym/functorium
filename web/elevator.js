@@ -281,12 +281,13 @@ export function showFrontier(root,{mode,finding}){
         <div id="destinations" role="listbox" tabindex="0" aria-label="${walk?'Milestones':'Levels'}" hidden></div>
         <button class="position" aria-haspopup="dialog" aria-label="Jump to ${walk?'milestone':'level'}"
           aria-expanded="false" aria-controls="destinationPicker" aria-describedby="currentStop"><b id="currentStop"></b>${icon('down')}</button>
-        ${climb?moduleGuide():''}
+        ${climb?'<button class="openKey" popovertarget="moduleKey" aria-label="Module key">Key</button>':''}
       </div>`:''}
       <div class="searchSlot"><label class="findSearch">${icon('search')}
         <input type="search" placeholder="Search" aria-label="Search findings" aria-keyshortcuts="/">
       </label></div>
-    </div>`}`
+    </div>`}
+    ${climb&&!single?moduleGuide():''}`
   root.scrollTop=0
   const body=root.querySelector('.findBody')
   if(single){ body.innerHTML='<div class="findingCards single">'+card(row,mode,byId)+'</div>';return }

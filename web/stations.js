@@ -95,8 +95,7 @@ export function moduleKey(levelKinds,label){
   const groups=Object.entries(levelKinds).map(([level,kinds])=>
     `<h4>${station(level,'keyStation')}${level}</h4>
     <ul>${kinds.map(k=>sample(label(k),hull(k),'-22 -18 44 36')).join('')}</ul>`).join('')
-  return `<button class="openKey" popovertarget="moduleKey" aria-label="Module key">Key</button>
-    <aside class="moduleKey" id="moduleKey" popover aria-labelledby="keyHeading">
+  return `<aside class="moduleKey" id="moduleKey" popover aria-labelledby="keyHeading">
     <div><h2 id="keyHeading">Module key</h2>
     <button popovertarget="moduleKey" popovertargetaction="hide" aria-label="Close module key">×</button></div>
     <div class="moduleLegend"><section><h3>Hulls by level</h3>${groups}

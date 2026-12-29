@@ -4752,6 +4752,7 @@ def findings_journey(browser, url, w, h):
         assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
         # The controls are sized before takeoff but cannot take focus.
         assert page.locator('.findDock').evaluate("""dock=>dock.inert &&
+          !dock.querySelector('[popover]') &&
           dock.querySelector('.position').offsetHeight>0 && dock.querySelector('.findSearch').offsetHeight>0 &&
           [...dock.querySelectorAll('input,button')].every(el=>{
             el.focus({preventScroll:true})
