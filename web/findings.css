@@ -94,13 +94,11 @@
    then returns to the bottom when the selector retracts. */
 .stops{position:relative;width:min(164px,var(--rail) - 2*var(--gap));display:flex;flex-direction:column-reverse}
 .stops:has(.position[hidden]):not(:has(.openKey)){display:none}
-.position,.openKey{display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px;gap:4px}
+.position,.openKey{display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
 .position:has(+.openKey){opacity:var(--reveal);height:calc(var(--control)*var(--reveal));overflow:hidden}
 .position:has(+.openKey)>*{opacity:calc(4*var(--reveal) - 3)}
 .position:not([hidden]):has(+.openKey){border-radius:0 0 21px 21px}
 .position b{min-width:0;line-height:1.2;font-weight:500;white-space:normal;overflow-wrap:anywhere}
-.position svg{width:16px;height:16px;transform:rotate(180deg)}
-.position[aria-expanded=true] svg{transform:none}
 .position:not([hidden])+.openKey{border-radius:21px 21px 0 0;border-bottom:1px solid var(--border);color:var(--mid)}
 :is(.bifrost,#destinations) time{display:inline-block;font:var(--font-xs) var(--mono);color:var(--muted);white-space:nowrap}
 .bifrost h2 time{vertical-align:middle}
@@ -117,7 +115,6 @@
     clipped by the selector and stops partway through the transition. */
  .findSearch{transition:width 220ms ease-in-out}
  .findSearch input{transition:opacity 120ms ease-out}
- .position svg{transition:transform 140ms ease-out}
 }
 /* Wait until the planets clear the text column on the way to the rail. */
 .chartStars [data-star]{opacity:calc(6*var(--ascent) - 5)}
@@ -313,7 +310,7 @@
  .findTabs{gap:clamp(9px,3vw,18px)}
  .findHead select{width:96px;padding-inline:4px}
  #frontier{--rail:clamp(96px,26cqw,178px)}
- .position{font-size:var(--font-xs);padding-inline:3px;gap:1px}
+ .position{font-size:var(--font-xs);padding-inline:3px}
  .findingCards article{padding:18px 0 25px}
  .findingCards h2{font-size:1.04rem}
  .findingMeta{flex-wrap:wrap;gap:4px}

@@ -5311,7 +5311,15 @@ def check_corners(page, url):
             assert search.evaluate("e=>e===document.activeElement && !e.value")
             search.fill("a")
             selector.wait_for()
-            assert selector.evaluate("e=>new DOMMatrix(getComputedStyle(e.querySelector('svg')).transform).d<0")
+            assert selector.evaluate("""button=>{
+              const name=document.getElementById(button.getAttribute('aria-describedby'))
+              const box=el=>el.getBoundingClientRect()
+              const centre=el=>box(el).left+box(el).width/2
+              return button.getAttribute('aria-haspopup')==='listbox' &&
+                button.childElementCount===1 && name===button.firstElementChild &&
+                name.textContent.trim() && Math.abs(centre(name)-centre(button))<1 &&
+                box(name).height<=box(button).height+1
+            }"""), (w,mode,'current stop should be centred and announced')
             search.evaluate("e=>e.blur()")
             box=page.evaluate("""()=>{
               const box=s=>document.querySelector(s).getBoundingClientRect()
