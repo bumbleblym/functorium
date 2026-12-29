@@ -4269,6 +4269,34 @@ def check_launch_motion(page):
     page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
 
 
+def check_planet_axes(page):
+    # Check every body, excluding the paths for the rings and moons.
+    assert page.locator('.starMap').evaluate("""svg=>{
+      const bodies=[...svg.querySelectorAll('[data-star]')].map(star=>star.querySelector('.world .crust'))
+      const proportional=body=>{
+        if(!body || body.childElementCount!==1)return false
+        const {width,height}=body.getBoundingClientRect()
+        if(width<=0 || Math.min(width,height)<.8*Math.max(width,height))return false
+        // A rotated ellipse can have a square screen box. Measure the
+        // projected principal axes, including transforms on the shape.
+        const shape=body.firstElementChild
+        const {width:w,height:h}=shape.getBBox(), {a,b,c,d}=shape.getScreenCTM()
+        const p=Math.hypot(w*a+h*d,w*b-h*c), q=Math.hypot(w*a-h*d,w*b+h*c)
+        // The two singular values are |p-q|/2 and (p+q)/2.
+        return p+q>0 && Math.abs(p-q)>=.8*(p+q)
+      }
+      if(!bodies.length || !bodies.every(proportional))return false
+      const test=bodies[0].cloneNode(true)
+      svg.append(test)
+      try{
+        test.setAttribute('transform','scale(1 .5)')
+        if(proportional(test))return false
+        test.setAttribute('transform','rotate(45) scale(1 .5)')
+        return !proportional(test)
+      }finally{test.remove()}
+    }"""), 'Planet body outside the four-fifths bound'
+
+
 def findings_journey(browser, url, w, h):
     page, errors = frontier_page(browser)
     root = page.locator("#frontier")
@@ -5046,22 +5074,7 @@ def findings_journey(browser, url, w, h):
              svg.querySelectorAll('.world').length===svg.querySelectorAll('[data-star]').length &&
              svg.querySelector('[data-star="0"][aria-current=step]')!==null
         }""")
-        # Measure just the visible hull. Rings and moons can make a
-        # flattened planet look round to a bounding-box check.
-        assert page.locator('.starMap').evaluate("""svg=>{
-          const bodies=[...svg.querySelectorAll('.world .crust')]
-          const proportional=body=>{
-            const {width,height}=body.getBoundingClientRect()
-            return width>0 && Math.min(width,height)>=.8*Math.max(width,height)
-          }
-          if(!bodies.length || !bodies.every(proportional))return false
-          const flattened=bodies[0].cloneNode(true)
-          flattened.setAttribute('transform','scale(1 .5)')
-          svg.append(flattened)
-          const rejected=!proportional(flattened)
-          flattened.remove()
-          return rejected
-        }""")
+        check_planet_axes(page)
         def ship_at_tip():
             assert page.locator(".starMap").evaluate("""svg=>{
               const trail=svg.querySelector(".trail"), ship=svg.querySelector(".wanderer .ship")
