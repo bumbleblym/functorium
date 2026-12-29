@@ -162,12 +162,35 @@ def open_windows(browser, urls):
         command("Target.createTarget", url=url, newWindow=True, browserContextId=profile)
 
 
+@contextmanager
+def chrome_session(chrome, timeout):
+    with browser_directory() as tmp:
+        # POSIX dup on exec gives Chrome its protocol descriptors 3 and 4.
+        # No listening port, shared storage or background tabs.
+        args = ["sh", "-c", 'exec "$@" 3<&0 4>&1 </dev/null >&2', "chrome", *chrome,
+                "--headless", "--no-first-run", f"--user-data-dir={tmp}/profile",
+                "--remote-debugging-pipe", "about:blank"]
+        with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as browser:
+            watchdog = threading.Timer(timeout, browser.kill)
+            watchdog.start()
+            try:
+                yield browser
+            finally:
+                watchdog.cancel()
+                browser.terminate()
+                try:
+                    browser.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    browser.kill()
+                    raise
+
+
 def run_chrome(chrome, sizes, workers):
     if workers < 1:
         raise ValueError("--workers must be positive")
     count = min(workers, len(sizes))
     batches = [sizes[i::count] for i in range(count)]
-    with browser_directory() as tmp, ExitStack() as stack:
+    with ExitStack() as stack:
         jobs = {}
         for batch in batches:
             handler = functools.partial(Handler, directory="dist")
@@ -178,40 +201,24 @@ def run_chrome(chrome, sizes, workers):
             url = f"http://127.0.0.1:{http.server_port}/__test.html"
             jobs[url + "?" + urlencode({"viewport": batch}, doseq=True)] = (http.reports, batch)
 
-        # POSIX dup on exec gives Chrome its protocol descriptors 3 and 4.
-        # No listening port, shared storage or background tabs.
-        args = ["sh", "-c", 'exec "$@" 3<&0 4>&1 </dev/null >&2', "chrome", *chrome,
-                "--headless", "--no-first-run", f"--user-data-dir={tmp}/profile",
-                "--remote-debugging-pipe", "about:blank"]
-        with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as browser:
-            timeout = max(120, 20 + 15 * len(batches[0]))
+        timeout = max(120, 20 + 15 * len(batches[0]))
+        with chrome_session(chrome, timeout) as browser:
             deadline = time.monotonic() + timeout
-            watchdog = threading.Timer(timeout, browser.kill)
-            watchdog.start()
-            try:
-                open_windows(browser, jobs)
+            open_windows(browser, jobs)
 
-                def check(job):
-                    reports, batch = job
-                    try:
-                        report = reports.get(timeout=max(0, deadline - time.monotonic()))
-                    except Empty:
-                        raise RuntimeError(f"No browser report, process status {browser.poll()}") from None
-                    if report != "OK":
-                        raise AssertionError(report)
-                    print("Browser checks passed for", ", ".join(batch))
-
-                batches = dict(enumerate(jobs.values(), 1))
-                run_all(batches, lambda i: worker(f"chrome/{i}", batches[i], check, batches[i][1]),
-                        lambda i: f"chrome/{i} {batches[i][1]}")
-            finally:
-                watchdog.cancel()
-                browser.terminate()
+            def check(job):
+                reports, batch = job
                 try:
-                    browser.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    browser.kill()
-                    raise
+                    report = reports.get(timeout=max(0, deadline - time.monotonic()))
+                except Empty:
+                    raise RuntimeError(f"No browser report, process status {browser.poll()}") from None
+                if report != "OK":
+                    raise AssertionError(report)
+                print("Browser checks passed for", ", ".join(batch))
+
+            batches = dict(enumerate(jobs.values(), 1))
+            run_all(batches, lambda i: worker(f"chrome/{i}", batches[i], check, batches[i][1]),
+                    lambda i: f"chrome/{i} {batches[i][1]}")
 
 
 def main():
