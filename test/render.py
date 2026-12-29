@@ -4176,12 +4176,25 @@ def check_stop_wheel(page):
         page.emulate_media(reduced_motion="no-preference")
 
 
-def check_findings(browser, url):
+def frontier_page(browser):
     page = browser.new_page(reduced_motion="reduce")
     page.clock.install()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(5500)
+    return page, errors
+
+
+def check_frontier_phone(browser, url):
+    findings_journey(browser, url, 320, 568)
+
+
+def check_frontier_desktop(browser, url):
+    findings_journey(browser, url, 1280, 820)
+
+
+def findings_journey(browser, url, w, h):
+    page, errors = frontier_page(browser)
     root = page.locator("#frontier")
 
     def layout():
@@ -4579,7 +4592,7 @@ def check_findings(browser, url):
         page.wait_for_function("""()=>[...document.querySelectorAll('.flypast,.flypast svg')]
           .every(e=>getComputedStyle(e).animationName==='none' && getComputedStyle(e).visibility==='hidden')""")
 
-    for w, h in [(320,568), (1280,820)]:
+    try:
         page.set_viewport_size(dict(width=w, height=h))
         page.emulate_media(color_scheme="light" if w==320 else "dark")
         fresh_document(page, url+f"?readings={w}#atlas")
@@ -5177,11 +5190,20 @@ def check_findings(browser, url):
         page.locator("#explore").wait_for()
         assert "#orion=" in page.url and "selected=" in page.url
         assert not errors, errors
-    check_corners(page,url)
-    check_mobile_globe(page,url)
-    check_flight_search(page,url)
-    assert not errors, errors
-    page.close()
+    finally:
+        page.close()
+
+
+def check_frontier_controls(browser, url):
+    page, errors = frontier_page(browser)
+    try:
+        page.emulate_media(color_scheme="dark")
+        check_corners(page,url)
+        check_mobile_globe(page,url)
+        check_flight_search(page,url)
+        assert not errors, errors
+    finally:
+        page.close()
 
 
 def check_level_title(section):
@@ -5504,12 +5526,16 @@ GROUPS = {
     "formula": (check_disclosures, check_providers, check_formula),
     "nested": (check_nested_wires, check_nested, check_nested_legibility, check_transparent_layers),
     "catalogue": (check_atlas, check_catalogue, check_orion_sheet, check_inspector_actions),
-    "branches": (check_branches, check_hierarchy, check_orion_frame, check_findings),
+    "branches": (check_branches, check_hierarchy, check_orion_frame),
     "feedback": (check_inspection, check_orbit_feedback, check_axis_feedback, check_feedback),
     "appearance": (check_appearance, check_halos),
     "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
     "typography": (check_typography,),
     "counts": (check_counts,),
+    # Keep each journey intact, with its own page, worker and watchdog.
+    "frontier_phone": (check_frontier_phone,),
+    "frontier_desktop": (check_frontier_desktop,),
+    "frontier_controls": (check_frontier_controls,),
 }
 
 
@@ -5629,6 +5655,10 @@ def main():
             parser.error("--viewport applies to the coordinates group")
         groups = groups or ["coordinates"]
     assert GROUPS.get("counts") == (check_counts,), "Missing browser count walk"
+    # A single combined case exhausted the two-minute watchdog in WebKit.
+    # Check the full CI partition even on a focused or sharded run.
+    for check in (check_frontier_phone, check_frontier_desktop, check_frontier_controls):
+        assert GROUPS.get(check.__name__.removeprefix("check_")) == (check,), check
     groups = groups or list(GROUPS)
     try:
         part, count = map(int, args.shard.split("/"))

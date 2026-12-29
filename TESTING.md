@@ -871,7 +871,7 @@ of the job to the first Chrome harness request or Playwright case. Compare
 the same set of case names, including each coordinate viewport, and
 look for duplicate names. Compare the slowest job for elapsed time and
 sum the job durations for runner time. The full four-worker schedule
-swaps one pair of groups per engine to balance the longest batches. Keep each group intact and
+uses the same round-robin order on each engine. Keep each group intact and
 leave selected groups and shards in their original order. Worker timings
 overlap, so adding them measures neither of those costs. Separate setup
 and browser launch from time in the page. For example, from `0144046` to
@@ -1034,7 +1034,14 @@ an unrelated mixed law.
 Exercise `#orion=functor&layer=proposed` and the current layer with
 `python3 -B test/render.py chromium --group branches`. The journey checks
 history, focus, search by alias and proposed removal on wide and narrow
-screens. It also exercises Composition, status filtering, rediscovery badges,
+screens. It also exercises Composition.
+
+Run `python3 -B test/render.py chromium --group frontier_phone --group frontier_desktop --group frontier_controls`
+for Frontier. Keep each viewport’s complete journey and the independent
+control checks in separate groups with their own pages. The combined case
+exceeded WebKit’s two-minute watchdog. Each group retains that deadline
+and runs on a different worker in the full four-worker schedule.
+The journeys exercise status filtering, rediscovery badges,
 centred launch, intermediate animation frames, cabin height, cable alignment, level and milestone jumps, the separate scenery layers, the
 next-planet bearing, proof links, pinned corrections and
 the return to Orion. Freeze each flight, climb and return. Each layer
