@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 from PIL import Image, ImageChops
 
 from browser import run_all
-from performance import enforce
+from performance import enforce, frame_work
+from webprocess import costs, measure, page_thread
 from render import site, sync_playwright
 
 
@@ -29,7 +30,9 @@ TRACE = """async selector=>{
   const zoom=selector && subject.matches('.wheelVessel')
   const dock=selector==='.begin' && q('.findDock'), phases={}
   const pose=()=>zoom||dock?getComputedStyle(subject).transform:subject.style.transform
-  const start=await frame()
+  const landing=dock && q('.findingStream .landing')
+  const camera=dock && new DOMMatrixReadOnly(pose())
+  const start=await frame(), epoch=Date.now()
   // Opening writes the camera's current pose before playback. Returning
   // starts at the selected close-up. Neither needs a synchronous reflow.
   const from=zoom && subject.style.transform
@@ -54,10 +57,16 @@ TRACE = """async selector=>{
     if(dock){
       if(getComputedStyle(button).visibility==='hidden')phases.departed??=now-start
       if(panel.classList.contains('flying'))phases.flights??=now-start
+      if(phases.reading===undefined && +getComputedStyle(landing).opacity>0)
+        phases.reading=Math.max(0,gaps.length-1)
       if(!dock.inert)phases.controls??=now-start
     }
     const transform=pose()
     if(advanced)poses.add(transform)
+    if(dock && motion===null && Math.abs(new DOMMatrixReadOnly(transform).a-camera.a)>.000001){
+      firstChange=callbacks
+      motion=now-start
+    }
     if(zoom && motion===null){
       const at=new DOMMatrixReadOnly(transform)
       if(Math.abs(Math.hypot(at.a,at.b)-Math.hypot(origin.a,origin.b))>.0001)
@@ -68,7 +77,7 @@ TRACE = """async selector=>{
   let end
   do{end=await frame();callbacks++}while(end===previous)
   gaps.push(end-previous)
-  return {gaps,handler,motion,firstChange,phases,poses:poses.size,coincident:callbacks-gaps.length}
+  return {start:epoch,gaps,handler,motion,firstChange,phases,poses:poses.size,coincident:callbacks-gaps.length}
 }"""
 
 
@@ -200,17 +209,26 @@ def budget(label, data):
     frames, poses, deadline = {"launch": (48, 24, 3000), "pick": (4, 3, 600)}.get(label, (12, 8, 900))
     # A blocked click can also leave too little of the shared timeline
     # for the minimum pose count. Report its original cause first.
-    enforce(label + " worst gap", gaps, 200, fraction=1)
+    enforce(label + " worst gap", gaps, 120, fraction=1)
     if len(gaps) < frames or data["poses"] < poses:
         raise AssertionError((label, "missing motion", data))
     if label in ("open", "reopen"):
         # The first callback includes both the handler and WebKit's wait
         # for the opening frame. A single stall can pass the mean and p90.
         enforce(label + " tap to first callback", [gaps[0]], 100)
-    if label in ("open", "reopen", "confirm", "cancel"):
+    if label in ("launch", "open", "reopen", "confirm", "cancel"):
         assert data["motion"] is not None, (label, "stationary craft", data)
-        enforce(label + " first movement", [data["motion"]], 130)
+        enforce(label + " first movement", [data["motion"]], 100 if label == "launch" else 130)
         assert data["firstChange"] in (1, 2), (label, "late zoom", data)
+    # The Linux WPE loop includes software raster and presentation
+    # waits. Charge a single expensive frame even on a fast trip.
+    frame_work(label, data["cpu"], len(gaps))
+    if label == "launch":
+        # The first visible pose can arrive after a long wait or its
+        # paint can block the following refresh. Keep both wall gaps.
+        index = data["phases"]["reading"]
+        assert 0 < index < len(gaps)-1, ("missing reading crossing", data)
+        enforce("reading reveal", gaps[index:index+2], 75, fraction=1)
     enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
     enforce(label + " elapsed", [sum(gaps)], deadline)
 
@@ -278,7 +296,7 @@ def isolation_control():
                 # Exceed the maximum but stay within the mean, elapsed
                 # time, frame and pose counts and p90 budgets.
                 gaps[len(gaps)//2 if name == "launch" else 0] = 201
-            return dict(gaps=gaps, poses=len(gaps), firstChange=1, motion=34)
+            return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), poses=len(gaps), firstChange=1, motion=34)
 
         if stage != "keyframes":
             check_trip(sample, stage == "cold")
@@ -303,7 +321,7 @@ def opening_control(cold, delayed):
         gaps = [17] * (120 if name == "launch" else 29)
         if name == delayed:
             gaps[0] = 101
-        return dict(gaps=gaps, handler=1, poses=len(gaps), firstChange=1, motion=gaps[0]+17)
+        return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), handler=1, poses=len(gaps), firstChange=1, motion=gaps[0]+17)
 
     try:
         check_trip(sample, cold)
@@ -356,7 +374,7 @@ def controls():
     reject(feedback, dict(press, open="true"))
     reject(feedback, dict(press, response=17))
     reject(feedback, dict(press, callback=51))
-    good = dict(gaps=[17]*29, poses=26, firstChange=1, motion=34)
+    good = dict(gaps=[17]*29, cpu=[2]*29, poses=26, firstChange=1, motion=34)
     budget("open", good)
     for label in ("open", "reopen"):
         budget(label, dict(good, gaps=[100, *good["gaps"][1:]], motion=117))
@@ -365,11 +383,36 @@ def controls():
         reject(budget, label, dict(good, firstChange=3))
         reject(budget, label, dict(good, motion=None))
         reject(budget, label, dict(good, motion=136))
+    # One slow frame in an otherwise healthy trace. The same elapsed
+    # gap can also come from queuing the thread or waiting for the GPU.
+    assert list(costs([(0,0,0),(10,4,2),(70,64,2),(90,64,6)],5,[5,60,10])) == [
+        (2,1),(60,0),(0,2)]
+    for action in ("launch", "open", "pick", "confirm", "reopen", "cancel"):
+        n=120 if action=="launch" else 29
+        for i in (0,n//2,n-1):
+            gaps=[17]*n
+            gaps[i]=77
+            fast=dict(good, gaps=gaps, poses=n, cpu=[3]*n, phases=dict(reading=80))
+            budget(action, fast)
+            for stall in (30,60):
+                cpu=fast["cpu"].copy()
+                cpu[i]=stall
+                reject(budget, action, dict(fast, cpu=cpu))
+    launch=dict(good, gaps=[17]*120, cpu=[2]*120, poses=120, phases=dict(reading=80))
+    budget("launch", launch)
+    for i in (80,81):
+        gaps=launch["gaps"].copy()
+        gaps[i]=77
+        reject(budget, "launch", dict(launch, gaps=gaps))
+    for late in (dict(motion=None),dict(motion=101),dict(firstChange=3)):
+        reject(budget, "launch", dict(launch, **late))
     cadence("opening", [good, good])
     reject(budget, "open", dict(good, poses=1))
     reject(budget, "launch", good)
-    reject(budget, "open", dict(good, gaps=[37]*13))
-    reject(budget, "close", dict(good, gaps=[18]*51))
+    reject(budget, "open", dict(good, gaps=[37]*13, cpu=[2]*13))
+    reject(budget, "close", dict(good, gaps=[18]*51, cpu=[2]*51))
+    reject(budget, "cancel", dict(good, gaps=[17]*28+[121]))
+    reject(budget, "cancel", dict(good, cpu=[1]*28))
     for i in (0, 14, 28):
         gaps = good["gaps"].copy()
         gaps[i] = 220
@@ -444,6 +487,36 @@ def clock_control(page):
         raise AssertionError("accepted a stall between coincident callbacks")
 
 
+def stall_control(page, thread, action, selector):
+    # Stall exactly one real refresh at the first reading or mid-zoom.
+    # Require the web clock itself to catch it, independently of the
+    # wall-time maximum, pose count and any other failed check.
+    inject = """async selector=>{
+      const begin=performance.now()
+      let fired=false
+      function stall(){
+        const ready=selector==='.begin'?+getComputedStyle(document.querySelector('.landing')).opacity>0:
+          performance.now()-begin>190
+        if(!ready)return requestAnimationFrame(stall)
+        const until=performance.now()+60
+        while(performance.now()<until){}
+        fired=true
+      }
+      requestAnimationFrame(stall)
+      const trace=await (""" + TRACE + """)(selector)
+      if(!fired)throw Error('Control missed the moving frame')
+      return trace
+    }"""
+    slow = measure(thread, lambda: page.evaluate(inject, selector))
+    assert max(slow["gaps"]) >= 60, slow
+    try:
+        frame_work(action, slow["cpu"], len(slow["gaps"]))
+    except AssertionError as error:
+        assert "stalled thread" in str(error), error
+    else:
+        raise AssertionError(("missed live 60 ms stall", action, slow))
+
+
 def visit(page, url, mode, stage):
     cold = stage == "cold"
     errors = []
@@ -455,15 +528,24 @@ def visit(page, url, mode, stage):
     assert scale == 3, scale
     print(f"WebKit {stage} {mode} {page.viewport_size} DPR {scale}", flush=True)
 
+    thread = page_thread()
+
     def sample(name, selector):
-        trace = page.evaluate(TRACE, selector)
+        trace = measure(thread, lambda: page.evaluate(TRACE, selector))
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
         motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms zoomTick={trace['firstChange']} "
         if name == "launch":
             peak = gaps.index(max(gaps))
-            print(f"{stage} {mode} launch phases in ms {trace['phases']} "
+            phases = trace["phases"].copy()
+            if "reading" in phases:
+                phases["reading"] = sum(gaps[:phases["reading"]+1])
+            print(f"{stage} {mode} launch phases in ms {phases} "
                   f"peak interval {sum(gaps[:peak])} to {sum(gaps[:peak+1])}", flush=True)
+        cpu, wait = trace["cpu"], trace["wait"]
+        peak = gaps.index(max(gaps))
+        print(f"{stage} {mode} {name} web thread CPU peak {max(cpu):.1f}ms at {cpu.index(max(cpu))}, "
+              f"worst wall frame {peak}: CPU {cpu[peak]:.1f}ms, runnable wait {wait[peak]:.1f}ms", flush=True)
         print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
               f"coincident={trace['coincident']} handler={trace['handler']}ms first={gaps[0]}ms {motion}mean={mean(gaps):.1f}ms "
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)
@@ -502,6 +584,8 @@ def visit(page, url, mode, stage):
     reading(flight['reveal'])
     returning(page.evaluate(RETURN))
     clock_control(page)
+    stall_control(page, thread, "launch", ".begin")
+    stall_control(page, thread, "open", ".position")
     assert not errors, errors
 
 

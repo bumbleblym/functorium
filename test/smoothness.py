@@ -20,8 +20,7 @@ def delivery(action, gaps, *, hz, feedback, motion, missed):
     assert 0 < motion <= 2*period, (action, 'first movement', motion)
     assert p95 <= 1.2*period, (action, 'p95', p95)
     assert peak <= 2*period, (action, 'peak', peak)
-    if action != 'launch':
-        assert not missed and peak < 1.5*period, (action, 'missed refresh', missed, peak)
+    assert not missed and peak < 1.5*period, (action, 'missed refresh', missed, peak)
     return p95, peak
 
 
@@ -221,7 +220,7 @@ def assess(name, poses, marks, shown, cpu):
     if name in ('open','reopen'):
         assert press==a-1 and press in shown, (name,'no press frame')
     samples = [i for i in range(a,b+1) if i in shown]
-    missed = b-a+1-len(samples)
+    missed = [i-a for i in range(a,b+1) if i not in shown]
     first = next((i-a for i in samples if poses[i-a]!=poses[0]), None)
     assert first, (name, 'stationary')
     costs = [cpu[i] for i in range(press if press is not None else a,b+1)]
@@ -242,7 +241,7 @@ def assess(name, poses, marks, shown, cpu):
             t = min(1,i*PERIOD/480)
             progress = (x-poses[0])/(poses[-1]-poses[0])
             assert abs(progress-t*t*(3-2*t))<.002, (name,i,progress,t)
-    print(f'{name} {len(samples)} presented, {missed} missed, motion {first} ticks, '
+    print(f'{name} {len(samples)} presented, {len(missed)} missed, motion {first} ticks, '
           f'render CPU peak {max(costs):.1f} ms, swap wall peak {max(wall):.1f} ms', flush=True)
 
 
@@ -283,7 +282,9 @@ def controls():
         def try_trace(gaps, feedback=tick, motion=tick):
             delivery('launch', gaps, hz=hz, feedback=feedback, motion=motion, missed=0)
         steady = [tick]*120
-        try_trace([2*tick, *steady])
+        try_trace(steady)
+        reject(try_trace, [2*tick, *steady])
+        reject(delivery, 'launch', steady, hz=hz, feedback=tick, motion=tick, missed=1)
         reject(try_trace, steady, 2*tick)
         reject(try_trace, steady, tick, 3*tick)
         reject(try_trace, [3*tick, *steady])

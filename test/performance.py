@@ -1,6 +1,6 @@
 """Loopback performance contract on the built site. Run outside the worker pool."""
 import os
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from math import ceil, isfinite
 
 
@@ -68,6 +68,36 @@ def frame_intervals(events, kind, start, end):
         yield (before['ts'] - start) / 1000, (frame['ts'] - before['ts']) / 1000, cpu
 
 
+def frame_work(label, times, count=None):
+    # A single busy frame matters even when the surrounding frames are
+    # fast. Never substitute elapsed time for a missing CPU clock.
+    assert count is None or len(times)==count, (label, "incomplete work trace")
+    assert times and all(t is not None and isfinite(t) and t >= 0 for t in times), (label, times)
+    peak = max(times)
+    assert peak < 30, (label, "stalled thread", peak, times.index(peak))
+
+
+def rendering(events, start, end):
+    # Two successive BeginMainThreadFrame timestamps include unrelated
+    # work between refreshes. Measure the same rendering events as the
+    # controlled compositor. Include the input frame containing the mark.
+    from smoothness import work
+    ticks = sorted((e["ts"], e["pid"], e["tid"]) for e in events
+                   if e["name"] == "BeginMainThreadFrame")
+    assert ticks and len({tick[1:] for tick in ticks}) == 1, "Ambiguous renderer clock"
+    _, pid, tid = ticks[0]
+    spans = [[] for _ in ticks]
+    times = [tick[0] for tick in ticks]
+    for event in events:
+        if event["tid"] == tid and event["pid"] == pid and event.get("tdur", 0)>0:
+            index = bisect_right(times, event["ts"])-1
+            if index >= 0:
+                at = event["tts"]
+                spans[index].append((at, at+event["tdur"]))
+    first = max(0,bisect_right(times,start)-1)
+    return [work(row) for row in spans[first:bisect_right(times,end)]]
+
+
 def report_frames(label, events, start, end):
     # Read the existing trace after stopping it. CPU on one thread excludes
     # work on other threads and waits for presentation or scheduling.
@@ -114,7 +144,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
     cdp.send('LayerTree.enable')
     cdp.on('Tracing.dataCollected', lambda batch: events.extend(batch['value']))
     cdp.on('Tracing.tracingComplete', lambda e: done.append(e))
-    cdp.send('Tracing.start', dict(categories='-*,blink.user_timing,disabled-by-default-devtools.timeline.frame'))
+    cdp.send('Tracing.start', dict(categories='-*,blink.user_timing,devtools.timeline,disabled-by-default-devtools.timeline.frame'))
 
     def finish():
         cdp.send('Tracing.end')
@@ -133,6 +163,15 @@ def compositor(page, mode, journey, guard, launch_only=False):
         return marks
 
     def check(phases, marks):
+        for phase in ('launch', 'wheel-open', 'wheel-close'):
+            if launch_only and phase != 'launch':
+                continue
+            start, end = (marks['flight-'+phase+s] for s in ('-start', '-end'))
+            cpu = rendering(events, start, end)
+            print(mode, phase, 'render CPU peak', round(max(cpu), 1), 'ms', flush=True)
+            frame_work((mode, phase, 'renderer'), cpu)
+            frame_work((mode, phase, 'compositor'),
+                       [cpu for _, _, cpu in frame_intervals(events, 'DrawFrame', start, end)])
         for phase in phases:
             a, b = (marks['flight-'+phase+s] for s in ('-start', '-end'))
             draws = sorted(e['ts'] for e in events if e['name']=='DrawFrame' and a<=e['ts']<=b)
@@ -428,6 +467,19 @@ def check_journeys(browser, url):
 
 
 def check_budget(browser, url):
+    # A callback may start before a click mark or finish after the
+    # final mark. Charge nested work once and keep both endpoints.
+    def tick(ts, name="BeginMainThreadFrame", cost=0):
+        return dict(ts=ts, tts=ts, tdur=cost, name=name, pid=1, tid=2)
+    events = [tick(0), tick(1,"FireAnimationFrame",30_000), tick(12,"Layout",700),
+              tick(50_000), tick(51_000,"Paint",60_000)]
+    assert rendering(events, 10, 52_000) == [30,60]
+    for stall in (30, 60, None):
+        try:
+            frame_work('one stalled frame', [2]*74 + [stall] + [2]*45)
+        except AssertionError:
+            continue
+        raise AssertionError(('accepted an isolated stall or incomplete trace', stall))
     # A single scheduling hitch must not hide a sustained regression.
     for samples, limit in [([1501], 1500), ([16]*8+[36]*2, 35), ([60]*10, 50)]:
         try:
