@@ -90,6 +90,8 @@
  height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;pointer-events:none;
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;
  padding:4px var(--gap);gap:10px;container-type:inline-size;opacity:var(--reveal,1)}
+/* Reserve the controls' layout before they fade in. */
+.findDock[inert]{visibility:hidden}
 .stops,.findSearch{border:0}
 .findSearch{pointer-events:auto}
 .stops::before,.findSearch{box-shadow:0 0 0 1px var(--border),0 3px 12px #0000000a}
@@ -98,17 +100,15 @@
  background:none;isolation:isolate;pointer-events:none}
 .stops::before{content:"";position:absolute;inset:0;background:var(--panel);border-radius:inherit;z-index:-1}
 .stops:has(.openKey)::before{transform-origin:bottom;transform:scaleY(calc((1 + var(--reveal))/2))}
-.stops:has(.position[hidden]):not(:has(.openKey)){display:none}
 .position,.openKey{pointer-events:auto;display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
-.position:has(+.openKey){opacity:var(--reveal);transform-origin:bottom;transform:scaleY(var(--reveal))}
+.position:has(+.openKey){border-radius:21px 21px 0 0;opacity:var(--reveal);transform-origin:bottom;transform:scaleY(var(--reveal))}
 .position:has(+.openKey)>*{opacity:calc(4*var(--reveal) - 3)}
-.position:not([hidden]):has(+.openKey){border-radius:21px 21px 0 0}
 .position{gap:0;--arrow:16px}
 .position .ic,.position:before{width:var(--arrow);height:var(--arrow)}
 /* Give the label matching space on the left, yielding first on long names. */
 .position:before{content:"";flex-shrink:999}
 .position b{min-width:0;line-height:1.2;font-weight:500;white-space:normal;overflow-wrap:anywhere}
-.position:not([hidden])+.openKey{border-radius:0 0 21px 21px;border-top:1px solid var(--border);color:var(--mid)}
+.position+.openKey{border-radius:0 0 21px 21px;border-top:1px solid var(--border);color:var(--mid)}
 :is(.bifrost,#destinations) time{display:inline-block;font:var(--font-xs) var(--mono);color:var(--muted);white-space:nowrap}
 .bifrost h2 time{vertical-align:middle}
 .position:hover,.openKey:hover{background:var(--hover)}
@@ -154,10 +154,10 @@
 /* Give the reader one last screen of travel beyond all the stops. */
 :is(.mondrian,.bifrost) .findingStream:has([data-stage]){padding-top:var(--skyHeight)}
 .horizon{position:absolute;clip-path:inset(100%)}
-/* The first landing alone can overlap the launch. Changing inherited
-   pointer events on the stream would restyle every offscreen article. */
-.stations.departing+.findingStream{opacity:0}
-.stations:not(.flying)+.findingStream section:first-of-type .landing{pointer-events:none}
+/* The first landing is at least a screen tall. Only it can enter
+   during launch. Keep the rest of the reading in its normal layers:
+   changing group opacity rebuilds the whole stream mid-pan in WebKit. */
+:is(.mondrian,.bifrost) .findingStream section:first-of-type .landing{will-change:opacity}
 :is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
 
 :is(.mondrian,.bifrost) .findingCards{display:flex;flex-direction:column-reverse}

@@ -149,7 +149,7 @@ export function showFrontier(root,{mode,finding}){
       ${travel?`<div class="stops">
         <div id="destinations" role="listbox" tabindex="0" aria-label="${walk?'Milestones':'Levels'}" hidden></div>
         <button class="position" aria-haspopup="listbox" aria-label="Jump to ${walk?'milestone':'level'}"
-          aria-expanded="false" aria-controls="destinations" aria-describedby="currentStop" hidden><b id="currentStop"></b>${icon('down')}</button>
+          aria-expanded="false" aria-controls="destinations" aria-describedby="currentStop"><b id="currentStop"></b>${icon('down')}</button>
         ${climb?moduleGuide():''}
       </div>`:''}
       <div class="searchSlot"><label class="findSearch">${icon('search')}
@@ -216,7 +216,7 @@ export function showFrontier(root,{mode,finding}){
       <data value="${i}">${walk?milestoneStar(stop.reached)+(i+1):i}</data>
       <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
     if(menu){
-      menu.hidden=picker.hidden=true
+      menu.hidden=true
       picker.setAttribute('aria-expanded','false')
       menu.innerHTML=`<button data-end><span aria-hidden="true">✧</span> ${ending}</button>`+buttons.reverse().join('')
     }
@@ -362,6 +362,8 @@ export function showFrontier(root,{mode,finding}){
       if(resized)wheel?.resize()
     }
     const smoothStep=x=>x*x*(3-2*x)
+    const reveal=(t,from)=>smoothStep(Math.max(0,(t-from)/(1-from)))
+    const controlsAt=.74
     // Ramp to a steady speed, then mirror the ramp into the landing.
     const launchPath=x=>{
       if(x>.5)return 1-launchPath(1-x)
@@ -404,8 +406,7 @@ export function showFrontier(root,{mode,finding}){
         // inherited ascent on the sky restyles every star on every tick.
         if(!fades.length)title.style.opacity=start.style.opacity=opacityAt(t)
         vehicle.style.translate=frame.style.translate=`${(width-rail)*.5*(1-ascent)}px 0`
-        // Activate the reading during the hold, clear of both the title
-        // fade and the start of flight.
+        // Retire only the launch controls once their fade is complete.
         panel.classList.toggle('departing',t<.52)
         // Only Bifrost leaves its planet during launch.
         if(walk){
@@ -417,21 +418,26 @@ export function showFrontier(root,{mode,finding}){
           for(const planet of planets)planet.style.opacity=light
           const ground=1-smoothStep(Math.max(0,Math.min(1,(t-takeoff)/.3)))
           surface.style.translate=`0 ${h*.44*flight}px`
-          surface.style.opacity=ground
+          // Keep a filter on the camera even at full opacity. Switching
+          // the large SVG into translucent mode at lift-off stalls WebKit.
+          globe.style.filter='opacity('+ground+')'
           frame.style.visibility=ground===0?'hidden':''
         }else {
           cable.style.opacity=1-ascent*.58
           cable.style.setProperty('--stretch',.52+.48*flight)
         }
-        const arrival=smoothStep(Math.max(0,Math.min(1,(t-.7)/.3)))
-        if(firstLanding)firstLanding.style.opacity=arrival
-        dock.style.setProperty('--reveal',arrival)
-        const flying=arrival>0
-        panel.classList.toggle('flying',flying)
-        dock.hidden=!flying
-        if(picker.hidden===flying){
-          picker.hidden=!flying
-          if(!flying)wheel?.remove()
+        // Spread first paints across the approach instead of waking
+        // the first page, controls and passing scenery in the same frame.
+        if(firstLanding){
+          const reading=reveal(t,.66)
+          firstLanding.style.opacity=reading
+          firstLanding.style.pointerEvents=reading?'':'none'
+        }
+        panel.classList.toggle('flying',t>.7)
+        dock.style.setProperty('--reveal',reveal(t,controlsAt))
+        if(dock.inert!==(t<=controlsAt)){
+          dock.inert=t<=controlsAt
+          if(dock.inert)wheel?.remove()
         }
         // Track the craft, not the zoom pivot. Move its centre from
         // dock to rail on a single arc. Subtract its projected offset
@@ -606,7 +612,7 @@ export function showFrontier(root,{mode,finding}){
     search.onfocus=()=>{
       stop()
       key?.hidePopover()
-      if(picker.hidden){
+      if(launch<=controlsAt){
         // A keyboard shortcut from home goes straight to the first
         // landing so the filter has somewhere to show its results.
         root.scrollTop=maximum-h

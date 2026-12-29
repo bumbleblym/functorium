@@ -4391,10 +4391,13 @@ def findings_journey(browser, url, w, h):
         assert page.locator('.position').get_attribute('aria-expanded')=='false'
         assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
         assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
-        assert page.locator('.findDock').evaluate("""dock=>[...dock.querySelectorAll('input,button')].every(el=>{
-          el.focus({preventScroll:true})
-          return el!==document.activeElement
-        })""")
+        # The controls are sized before takeoff but cannot take focus.
+        assert page.locator('.findDock').evaluate("""dock=>dock.inert &&
+          dock.querySelector('.position').offsetHeight>0 && dock.querySelector('.findSearch').offsetHeight>0 &&
+          [...dock.querySelectorAll('input,button')].every(el=>{
+            el.focus({preventScroll:true})
+            return el!==document.activeElement
+          })""")
         layout()
 
     def launch_geometry(craft):
@@ -4423,15 +4426,28 @@ def findings_journey(browser, url, w, h):
               const s=getComputedStyle(e)
               if(s.visibility==='hidden'||s.display==='none')return 0
               a*=+s.opacity
+              if(s.filter.startsWith('opacity('))a*=parseFloat(s.filter.slice(8))
             }
             return a
           }
-          const h=find('.stations').offsetHeight,base=root.scrollHeight-root.clientHeight
+          const stream=find('.findingStream'), landing=find('.landing')
+          const panel=find('.stations'), camera=find('.ship')&&find('.planetCamera')
+          const h=panel.offsetHeight,base=root.scrollHeight-root.clientHeight
           const frames=[]
           for(let i=0;i<=20;i++){
             root.scrollTop=base-i*h/20
             root.dispatchEvent(new Event('scroll'))
-            frames.push([alpha(find('.planet')),alpha(find('.landing'))])
+            // Group opacity makes WebKit rebuild every article in one
+            // frame, even if the first landing is still transparent.
+            if(alpha(stream)!==1)throw Error('Hidden reading stream during launch')
+            if(landing.getBoundingClientRect().top>panel.getBoundingClientRect().top+2)
+              throw Error('Reading above the first landing entered the launch')
+            if(camera&&!getComputedStyle(camera).filter.startsWith('opacity('))
+              throw Error('Planet fade was not prepared before lift-off')
+            const visible=alpha(landing)
+            if(!visible && getComputedStyle(landing).pointerEvents!=='none')
+              throw Error('Invisible landing intercepts clicks')
+            frames.push([alpha(find('.planet')),visible])
           }
           root.scrollTop=base
           root.dispatchEvent(new Event('scroll'))
@@ -4917,7 +4933,7 @@ def findings_journey(browser, url, w, h):
           const style=getComputedStyle(e)
           return e.matches(':hover') && +style.opacity>0 && style.color!==style.backgroundColor
         }""")
-        assert page.locator(".findingStream").evaluate("e=>+getComputedStyle(e).opacity===0")
+        assert page.locator(".findingStream .landing").first.evaluate("e=>+getComputedStyle(e).opacity===0")
         page.locator("#frontier").evaluate("e=>e.scrollTop=e.scrollHeight")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
         page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
@@ -5473,7 +5489,7 @@ def check_corners(page, url):
                     root.scrollTop=base-i*h/20
                     root.dispatchEvent(new Event('scroll'))
                     const k=box('.openKey'),s=box('.findSearch')
-                    if(!document.querySelector('.position').hidden){
+                    if(!document.querySelector('.findDock').inert){
                       const p=box('.position')
                       if(document.querySelector('.position').offsetHeight!==document.querySelector('.openKey').offsetHeight)
                         throw Error('Resizing the level button forces layout during flight')

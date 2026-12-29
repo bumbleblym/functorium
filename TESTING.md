@@ -1286,8 +1286,12 @@ the left rail with Carriers visible, including after Start the ascent settles.
 Check the gantry’s foot against the projected horizon through the pan and on
 departure. Probe the lower cable above and below that horizon. Scroll to lift off. Time that leg independently, including compositor draws.
 Check the observed acceleration and deceleration against elapsed time.
-Sample the planet and the first landing through departure. The first landing
-appears gradually. Bifrost’s planet fades away. Mondrian’s stays opaque.
+Sample the planet and the first landing through departure. Keep the
+reading stream at full opacity throughout. Only its first landing can
+enter the viewport during launch, and that landing fades in gradually.
+Reserve the controls’ layout while keeping them hidden and unfocusable.
+Check Bifrost’s camera is ready to fade before lift-off and include its
+filter in the measured opacity. Mondrian’s planet stays opaque.
 Compare painted pixels with and without the planet at both lower corners
 and below the dock to catch clipping by the scrollport or the controls.
 Repeat in both orientations with phone safe areas and a hard clip on
@@ -1308,8 +1312,15 @@ every question and wraparound against the catalogue in each browser, and the con
 against the actual planets and trail, including the unfinished last leg.
 
 Use Chromium’s compositor trace to check the same 35 ms budget between
-draws, even when the animation callbacks arrive on time. Check layer
-paint counts too, including the title, start button and cable. Check
+draws, even when the animation callbacks arrive on time. Also mark when
+the launch title retires, the first reading starts to appear and the
+controls become active. At each change apply a 30 ms limit to both
+the draw interval spanning it and the next interval. A last draw of
+the previous pose can precede the stall. At 60 Hz even one missed draw
+takes 33 ms. Remove one, two or three successive draws from a steady 60 Hz trace and require the local check to reject
+it even though the launch-wide percentile still passes.
+
+Check layer paint counts too, including the title, start button and cable. Check
 the fade’s keyframes for opacity alone. Inspect styles at rest, during
 launch, travel and scenery motion, through the pullback and at the
 ending. Run mask and transform mutations outside the timed samples.

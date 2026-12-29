@@ -1,4 +1,5 @@
 """Loopback performance contract on the built site. Run outside the worker pool."""
+from bisect import bisect_left
 from math import ceil, isfinite
 
 
@@ -8,6 +9,18 @@ def enforce(label, samples, limit, fraction=.90):
     if value > limit:
         raise AssertionError(f"{label} {value:.1f} ms exceeds {limit} ms. Samples {samples}")
     return round(value, 1)
+
+
+def transition_gap(label, draws, mark):
+    # A percentile over the launch misses even a multi-frame freeze.
+    # The compositor can still draw the previous pose while the main
+    # thread commits the transition. Include the next draw too.
+    i = bisect_left(draws, mark)
+    assert 0 < i < len(draws)-1, (label, 'transition outside trace')
+    gaps = [(draws[j+1]-draws[j])/1000 for j in (i-1,i)]
+    # At 60 Hz one missed draw gives a 33.3 ms interval. Leave room
+    # for scheduling jitter but keep that miss outside the budget.
+    return enforce(label, gaps, 30, fraction=1)
 
 
 def compositor(page, mode):
@@ -58,6 +71,14 @@ def compositor(page, mode):
             assert len(gaps) >= 24, (mode, phase, 'too few draws', len(gaps))
             print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
                   'dropped', sum(e['name']=='DroppedFrame' and a<=e['ts']<=b for e in events), flush=True)
+            if phase=='launch':
+                previous = a
+                for event in ('departure','reading','controls'):
+                    mark = marks['flight-'+event]
+                    assert previous < mark < b, (mode, 'out of order', event)
+                    previous = mark
+                    peak = transition_gap(mode+' '+event, draws, mark)
+                    print(mode, event, 'peak draw gap', peak, 'ms', flush=True)
         for node,label in artwork.items():
             surfaces = [l for l in layers.values() if l['backendNodeId']==node]
             assert surfaces, (mode, 'unisolated', label)
@@ -157,10 +178,12 @@ def check_journeys(browser, url):
             const rect=stage.getBoundingClientRect.bind(stage)
             stage.getBoundingClientRect=()=>{reads++;return rect()}
           }
+          const first=stages[0].querySelector('.landing'), dock=find('.findDock')
           const destination=stages.at(-1).dataset.stage
           async function sample(button,phase){
             const choosing=phase==='travel'
             let picked=false,confirmed=false
+            let departing=true, reading=false, controls=false
             const positions=new Set(), times=[], ramp=[]
             const start=root.scrollTop
             const star=find('.present .meteor'), band=find('.present .skyBand')
@@ -176,7 +199,23 @@ def check_journeys(browser, url):
               times.push(now-then)
               then=now
               check(phase)
-              if(phase==='launch')ramp.push(start-root.scrollTop)
+              if(phase==='launch'){
+                ramp.push(start-root.scrollTop)
+                // Observe the changes themselves. Their time depends on
+                // the real scroll geometry and the frames the browser ran.
+                if(departing&&!panel.classList.contains('departing')){
+                  departing=false
+                  performance.mark('flight-departure')
+                }
+                if(!reading&&+first.style.opacity>0){
+                  reading=true
+                  performance.mark('flight-reading')
+                }
+                if(!controls&&!dock.inert){
+                  controls=true
+                  performance.mark('flight-controls')
+                }
+              }
               if(choosing){
                 const hull=find('.wheelCraft')
                 if(!hull)break
@@ -217,7 +256,8 @@ def check_journeys(browser, url):
           }
           const launch=await sample(find('.begin'),'launch')
           const lift=find('.cab')?await sample(null,'lift'):null
-          if(find('.position').hidden)throw Error('Failed to reach the first stop')
+          if(dock.inert||!find('.position').checkVisibility({visibilityProperty:true,opacityProperty:true}))
+            throw Error('Failed to reach the first stop')
           const travel=await sample(find('.position'),'travel')
           if(destination!==find('#destinations [aria-current=true]').dataset.stop)
             throw Error('Did not reach the last stop')
@@ -245,6 +285,18 @@ def check_budget(browser, url):
         except AssertionError:
             continue
         raise AssertionError("Accepted an over-budget trace")
+
+    # One missed draw and the two- and three-frame freezes from the
+    # phone recording all fit comfortably inside the whole-flight p90.
+    draws = list(range(0, 2000000, 16667))
+    for i, skip in ((60, 1), (60, 2), (61, 3)):
+        stalled = draws[:i]+draws[i+skip:]
+        enforce('launch', [(b-a)/1000 for a,b in zip(stalled,stalled[1:])], 35)
+        try:
+            transition_gap('reading', stalled, draws[60]-1000)
+        except AssertionError:
+            continue
+        raise AssertionError('Accepted a freeze at the first reading')
 
     errors = []
     for name, path, ready in [('Atlas', '#atlas', '#vertices .chosen'),
