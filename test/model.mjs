@@ -371,6 +371,19 @@ if (hasLayers) {
   for(const m of ['Applicative.pure','Repeat.repeat','Apply.<.>','Zip.zip']) assert.equal(atList(m,'Naturality').failure,null)
   assert(atList('Apply.<.>','Diagonal').failure)
   assert.equal(atList('Zip.zip','Diagonal').failure,null)
+  const zippy = head=>trial(head,'Agreement of compatible pairings','Zip.zip','Apply.<.>')
+  assert.equal(zippy('ZipList').failure,null)
+  assert.match(zippy('[]').failure,/≠/)
+  // Follow every proposed prerequisite path, including declared refinements
+  // such as Repeat. Only a separate parameter may bring along Apply.
+  for(const id of new Set(proposed.map(e=>e.to))){
+    const {slots}=prerequisites(id,proposed)
+    if(!slots.has('ZipPair'))continue
+    const independent=Object.values(pairFamilies).some(([base,,zip])=>
+      slots.has(zip) && prerequisites(base).slots.has('Apply'))
+    assert.equal(slots.has('Apply'),independent,id)
+    assert(!proposed.some(e=>e.from==='Apply' && e.to===id),id)
+  }
   for(const [m,z] of [['Alt.<!>','Plus.zero'],['Alternative.<|>','Alternative.empty'],['MonadPlus.mplus','MonadPlus.mzero'],['Inalt.swerved','Inplus.reject']])
     for(const side of ['Left unit','Right unit']) assert.deepEqual(atList(m,side).methods,[m,z])
   for(const [parent,[,apply,zip,laws]] of Object.entries(pairFamilies)){
@@ -404,7 +417,7 @@ if (hasLayers) {
     IdempotentSum:'Sum', UnitalSum:'Sum Zero Inplus', UnitalIdempotentSum:'UnitalSum IdempotentSum',
     UnitalBand:'Band Plus UnitalIdempotentSum', Band:'Alt IdempotentSum', Regular:'Alt', RegularBand:'Band Regular', LeftSidedBand:'RegularBand',
     ComonadApply:'ComonadPair Apply', ZipPair:'Product', ZipRetract:'ZipPair',
-    ZipAssociative:'ZipRetract Apply', ZipIsomorphism:'ZipAssociative',
+    ZipAssociative:'ZipRetract', ZipIsomorphism:'ZipAssociative',
     Zip:'ZipIsomorphism Semialign', Repeat:'Zip', Monad:'Applicative Bind', Category:'Semigroupoid',
     Arrow:'Category Strong ProductProfunctor', ArrowChoice:'Arrow Choice SumProfunctor',
     ArrowLoop:'Arrow Costrong', Traversing:'Choice Strong', Mapping:'Closed Traversing',

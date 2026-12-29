@@ -340,6 +340,16 @@ project paired evidence cases record book index types operations actual = do
   (next,reachable) <- covering live (inherited ++ concatMap expand additions)
   let lost = [pair e | e@(_,b,_) <- actual, M.member b live, S.notMember e reachable]
       reached = S.map pair reachable
+  -- zipWith ($) constructs an application. It does not identify the
+  -- carrier's Apply dictionary. A mixed law can independently require
+  -- one through its base (for example, Bind already requires Apply).
+  let apply = D.classLabel C.Apply
+      below p n = p == n || S.member (p,n) reached
+      zipRoots = [p | ProvidesSlot p C.Zip "zip" <- ps, M.notMember p named]
+      separate n = or [below z n && below apply base | PairFamily _ base _ z <- ps]
+  forM_ [n | (a,n) <- S.toList reached, a == apply, any (\p -> below p n) zipRoots] $ \n ->
+    unless (separate n && (apply,n) `notElem` additions)
+      (issue "Zip refinement requires the carrier's Apply" n)
   unless (sort lost == sort withdrawn) (issue "Inconsistent withdrawals" (lost,withdrawn))
   forM_ published $ \ab -> unless (S.member ab reached) (issue "Lost publication" ab)
   let conversions = [(a,b,x,y) | WorksAs a b x y <- ps]

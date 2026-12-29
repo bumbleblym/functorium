@@ -625,6 +625,16 @@ checkHierarchy = do
        all incident (H.slotEdges graph) &&
        all (\b -> any (\(a,x,_) -> a=="Product" && x==b) (H.slotEdges graph)) ["Apply","ZipPair"] &&
        reject (extra "No type" (OperationSlot "Band" "Bogus"))
+  check "a zip refinement cannot assume the carrier's application" $
+    let leak n ps = case hierarchy catalogue { lawRecord = record { ourStatements =
+          replacing (ParentsOf n ps) (Proposes (ParentsOf n ("Apply":ps))) } } of
+          Left message -> "Zip refinement requires the carrier's Apply" `Text.isPrefixOf` message
+          Right _ -> False
+        parents = Map.fromList [(n,ps) | Proposes (ParentsOf n ps) <- editorialClaims record,
+                                       Map.notMember n (H.slotParents graph)]
+        refines n = n == "ZipPair" || any refines (Map.findWithDefault [] n parents)
+        refinements = Map.filterWithKey (\n _ -> refines n) parents
+    in not (Map.null refinements) && all (uncurry leak) (Map.toList refinements)
   check "slots resolve methods and shared laws and derive parents or conjunctions" $
     let slots = H.slotParents graph
         change a b = [p { conclusions = fmap (\d -> if d == Proposes a then Proposes b else d) (conclusions p) } | p <- own]

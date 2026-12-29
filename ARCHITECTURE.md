@@ -857,7 +857,13 @@ the neighbourhood of the camera anchor.
 Use a capability name without a `Functor` suffix. Start zip refinements
 with `Zip`. `ZipPair` adds the diagonal law to `Product`, the natural pairing shared with `Apply`. `ZipRetract` preserves information on equal shapes,
 `ZipAssociative` adds associativity and `ZipIsomorphism` adds the reverse
-law. End position bounds with `Shape`. `AffineShape` has at most one
+law. These laws constrain the zip slot alone. Associativity gives an
+application via `zipWith ($)`. That application agrees with the one on
+`ZipList` and differs from the cartesian application on lists. A mixed
+class can still require `Apply` through an independent prerequisite
+such as `Bind`.
+
+End position bounds with `Shape`. `AffineShape` has at most one
 position per value and `SingletonShape` exactly one. A `Phantom` functor
 is constant at `f ()`. Its parents are Contravariant, Witherable and
 AffineShape. Mapping to unit and contramapping back derives

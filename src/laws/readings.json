@@ -21414,6 +21414,21 @@
             "notes": [],
             "references": []
           }
+        },
+        {
+          "date": "2026-12-29",
+          "supersedes": 232,
+          "entry": {
+            "quotationText": "ZipAssociative adds associativity to ZipRetract. An associative zip gives an application by zipWith ($). ZipList uses this application. On lists the same construction pairs corresponding positions, while the declared Apply takes the cartesian product. The zip laws constrain the pairing alone.",
+            "attributions": [
+              [
+                {"kind": "hierarchy", "contents": {"kind": "parentsOf", "contents": ["ZipAssociative", ["ZipRetract"]]}},
+                {"attitude": "States", "polarity": "Holds"}
+              ]
+            ],
+            "references": [],
+            "notes": []
+          }
         }
       ]
     }
