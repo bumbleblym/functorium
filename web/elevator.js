@@ -1,4 +1,4 @@
-import { glide, stopWheel } from './transit.js'
+import { glide, prepareWheel, stopWheel } from './transit.js'
 import { questions } from './questions.js'
 import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
@@ -255,6 +255,7 @@ export function showFrontier(root,{mode,finding}){
       root._viewSize.observe(head)
       return
     }
+    prepareWheel(panel,menu)
     const vehicle=panel.querySelector('.vehicle')
     const nav=[...menu.children]
     for(const [i,b] of nav.entries()){

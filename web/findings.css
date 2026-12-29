@@ -462,18 +462,22 @@
 /* The whole picker fits between the tabs and the safe bottom edge.
    Keep a real momentum scroller under the curved rows. */
 #frontier:has(.stopWheel){overflow-y:hidden}
-#frontier:has(.stopWheel) .findDock{visibility:hidden}
-.stations:has(.stopWheel){z-index:4}
-.stations:has(.stopWheel) :is(.cab,.wanderer){visibility:hidden}
-.stopWheel,.wheelSky{position:absolute;inset:0}
+.findDock:has(.position[aria-expanded=true]){visibility:hidden}
+.stations.choosing{z-index:4}
+.stations.choosing :is(.cab,.wanderer){visibility:hidden}
+.wheelFrame,.wheelSky{position:absolute;inset:0}
+.wheelFrame:not(.stopWheel){visibility:hidden}
 .stopWheel{z-index:3;pointer-events:auto;text-align:left}
-.wheelSky{background:var(--bg)}
-.wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);opacity:.26;will-change:transform}
-.wheelSky:before{content:"";position:absolute;inset:0;
- background:radial-gradient(ellipse min(25%,220px) min(31%,240px) at var(--axis) var(--hub),var(--tint),transparent)}
+/* One opaque background covers both the planet and the reading.
+   Confine the glow to its ellipse and fade the already painted field. */
+.wheelSky{background:var(--bg);will-change:opacity}
+.wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);opacity:.26}
+.wheelSky:before{content:"";position:absolute;left:var(--axis);top:var(--hub);transform:translate(-50%,-50%);
+ width:min(50%,440px);height:min(62%,480px);background:radial-gradient(ellipse closest-side,var(--tint),transparent)}
 .mondrian .wheelSky:after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--axis) - 3px);width:6px;
  border-inline:1px solid var(--line);opacity:.62;mask-image:linear-gradient(transparent,black 26% 64%,transparent)}
-.wheelCraft{max-width:none;position:absolute;top:0;left:0;will-change:transform}
+.wheelActions,.wheelNeedle{will-change:opacity}
+.wheelVessel{max-width:none;position:absolute;top:0;left:0;will-change:transform}
 /* Keep the track's centre at 68.5% of the composition. Both the
    selected button and the hull return along their incoming paths. */
 .wheelTrack{position:absolute;top:0;height:calc(2*var(--hub));width:min(55%,429px);
@@ -482,8 +486,7 @@
  border-radius:2px;background:var(--accent)}
 .wheelNeedle:after{content:"";position:absolute;right:-3px;top:-2px;border-radius:50%;width:6px;height:6px;background:inherit}
 #destinations{--reveal:1;position:absolute;inset:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none;
- padding-block:calc(var(--hub) - .5*var(--pitch));touch-action:pan-y;scroll-snap-type:y mandatory;
- mask-image:linear-gradient(transparent,black 20% 80%,transparent)}
+ padding-block:calc(var(--hub) - .5*var(--pitch));touch-action:pan-y;scroll-snap-type:y mandatory}
 #destinations::-webkit-scrollbar{display:none}
 #destinations.turning,.moving #destinations{scroll-snap-type:none}
 #destinations:focus{outline:none}

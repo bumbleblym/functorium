@@ -4149,6 +4149,33 @@ def check_stop_wheel(page):
     sibling=menu.locator('[data-stop="1"]')
     page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
     try:
+        # A cold WebKit paint can arrive several refreshes late. Simulate
+        # that gap independently of runner speed. The label and craft
+        # must still start together at their original screen positions.
+        track=menu.evaluate_handle("m=>m.parentElement")
+        assert track.evaluate("t=>t.classList.contains('wheelTrack')")
+        start=pose()
+        button=centre(picker)
+        picker.evaluate('e=>e.click()')
+        page.clock.fast_forward(144)
+        assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
+        assert menu.evaluate("""(m,track)=>{
+          const sky=document.querySelector('.wheelSky')
+          const glow=getComputedStyle(sky,'::before')
+          return m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
+            parseFloat(glow.width)<=sky.clientWidth*.5+1 &&
+            parseFloat(glow.height)<=sky.clientHeight*.62+1 &&
+            document.querySelector('.findingStream').inert
+        }""",track)
+        page.clock.fast_forward(240)
+        assert math.dist(start,pose(True))>10
+        assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
+        page.keyboard.press("Escape")
+        page.clock.fast_forward(600)
+        settled(0)
+        assert menu.evaluate("(m,track)=>m.parentElement===track",track)
+        assert menu.is_hidden()
+        track.dispose()
         for origin,index in [(0,4),(4,0)]:
             start=pose()
             button=centre(picker)

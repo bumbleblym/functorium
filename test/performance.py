@@ -12,6 +12,13 @@ def enforce(label, samples, limit, fraction=.90):
     return round(value, 1)
 
 
+def wheel_budget(label, start, draws, end):
+    # Include both terminal gaps, even if the first pose is late.
+    times=[start,*draws,end]
+    assert len(draws)>=12, (label, 'too few wheel draws',len(draws))
+    return enforce(label,[(b-a)/1000 for a,b in zip(times,times[1:])],35)
+
+
 def transition_gap(label, draws, mark):
     # A percentile over the launch misses even a multi-frame freeze.
     # The compositor can still draw the previous pose while the main
@@ -131,6 +138,16 @@ def compositor(page, mode, journey, guard, launch_only=False):
             assert len(gaps) >= 24, (mode, phase, 'too few draws', len(gaps))
             print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
                   'dropped', sum(e['name']=='DroppedFrame' and a<=e['ts']<=b for e in events), flush=True)
+            if phase=='travel':
+                # The whole journey also includes the preview scroll. A
+                # smooth preview or return must not mask a slow opening.
+                for direction in ('open','close'):
+                    start=marks['flight-wheel-'+direction+'-start']
+                    end=marks['flight-wheel-'+direction+'-end']
+                    assert a<=start<end<=b
+                    inside=[d for d in draws if start<d<end]
+                    label=mode+' wheel '+direction
+                    print(label,'draw p90',wheel_budget(label,start,inside,end),'ms',flush=True)
             if phase=='launch':
                 # Include the lead-in and the tail, even if the first
                 # or last draw was itself missed.
@@ -286,6 +303,7 @@ def check_journeys(browser, url):
             let then=await next()
             reads=0
             performance.mark('flight-'+phase+'-start')
+            if(choosing)performance.mark('flight-wheel-open-start')
             if(button)button.click()
             do {
               if(phase==='lift')root.scrollTop=start-panel.clientHeight*(times.length+1)/96
@@ -313,18 +331,23 @@ def check_journeys(browser, url):
               }
               if(choosing){
                 const hull=find('.wheelCraft')
-                if(!hull)break
+                if(!hull){
+                  performance.mark('flight-wheel-close-end')
+                  break
+                }
                 positions.add(hull.getScreenCTM().a)
                 if(!confirmed&&root.scrollTop!==start)throw Error('A preview moved the reading')
                 if(!panel.classList.contains('moving')){
                   const menu=find('#destinations')
                   if(!picked){
+                    performance.mark('flight-wheel-open-end')
                     menu.querySelector('[data-stop="'+destination+'"]').click()
                     picked=true
                   }else if(!menu.classList.contains('turning')){
                     if(menu.querySelector('[aria-selected=true]').dataset.stop!==destination)
                       throw Error('The preview missed the last stop')
                     confirmed=true
+                    performance.mark('flight-wheel-close-start')
                     find('.wheelConfirm').click()
                   }
                 }
@@ -407,6 +430,16 @@ def check_budget(browser, url):
         shifted = {'draw': [first['draw'][0]+12]}
         assert recurring(recurring(first, shifted), first)['draw']
         assert not recurring(first, {'draw': [first['draw'][0]+80]})['draw']
+
+    # Two lost frames in one direction still pass the combined budget.
+    for slow in ([40]*2+[16]*16, [16]*16+[40]*2):
+        enforce('combined control',slow+[16]*42,35)
+        draws=[sum(slow[:i])*1000 for i in range(1,len(slow))]
+        try:
+            wheel_budget('direction control',0,draws,sum(slow)*1000)
+        except AssertionError:
+            continue
+        raise AssertionError('Accepted a slow wheel transition')
 
     # One missed draw and the two- and three-frame freezes from the
     # phone recording all fit comfortably inside the whole-flight p90.

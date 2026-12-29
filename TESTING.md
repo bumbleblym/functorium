@@ -1352,6 +1352,23 @@ original. Test a missing refresh at the beginning, in flight and at the
 end, and unrelated delays at different points. These probes cannot
 override a failure of the single-run budgets.
 
+Keep the full travel budget and apply the same 35 ms draw p90 separately
+to each wheel opening and closing. Include the first and last partial
+intervals. A slow direction can disappear in a combined sample. Inject
+a pair of stalls at each end and check both cases. On the browser clock,
+delay the first callback by 144 ms. The craft and label must still start
+at the vehicle and picker positions. Check the same native list survives
+the trip and that only the rows fade at its edges.
+
+When profiling mobile WebKit, record the device scale, idle intervals
+and elapsed time of stalls on the same viewport. Compare the same input
+sequence and inspect the launch at the first reading and control reveal.
+Use the phone tests to guard the planet texture size, the persistent rail
+fade and the two independent control layers. Real WebKit runs on a
+software renderer can include long waits for pixels even with short
+input handlers. Chromium draw events and WebKit callback times measure
+different parts of the frame.
+
 Check layer paint counts too, including the title, start button and cable. Check
 the fade’s keyframes for opacity alone. Inspect styles at rest, during
 launch, travel and scenery motion, through the pullback and at the
