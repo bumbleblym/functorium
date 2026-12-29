@@ -636,7 +636,26 @@ function distinctDocks(draw){
 }
 distinctDocks(dock)
 assert.throws(()=>distinctDocks(r=>dock({...r,id:'fixed'})))
-const key=text(moduleGuide())
+// Moving a correction's hull under a different family can leave every
+// legend label intact. Read the drawings used by the findings themselves.
+const keyHull=svg=>svg.match(/<path class="hull"[^>]* d="([^"]+)"/)[1]
+const guide=moduleGuide()
+const groups=[...guide.matchAll(/<h4>.*?<\/h4>\s*<ul>(.*?)<\/ul>/gs)].map(([,list])=>
+  [...list.matchAll(/<li>(.*?)<\/li>/gs)].map(([,item])=>[text(item),keyHull(item)]))
+const emblems=new Map(rows.map(row=>[row.kind,keyHull(dock(row))]))
+for(const kind of emblems.keys()){
+  if(!kind.endsWith('Erratum'))continue
+  const family=kind.slice(0,-'Erratum'.length)
+  const label=family+' correction'
+  const together=levels=>levels.some(group=>
+    group.some(([name,path])=>name===family&&path===emblems.get(family))&&
+    group.some(([name,path])=>name===label&&path===emblems.get(kind)))
+  assert(together(groups),kind)
+  const without=groups.map(g=>g.filter(([name])=>name!==label))
+  assert(!together([...without,[[label,emblems.get(kind)]]]))
+  assert(!together(groups.map(g=>g.map(([name,path])=>[name,name===label?emblems.get(family):path]))))
+}
+const key=text(guide)
 for(const label of ['Law claim','Law correction','Class correction','Proved','Checked','Argued','Conjectured','Reproduces'])
   assert(key.includes(label))
 auditDocks(dock)
