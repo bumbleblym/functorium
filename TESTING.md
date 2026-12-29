@@ -775,8 +775,9 @@ arguments it runs every size. Pass browser flags after the executable.
 
 Use Python 3.11 or later. Run `python3 -B test/workers.py` to check
 failure reporting and the order of items in uneven batches. The harness
-reports all failed batches, independent groups and viewport runs together.
-Ordered gestures within one failing group stop at the failing step.
+prints the failing case, worker PID, cause and reproduction command
+immediately. It retains the full tracebacks for the final report of all
+failed batches, independent groups and viewport runs. Ordered gestures within one failing group stop at the failing step.
 
 Run the full local matrix in a disposable shell with Chrome and Playwright.
 Replace the outermost shell, including inside a wait loop. In a Bash login
@@ -814,6 +815,10 @@ Count all six viewport reports, including failures. Compare elapsed
 time to the first request separately from time to the last report.
 Playwright distributes independent groups
 round-robin across four workers and keeps ordered gestures together.
+The count audit and three Frontier groups start on separate workers.
+When rebalancing, compare the sum of case durations on the slowest
+worker in each engine using several existing runs. Keep the watchdog
+per case and verify that every case still runs exactly once.
 Each Playwright worker owns its browser and server. Separate processes isolate the
 Playwright driver and timeout watchdog. Run with one worker (the default)
 to profile without contention. Optional `--shard I/N`
@@ -1143,6 +1148,11 @@ development and keep the commit graph linear. Run targeted checks as
 changes land. For catalogue changes first publish the [reviewed
 pin](LAW.md#verify-the-changes). Keep a tag's commit immutable.
 
+During a UI change, exercise the affected groups and the count walk
+on the integrated site while other work continues. Repeat the affected
+checks after a late markup or style change. A focused run can catch
+bad input early, but does not certify a candidate.
+
 Freeze the clean integrated tree. Start the full [local Linux
 workflow](#local-linux-workflow) and, as soon as its pinned inputs are
 available on GitHub, run the same commit through Actions in parallel.
@@ -1151,6 +1161,12 @@ available on GitHub, run the same commit through Actions in parallel.
 rev=$(git rev-parse HEAD)
 git push origin "$rev:refs/heads/candidate/$rev"
 ```
+
+Start the local browsers as soon as the packaged revision matches.
+Serve a private copy of that build while the shell checks write to
+`dist/`. Compare the copy with the final package. Avoid a fixed delay.
+If the local CPU is shared, let the last engine wait for the Linux
+process to finish before measuring Chromium’s frame budget.
 
 Verify native and site checks on both Linux architectures and every
 browser. Wait for both local and hosted success before fast-forwarding
