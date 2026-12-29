@@ -13,6 +13,8 @@ import math
 from pathlib import Path
 import os
 import re
+import subprocess
+import sys
 
 from browser import run_all, run_batches, timed, viewport, worker_option
 
@@ -5860,9 +5862,22 @@ def run(engine, url, groups, sizes):
     print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)
 
 
+def performance():
+    # Use the standalone interpreter entry point, before creating any pool
+    # or Playwright driver. Wait for full browser teardown before rendering.
+    command = [sys.executable, "-B", Path(__file__).with_name("performance.py")]
+    print("Budget started chromium", flush=True)
+    try:
+        subprocess.run(command, check=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"Budget failed chromium {exc}", file=sys.stderr, flush=True)
+        raise
+    print("Budget finished chromium", flush=True)
+
+
 def main():
     parser = ArgumentParser(description=__doc__, allow_abbrev=False)
-    engines = ("firefox", "chromium", "webkit")
+    engines = ("chromium", "firefox", "webkit")
     parser.add_argument("engine", nargs="?", choices=engines)
     worker_option(parser)
     parser.add_argument("--shard", default="1/1", metavar="I/N",
@@ -5898,16 +5913,18 @@ def main():
     groups = groups[part - 1::count]
     sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
 
-    for name in ([args.engine] if args.engine else engines):
-        # GROUPS puts the long journeys first. With shared atlas assets
-        # all three engines can use the same round-robin partition.
-        run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS), name)
+    def check_engine(name):
+        # Run both phases even when one fails. Keep focused commands cheap
+        # and measure exactly once across a complete set of shards.
+        phases = {}
         if name == "chromium" and not args.group and not args.viewport and not args.typography and part == 1:
-            # Keep elapsed frame budgets isolated from the parallel render workers.
-            from performance import check_budget
-            with site() as origin, sync_playwright() as pw, pw.chromium.launch(executable_path=os.getenv("CHROMIUM")) as engine:
-                check_budget(engine, origin)
+            phases["budget"] = performance
+        phases["workers"] = partial(run_batches, groups, args.workers,
+                                    partial(batch, name, sizes or VIEWPORTS), name)
+        run_all(phases, lambda phase: phases[phase]())
         print(f"Harness finished {name}", flush=True)
+
+    run_all([args.engine] if args.engine else engines, check_engine)
 
 
 def batch(name, sizes, groups):

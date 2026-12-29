@@ -10,8 +10,10 @@ import tempfile
 from itertools import zip_longest
 import json
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from browsers import run_matrix
+from browsers import diagnose, run_matrix
+from performance import frame_intervals
 from browser import open_windows, run_all, run_batches, timed
 
 
@@ -160,7 +162,90 @@ exit 19
         assert killed.returncode == 19 and "wrapper pid=" in killed.stderr and "did not finish" in killed.stderr
 
 
+def check_chromium_phases():
+    # Use the real argument parser, batch lifetime, and a child interpreter.
+    # The Linux site checks don't need the browser binaries or Python bindings.
+    with patch.dict(sys.modules, {'PIL': SimpleNamespace(Image=None, ImageChops=None),
+                                  'playwright.sync_api': SimpleNamespace(sync_playwright=None)}):
+        import render
+
+    with tempfile.TemporaryDirectory() as tmp:
+        events = Path(tmp) / 'events'
+        (Path(tmp) / 'performance.py').write_text("""
+import os
+from pathlib import Path
+with Path(__file__).with_name('events').open('a') as log:
+    print('budget', os.getpid(), file=log)
+raise SystemExit(int(os.getenv('BUDGET_EXIT')))
+""")
+
+        def run(*args, budget=0, worker_error=False):
+            events.write_text('')
+            log = StringIO()
+
+            def batch(name, sizes, groups):
+                with events.open('a') as out:
+                    print(name, *groups, file=out)
+                if worker_error:
+                    raise AssertionError('worker control')
+
+            with patch.object(render, '__file__', str(Path(tmp) / 'render.py')), \
+                 patch.object(render, 'batch', batch), patch.object(sys, 'argv', ['render.py', *args]), \
+                 patch.dict(os.environ, BUDGET_EXIT=str(budget)), redirect_stdout(log), redirect_stderr(log):
+                try:
+                    render.main()
+                except ExceptionGroup as failures:
+                    assert budget or worker_error, failures
+                    assert 'Harness finished chromium' not in log.getvalue()
+                else:
+                    assert not budget and not worker_error, 'failed phase passed'
+            return events.read_text().splitlines(), log.getvalue().splitlines()
+
+        full, log = run('chromium')
+        phase, pid = full[0].split()
+        assert phase == 'budget' and int(pid) != os.getpid()
+        assert full[1:] == ['chromium ' + ' '.join(render.GROUPS)]
+        assert diagnose('chromium', 0, log) is None
+        assert diagnose('chromium', 1, ['Budget started chromium']) == 'budget unfinished'
+        rows, _ = run()
+        assert rows[0].startswith('budget ') and sorted(row.split()[0] for row in rows[1:]) == [
+            'chromium', 'firefox', 'webkit']
+        for options in (['--group', 'counts'], ['--viewport', '400x800'], ['--typography']):
+            rows, _ = run('chromium', *options)
+            assert len(rows) == 1 and rows[0].startswith('chromium ')
+        for engine in ('firefox', 'webkit'):
+            assert len(run(engine)[0]) == 1
+        first, _ = run('chromium', '--shard', '1/2')
+        second, _ = run('chromium', '--shard', '2/2')
+        assert first[0].startswith('budget ') and len(first) == 2 and len(second) == 1
+        assert first[1].split()[1:] == list(render.GROUPS)[::2]
+        assert second[0].split()[1:] == list(render.GROUPS)[1::2]
+        for budget, worker_error in ((7, False), (0, True), (7, True)):
+            rows, log = run('chromium', budget=budget, worker_error=worker_error)
+            assert rows[0].startswith('budget ') and rows[1:] == full[1:]
+            cause = diagnose('chromium', 1, log)
+            assert ('budget failed' in cause) == bool(budget), cause
+            assert ('worker' in cause) == worker_error, cause
+
+
+def check_frame_clocks():
+    def tick(ms, cpu=None, pid=1, tid=1):
+        event = dict(name='DrawFrame', ts=ms*1000, pid=pid, tid=tid)
+        if cpu is not None:
+            event['tts'] = cpu*1000
+        return event
+
+    # The renderer can be descheduled or waiting on other work. Never mix
+    # clocks across threads, credit missing CPU time, or discount a slow draw.
+    events = [tick(0, 1), tick(65, 10), tick(16, 8), tick(30, 100, pid=2),
+              tick(32, 200, tid=2), tick(81), tick(140, 90)]
+    rows = list(frame_intervals(events, 'DrawFrame', 10_000, 90_000))
+    assert rows == [(6, 49, 2), (55, 16, None)], rows
+
+
 if __name__ == "__main__":
+    check_chromium_phases()
+    check_frame_clocks()
     check_early_report()
     check_windows()
     check_wrapper()

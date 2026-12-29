@@ -1,4 +1,5 @@
 """Loopback performance contract on the built site. Run outside the worker pool."""
+import os
 from bisect import bisect_left
 from math import ceil, isfinite
 
@@ -44,6 +45,36 @@ def recurring(first, other):
             for key, times in first.items()}
 
 
+def frame_intervals(events, kind, start, end):
+    """Elapsed and on-CPU milliseconds between ticks of the same thread."""
+    previous = {}
+    frames = [e for e in events if e['name'] == kind and start <= e['ts'] <= end]
+    for frame in sorted(frames, key=lambda e: e['ts']):
+        thread = frame['pid'], frame['tid']
+        before = previous.get(thread)
+        previous[thread] = frame
+        if before is None:
+            continue
+        cpu = None
+        if 'tts' in before and 'tts' in frame:
+            cpu = (frame['tts'] - before['tts']) / 1000
+        yield (before['ts'] - start) / 1000, (frame['ts'] - before['ts']) / 1000, cpu
+
+
+def report_frames(label, events, start, end):
+    # Read the existing trace after stopping it. CPU on one thread excludes
+    # work on other threads and waits for presentation or scheduling.
+    for kind in ('BeginMainThreadFrame', 'DrawFrame'):
+        intervals = list(frame_intervals(events, kind, start, end))
+        if not intervals:
+            continue
+        peak = max(gap for _, gap, _ in intervals)
+        for at, gap, cpu in intervals:
+            if gap > 30 or gap == peak:
+                cost = 'unavailable' if cpu is None else f'{cpu:.1f} ms'
+                print(f'{label} {kind} at {at:.1f} ms, wall {gap:.1f} ms, thread CPU {cost}', flush=True)
+
+
 def compositor(page, mode):
     # The animation clock advances even on frames which never get drawn.
     # Track actual compositor draws and paints of the large static assets.
@@ -87,6 +118,7 @@ def compositor(page, mode):
         marks = {e['name']: e['ts'] for e in events if e['name'].startswith('flight-')}
         for phase in phases:
             a, b = (marks['flight-'+phase+s] for s in ('-start', '-end'))
+            report_frames(mode+' '+phase, events, a, b)
             draws = sorted(e['ts'] for e in events if e['name']=='DrawFrame' and a<=e['ts']<=b)
             gaps = [(y-x)/1000 for x,y in zip(draws, draws[1:])]
             assert len(gaps) >= 24, (mode, phase, 'too few draws', len(gaps))
@@ -408,8 +440,10 @@ def check_budget(browser, url):
         times, work = page.evaluate(frames, pan)
         if pan:
             page.mouse.up()
-        print(label, 'frame p90', enforce(label, times, limit), 'ms, handler p90',
-              round(sorted(work)[43], 1), 'ms', flush=True)
+        slow = times.index(max(times))
+        print(label, 'peak frame', round(times[slow], 1), 'ms, handler in that frame',
+              round(work[slow], 1), 'ms, handler p90', round(sorted(work)[43], 1), 'ms', flush=True)
+        print(label, 'frame p90', enforce(label, times, limit), 'ms', flush=True)
     assert page.evaluate("window.kept === document.querySelector('#details h1')"), "Unchanged inspector was rebuilt"
     assert not errors, errors
     page.close()
@@ -418,5 +452,6 @@ def check_budget(browser, url):
 
 if __name__ == '__main__':
     from render import site, sync_playwright
-    with site() as origin, sync_playwright() as pw, pw.chromium.launch() as engine:
+    with site() as origin, sync_playwright() as pw, pw.chromium.launch(executable_path=os.getenv("CHROMIUM")) as engine:
+        print("Chromium budget", engine.version, f"pid={os.getpid()}", flush=True)
         check_budget(engine, origin)

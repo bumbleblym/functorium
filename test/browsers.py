@@ -13,6 +13,7 @@ def diagnose(engine, status, lines):
     """A success line for a case is not a batch or process exit status."""
     active = set()
     failed = set()
+    budget = None
     finished = False
     for line in lines:
         words = line.split()
@@ -24,11 +25,18 @@ def diagnose(engine, status, lines):
                 active.discard(key)
             if words[1] == "failed":
                 failed.add(key)
+        if len(words) >= 3 and words[0] == "Budget" and words[2] == engine:
+            budget = words[1]
         if line.strip() == f"Harness finished {engine}":
             finished = True
+    problems = []
+    if budget in ("started", "failed"):
+        problems.append("budget failed" if budget == "failed" else "budget unfinished")
     if failed or active:
-        return "worker " + " ".join(f"{reason} [{name}]" for reason, keys in
-                                     (("failed", failed), ("unfinished", active)) for name in sorted(keys))
+        problems.append("worker " + " ".join(f"{reason} [{name}]" for reason, keys in
+                        (("failed", failed), ("unfinished", active)) for name in sorted(keys)))
+    if problems:
+        return ", ".join(problems)
     if not finished:
         return "harness did not finish"
     if status:

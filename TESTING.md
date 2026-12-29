@@ -797,8 +797,10 @@ directory for each simultaneous run.
 Read `result.json` for the launcher's PID and exit alongside the wrapper's
 record. A missing final status indicates interruption. The wrapper also
 checkpoints `matrix.json` as engines run. A failed or unfinished worker
-identifies its batch and PID. A missing harness completion or a nonzero
-process exit after the last worker is a harness failure. A spawn or log
+identifies its batch and PID. The wrapper reports an unfinished or failed
+Chromium budget separately and retains simultaneous worker failures.
+A missing harness completion or a nonzero process exit after the last
+worker is a harness failure. A spawn or log
 error belongs to the wrapper. A launcher that fails after a successful
 matrix still fails verification. The controls run the documented command
 under an isolated failing logout hook and inject a late launcher error.
@@ -1254,8 +1256,23 @@ statuses, including concurrent failures.
 
 ### Browser performance budgets
 
-The full Chromium run measures the packaged site alone after the render
-workers finish. Run `python3 test/performance.py` to isolate this check.
+The full Chromium command runs `test/performance.py` in a fresh interpreter
+before starting its render workers. Running the pool first puts the timing
+sample immediately after sustained parallel load, even though all the
+workers have exited. The standalone command `python3 -B test/performance.py`
+uses the same browser selection, including `CHROMIUM`. Use the same packaged
+site and Playwright environment for both. The budget runs once on the first
+shard and stays out of focused group, viewport and typography checks.
+Workers still run if the budget fails. Both phases must pass.
+
+Compare the elapsed time of a slow frame with its input handler time.
+For Frontier, the existing trace also records the elapsed and thread CPU
+time between successive main-thread frames and between compositor draws.
+Compare timestamps only within the same process and thread. A long interval
+with little CPU use can include waits for other threads, the GPU, display
+refresh or scheduling. Check independent runner activity before attributing
+a stall to contention. CPU time is diagnostic. All limits use elapsed time.
+
 Use a fresh browser context for each view. On loopback the second
 animation callback following load must arrive by 1,500 ms. Check that
 the view is ready. At 1280 × 800 measure actual intervals across 48
