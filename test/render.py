@@ -5442,6 +5442,30 @@ def leave_gantry(page):
     assert panel.evaluate(docked)
 
 
+def check_frontier_selectors(page, mode, width):
+    # Measure the tip relative to the two ends after CSS transforms.
+    direction="""el=>{
+      const paths=el.querySelectorAll('svg path')
+      if(paths.length!==1)return null
+      const p=paths[0],point=t=>p.getPointAtLength(t*p.getTotalLength()).matrixTransform(p.getScreenCTM())
+      const a=point(0),tip=point(.5),b=point(1)
+      const dx=tip.x-(a.x+b.x)/2,dy=tip.y-(a.y+b.y)/2
+      return dx>2 && Math.abs(dy)<1?'right':dy>2 && Math.abs(dx)<1?'down':null
+    }"""
+    assert page.locator('.position').evaluate(direction)=='right', (width,mode,'wheel chevron')
+    if mode=='mondrian':
+        assert page.locator('.findFilter').evaluate(direction)=='down', (width,'Status chevron')
+        assert page.get_by_label('Status',exact=True).evaluate("""el=>{
+          const s=getComputedStyle(el),ctx=document.createElement('canvas').getContext('2d')
+          ctx.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily
+          const longest=Math.max(...Array.from(el.options,o=>ctx.measureText(o.label).width))
+          const icon=el.nextElementSibling.getBoundingClientRect()
+          return s.appearance==='none' && s.textAlign==='center' && s.textAlignLast==='center' &&
+            s.paddingLeft===s.paddingRight && longest<=el.clientWidth-2*parseFloat(s.paddingRight)+1 &&
+            document.elementFromPoint(icon.x+icon.width/2,icon.y+icon.height/2)===el
+        }"""), (width,'Status needs a centred, unclipped label and clickable chevron')
+
+
 def check_corners(page, url):
     def check_milestone():
         # A ring on the outside of a bend can reach the edge of the map.
@@ -5512,6 +5536,7 @@ def check_corners(page, url):
             search=page.get_by_label('Search findings')
             selector=page.locator('.position')
             selector.wait_for()
+            check_frontier_selectors(page,mode,w)
             # The corners belong to the safe viewport, even when the
             # reading column is narrower. The button row stays put.
             corners=page.evaluate("""()=>{

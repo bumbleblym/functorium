@@ -29,7 +29,12 @@
 .findTabs a[aria-current]{color:var(--text);border-color:currentColor}
 .findHead select,.begin,.stops,.findSearch{background:var(--panel);border:1px solid var(--border);border-radius:22px;
  color:var(--text);font-size:var(--font-sm)}
-.findHead select{max-width:36%;height:36px;padding:0 9px;cursor:pointer}
+/* Let the native select size itself to its longest option. Reserve
+   the chevron's space on both sides so the label stays centred. */
+.findFilter{display:flex;align-items:center;position:relative;--arrow:16px}
+.findFilter select{-webkit-appearance:none;appearance:none;cursor:pointer;height:36px;
+ text-align:center;text-align-last:center;padding:0 calc(var(--arrow) + 5px)}
+.findFilter .ic{position:absolute;right:5px;width:var(--arrow);height:var(--arrow);pointer-events:none}
 .findHead{min-height:57px}
 .findBody{position:relative}
 /* The scroll box uses ordinary, positive scrollTop in all engines.
@@ -104,6 +109,7 @@
 .position:has(+.openKey){border-radius:21px 21px 0 0;opacity:var(--reveal);transform-origin:bottom;transform:scaleY(var(--reveal))}
 .position:has(+.openKey)>*{opacity:calc(4*var(--reveal) - 3)}
 .position{gap:0;--arrow:16px}
+.position .ic{rotate:-90deg}
 .position .ic,.position:before{width:var(--arrow);height:var(--arrow)}
 /* Give the label matching space on the left, yielding first on long names. */
 .position:before{content:"";flex-shrink:999}
@@ -333,7 +339,7 @@
 @media(max-width:850px){
  .findHead{min-height:49px;gap:7px;padding:6px 10px}
  .findTabs{gap:clamp(9px,3vw,18px)}
- .findHead select{width:96px;padding-inline:4px}
+ .findFilter{--arrow:13px}
  #frontier{--rail:clamp(96px,26cqw,178px)}
  .position{--arrow:13px;font-size:var(--font-xs);padding-inline:3px}
  .findingCards article{padding:18px 0 25px}
@@ -342,10 +348,10 @@
  .findingStream header{padding:18px 0}
  .findingStream details .findingCites{overflow-wrap:anywhere}
 }
-@container (width<330px){
+@container (width<354px){
  .findHead{padding-inline:6px}
  .findTabs{font-size:var(--font-sm);gap:7px}
- .findHead select{font-size:var(--font-xs);width:94px}
+ .findHead select{font-size:var(--font-xs)}
 }
 @media(max-height:640px){
  .launchTitle{top:3%}

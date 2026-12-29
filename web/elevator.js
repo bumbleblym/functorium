@@ -110,8 +110,8 @@ export function landing(stop,i,walk,byId,empty=false) {
 }
 
 function selector(key,label,options) {
-  return '<select data-filter="'+key+'" aria-label="'+label+'"><option value="">'+label+'</option>'+
-    options.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'
+  return '<span class="findFilter"><select data-filter="'+key+'" aria-label="'+label+'"><option value="">'+label+'</option>'+
+    options.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+icon('down')+'</span>'
 }
 export const matches=(r,f)=> (!f.status||f.status===r.status) &&
   (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.context??[]),...(r.lines??[]),
