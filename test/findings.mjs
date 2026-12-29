@@ -362,7 +362,8 @@ function auditRoad(plan,reviewedStops=road){
   function flight(t){
     const props={}
     let roadMoves=0
-    const element=k=>({querySelector:element,getAttribute:a=>props[k+a],setAttribute:(a,v)=>{
+    const element=k=>({querySelector:element,style:{setProperty:(a,v)=>{props[k+a]=v}},
+      getAttribute:a=>props[k+a],setAttribute:(a,v)=>{
       if(k==='.chartStars'&&a==='transform')roadMoves++
       props[k+a]=v
     }})
@@ -379,8 +380,10 @@ function auditRoad(plan,reviewedStops=road){
     const [x,y]=stops.at(-1),shift=t<1?0:-y
     assert(props['.wanderertransform'].startsWith(`translate(${x} ${y+shift})`))
     assert.equal(props['.chartStarstransform'],`translate(0 ${shift})`)
-    assert.equal(props['.trailWindowtransform'],`translate(0 ${y+shift})`)
-    assert.equal(props['.trailtransform'],`translate(0 ${-y})`)
+    const cut=props['.trailWindow--trailCut'], road=props['.trailWindow--trailShift']
+    assert.equal(cut,(y+shift)+'px')
+    assert.equal(road,shift+'px')
+    assert.equal(parseFloat(road)-parseFloat(cut),-y||0,'Trail behind the moving aperture')
     const angle=+props['.shiptransform'].slice(7,-1)
     if(!curves.length)assert.equal(angle,0)
     else{

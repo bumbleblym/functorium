@@ -378,11 +378,8 @@ export function navigate(svg,points,progress,projection){
   // therefore shows exactly the travelled prefix, including the bank.
   // Move the whole path beneath this fixed aperture without rebuilding it.
   const window=svg.querySelector('.trailWindow')
-  const origin=`translate(0 ${y+shift})`
-  if(window.getAttribute('transform')!==origin)window.setAttribute('transform',origin)
-  const trail=svg.querySelector('.trail')
-  const lift=`translate(0 ${-y})`
-  if(trail.getAttribute('transform')!==lift)trail.setAttribute('transform',lift)
+  window.style.setProperty('--trailCut',y+shift+'px')
+  window.style.setProperty('--trailShift',shift+'px')
   const [tipX,tipY]=project(points.length-1,x,y)
   svg.querySelector('.wanderer').setAttribute('transform',
     `translate(${tipX} ${tipY+shift}) scale(${size})`)

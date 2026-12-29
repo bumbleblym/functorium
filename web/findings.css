@@ -153,6 +153,11 @@
 .chartStars .world{--discovery:0}
 .starMap:not(.wide) :is(.beacon text,.starlit){display:none}
 .wanderer{color:var(--accent)}
+/* Keep the path and its aperture in the bounded map paint. Animating
+   the SVG path's transform directly allocates a layer many skies tall. */
+@property --trailCut{syntax:"<length>";inherits:true;initial-value:0px}
+.trailWindow{transform:translateY(var(--trailCut))}
+.trail{transform:translateY(calc(var(--trailShift) - var(--trailCut)))}
 .starMap.wide .trailWindow{clip-path:none}
 /* Keep the map layer bounded by the rail. The course extends many
    screens above the ship and only opens out at the final pullback. */

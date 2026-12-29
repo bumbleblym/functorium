@@ -97,6 +97,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
     planet = layer('.planet')
     craft = layer('.cab' if mode == 'mondrian' else '.starMap')
 
+    trail = layer('.trail') if mode=='bifrost' else None
     artwork={fields[0]:'sky',fields[1]:'sky',planet:'planet',craft:'vehicle'}
 
     artwork.update({layer('.launchTitle'):'title',layer('.begin'):'start'})
@@ -105,7 +106,8 @@ def compositor(page, mode, journey, guard, launch_only=False):
 
     def update(tree):
         for item in tree.get('layers', []):
-            if item.get('backendNodeId') in artwork and item['drawsContent']:
+            node = item.get('backendNodeId')
+            if (node in artwork or (trail and node==trail)) and item['drawsContent']:
                 layers[item['layerId']] = item
 
     cdp.on('LayerTree.layerTreeDidChange', update)
@@ -175,6 +177,9 @@ def compositor(page, mode, journey, guard, launch_only=False):
             if node!=craft or mode=='mondrian':
                 assert paints<=8, (mode, 'repainted static artwork', label, paints)
             else:
+                # A bounded map is insufficient if the renderer also
+                # promotes a many-screen trail into its own texture.
+                surfaces.extend(l for l in layers.values() if l['backendNodeId']==trail)
                 rail = page.locator('.vehicle').bounding_box()
                 assert all(l['width']<=rail['width']+2 and l['height']<=rail['height']+2 for l in surfaces), surfaces
             print(mode, label, 'paints', paints, flush=True)
