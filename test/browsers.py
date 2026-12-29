@@ -9,11 +9,16 @@ import sys
 import time
 
 
+# A combined run must finish both budgets before workers or builds start.
+BUDGETS = {"webkit": "mobile.py", "chromium": "performance.py"}
+
+
 def diagnose(engine, status, lines):
     """A success line for a case is not a batch or process exit status."""
     active = set()
     failed = set()
     budget = []
+    early_worker = False
     finished = False
     for line in lines:
         words = line.split()
@@ -21,6 +26,8 @@ def diagnose(engine, status, lines):
             key = " ".join(words[2:4])
             if words[1] == "started":
                 active.add(key)
+                if engine in BUDGETS and len(budget) < 2:
+                    early_worker = True
             if words[1] in ("finished", "failed"):
                 active.discard(key)
             if words[1] == "failed":
@@ -30,9 +37,11 @@ def diagnose(engine, status, lines):
         if line.strip() == f"Harness finished {engine}":
             finished = True
     problems = []
-    if engine == "chromium" and budget != ["started", "finished"]:
+    if engine in BUDGETS and budget != ["started", "finished"]:
         problems.append("budget failed" if "failed" in budget else
                         "budget unfinished" if budget == ["started"] else f"invalid budget record {budget}")
+    if early_worker:
+        problems.append("worker started before budget finished")
     if failed or active:
         problems.append("worker " + " ".join(f"{reason} [{name}]" for reason, keys in
                         (("failed", failed), ("unfinished", active)) for name in sorted(keys)))
@@ -51,23 +60,41 @@ def record(path, **fields):
     temp.replace(path)
 
 
-def run_matrix(directory, commands):
+def run_matrix(directory, commands, *, isolate=False):
     checkpoint = directory / "matrix.json"
-    engines = {}
+    engines = {engine: {} for engine, _ in commands}
     errors = []
     record(checkpoint, engines=engines)
-    for engine, command in commands:
+
+    def run(engine, command, between=None):
         log = directory / f"{engine}.log"
         start = time.monotonic()
         engine_run = engines[engine] = dict(log=str(log))
         try:
             with log.open("wb") as stream:
-                with subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT) as proc:
+                pipes = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE) if between else dict(stdout=stream)
+                with subprocess.Popen(command, **pipes, stderr=subprocess.STDOUT) as proc:
                     engine_run["pid"] = proc.pid
                     record(checkpoint, engines=engines)
+                    if between:
+                        # Hold WebKit at the worker boundary while Chromium
+                        # runs. Charge the waiting time only to Chromium.
+                        released = False
+                        for line in proc.stdout:
+                            stream.write(line)
+                            stream.flush()
+                            if line == b"Workers ready\n" and not released:
+                                paused = time.monotonic()
+                                run(*between)
+                                start += time.monotonic()-paused
+                                proc.stdin.write(b"start\n")
+                                proc.stdin.close()
+                                released = True
                     engine_run["status"] = status = proc.wait()
             with log.open(errors="replace") as stream:
                 reason = diagnose(engine, status, stream)
+            if between and not released and not reason:
+                reason = "wrapper missed worker barrier"
             engine_run["seconds"] = round(time.monotonic()-start, 3)
             report = f"{engine} exit={status} elapsed={engine_run['seconds']:.3f}s log={log}"
             with log.open("a") as stream:
@@ -80,6 +107,15 @@ def run_matrix(directory, commands):
             engine_run["error"] = f"wrapper {engine} command={command!r} log={log} — {exc}"
             errors.append(engine_run["error"])
         record(checkpoint, engines=engines)
+
+    if isolate:
+        chromium, webkit, *commands = commands
+        assert tuple(BUDGETS) == (webkit[0], chromium[0])
+        run(webkit[0], [*webkit[1], "--wait-for-workers"], between=chromium)
+        if not engines["chromium"]:  # WebKit failed before the barrier.
+            run(*chromium)
+    for command in commands:
+        run(*command)
     for error in errors:
         print(f"FAILED {error}", file=sys.stderr)
     status = int(bool(errors))
@@ -137,7 +173,7 @@ def main():
     commands = [(name, [args.playwright_python or sys.executable, "-B", "test/render.py", name, "--workers", args.workers])
                 for name in ("chromium", "webkit", "firefox")]
     commands.append(("chrome", [sys.executable, "-B", "test/browser.py", "--workers", "6", args.chrome]))
-    return run_matrix(args.logs, commands)
+    return run_matrix(args.logs, commands, isolate=True)
 
 
 if __name__ == "__main__":

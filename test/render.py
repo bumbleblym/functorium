@@ -1,5 +1,5 @@
 """Playwright regression checks against dist/. See TESTING.md."""
-from argparse import ArgumentParser
+from argparse import ArgumentParser, SUPPRESS
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -17,6 +17,7 @@ import subprocess
 import sys
 
 from browser import run_all, run_batches, timed, viewport, worker_option
+from browsers import BUDGETS
 
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
@@ -5960,17 +5961,17 @@ def run(engine, url, groups, sizes):
     print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)
 
 
-def performance():
+def performance(engine):
     # Use the standalone interpreter entry point, before creating any pool
     # or Playwright driver. Wait for full browser teardown before rendering.
-    command = [sys.executable, "-B", Path(__file__).with_name("performance.py")]
-    print("Budget started chromium", flush=True)
+    command = [sys.executable, "-B", Path(__file__).with_name(BUDGETS[engine])]
+    print(f"Budget started {engine}", flush=True)
     try:
         subprocess.run(command, check=True)
     except (OSError, subprocess.CalledProcessError) as exc:
-        print(f"Budget failed chromium {exc}", file=sys.stderr, flush=True)
+        print(f"Budget failed {engine} {exc}", file=sys.stderr, flush=True)
         raise
-    print("Budget finished chromium", flush=True)
+    print(f"Budget finished {engine}", flush=True)
 
 
 def main():
@@ -5978,6 +5979,7 @@ def main():
     engines = ("chromium", "firefox", "webkit")
     parser.add_argument("engine", nargs="?", choices=engines)
     worker_option(parser)
+    parser.add_argument("--wait-for-workers", action="store_true", help=SUPPRESS)
     parser.add_argument("--shard", default="1/1", metavar="I/N",
                         help="run part I of N, distributing whole groups round-robin")
     parser.add_argument("--typography", action="store_true", help="alias for --group typography")
@@ -6011,18 +6013,35 @@ def main():
     groups = groups[part - 1::count]
     sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
 
-    def check_engine(name):
-        # Run both phases even when one fails. Keep focused commands cheap
-        # and measure exactly once across a complete set of shards.
-        phases = {}
-        if name == "chromium" and not args.group and not args.viewport and not args.typography and part == 1:
-            phases["budget"] = performance
-        phases["workers"] = partial(run_batches, groups, args.workers,
-                                    partial(batch, name, sizes or VIEWPORTS), name)
-        run_all(phases, lambda phase: phases[phase]())
-        print(f"Harness finished {name}", flush=True)
+    selected = [args.engine] if args.engine else engines
+    phases = {}
+    failed = set()
 
-    run_all([args.engine] if args.engine else engines, check_engine)
+    def check_budget(name):
+        failed.add(name)
+        performance(name)
+        failed.remove(name)
+
+    def check_engine(name):
+        if args.wait_for_workers:
+            # The local matrix puts Chromium's budget between WebKit's
+            # budget and its workers. A lost wrapper cannot release them.
+            print("Workers ready", flush=True)
+            if sys.stdin.readline() != "start\n":
+                raise RuntimeError("Missing worker release")
+        run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS), name)
+        if name not in failed:
+            print(f"Harness finished {name}", flush=True)
+
+    # Run all applicable budgets before the first worker. Keep testing
+    # workers and the other engines even after a failed budget.
+    if not args.group and not args.viewport and not args.typography and part == 1:
+        for name in BUDGETS:
+            if name in selected:
+                phases["budget " + name] = partial(check_budget, name)
+    for name in selected:
+        phases["workers " + name] = partial(check_engine, name)
+    run_all(phases, lambda phase: phases[phase]())
 
 
 def batch(name, sizes, groups):

@@ -102,6 +102,17 @@ def check_wrapper():
         assert (root / "last.log").read_text().startswith("Harness finished last\nWrapper last exit=0")
         assert run_matrix(root, [job("ok", "Harness finished ok")]) == 0
 
+        # WebKit can exit before reaching the worker barrier. Every
+        # independent command, including Chromium, still has to run.
+        interrupted = [job("chromium", "Budget started chromium", "Budget finished chromium",
+                           "Harness finished chromium"),
+                       job("webkit", "Budget started webkit", status=9),
+                       job("last", "Harness finished last")]
+        assert run_matrix(root, interrupted, isolate=True) == 1
+        rows = json.loads((root / "matrix.json").read_text())["engines"]
+        assert rows["webkit"]["error"] == "budget unfinished"
+        assert rows["chromium"]["status"] == rows["last"]["status"] == 0
+
 
 def check_launcher():
     # Reproduce the real failure without touching the user's login profile.
@@ -117,9 +128,18 @@ def check_launcher():
             (test / script).write_text("""
 import os, sys
 name = "chrome" if __file__.endswith("browser.py") else sys.argv[1]
-if name == "chromium":
-    print("Budget started chromium")
-    print("Budget finished chromium")
+def event(phase):
+    with open("order", "a") as out:
+        print(phase, name, file=out)
+
+if name in ("chromium", "webkit"):
+    event("budget")
+    print("Budget started", name)
+    print("Budget failed" if os.getenv("CONTROL_BUDGET_FAILURE") == name else "Budget finished", name)
+if "--wait-for-workers" in sys.argv:
+    print("Workers ready", flush=True)
+    assert input() == "start"
+event("worker")
 key = f"{name}/1 pid={os.getpid()}"
 print("Worker started", key)
 print("Passed", name)
@@ -133,6 +153,7 @@ print("Harness finished", name)
         env = dict(os.environ, HOME=tmp, SHLVL="0", BASH_ENV="")
 
         def shell(command):
+            (repo / "order").write_text("")
             proc = subprocess.run(["bash", "--noprofile", "--norc", "-lec", command], cwd=repo,
                                   env=env, text=True, capture_output=True)
             return proc, json.loads((logs / "result.json").read_text())
@@ -146,6 +167,19 @@ print("Harness finished", name)
         engines = report["wrapper"]["engines"]
         assert next(iter(engines)) == "chromium" and set(engines) == {"chrome", "chromium", "firefox", "webkit"}
         assert all(row["status"] == 0 for row in engines.values())
+
+        order = ["budget webkit", "budget chromium", "worker chromium", "worker webkit",
+                 "worker firefox", "worker chrome"]
+        assert (repo / "order").read_text().splitlines() == order
+
+        # A WebKit failure cannot release workers early, lose Chromium's
+        # budget or be hidden by a successful worker process.
+        env["CONTROL_BUDGET_FAILURE"] = "webkit"
+        failed, report = shell(launch)
+        assert failed.returncode == report["status"] == 1
+        assert (repo / "order").read_text().splitlines() == order
+        assert report["wrapper"]["engines"]["webkit"]["error"] == "budget failed"
+        del env["CONTROL_BUDGET_FAILURE"]
 
         # A real failure outside the matrix must survive even with a
         # complete success record from every harness.
@@ -167,7 +201,7 @@ exit 19
         assert killed.returncode == 19 and "wrapper pid=" in killed.stderr and "did not finish" in killed.stderr
 
 
-def check_chromium_phases():
+def check_budget_phases():
     # Use the real argument parser, batch lifetime, and a child interpreter.
     # The Linux site checks don't need the browser binaries or Python bindings.
     with patch.dict(sys.modules, {'PIL': SimpleNamespace(Image=None, ImageChops=None),
@@ -176,11 +210,12 @@ def check_chromium_phases():
 
     with tempfile.TemporaryDirectory() as tmp:
         events = Path(tmp) / 'events'
-        (Path(tmp) / 'performance.py').write_text("""
+        for script in ('mobile.py', 'performance.py'):
+            (Path(tmp) / script).write_text("""
 import os
 from pathlib import Path
 with Path(__file__).with_name('events').open('a') as log:
-    print('budget', os.getpid(), file=log)
+    print('budget', Path(__file__).name, os.getpid(), file=log)
 raise SystemExit(int(os.getenv('BUDGET_EXIT')))
 """)
 
@@ -201,39 +236,42 @@ raise SystemExit(int(os.getenv('BUDGET_EXIT')))
                     render.main()
                 except ExceptionGroup as failures:
                     assert budget or worker_error, failures
-                    assert 'Harness finished chromium' not in log.getvalue()
+                    assert 'Harness finished' not in log.getvalue()
                 else:
                     assert not budget and not worker_error, 'failed phase passed'
             return events.read_text().splitlines(), log.getvalue().splitlines()
 
-        full, log = run('chromium')
-        phase, pid = full[0].split()
-        assert phase == 'budget' and int(pid) != os.getpid()
-        assert full[1:] == ['chromium ' + ' '.join(render.GROUPS)]
-        assert diagnose('chromium', 0, log) is None
-        assert diagnose('chromium', 1, ['Budget started chromium']) == 'budget unfinished'
-        for records in ([], ['started', 'finished'] * 2):
-            messages = [f'Budget {s} chromium' for s in records] + ['Harness finished chromium']
-            assert 'invalid budget record' in diagnose('chromium', 0, messages)
         rows, _ = run()
-        assert rows[0].startswith('budget ') and sorted(row.split()[0] for row in rows[1:]) == [
-            'chromium', 'firefox', 'webkit']
-        for options in (['--group', 'counts'], ['--viewport', '400x800'], ['--typography']):
-            rows, _ = run('chromium', *options)
-            assert len(rows) == 1 and rows[0].startswith('chromium ')
-        for engine in ('firefox', 'webkit'):
-            assert len(run(engine)[0]) == 1
-        first, _ = run('chromium', '--shard', '1/2')
-        second, _ = run('chromium', '--shard', '2/2')
-        assert first[0].startswith('budget ') and len(first) == 2 and len(second) == 1
-        assert first[1].split()[1:] == list(render.GROUPS)[::2]
-        assert second[0].split()[1:] == list(render.GROUPS)[1::2]
-        for budget, worker_error in ((7, False), (0, True), (7, True)):
-            rows, log = run('chromium', budget=budget, worker_error=worker_error)
-            assert rows[0].startswith('budget ') and rows[1:] == full[1:]
-            cause = diagnose('chromium', 1, log)
-            assert ('budget failed' in cause) == bool(budget), cause
-            assert ('worker' in cause) == worker_error, cause
+        assert [row.split()[:2] for row in rows[:2]] == [['budget', 'mobile.py'], ['budget', 'performance.py']]
+        assert sorted(row.split()[0] for row in rows[2:]) == ['chromium', 'firefox', 'webkit']
+        assert len(run('firefox')[0]) == 1
+        for engine, script in [('chromium', 'performance.py'), ('webkit', 'mobile.py')]:
+            full, log = run(engine)
+            phase, filename, pid = full[0].split()
+            assert phase == 'budget' and filename == script and int(pid) != os.getpid()
+            assert full[1:] == [engine + ' ' + ' '.join(render.GROUPS)]
+            assert diagnose(engine, 0, log) is None
+            assert diagnose(engine, 1, ['Budget started ' + engine]) == 'budget unfinished'
+            late = [f'Budget started {engine}', 'Worker started pool/1 pid=42',
+                    f'Budget finished {engine}', 'Worker finished pool/1 pid=42', f'Harness finished {engine}']
+            assert 'before budget finished' in diagnose(engine, 0, late)
+            for records in ([], ['started', 'finished'] * 2):
+                messages = [f'Budget {s} {engine}' for s in records] + ['Harness finished ' + engine]
+                assert 'invalid budget record' in diagnose(engine, 0, messages)
+            for options in (['--group', 'counts'], ['--viewport', '400x800'], ['--typography']):
+                rows, _ = run(engine, *options)
+                assert len(rows) == 1 and rows[0].startswith(engine + ' ')
+            first, _ = run(engine, '--shard', '1/2')
+            second, _ = run(engine, '--shard', '2/2')
+            assert first[0].startswith('budget ') and len(first) == 2 and len(second) == 1
+            assert first[1].split()[1:] == list(render.GROUPS)[::2]
+            assert second[0].split()[1:] == list(render.GROUPS)[1::2]
+            for budget, worker_error in ((7, False), (0, True), (7, True)):
+                rows, log = run(engine, budget=budget, worker_error=worker_error)
+                assert rows[0].startswith('budget ') and rows[1:] == full[1:]
+                cause = diagnose(engine, 1, log)
+                assert ('budget failed' in cause) == bool(budget), cause
+                assert ('worker' in cause) == worker_error, cause
 
 
 def check_frame_clocks():
@@ -280,7 +318,7 @@ def check_frame_clocks():
 
 
 if __name__ == "__main__":
-    check_chromium_phases()
+    check_budget_phases()
     check_frame_clocks()
     check_early_report()
     check_windows()

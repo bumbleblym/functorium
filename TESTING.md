@@ -798,7 +798,7 @@ Read `result.json` for the launcher's PID and exit alongside the wrapper's
 record. A missing final status indicates interruption. The wrapper also
 checkpoints `matrix.json` as engines run. A failed or unfinished worker
 identifies its batch and PID. The wrapper reports an unfinished or failed
-Chromium budget separately and retains simultaneous worker failures.
+WebKit or Chromium budget separately and retains simultaneous worker failures.
 A missing harness completion or a nonzero process exit after the last
 worker is a harness failure. A spawn or log
 error belongs to the wrapper. A launcher that fails after a successful
@@ -1166,8 +1166,9 @@ git push origin "$rev:refs/heads/candidate/$rev"
 
 On a shared CPU, build the pinned site first with
 `nix build --no-update-lock-file .#web`. Check its revision and run the
-local browser matrix on a private copy. Chromium runs first so the
-timing sample precedes every engine’s worker pool. Start the full
+local browser matrix on a private copy. WebKit runs its budget first and
+waits at the worker barrier. Chromium runs its budget next. Both samples
+precede every engine’s worker pool. Start the full
 [local Linux workflow](#local-linux-workflow) once the budget process
 has exited (look for `Budget finished chromium` or `Budget failed chromium`
 in the new log). The remaining browser checks can overlap it. Keep both
@@ -1260,8 +1261,9 @@ statuses, including concurrent failures.
 
 ### Browser performance budgets
 
-The full Chromium command runs `test/performance.py` in a fresh interpreter
-before starting its render workers. Running the pool first puts the timing
+The full WebKit and Chromium commands run `test/mobile.py` and
+`test/performance.py` respectively in fresh interpreters before starting
+their render workers. Running the pool first puts the timing
 sample immediately after sustained parallel load, even though all the
 workers have exited. The standalone command `python3 -B test/performance.py`
 uses the same browser selection, including `CHROMIUM`. Use the same packaged
@@ -1359,6 +1361,20 @@ a pair of stalls at each end and check both cases. On the browser clock,
 delay the first callback by 144 ms. The craft and label must still start
 at the vehicle and picker positions. Check the same native list survives
 the trip and that only the rows fade at its edges.
+
+Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
+Use real time on the 3× iPhone 13 profile. Count callback intervals from
+the tap through the first refresh after settling. For each launch, open,
+confirmation, reopen and cancellation require a mean at most 35 ms and
+no gap over 200 ms. Limit the launch to 3 s and each wheel transition to
+900 ms. Require distinct camera or craft poses. The short row selection
+has its own 50 ms mean and 600 ms limit. Bound callback p90 to 50 ms for
+each journey’s ascent, its two openings together and its two returns
+together. Each individual visit must pass its own limits. Include cold
+paints. Never subtract idle time, discard slow samples or retry a failure.
+Inject a 225 ms input stall after measurement and require the sampler
+and budget to catch it. Inject a failing subprocess in `test/workers.py`
+to check propagation through the harness and wrapper.
 
 When profiling mobile WebKit, record the device scale, idle intervals
 and elapsed time of stalls on the same viewport. Compare the same input
