@@ -1074,6 +1074,11 @@ the SVG at mid-hop. Check the bank on both sides of every join, linear
 altitude under scroll, clearance of rings and moons, and planet spread.
 The ship must stay at the tip through launch, jumps and scrolling both ways
 inside a stage. A jump across the full journey must finish within three seconds.
+Test both selectors with adjacent and distant stops, in both directions.
+Measure the close-up against the projected vehicle at both ends, align
+the names to the pointer, and interrupt the trip. Check the two-stop
+return and both ends of the menu. Verify that the scrolling underneath
+never reverses and reduced motion leaves no overlay.
 Sample the actual scroll in both directions. Bound each step as a fraction
 of the trip, and check the halfway position against the full distance.
 Check milestone prerequisites, planet placement and

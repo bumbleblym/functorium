@@ -24,6 +24,7 @@ export function buildFrontend() {
     'findings.js',
     'elevator.js',
     'stations.js',
+    'transit.js',
     'questions.js',
     'planets.json',
     'modules.json',

@@ -1,3 +1,4 @@
+import { glide, stopWheel } from './transit.js'
 import { questions } from './questions.js'
 import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
@@ -482,27 +483,36 @@ export function showFrontier(root,{mode,finding}){
         if(!atEnd)vehicle.querySelector('[data-star="'+i+'"]').setAttribute('aria-current','step')
       }
     }
-    let animation
+    let animation,wheel
     const stop=()=>{
       cancelAnimationFrame(animation)
       animation=undefined
+      if(wheel){
+        wheel.remove()
+        wheel=undefined
+        follow()
+      }
       panel.classList.remove('moving')
     }
-    function ascend(top){
-      const start=root.scrollTop, began=performance.now()
+    function ascend(top,option){
+      const start=root.scrollTop
       const height=panel.offsetHeight, distance=top-start
       // Give the two phases of a departure room to gather speed and
       // settle. Longer journeys retain the same bounded cruise.
       const ms=duration(distance,height)+(start===maximum?440:0)
+      if(option)wheel=stopWheel(panel,menu,option,walk)
+      const path=start===maximum?ease:glide
+      const began=performance.now()
       panel.classList.add('moving')
       function frame(now){
         if(!panel.isConnected)return
         const t=Math.min(1,Math.max(0,(now-began)/ms))
         // Keep the camera on the fractional trajectory. Reading back a
         // rounded scrollTop quantises a wide pan into visible steps.
-        const y=start+distance*ease(t)
+        const y=start+distance*path(t)
         root.scrollTop=y
-        follow(y)
+        follow(wheel?start+distance*wheel.rail(t):y)
+        wheel?.draw(t)
         if(t===1)stop()
         else animation=requestAnimationFrame(frame)
       }
@@ -516,7 +526,7 @@ export function showFrontier(root,{mode,finding}){
       const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches
       if(e.target.closest('[data-clear]')){clearSearch();return}
       if(e.target.closest('[data-end]')){
-        if(smooth)ascend(0)
+        if(smooth)ascend(0,e.target.closest('[data-end]'))
         else {root.scrollTop=0;follow()}
         return
       }
@@ -527,7 +537,7 @@ export function showFrontier(root,{mode,finding}){
       if(!target)return
       const top=dest.dataset.anchor?root.scrollTop+target.getBoundingClientRect().top-panel.getBoundingClientRect().top:
         root.scrollTop+target.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom
-      if(smooth)ascend(top)
+      if(smooth)ascend(top,menu.contains(dest)?dest:null)
       else {root.scrollTop=top;follow()}
     }
     root.onkeydown=e=>{

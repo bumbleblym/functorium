@@ -405,3 +405,24 @@
  .starMap.wide .sparkle{animation:sparkle 1.8s ease-in-out infinite}
 }
 @keyframes sparkle{50%{transform:scale(.64);opacity:.58}}
+
+/* Long selector journeys bring the vehicle and a curved strip of
+   destinations into focus. Only the sky-sized overlay is composited. */
+.stations:has(.stopWheel){z-index:4}
+.stations:has(.stopWheel) :is(.cab,.wanderer){visibility:hidden}
+.stopWheel,.wheelSky{position:absolute;inset:0}
+.stopWheel{z-index:3;pointer-events:none;text-align:left}
+.wheelSky{background:var(--bg)}
+.wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);opacity:.26;will-change:transform}
+.wheelSky:before{content:"";position:absolute;inset:0;
+ background:radial-gradient(ellipse min(25%,220px) min(31%,240px) at var(--axis) var(--hub),var(--tint),transparent)}
+.mondrian .wheelSky:after{content:"";position:absolute;top:0;bottom:0;left:calc(var(--axis) - 3px);width:6px;
+ border-inline:1px solid var(--line);opacity:.62;mask-image:linear-gradient(transparent,black 26% 64%,transparent)}
+.wheelCraft{max-width:none;position:absolute;top:0;left:0;will-change:transform}
+.wheelTrack{position:absolute;top:var(--hub);left:calc(50% - min(4%,30px));width:min(52%,385px)}
+.wheelRoll>div{display:flex;align-items:center;gap:clamp(6px,1vw,12px);position:absolute;visibility:hidden;
+ left:12px;right:10px;font-size:clamp(14px,3.8vw,26px);font-weight:500;line-height:1.15;letter-spacing:-.03em;transform-origin:left center}
+.wheelRoll data{font:500 .71em var(--mono);color:var(--accent);min-width:2ch;text-align:right}
+.wheelNeedle{position:absolute;right:100%;width:clamp(13px,4vw,36px);height:2px;top:-1px;
+ border-radius:2px;background:var(--accent)}
+.wheelNeedle:after{content:"";position:absolute;right:-3px;top:-2px;border-radius:50%;width:6px;height:6px;background:inherit}

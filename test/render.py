@@ -4032,6 +4032,98 @@ def check_mobile_globe(page, url):
         page.locator('.planet').wait_for(state='hidden')
 
 
+def check_stop_wheel(page):
+    # Start on the first landing. Exercise the real picker and its painted
+    # geometry while the ordinary readings continue to scroll underneath.
+    def choose(index):
+        page.evaluate("""i=>{
+          document.querySelector('.position').click()
+          document.querySelector('#destinations [data-stop="'+i+'"]').click()
+        }""",index)
+
+    def settled(index):
+        assert page.evaluate("""i=>{
+          const q=s=>document.querySelector(s)
+          return !q('.stopWheel,.stations.moving') &&
+            +q('#destinations [aria-current=true]').dataset.stop===i &&
+            Math.abs(q('[data-stage="'+i+'"]').getBoundingClientRect().bottom-
+                     q('.stations').getBoundingClientRect().bottom)<2
+        }""",index), index
+
+    def pose(wheel=False):
+        return page.evaluate("""wheel=>{
+          const hull=document.querySelector(wheel?'.wheelCraft':'.cab,.ship')
+          const m=hull.getScreenCTM()
+          return [m.e,m.f,Math.hypot(m.a,m.b)]
+        }""",wheel)
+
+    def needle(index):
+        # Titles come from the picker, including intermediate stops.
+        assert page.locator('.stations .stopWheel').evaluate("""(el,i)=>{
+          const q=s=>el.querySelector(s)
+          const row=n=>q('.wheelRoll [data-index="'+n+'"]')
+          const centre=node=>{const b=node.getBoundingClientRect();return b.y+b.height/2}
+          const marker=centre(q('.wheelNeedle'))
+          for(let j=0;j<=4;j++){
+            const label=document.querySelector('#destinations [data-stop="'+j+'"] strong')
+            if(!row(j)?.textContent.includes(label.firstChild.textContent.trim()))return false
+          }
+          return getComputedStyle(row(i)).visibility==='visible' &&
+            +getComputedStyle(row(i)).opacity>.9 && Math.abs(centre(row(i))-marker)<2
+        }""",index), index
+
+    page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
+    try:
+        # Even a long stretch of articles is only one stop.
+        for index in [1,0]:
+            choose(index)
+            page.clock.fast_forward(500)
+            assert page.locator('.moving').count() and not page.locator('.stopWheel').count()
+            page.clock.fast_forward(2500)
+            settled(index)
+        for index in [4,0]:
+            start=pose()
+            choose(index)
+            page.clock.fast_forward(16)
+            assert math.dist(start,pose(True))<2
+            page.clock.fast_forward(1364)
+            assert pose(True)[2]>start[2]*1.25
+            assert page.locator('.wheelCraft').is_visible()
+            needle(2)
+            page.clock.fast_forward(1320)
+            needle(index)
+            page.clock.fast_forward(284)
+            end=pose(True)
+            page.clock.fast_forward(16)
+            settled(index)
+            assert math.dist(end,pose())<2
+        # On a two-stop trip the wheel runs one past, then rolls back.
+        choose(2)
+        page.clock.fast_forward(1950)
+        needle(3)
+        page.clock.fast_forward(750)
+        needle(2)
+        page.clock.fast_forward(300)
+        settled(2)
+        choose(0)
+        page.clock.fast_forward(1500)
+        assert page.locator('.stopWheel').count()==1
+        stopped=page.locator('#frontier').evaluate("""e=>{
+          e.dispatchEvent(new WheelEvent('wheel'))
+          return e.scrollTop
+        }""")
+        page.clock.fast_forward(1800)
+        assert not page.locator('.stopWheel,.stations.moving').count()
+        assert page.locator('#frontier').evaluate("e=>e.scrollTop")==stopped
+        page.emulate_media(reduced_motion="reduce")
+        for index in [4,0]:
+            choose(index)
+            settled(index)
+    finally:
+        page.clock.resume()
+        page.emulate_media(reduced_motion="no-preference")
+
+
 def check_findings(browser, url):
     page = browser.new_page(reduced_motion="reduce")
     page.clock.install()
@@ -4179,6 +4271,8 @@ def check_findings(browser, url):
                             assert abs(progress-.5)<.01
                             assert page.locator(".stations.moving").count()==1
                             assert page.locator(".findingStream").count()==1
+                            if control.evaluate("e=>e.matches('.nextStop')"):
+                                assert not page.locator('.stopWheel').count()
                         previous=progress
                     assert abs(previous-1)<.01
                     assert not page.locator(".stations.moving").count()
@@ -4190,6 +4284,8 @@ def check_findings(browser, url):
           const el=document.querySelector('#frontier')
           return document.querySelector('.stations.moving') && Math.abs(el.scrollTop-y)>2
         }""", arg=before)
+        if control.evaluate("e=>e.matches('.begin,.nextStop')"):
+            assert not page.locator('.stopWheel').count()
         # Exercise real departure frames and the cruise. Advance the browser
         # clock across long runs instead of sleeping through dozens of screens.
         if int(control.get_attribute("data-stop") or 0)>0:
@@ -4599,6 +4695,7 @@ def check_findings(browser, url):
         assert page.locator('#destinations').is_hidden()
         assert page.locator('.cab').bounding_box()['width']>start['width']
         assert center()-sky['x']<sky['width']*.18
+        check_stop_wheel(page)
         jump(4, True)
         high=page.locator('.cab').bounding_box()['y']
         scenery()
@@ -4856,6 +4953,7 @@ def check_findings(browser, url):
         travel(page.locator('.begin'))
         assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()=='Foundry'
+        check_stop_wheel(page)
         ship_at_tip()
         assert page.locator('[data-star]').first.evaluate("e=>+getComputedStyle(e).opacity===1")
         assert page.locator('.planet').is_hidden()
