@@ -996,7 +996,10 @@ export function setupOperations(update, openModal) {
     measure()
     paint()
   }
-  new ResizeObserver(resize).observe(drawing)
+  // Fitting the drawing needs the compass envelope. Measure both once
+  // even if the stage, drawing and font metrics all changed together.
+  const bounds = new ResizeObserver(resize)
+  for (const el of [space, drawing, camera.ruler]) bounds.observe(el)
   // The viewport can move without changing dimensions (e.g. safe insets).
   window.addEventListener('resize', () => {
     if (!viewport) return
@@ -1071,9 +1074,10 @@ export function setupOperations(update, openModal) {
     system = next.system
     chart = charts[system]
     camera.legend(chart.axes)
-    if (!viewport || !animate) {
-      // Apply the grid synchronously when returning from a hidden graph
-      // tab, before the first camera/label measurement.
+    if (!point || (animate && !viewport)) {
+      // The first selection and an immediate gesture need the grid now.
+      // On return from another view, the sheet and drawing observers
+      // measure the revealed grid before paint, including hidden resizes.
       sheet.measure()
       measure()
     }

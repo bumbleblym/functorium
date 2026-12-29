@@ -3803,6 +3803,29 @@ def check_hierarchy(browser, url):
         page.locator('#toOperations').click()
         page.locator('#vertices .chosen').wait_for()
         assert page.locator('#viewGroups input').count()
+        # A hidden resize must reach the cube before paint. Returning via
+        # the tab must not synchronously measure the camera or stage too.
+        page.locator('#toGemini').click()
+        phone = w > 500
+        page.set_viewport_size(dict(width=390, height=844) if phone else dict(width=1440, height=900))
+        assert page.evaluate('''async phone=>{
+          const frame=()=>new Promise(requestAnimationFrame)
+          await frame()
+          await frame()
+          const root=document.getElementById('operations')
+          const targets=['space','drawing'].map(id=>document.getElementById(id))
+          let reads=0
+          for(const node of targets){
+            const rect=node.getBoundingClientRect.bind(node)
+            node.getBoundingClientRect=()=>{reads++;return rect()}
+          }
+          document.getElementById('toOperations').click()
+          const synchronous=reads
+          await frame()
+          await frame()
+          return !synchronous && reads>0 && root.classList.contains('compact')===phone &&
+            root.querySelector('#vertices .chosen').getBoundingClientRect().width>0
+        }''',phone)
     page.close()
     assert not errors, errors
 

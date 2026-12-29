@@ -281,7 +281,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
   camera.measure = measure
   camera.orient = orient
   camera.legend = (next) => {
-    if (dimensions === next && sizes) return
+    if (dimensions === next) return
     dimensions = next
     for (const { button, i, sign } of tips) {
       const { label: name, choices } = dimensions[i]
@@ -289,7 +289,6 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
       button.setAttribute('aria-label', 'Align with ' + button.title)
     }
     if (sizes) spell()
-    else measure()
   }
   function ease(end, zoom = camera.zoom) {
     frames.cancel('camera')
@@ -485,8 +484,6 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
     keyHeld = null
     manipulate(false)
   })
-  const observer = new ResizeObserver(measure)
-  observer.observe(space)
-  observer.observe(ruler)
+  camera.ruler = ruler
   return camera
 }
