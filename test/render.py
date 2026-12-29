@@ -3973,11 +3973,10 @@ def check_surface(page, w, h):
             clip=dict(x=0,y=h-6,width=w,height=6),scale="css"))).convert("RGB")
     planet=page.locator('.planet')
     assert planet.evaluate("e=>e.clientHeight<=e.closest('.planetFrame').clientHeight+1"), 'Oversized planet texture'
-    if planet.get_attribute('data-planet'):
-        assert planet.evaluate('''e=>{
-          const h=e.closest('.planetFrame').clientHeight
-          return e.clientHeight<=.6*h+1 && Math.abs(e.clientHeight/e.viewBox.baseVal.height-h/750)<.004
-        }'''), 'Bifrost must crop its off-screen texture without rescaling the planet'
+    assert planet.evaluate('''e=>{
+      const h=e.closest('.planetFrame').clientHeight
+      return e.clientHeight<=.6*h+1 && Math.abs(e.clientHeight/e.viewBox.baseVal.height-h/750)<.004
+    }'''), 'Both journeys must crop its off-screen texture without rescaling the planet'
     shown=strip()
     planet.evaluate("e=>e.style.visibility='hidden'")
     delta=ImageChops.difference(shown,strip()).convert('L')
@@ -4152,6 +4151,14 @@ def check_stop_wheel(page):
         # A cold WebKit paint can arrive several refreshes late. Simulate
         # that gap independently of runner speed. The label and craft
         # must still start together at their original screen positions.
+        hull=page.locator('.wheelVessel').evaluate_handle("h=>h.firstElementChild")
+        def parked():
+            assert hull.evaluate("""e=>{
+              const wheel=document.querySelector('.wheelFrame')
+              return e && wheel.querySelector('.wheelVessel').firstElementChild===e &&
+                !wheel.querySelector('.thrusters') && parseFloat(wheel.style.getPropertyValue('--pitch'))>=48
+            }""")
+        parked()
         track=menu.evaluate_handle("m=>m.parentElement")
         assert track.evaluate("t=>t.classList.contains('wheelTrack')")
         start=pose()
@@ -4167,6 +4174,11 @@ def check_stop_wheel(page):
             parseFloat(glow.height)<=sky.clientHeight*.62+1 &&
             document.querySelector('.findingStream').inert
         }""",track)
+        if page.locator('.mondrian').count():
+            assert page.locator('.present .flypast').evaluate_all("""flights=>flights.length>0 &&
+              flights.every(f=>getComputedStyle(f).animationPlayState==='paused' &&
+                getComputedStyle(f.querySelector('svg')).animationPlayState==='paused' &&
+                getComputedStyle(f.closest('.skyPlane')).transitionDuration==='0s')""")
         page.clock.fast_forward(240)
         assert math.dist(start,pose(True))>10
         assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
@@ -4245,8 +4257,13 @@ def check_stop_wheel(page):
             label=centre(target)
             page.clock.fast_forward(378)
             settled(index)
+            parked()
+            if page.locator('.mondrian').count():
+                assert page.locator('.present .flypast').evaluate_all("""flights=>flights.length>0 &&
+                  flights.every(f=>getComputedStyle(f).animationPlayState==='running')""")
             assert math.dist(end,pose())<2
             assert math.dist(label,centre(picker))<4
+        hull.dispose()
     finally:
         page.clock.resume()
 

@@ -255,7 +255,7 @@ export function showFrontier(root,{mode,finding}){
       root._viewSize.observe(head)
       return
     }
-    prepareWheel(panel,menu)
+    const wheelFrame=prepareWheel(panel,menu,walk)
     const vehicle=panel.querySelector('.vehicle')
     const nav=[...menu.children]
     for(const [i,b] of nav.entries()){
@@ -301,6 +301,7 @@ export function showFrontier(root,{mode,finding}){
       // Save the leg and fraction travelled before replacing its geometry.
       const box=panel.getBoundingClientRect()
       const resized=h!==undefined&&(h!==box.height||width!==box.width)
+      if(resized||h===undefined)wheelFrame.measure(box)
       const altitude=maximum-previous
       const leg=resized?stages.findLastIndex(s=>s.at<=altitude+1):-1
       const old=stages?.[leg]
@@ -599,7 +600,7 @@ export function showFrontier(root,{mode,finding}){
       if(e.target.closest('.stopWheel'))return
       stop()
       if(e.target.closest('.position')){
-        wheel=stopWheel(panel,menu,picker,walk,land,()=>{wheel=undefined})
+        wheel=stopWheel(panel,menu,picker,walk,wheelFrame.geometry,land,()=>{wheel=undefined})
         return
       }
       if(e.target.closest('[data-clear]')){clearSearch();return}

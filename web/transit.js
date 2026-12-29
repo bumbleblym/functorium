@@ -46,7 +46,7 @@ function ignite(hull,walk){
 // Reserve the native list and its sky once per itinerary. Moving a list
 // from the dock into the scene on click forces WebKit to lay out the
 // reading, the controls and the entire wheel together.
-export function prepareWheel(panel,menu){
+export function prepareWheel(panel,menu,walk){
   const wheel=document.createElement('div')
   wheel.className='wheelFrame'
   wheel.innerHTML=`<div class="wheelSky" aria-hidden="true"></div>
@@ -60,15 +60,43 @@ export function prepareWheel(panel,menu){
   const field=panel.querySelector('.starlight svg').cloneNode(true)
   field.removeAttribute('style')
   backdrop.append(field)
+  // The unbanked hull is identical on every visit to this itinerary.
+  const hull=wheel.querySelector('.wheelVessel')
+  const craft=panel.querySelector(walk?'.ship':'.cab')
+  const body=craft.cloneNode(true)
+  body.removeAttribute('transform')
+  if(walk)hull.style.color='var(--accent)'
+  for(const part of [body,...body.querySelectorAll('[class]')])part.removeAttribute('class')
+  hull.append(...(walk?[body]:body.children))
+
   const track=wheel.querySelector('.wheelTrack')
   track.append(menu)
   menu.hidden=false
   panel.append(wheel)
+
+  // Resolve inherited row dimensions with the reading, not on the
+  // first tap. Only the vehicle and picker poses depend on scrolling.
+  const geometry={}
+  function measure(sky){
+    const width=Math.min(780,sky.width),height=sky.height-64
+    const axis=sky.width/2-width*.29
+    const hub=height/2
+    // Draw at the largest size to avoid enlarging a rasterised thumbnail.
+    const size=Math.min(width*.35,height*.67,290)/(walk?50:80)
+    const radius=size*40
+    hull.style.width=hull.style.height=2*radius+'px'
+    const pitch=Math.round(Math.max(48,Math.min(74,height/6)))
+    wheel.style.setProperty('--pitch',pitch+'px')
+    wheel.style.setProperty('--axis',axis+'px')
+    wheel.style.setProperty('--hub',hub+'px')
+    Object.assign(geometry,{width,axis,hub,size,radius,pitch})
+  }
+  return {geometry,measure}
 }
 
 // The listbox travels with the close-up. Preview and current location
 // stay independent until confirmation, including on a partial ascent.
-export function stopWheel(panel,menu,picker,walk,land,done){
+export function stopWheel(panel,menu,picker,walk,geometry,land,done){
   const craft=panel.querySelector(walk?'.ship':'.cab')
   const stream=panel.nextElementSibling
   const options=[...menu.querySelectorAll('button:enabled')]
@@ -78,30 +106,14 @@ export function stopWheel(panel,menu,picker,walk,land,done){
   const needle=wheel.querySelector('.wheelNeedle')
   const actions=wheel.querySelector('.wheelActions')
   const hull=wheel.querySelector('.wheelVessel')
-  const body=craft.cloneNode(true)
-  body.removeAttribute('transform')
-  if(walk)hull.style.color='var(--accent)'
-  for(const part of [body,...body.querySelectorAll('[class]')])part.removeAttribute('class')
-  hull.append(...(walk?[body]:body.children))
-
   let selected=current, pitch, zoom=0, closing=false, motion, tap
-  let outer, axis, hub, size, radius, dx, dy, scale, atStars
+  let outer, width, axis, hub, size, radius, dx, dy, scale, atStars
   function layout(){
     const sky=panel.getBoundingClientRect()
     outer=pose(craft,sky)
     atStars=walk&&menu.querySelector('[aria-current=true]').hasAttribute('data-end')
     const button=picker.getBoundingClientRect()
-    const width=Math.min(780,sky.width),height=sky.height-64
-    axis=sky.width/2-width*.29
-    hub=height/2
-    // Draw at the largest size to avoid enlarging a rasterised thumbnail.
-    size=Math.min(width*.35,height*.67,290)/(walk?50:80)
-    radius=size*40
-    hull.style.width=hull.style.height=2*radius+'px'
-    pitch=Math.round(Math.max(48,Math.min(74,height/6)))
-    wheel.style.setProperty('--pitch',pitch+'px')
-    wheel.style.setProperty('--axis',axis+'px')
-    wheel.style.setProperty('--hub',hub+'px')
+    ;({width,axis,hub,size,radius,pitch}=geometry)
     dx=button.left+button.width/2-(sky.left+sky.width/2+width*.185)
     dy=button.top+button.height/2-(sky.top+hub)
     scale=Math.min(1,button.height/pitch,button.width/(width*.55))
@@ -232,7 +244,7 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     wheel.classList.remove('stopWheel')
     panel.classList.remove('choosing')
     hull.classList.remove('wheelCraft')
-    hull.replaceChildren()
+    hull.querySelector('.thrusters')?.remove()
     wheel.onclick=wheel.onkeydown=null
     for(const b of options)b.style.removeProperty('--open')
     menu.onscroll=menu.onwheel=menu.ontouchstart=menu.onpointerdown=null
@@ -258,13 +270,11 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     e.preventDefault()
     e.stopPropagation()
   }
-  // Set the scroll offset and star bearing while the track is parked.
-  // Do not flush the page between hiding the dock and the first pose.
+  // Batch the geometry and focus changes. Setting scrollTop while
+  // parked forces layout twice, before and after opening the track.
   layout()
-  menu.scrollTop=selected*pitch
   bearing(selected)
   picker.setAttribute('aria-expanded','true')
-  stream.inert=true
   panel.classList.add('moving','choosing')
   wheel.classList.add('stopWheel')
   hull.classList.add('wheelCraft')
@@ -278,7 +288,9 @@ export function stopWheel(panel,menu,picker,walk,land,done){
     roll(top/pitch)
   }
   menu.onwheel=menu.ontouchstart=menu.onpointerdown=interrupt
+  menu.scrollTop=selected*pitch
   menu.focus({preventScroll:true})
+  stream.inert=true
   animate(1)
   return {remove,resize(){
     interrupt()

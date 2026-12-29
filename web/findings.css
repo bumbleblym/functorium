@@ -63,12 +63,10 @@
 .launchScene{display:grid;place-items:center}
 .planetFrame{position:fixed;width:var(--rail);height:var(--skyHeight);pointer-events:none}
 .planetFrame:empty,#frontier[hidden]+.planetFrame,#frontier:has(.moduleKey:popover-open)+.planetFrame{display:none}
-/* Keep the planet texture one sky high. The horizon stays 120 units
-   below the top at the same scale of 750 units per sky. */
-.planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:100%;top:var(--ground);transform:translate(-50%,-16%);
- will-change:transform,opacity}
-/* Match the cropped Bifrost viewBox. The pad stays at --ground. */
-.planet[data-planet]{height:60%;transform:translate(-50%,calc(-100% * 60 / 450))}
+/* Crop the backing store at the same scale of 750 units per sky.
+   Keep the horizon 60 units below the top of the SVG. */
+.planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:60%;top:var(--ground);
+ transform:translate(-50%,calc(-100% * 60 / 450));will-change:transform,opacity}
 /* On Mondrian the horizon travels with the cab into the left rail.
    Leave enough arc to cover the opposite corner even there. */
 .planet:not([data-planet]){top:50%;width:158vw}
@@ -464,6 +462,11 @@
 #frontier:has(.stopWheel){overflow-y:hidden}
 .findDock:has(.position[aria-expanded=true]){visibility:hidden}
 .stations.choosing{z-index:4}
+/* Pause both the flight and its bob without discarding their positions.
+   On a jump, swap skies behind the opaque wheel. Cross-fading them
+   there would continue to composite both levels during the return. */
+.stations.choosing .flypast,.stations.choosing .flypast svg{animation-play-state:paused}
+.stations.choosing .skyPlane{transition:none}
 .stations.choosing :is(.cab,.wanderer){visibility:hidden}
 .wheelFrame,.wheelSky{position:absolute;inset:0}
 .wheelFrame:not(.stopWheel){visibility:hidden}

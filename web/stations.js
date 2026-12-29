@@ -157,10 +157,9 @@ const scenery=Object.keys(icons).map((kind,i)=>
       `<div class="skyBand"><div class="flypast ${kind}${(i+j+band)%2?' reverse':''}"
         style="--height:${j?69-i*4:21+i*3}%;--delay:-${(j?2:6)+band*5}s">
         <svg viewBox="0 0 36 32"><use href="#sky-${kind}"/></svg></div></div>`)}</div>`)}</div>`).join('')
-// Bifrost flies away from the horizon. Its atmosphere reaches −43 and
-// even at full zoom only the top half-sky below the pad can be visible.
-// Keep 450 of the 750 vertical units, without changing their scale.
-export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 ${home?'-60 1000 450':'-120 1000 750'}" aria-hidden="true" ${trace}>
+// Both journeys use the same horizon. The atmosphere ends at −43
+// and only the upper part of the globe reaches the viewport.
+export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 -60 1000 450" aria-hidden="true" ${trace}>
   <defs><radialGradient id="air"><stop offset=".94" stop-color="currentColor" stop-opacity=".03"/>
   <stop offset=".956" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
   <linearGradient id="earth" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset="1" stop-color="currentColor" stop-opacity=".04"/></linearGradient>
