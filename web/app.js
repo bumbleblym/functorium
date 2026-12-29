@@ -785,6 +785,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/' && findingViews[state.mode]){
   e.preventDefault()
   if(state.finding)update({finding:null})
+  // The shortcut also opens search from the launch screen.
+  $('#frontier .findDock').hidden=false
   $('#frontier .findSearch input').focus({preventScroll:true})
   return
  }

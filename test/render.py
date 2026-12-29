@@ -3980,6 +3980,11 @@ def check_findings(browser, url):
         assert page.locator('.vehicle[aria-hidden=true]').count()==1
         assert page.locator('.position').get_attribute('aria-expanded')=='false'
         assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
+        assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
+        assert page.locator('.findDock').evaluate("""dock=>[...dock.querySelectorAll('input,button')].every(el=>{
+          el.focus({preventScroll:true})
+          return el!==document.activeElement
+        })""")
         layout()
 
     def launch_geometry(craft):
@@ -4373,8 +4378,12 @@ def check_findings(browser, url):
         assert page.locator('.skyNode').count()==page.locator('[data-finding]').count()
         assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
             "module"}
-        # The whole legend is available before departure, independent
-        # of the visible stop and filters. It fits or scrolls on phones.
+        # The keyboard shortcut can start the ascent. The legend then
+        # fits or scrolls, independent of the visible stop and filters.
+        page.keyboard.press('/')
+        assert page.get_by_label("Search findings").evaluate('el=>document.activeElement===el')
+        assert page.locator('.position').is_visible()
+        page.keyboard.press('Escape')
         guide=page.get_by_role("button",name="Module key",exact=True)
         key=page.locator(".moduleKey")
         guide.click()
@@ -4400,6 +4409,8 @@ def check_findings(browser, url):
         assert 'end caps' not in key.inner_text()
         key.get_by_role("button",name="Close module key").click()
         assert key.is_hidden()
+        root.evaluate("e=>e.scrollTop=e.scrollHeight")
+        page.locator('.begin').wait_for()
         at_base()
         # Render each actual module at its displayed size, including its
         # transforms, strokes and theme. Compare ink rather than path names.
@@ -4779,7 +4790,7 @@ def check_findings(browser, url):
         # field, independent of which planets happen to cross its edges.
         probe=page.add_style_tag(content="""
           .starMap {background:red}
-          .starMap .voyage,.position {visibility:hidden}
+          .starMap .voyage,.stops {visibility:hidden}
         """)
         try:
             rect=page.locator('.starMap').bounding_box()
@@ -4960,9 +4971,9 @@ def leave_gantry(page):
 
 
 def check_corners(page, url):
-    # The menu occupies only the rail. Even a populated, unfocused
-    # search and an open picker must leave the cards clear together.
-    for w,h in ((320,568),(568,320),(851,700),(1280,820),(1728,900)):
+    # The menu occupies only the rail. A populated, unfocused
+    # search and an open picker must leave each other clear.
+    for w,h in ((320,568),(390,664),(568,320),(851,700),(1280,820),(1728,900)):
         page.set_viewport_size(dict(width=w,height=h))
         fresh_document(page,url+f"?corners={w}#frontier=mondrian")
         if w==320:
@@ -4974,22 +4985,7 @@ def check_corners(page, url):
                 page.locator('.findTabs a[href="#frontier=bifrost"]').click()
                 page.locator('.bifrost .begin').wait_for()
             page.locator('.begin').wait_for()
-            # The corners belong to the safe viewport, even when the
-            # reading column is narrower. The button row stays put.
-            corners=page.evaluate("""()=>{
-              const box=s=>document.querySelector(s).getBoundingClientRect()
-              const s=box('.findSearch'),style=getComputedStyle(document.body)
-              const right=innerWidth-parseFloat(style.paddingRight)-s.right
-              const bottom=innerHeight-parseFloat(style.paddingBottom)-s.bottom
-              if(right<0 || right>16 || bottom<0 || bottom>10)return false
-              const left=parseFloat(style.paddingLeft)+right
-              if(document.querySelector('.openKey')){
-                const k=box('.openKey')
-                if(Math.abs(k.left-left)>1 || k.bottom!==s.bottom || k.right>=s.left)return false
-              }
-              return [left,s.top,s.right,s.bottom]
-            }""")
-            assert corners, (w,h,mode,'bottom corners')
+            assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
             if mode=='mondrian' and w==320:
                 assert page.evaluate("""()=>{
                   const root=document.querySelector('#frontier')
@@ -5007,8 +5003,9 @@ def check_corners(page, url):
                     return s.bottom-k.bottom
                   }
                   const up=Array.from({length:21},(_,i)=>at(i))
+                  const height=box('.findSearch').height
                   const back=Array.from({length:21},(_,i)=>at(20-i)).reverse()
-                  return up[0]===0 && up.at(-1)===box('.findSearch').height &&
+                  return up[0]===0 && up.at(-1)===height &&
                     new Set(up).size>2 && up.every((y,i)=>y===back[i] && (!i || y>=up[i-1]))
                 }"""), 'Key must rise and return with the selector'
             page.locator('.begin').click()
@@ -5019,6 +5016,24 @@ def check_corners(page, url):
             search=page.get_by_label('Search findings')
             selector=page.locator('.position')
             selector.wait_for()
+            # The corners belong to the safe viewport, even when the
+            # reading column is narrower. The button row stays put.
+            corners=page.evaluate("""()=>{
+              const box=s=>document.querySelector(s).getBoundingClientRect()
+              const s=box('.findSearch'),style=getComputedStyle(document.body)
+              const right=innerWidth-parseFloat(style.paddingRight)-s.right
+              const bottom=innerHeight-parseFloat(style.paddingBottom)-s.bottom
+              if(right<0 || right>16 || bottom<0 || bottom>10)return false
+              const left=parseFloat(style.paddingLeft)+right
+              const p=box('.position'),rail=box('.vehicle')
+              if(Math.abs(p.left-left)>1 || p.width>rail.width || p.right>rail.right || p.bottom!==s.bottom)return false
+              if(document.querySelector('.openKey')){
+                const k=box('.openKey')
+                if(Math.abs(k.left-left)>1 || k.bottom!==p.top || k.right!==p.right || k.right>=s.left)return false
+              }
+              return [left,s.top,s.right,s.bottom]
+            }""")
+            assert corners, (w,h,mode,'bottom corners')
             if mode=='mondrian':
                 assert page.evaluate("""()=>{
                   const box=s=>document.querySelector(s).getBoundingClientRect()
@@ -5027,6 +5042,27 @@ def check_corners(page, url):
                   return status.left>=tabs.right && status.top<tabs.bottom &&
                     station.top>=sky.top && station.bottom<=sky.bottom
                 }"""), (w,h,'header wrapped or station clipped')
+            else:
+                assert page.evaluate("""()=>{
+                  const box=s=>document.querySelector(s).getBoundingClientRect()
+                  const margin=parseFloat(getComputedStyle(document.querySelector('.nextStop')).scrollMarginBottom)
+                  return box('.landing header').top>=box('.findHead').bottom &&
+                    box('.nextStop').bottom<=box('.findSearch').top &&
+                    box('.nextStop').bottom+margin<=box('#frontier').bottom+1
+                }"""), (w,h,'milestone hidden behind controls')
+            # A link beneath the old reserved strip must still be visible
+            # and hittable in the gap between the floating buttons.
+            assert page.locator('#frontier').evaluate("""root=>{
+              const rect=el=>el.getBoundingClientRect()
+              const link=root.querySelector('.findingMeta a')
+              const s=rect(root.querySelector('.findSearch'))
+              const y=s.top+s.height/2, before=root.scrollTop
+              root.scrollTop+=rect(link).top+rect(link).height/2-y
+              const b=rect(link),x=b.left+b.width/2
+              const hit=y>b.top && y<b.bottom && x<s.left && link.contains(document.elementFromPoint(x,y))
+              root.scrollTop=before
+              return hit
+            }"""), (mode,w,'text clipped or blocked between controls')
             assert page.locator('.findSearch svg').is_visible()
             small=search.bounding_box()
             assert abs(small['width']-small['height'])<2
@@ -5034,6 +5070,26 @@ def check_corners(page, url):
             assert search.bounding_box()['width']>small['width']*2
             search.evaluate('e=>e.blur()')
             assert search.bounding_box()==small
+            if w==320:
+                # Sample the actual transition. With a hard-coded target
+                # wider than the available space, flex shrink used to cut
+                # off the expansion long before the animation finished.
+                page.emulate_media(reduced_motion='no-preference')
+                assert search.evaluate("""input=>{
+                  const button=input.parentNode
+                  const from=button.getBoundingClientRect()
+                  input.focus()
+                  const open=button.getAnimations().find(a=>a.transitionProperty==='width')
+                  if(!open)return false
+                  open.pause()
+                  const sizes=[from,...[.25,.5,.75,1].map(t=>{
+                    open.currentTime=t*open.effect.getTiming().duration
+                    return button.getBoundingClientRect()
+                  })]
+                  input.blur()
+                  return sizes.every((b,i)=>Math.abs(b.right-from.right)<1 && (!i || b.left<sizes[i-1].left-1))
+                }"""), (mode,'leftward search transition')
+                page.emulate_media(reduced_motion='reduce')
             page.keyboard.press('/')
             assert search.evaluate("e=>e===document.activeElement && !e.value")
             search.fill("a")
@@ -5048,7 +5104,7 @@ def check_corners(page, url):
               if(['top','bottom','left','right'].some(side=>Math.abs(frame[side]-sky[side])>1))return false
               const down=getComputedStyle(document.querySelector('.position svg')).transform==='none'
               return down && s.width>2*s.height && p.right<s.left && p.left>=0 && s.right<=innerWidth &&
-                p.top===s.top && p.bottom===s.bottom && p.bottom<=innerHeight && stops.top>=r.bottom && s.top>=r.bottom &&
+                p.top===s.top && p.bottom===s.bottom && p.bottom<=innerHeight && p.bottom<=r.bottom+1 && s.bottom<=r.bottom+1 &&
                 m.top>=head.bottom-1 && m.bottom<=stops.top && m.right<=a.left &&
                 [p.left,p.top,s.right,s.bottom]
             }""")
@@ -5080,8 +5136,19 @@ def check_corners(page, url):
                 assert page.locator('.starQuestion').evaluate("""q=>{
                   const cab=document.querySelector('.cab').getBoundingClientRect()
                   const stars=q.getBoundingClientRect()
-                  return stars.left>=cab.right || stars.bottom<=cab.top
-                }"""), (w,h,'question over dock')
+                  const node=[...document.querySelectorAll('.skyNode')].at(-1).getBoundingClientRect()
+                  const controls=document.querySelector('.stops').getBoundingClientRect()
+                  return (stars.left>=cab.right || stars.bottom<=cab.top) && node.bottom<controls.top
+                }"""), (w,h,'question, module or selector over dock')
+                if w==390:
+                    assert page.locator('.starQuestion').bounding_box()['width']==page.locator('.stations').bounding_box()['width']
+                if h==320:
+                    # Scrolling the hit target away from the floating row
+                    # used to move the camera when tapping a question.
+                    title=page.locator('.questionTitle').text_content()
+                    page.locator('.starQuestion').click()
+                    assert page.locator('.questionTitle').text_content()!=title
+                    assert page.locator('#frontier').evaluate('e=>e.scrollTop===0')
         assert positions[0]==positions[1], (w,positions)
 
 

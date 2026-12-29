@@ -163,7 +163,6 @@ export function showFrontier(root,{mode,finding}){
   // The key takes the place of the sky and readings, leaving both
   // controls available. Closing it restores the exact scroll position.
   if(key)key.ontoggle=()=>{body.inert=key.matches(':popover-open')}
-  search.onfocus=()=>key?.hidePopover()
   search.onkeydown=e=>{if(e.key==='Escape'&&!search.value)search.blur()}
   const values={}
   // Reuse the actual articles across filter edits. Re-parsing all the
@@ -283,14 +282,18 @@ export function showFrontier(root,{mode,finding}){
       frame.style.left=box.left+'px'
       frame.style.top=box.top+'px'
       frame.style.setProperty('--rail',rail+'px')
+      dock.style.setProperty('--rail',rail+'px')
       frame.style.setProperty('--skyHeight',h+'px')
       endingAt=undefined
       if(terminal){
         const module=terminal.getBoundingClientRect()
+        // Keep the last module clear of the floating selector even
+        // when we measure the sky before the controls have appeared.
+        const available=h-parseFloat(getComputedStyle(root).getPropertyValue('--dock'))
         docking={at:module.top-box.top+root.scrollTop-shift,
-          limit:.96*h-module.height, halfCab:cab.clientHeight*.73*1.55/2}
+          limit:.96*available-module.height, halfCab:cab.clientHeight*.73*1.55/2}
         // Move the inscription alongside the dock when it cannot fit above it.
-        panel.classList.toggle('alongside',docking.limit-2*docking.halfCab<.58*h+4)
+        panel.classList.toggle('alongside',docking.limit-2*docking.halfCab<.58*available+4)
       }
       maximum=root.scrollHeight-root.clientHeight
       // A resize or a font change must not launch a parked cab.
@@ -344,9 +347,10 @@ export function showFrontier(root,{mode,finding}){
         panel.classList.toggle('aloft',ground===0)
         frame.style.visibility=ground===0?'hidden':''
         if(firstLanding)firstLanding.style.opacity=arrival
-        picker.parentElement.style.setProperty('--reveal',arrival)
+        dock.style.setProperty('--reveal',arrival)
         const flying=arrival>0
         panel.classList.toggle('flying',flying)
+        dock.hidden=!flying
         if(picker.hidden===flying){
           picker.hidden=!flying
           if(!flying)reveal(false)
@@ -486,6 +490,16 @@ export function showFrontier(root,{mode,finding}){
     root.onkeydown=e=>{
       if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))stop()
       if(e.key==='Escape'&&!menu.hidden){reveal(false);picker.focus({preventScroll:true})}
+    }
+    search.onfocus=()=>{
+      stop()
+      key?.hidePopover()
+      if(picker.hidden){
+        // A keyboard shortcut from home goes straight to the first
+        // landing so the filter has somewhere to show its results.
+        root.scrollTop=maximum-h
+        follow()
+      }
     }
     dock.onfocusin=e=>{if(!e.target.closest('.stops'))reveal(false)}
     // Scroll events already arrive before paint. A second animation-frame

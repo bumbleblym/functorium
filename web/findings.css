@@ -14,10 +14,10 @@
  .top .actions .iconBtn,.top .actions #searchBtn{width:29px}
 }
 
-/* Keep the entire scrolling surface above the two corners. The
-   controls have their own space even at the middle of a long card. */
+/* Readings continue between and below the floating controls. Leave
+   space for focused links and for the final item on the Errata page. */
 #frontier{--rail:clamp(164px,27cqw,355px);--dock:0px;
- height:calc(100% - var(--h) - var(--dock));overflow:auto;overflow-anchor:none;scrollbar-gutter:stable both-edges;font-size:var(--font-md)}
+ height:calc(100% - var(--h));overflow:auto;overflow-anchor:none;scrollbar-gutter:stable both-edges;font-size:var(--font-md)}
 #frontier:has(.findDock){--dock:92px}
 #frontier:has(.findDock):not(:has(.stops)){--dock:58px}
 .findInner{max-width:1440px;margin:auto;container-type:inline-size}
@@ -50,7 +50,7 @@
 .launchTitle{top:8%;max-width:94%;width:max-content;z-index:2;background:var(--bg);border-radius:20px;padding:4px}
 .launchTitle h1{letter-spacing:-.055em;font-size:clamp(32px,6vh,68px);line-height:1.2;font-weight:500}
 .launchTitle p,.findTotal{color:var(--muted);font-size:var(--font-sm);letter-spacing:.02em}
-/* Only the planet can extend under the safe areas and control strip.
+/* The planet extends under the safe areas and floating controls.
    Match its camera to the rail without nesting it in any clip. */
 .launchFrame,.launchScene,.planetCamera{position:absolute;inset:0}
 .launchScene,.planetCamera{will-change:transform;pointer-events:none}
@@ -82,24 +82,24 @@
 /* Pin the selector at the same height in both journeys. The menu
    opens within the rail, leaving the text column and search clear. */
 .findDock{position:fixed;z-index:6;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
- height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;display:flex;align-items:flex-end;
- padding:4px var(--gap);gap:10px;container-type:inline-size}
-.stops,.findSearch{border:0;box-shadow:0 0 0 1px var(--border),0 3px 12px #0000000a}
+ height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;pointer-events:none;
+ display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;
+ padding:4px var(--gap);gap:10px;container-type:inline-size;opacity:var(--reveal,1)}
+.stops,.findSearch{pointer-events:auto;border:0;box-shadow:0 0 0 1px var(--border),0 3px 12px #0000000a}
 /* Grow the selector from the bottom edge. Key rides its top edge,
    then returns to the bottom when the selector retracts. */
-.stops{position:relative;flex:none;width:min(42%,164px);display:flex;flex-direction:column-reverse}
+.stops{position:relative;width:min(164px,var(--rail) - 2*var(--gap));display:flex;flex-direction:column-reverse}
 .stops:has(.position[hidden]):not(:has(.openKey)){display:none}
 .position,.openKey{display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px;gap:4px}
 .position:has(+.openKey){opacity:var(--reveal);height:calc(var(--control)*var(--reveal));overflow:hidden}
 .position:has(+.openKey)>*{opacity:calc(4*var(--reveal) - 3)}
-.stops:not(:has(.openKey)){opacity:var(--reveal)}
 .position:not([hidden]):has(+.openKey){border-radius:0 0 21px 21px}
 .position b{min-width:0;line-height:1.2;font-weight:500;white-space:normal;overflow-wrap:anywhere}
 .position svg{width:16px;height:16px;transform:rotate(180deg)}
 .position[aria-expanded=true] svg{transform:none}
 .position:not([hidden])+.openKey{border-radius:21px 21px 0 0;border-bottom:1px solid var(--border);color:var(--mid)}
 #destinations{position:absolute;bottom:calc(100% + 5px);left:0;width:min(282px,calc(var(--rail) - var(--gap) - 6px));
- max-height:calc(var(--skyHeight) - 4px);overflow:auto;overscroll-behavior:contain;
+ max-height:calc(var(--skyHeight) - var(--dock) - 4px);overflow:auto;overscroll-behavior:contain;
  padding:4px;background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--border);border-radius:16px}
 #destinations button{display:flex;align-items:center;gap:9px;width:100%;padding:8px;min-height:43px;
  border-radius:10px;text-align:left;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
@@ -112,15 +112,18 @@
 #destinations button[aria-current=true]{background:var(--tint);color:var(--accent)}
 #destinations button:hover,.position:hover,.openKey:hover{background:var(--hover)}
 #destinations button:disabled{opacity:.4}
-.findSearch{position:relative;width:var(--control);height:var(--control);margin-left:auto;max-width:100%;
+.findSearch{position:relative;width:var(--control);height:var(--control);grid-column:2;justify-self:end;
  min-width:0;overflow:hidden}
 .findSearch svg{position:absolute;left:calc(var(--control)/2 - 11px);top:50%;transform:translateY(-50%);pointer-events:none}
-.findSearch input{border:0;background:transparent;height:100%;width:100%;padding:0;cursor:pointer;opacity:0}
-.findSearch:focus-within,.findSearch:has(input:not(:placeholder-shown)){width:310px}
+.findSearch input{border:0;background:transparent;height:100%;width:100%;padding:0;cursor:pointer;opacity:0;font-size:1rem}
+.findSearch:focus-within,.findSearch:has(input:not(:placeholder-shown)){width:min(310px,100%)}
 .findSearch:focus-within{outline:2px solid var(--accent);outline-offset:1px}
-.findSearch input:is(:focus,:not(:placeholder-shown)){padding:0 8px 0 35px;opacity:1;cursor:text;outline:none;font-size:1rem}
+.findSearch input:is(:focus,:not(:placeholder-shown)){padding:0 8px 0 35px;opacity:1;cursor:text;outline:none}
 @media(prefers-reduced-motion:no-preference){
- .findSearch{transition:width 140ms ease-out}
+ /* Interpolate to the actual available width. A wider target gets
+    clipped by the selector and stops partway through the transition. */
+ .findSearch{transition:width 220ms ease-in-out}
+ .findSearch input{transition:opacity 120ms ease-out}
  .position svg{transition:transform 140ms ease-out}
 }
 @container (width<810px){
@@ -158,7 +161,7 @@
 :is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
 
 :is(.mondrian,.bifrost) .findingCards{display:flex;flex-direction:column-reverse}
-.landing{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:var(--skyHeight);padding-block:22px;width:100%}
+.landing{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:var(--skyHeight);padding-block:22px 62px;width:100%}
 .landing header{width:100%}
 .nearby{display:grid;width:min(100%,640px)}
 .nearby small{font:var(--font-xs) var(--mono);color:var(--muted);margin-bottom:11px}
@@ -166,10 +169,7 @@
 .nearby span,.nextStop{color:var(--accent)}
 .nextStop{margin-top:15px}
 .landing button:hover{color:var(--accent)}
-@media(max-height:690px){
- .nearby button:nth-of-type(n+3),.bifrost .nearby button:nth-of-type(n+2){display:none}
-}
-@media(max-height:500px){.nearby{display:none}}
+.landing .introduced{line-height:1.45}
 
 .mondrian .findingStream section header{padding-block:16px}
 :is(.mondrian,.bifrost) .findTotal{position:absolute;clip-path:inset(100%)}
@@ -231,9 +231,13 @@
 @media(prefers-reduced-motion:reduce){
  .flying .scenery.present .skyPlane,.scenery .flypast,.scenery .flypast svg{animation:none;transition:none;visibility:hidden}
 }
+.findingStream :is(a,button,summary){scroll-margin-bottom:var(--dock)}
+/* Bifrost has a single row. Reserving two can scroll an already
+   visible next-stop button back toward the pad when it takes focus. */
+.bifrost .findingStream :is(a,button,summary){scroll-margin-bottom:calc(var(--dock)/2)}
 .errata .findingStream,.single{width:calc(100% - 2 * var(--gutter));margin:auto;max-width:840px}
 .single{padding-block:30px}
-.findingStream section{padding-bottom:62px}
+.errata .findingStream section{padding-bottom:62px}
 
 .findTotal{padding:20px 0 0}
 .findingStream header{padding:28px 0 35px;color:var(--mid);max-width:640px;line-height:1.65}
@@ -265,7 +269,7 @@
  right:calc(100% + 4px);top:39px;position:absolute;background:var(--border)}
 /* The legend occupies the reading pane, independently of the dock. */
 #frontier:has(.moduleKey:popover-open) .findBody{visibility:hidden;opacity:0}
-.moduleKey{inset:auto 0 calc(var(--dock) + env(safe-area-inset-bottom));width:min(100% - 24px,520px);max-height:var(--skyHeight);margin:0 auto;
+.moduleKey{inset:auto 0 calc(var(--dock) + env(safe-area-inset-bottom));width:min(100% - 24px,520px);max-height:calc(var(--skyHeight) - var(--dock));margin:0 auto;
  overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--bg);
  border-radius:18px;border:1px solid var(--border);box-shadow:var(--shadow);font-size:var(--font-sm);padding:6px 16px}
 .moduleKey>div:first-child{position:sticky;top:-6px;display:flex;align-items:center;justify-content:space-between;
@@ -343,21 +347,33 @@
 @media(max-width:600px){
  .findingStream{overflow-wrap:anywhere}
 }
+@media(max-height:690px){
+ .nearby button:nth-of-type(n+3),.bifrost .nearby button:nth-of-type(n+2){display:none}
+ .landing{padding-block:12px 54px}
+ .findingStream .landing header{padding-block:6px}
+ .findingStream .landing header p{margin-bottom:8px}
+}
+@media(max-height:500px){.nearby{display:none}}
 @media(max-height:450px){
  #frontier:has(.findDock){--dock:74px}
  .findDock{--control:34px;padding-block:3px}
  .findHead{min-height:38px;padding-block:2px}
  .findHead select{height:32px}
+ .landing{padding-block:6px 42px}
+ .findingStream .landing header{line-height:1.25;padding-block:0}
+ .landing .introduced{line-height:inherit}
+ .findingStream .landing header h2{font-size:1.375rem}
+ .findingStream .landing header p{margin-bottom:4px}
+ .nextStop{padding-block:5px;min-height:34px;margin-top:3px}
 }
 .nearby button,.nextStop,.position,.landing header button{white-space:normal;overflow-wrap:anywhere}
 .nearby{grid-template-columns:minmax(0,1fr)}
 .nearby button{min-width:0}
 .findingCards .consequence summary small{display:inline;margin-left:.5em}
-.landing .introduced{line-height:1.45}
 
 /* Mondrian's last sky doubles as a button. Leave the docked cab clear. */
-.starQuestion{position:absolute;inset:0 0 42%;z-index:1;color:var(--text)}
-.alongside .starQuestion{inset:0 0 24% var(--rail)}
+.starQuestion{position:absolute;inset:0 0 auto;height:calc(.58*(100% - var(--dock)));z-index:1;color:var(--text)}
+.alongside .starQuestion{left:var(--rail);height:calc(.76*(100% - var(--dock)))}
 .starQuestion canvas{position:absolute;inset:0;width:100%;height:100%}
 .light .starQuestion canvas{filter:invert(1)}
 .questionTitle{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

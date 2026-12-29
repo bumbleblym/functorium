@@ -977,12 +977,14 @@ route. Delete a finding, invent one, substitute its status, break its
 citation and move it to the wrong page. Each mutation must fail.
 Compare the Frontier controls across both journeys in portrait, landscape
 and on desktop. Measure both corners against the safe viewport, including
-on screens wider than the readings. Key rises from the bottom left as
-the selector takes its place directly opposite search. Check the menu
-direction, order and chevron, the key’s
-two columns, the slash shortcut and the search field’s focus and blur
-behaviour. Keep an expanded search and the open menu clear of one
-another and the reading pane. Check Bifrost still labels the cards
+on screens wider than the readings. Check Key and the selector fit
+the shaft or planet column as they appear opposite search. Scroll a
+reading link to the bottom between the controls and hit-test it there.
+Check the menu direction, order and chevron, the key’s two columns,
+the slash shortcut and the search field’s focus and blur behaviour.
+Sample search at each quarter of its transition. Its left edge must
+move throughout, with the right edge fixed. Keep an expanded search
+clear of the open menu and the menu clear of the reading column. Check Bifrost still labels the cards
 without offering a status filter.
 Test each rendered reading independently with `test/reviewed.mjs`.
 The test names missing rows and dependencies before comparing the visible
@@ -1037,7 +1039,8 @@ Check the paint order on the shaft and flatten the layers to confirm
 that the nearer flight falls behind it. Check a meteor’s
 drawn streak against the direction of travel at several points along the
 curve, in both directions. Check reduced motion across every layer.
-Keep the selector hidden and inert on the pad.
+Keep the selector, Key and search hidden and out of the tab order on
+the pad. Check that / opens the first stop and focuses search.
 Check its menu position in flight and return to the pad with it open.
 During departure
 check that the title clears before the reading appears. Regenerate
@@ -1237,6 +1240,9 @@ the station frame, at rest and through the first half of each launch.
 Check that both depths of each active sky contribute pixels. Compare
 the figure with and without its paint, including the opacity of its
 ancestors. From each selector, visit the stars and return to a reading.
+At the top, keep the terminal module clear of the floating buttons.
+Check a phone in portrait can still use the full width for questions.
+In landscape, tap the stars and check the camera stays at the top.
 Check every three-question shuffle in Node. Check the progress stars, every question and wraparound against the catalogue in each browser, and the constellation
 against the actual planets and trail, including the unfinished last leg.
 
