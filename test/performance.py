@@ -266,7 +266,7 @@ def layer_guard(page, mode):
       return (phase,controls=false)=>{
         // The wheel brings its own sky. The trail can have an edge fade
         // in the narrow rail, but must lose it as the map widens.
-        const extra=panel.querySelectorAll('.stopWheel,.wheelSky,.wheelSky svg,.starMap.wide,.mapFrame:has(.wide)')
+        const extra=panel.parentElement.querySelectorAll('.stopWheel,.wheelSky,.wheelSky svg,.starMap.wide,.mapFrame:has(.wide)')
         const clear=()=>!surfaces.some(masked)&&![...extra].some(masked)
         if(!clear())throw Error('Masked Frontier sky during '+mode+' '+phase)
         if(!promoted())throw Error('Missing '+mode+' transform hint during '+phase)
@@ -293,7 +293,7 @@ def layer_guard(page, mode):
             throw Error('Layer check missed motion during launch or travel')
           const mask='linear-gradient(to right,black,transparent)'
           reject(sky,'mask-image',mask,clear)
-          for(const el of panel.querySelectorAll('.wheelSky,.starQuestion:not([inert]),.starMap.wide'))
+          for(const el of panel.parentElement.querySelectorAll('.wheelSky,.starQuestion:not([inert]),.starMap.wide'))
             reject(el,'mask-image',mask,clear)
           reject(camera,'will-change','auto',promoted)
         }
@@ -311,7 +311,7 @@ def check_ending(page, guard):
       // Try a mask scoped to the wheel while its sky is mounted.
       root.querySelector('.position').click()
       check('opening',true)
-      panel.querySelector('.wheelCancel').click()
+      root.querySelector('.wheelCancel').click()
       for(const part of [.75,.25,0]){
         root.scrollTop=panel.clientHeight*part
         root.dispatchEvent(new Event('scroll'))

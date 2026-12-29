@@ -133,7 +133,7 @@ export function prepareWheel(panel,menu,picker,walk){
   const track=wheel.querySelector('.wheelTrack')
   track.append(menu)
   menu.hidden=false
-  panel.append(wheel)
+  panel.after(wheel)
 
   // Resolve inherited row dimensions with the reading, not on the
   // first tap. Only the vehicle and picker poses depend on scrolling.

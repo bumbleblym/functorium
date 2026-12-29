@@ -4301,8 +4301,8 @@ def check_stop_wheel(page):
           }})
           try{
             picker.click()
-            if(q('.ship')&&getComputedStyle(q('.stations')).zIndex!==layer)
-              throw Error('Restacked the star road to open its wheel')
+            if(getComputedStyle(q('.stations')).zIndex!==layer)
+              throw Error('Restacked the journey to open its wheel')
             const animated=(el,prop)=>el.getAnimations().some(a=>
               a.timeline===document.timeline && a.effect.getKeyframes().some(frame=>prop in frame))
             const effects=q('.wheelFrame').getAnimations({subtree:true})
