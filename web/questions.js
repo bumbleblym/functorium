@@ -21,6 +21,14 @@ function constellation(count){
   return `<svg class="questionPath" aria-hidden="true" viewBox="0 0 ${18*count+20} 24">
     <polyline points="${points.join(' ')}"/>
     ${points.map(([x,y])=>`<g transform="translate(${x} ${y})"><circle r="2.5"/><path d="M0 -8 Q1 -1 7 0 Q1 1 0 8 Q-1 1 -7 0 Q-1 -1 0 -8"/></g>`).join('')}
+    ${count<2?'':`<defs><radialGradient id="questionGlow">
+      <stop offset=".14" stop-color="white"/>
+      <stop offset=".28" stop-color="var(--accent)"/>
+      <stop offset=".42" stop-color="var(--accent)" stop-opacity=".65"/>
+      <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
+    </radialGradient></defs>
+    <circle class="questionLight" r="8.5" fill="url(#questionGlow)"
+      style="offset-path:path('M${points.join(' L')}');--sweep:${(count-1)*680}ms"/>`}
     <path transform="translate(${18*count+7} 12)" d="M-2 -4 L2 0 -2 4" stroke-width="1.5"/>
   </svg>`
 }

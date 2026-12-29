@@ -4817,7 +4817,28 @@ def check_findings(browser, url):
             assert question.get_attribute("aria-label")==f"{title.text_content()} {i+1} of {len(names)} questions. Show next question"
             return title.text_content()
         seen=[inscription(0)]
+        light=question.locator(".questionLight")
         page.emulate_media(reduced_motion="no-preference")
+        # Pause the actual sweep at each star and each connecting segment.
+        # A pulsing marker or a horizontal sweep misses these waypoints.
+        assert light.evaluate("""light=>{
+          const stars=[...light.closest('svg').querySelectorAll('g')]
+          const [sweep]=light.getAnimations()
+          if(!sweep)return false
+          const duration=sweep.effect.getTiming().duration
+          const point=e=>new DOMPoint(0,0).matrixTransform(e.getScreenCTM())
+          const legs=stars.length-1
+          sweep.pause()
+          for(let i=0;i<=2*legs;i++){
+            sweep.currentTime=duration*(.1+.7*i/(2*legs))
+            const a=point(stars[Math.floor(i/2)]),b=point(stars[Math.ceil(i/2)])
+            const p=point(light)
+            if(Math.hypot(p.x-(a.x+b.x)/2,p.y-(a.y+b.y)/2)>1 ||
+               +getComputedStyle(light).opacity<.99)return false
+          }
+          sweep.play()
+          return true
+        }"""), (w,'constellation light missed a star')
         page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
         try:
             question.click()
@@ -4828,6 +4849,7 @@ def check_findings(browser, url):
         finally:
             page.clock.resume()
             page.emulate_media(reduced_motion="reduce")
+        assert light.evaluate("e=>!e.getAnimations().length && +getComputedStyle(e).opacity===0")
         # With reduced motion, keyboard activation switches instantly.
         # Check every remaining inscription and the wrap. An extra title
         # appended by the view cannot hide after the catalogue's last one.

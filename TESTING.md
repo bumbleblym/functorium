@@ -1258,7 +1258,7 @@ ancestors. From each selector, visit the stars and return to a reading.
 At the top, keep the terminal module clear of the floating buttons.
 Check a phone in portrait can still use the full width for questions.
 In landscape, tap the stars and check the camera stays at the top.
-Check every three-question shuffle in Node. Check the progress stars, every question and wraparound against the catalogue in each browser, and the constellation
+Sample the light at each star and halfway between stars. Check that reduced motion leaves the current marker in place without the sweep. Check every three-question shuffle in Node. Check the progress stars, every question and wraparound against the catalogue in each browser, and the constellation
 against the actual planets and trail, including the unfinished last leg.
 
 Use Chromium’s compositor trace to check the same 35 ms budget between

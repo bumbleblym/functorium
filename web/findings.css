@@ -375,7 +375,21 @@
 .questionPath g:not(.current) path,.questionPath .current circle{display:none}
 .questionPath .current,.starQuestion:is(:hover,:focus-visible) .questionPath{color:var(--text)}
 .starQuestion:focus-visible{outline-offset:-5px}
+/* Move the glow along the same points as the line. Leave the current
+   question’s four-point star in place and fade before returning. */
+.questionLight{opacity:0;offset-rotate:0deg}
+@media(prefers-reduced-motion:no-preference){
+ .findBody:not([inert]) .stations:not(:has(.stopWheel)) .starQuestion:not([inert]) .questionLight{
+  animation:questionSweep var(--sweep) linear infinite}
+}
+@keyframes questionSweep{
+ 0%{offset-distance:0%;opacity:0}
+ 10%{offset-distance:0%;opacity:1}
+ 80%{offset-distance:100%;opacity:1}
+ 90%,100%{offset-distance:100%;opacity:0}
+}
 @media(forced-colors:active){
+ .questionLight{display:none}
  .starQuestion canvas{visibility:hidden}
  .questionTitle{position:static;clip-path:none;width:90%;height:auto;white-space:normal;font-size:1.5rem}
 }
