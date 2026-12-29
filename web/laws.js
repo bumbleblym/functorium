@@ -31,7 +31,8 @@ export function projectViews(data) {
     [key(r),{scope,bad,base,heads}]))
   const shapes = Map.groupBy(data.lawBook.shapeTrials,t=>key(t.law))
   const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads]))
-  const definitionsByLaw = new Map()
+  const reports = Map.groupBy(data.reports,t=>key(t.ref))
+  const byOwner = new Map()
   const byHead = new Map()
   function instanceName(owner,head,documented=false) {
     const id = classes.get(owner) ?? owner
@@ -144,19 +145,19 @@ export function projectViews(data) {
     const id = ownerId(owner)
     const context = owner.class ?? classes.get(id)
     const laws = definitions.map(tree => projectLaw(tree,env,methods(context)))
+    byOwner.set(id,{definitions,laws})
     const status = {}
     let publication
     for (const tree of definitions) {
       const {name} = tree
       const k = JSON.stringify([id,name])
-      definitionsByLaw.set(k,tree)
       const statements = claims.get(k) ?? []
       const original = ours.get(k)
       const named = statements.flatMap(({wording:w}) => w.kind === 'only' ? w.contents : [])
       const verdict = descriptions[assessment.get(k).scope]
       const labels = named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' '))
       const info = status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
-      if (data.reports) info.reports = data.reports.filter(t=>key(t.ref)===k)
+      info.reports = (reports.get(k) ?? [])
         .map(({head,status})=>({instance:instanceName(id,head,true),status}))
       info.shapes = shapes.get(k) ?? []
       if (owner.class || trials.has(k)) info.tested = trials.get(k)?.length ?? 0
@@ -219,14 +220,14 @@ export function projectViews(data) {
     }
   }
   const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources,lawSets,lawCredits)
-  const slots = instantiate(data,definitionsByLaw,env,methods)
+  const slots = instantiate(data,byOwner,env,methods)
   return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,slots,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
 }
 
 // Instantiate references in the printer environment. In particular a
 // prefix zip application does not inherit the infix fixity of (<@>).
-function deriveSlots(data,proposals,definitions,env,methods) {
+function deriveSlots(data,proposals,byOwner) {
   const declared = data.atlas.provisions.filter(e=>e.basis==='declared')
   const direct = id=>data.atlas.superclasses.filter(e=>e.classParent && e.subclass===id).map(e=>e.superclass)
   const of = kind=>proposals.filter(p=>p.kind===kind).map(p=>p.contents)
@@ -266,34 +267,34 @@ function deriveSlots(data,proposals,definitions,env,methods) {
     const shape = walk ? {kind:'traversal'} :
       {kind:slot.signature===apply?'applicationOf':'pairingOf',contents:one(direct(owner))}
     const op=slot.witness
-    const laws=[]
-    for (const [k,term] of definitions) {
-      const [c,name]=JSON.parse(k)
-      if (c!==owner) continue
-      const used=projectLaw(term,env,methods(c)).identifiers.filter(r=>r.kind==='method')
-      if (!used.some(r=>r.class===c && r.name===op && !r.instance)) continue
-      const mixed=shape.kind==='traversal' ?
-        used.every(r=>r.class===c ? r.name===op : method(r.class,r.name).signature===map)
+    // Discover the family from the ordinary projection. Only a slot's
+    // own printer environment requires expanding its definitions again.
+    const {definitions,laws} = byOwner.get(owner)
+    const terms = definitions.filter((_,i)=>{
+      const used=laws[i].identifiers.filter(r=>r.kind==='method')
+      if (!used.some(r=>r.class===owner && r.name===op && !r.instance)) return false
+      return shape.kind==='traversal' ?
+        used.every(r=>r.class===owner ? r.name===op : method(r.class,r.name).signature===map)
         : used.some(r=>r.class===shape.contents)
-      if (mixed) laws.push(name)
-    }
-    families.set(owner,{op,shape,laws,signature:slot.display})
+    })
+    families.set(owner,{op,shape,terms,signature:slot.display})
   }
   return {families,caps,apply,point,capabilities,pointDisplay:method('Applicative','pure').display}
 }
 
 // The atlas alpha-normalises parameters in binder order.
-function instantiate(data,definitions,env,methods) {
+function instantiate(data,byOwner,env,methods) {
   const proposals = data.lawBook.statements.flatMap(s=>s.conclusions)
     .filter(d=>d.kind==='proposes').map(d=>d.contents)
-  const derived = deriveSlots(data,proposals,definitions,env,methods)
+  const derived = deriveSlots(data,proposals,byOwner)
   const families = derived.families, slots = new Map()
+  const witnessed = new Map(data.lawBook.observations.map(t=>[t.support,t]))
   const method = (c,m)=>r=>r.kind==='method' && r.class===c && r.name===m && !r.instance
   for (const {kind,contents:[target,owner,binding]} of proposals) if (kind==='fillSlot') {
     const family = families.get(owner)
     const parents = data.hierarchy.projection.slotParents[target]
     if (!family || slots.has(target) || !parents) throw Error('Unknown or duplicate slot '+target)
-    const {op,shape,laws} = family, arg = binding.contents
+    const {op,shape,terms} = family, arg = binding.contents
     const use = method(owner,op)
     let replacement, transformation, signature, operation
     if (binding.kind==='viaEffect' && shape.kind==='traversal') {
@@ -317,12 +318,11 @@ function instantiate(data,definitions,env,methods) {
       signature = op+' :: '+family.signature
     } else throw Error('Invalid slot shape')
     const local = {...env,transformation,refs:env.refs.map(r=>use(r) && replacement ? replacement : r)}
-    const equations = laws.map(name=>projectLaw(definitions.get(JSON.stringify([owner,name])),local,methods(owner)))
+    const equations = terms.map(tree=>projectLaw(tree,local,methods(owner)))
     const results = new Map()
     if (shape.kind==='applicationOf') {
       const tests = data.candidates.get(target)
       if (!tests) throw Error('Missing slot trials')
-      const witnessed = new Map(data.lawBook.observations.map(t=>[t.support,t]))
       for (const [name,{kind,contents}] of Object.entries(tests)) {
         const t = kind==='reuses' ? witnessed.get(contents) :
           {input:contents[0],left:contents[1],right:contents[2],scope:contents[3]}

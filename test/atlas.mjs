@@ -123,6 +123,30 @@ const raw = sourceViews(wire)
   assert.equal(agreement({...earlier,evidence:[]},wire.packages),'Reported for another version')
   assert(catalogue.reports.some(r=>r.ref.lawOwner.class==='Key.Zip' && r.head[0].endsWith('.Maybe') && r.status==='Found but unreported'))
 }
+{
+  // Count accesses instead of timing the runner. Reports join a law once,
+  // and discovering its slot family reuses the ordinary printed identifiers.
+  let references=0, expansions=0
+  const reports=raw.reports.map(({ref,head},i)=>({head,status:i,get ref(){references++; return ref}}))
+  const blocks=raw.lawBook.blocks.map(({owner,definitions})=>({owner,
+    definitions:definitions.map(({terms,...tree})=>({...tree,get terms(){expansions++; return terms}}))}))
+  const view=projectCatalogue({...raw,reports,lawBook:{...raw.lawBook,blocks}})
+  assert.equal(references,raw.reports.length)
+  const ordinary=blocks.reduce((n,b)=>n+b.definitions.length,0)
+  const slotted=[...catalogue.slots.values()].reduce((n,s)=>n+s.equations.length,0)
+  assert(expansions<=ordinary+slotted,'Reprinted a law to find its slot')
+  assert.deepEqual(view.slots,catalogue.slots)
+  // Distinguish every report, including repeated verdicts on different heads.
+  for (const {owner,definitions} of blocks) {
+    const id=ownerId(owner)
+    const status=view.lawSources[id]?.status ?? view.lawCredits[id]
+    for (const {name} of definitions) {
+      const expected=raw.reports.flatMap(({ref},i)=>
+        ownerId(ref.lawOwner)===id && ref.lawName===name ? [i] : [])
+      assert.deepEqual(status[name].reports.map(r=>r.status),expected,id+' · '+name)
+    }
+  }
+}
 assert.equal(operations.size, atlas.operations.length)
 assert(!catalogue.relationships.some(r => r.kind === 'superclass'))
 assert.deepEqual(declarations, atlas.superclasses)
