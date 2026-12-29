@@ -204,7 +204,7 @@ export function showFrontier(root,{mode,finding}){
           <span class="launchScene" aria-hidden="true">${planet(walk&&stops[0].id)}
             ${walk?road(stops,points):elevator()}</span></div></div>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
-        ${walk?'<div class="horizon" role="status"></div>':''}
+        ${walk?'<div class="horizon" role="status"></div>':'<span class="liftHint" role="status">Scroll up to lift off ↑</span>'}
       </aside>`:''
     body.className='findBody '+mode
     body.innerHTML=intro+`<div class="findingStream"><div class="findTotal" aria-live="polite">${findingTotal(mode,chosen.length)}</div>
@@ -278,6 +278,8 @@ export function showFrontier(root,{mode,finding}){
         panel.classList.toggle('alongside',docking.limit-2*docking.halfCab<.58*h+4)
       }
       maximum=root.scrollHeight-root.clientHeight
+      // A resize or a font change must not launch a parked cab.
+      if(climb && launch===.5)root.scrollTop=maximum-h/2
       const base=box.bottom+maximum-root.scrollTop
       stages=sections.map(section=>{
         const {bottom,height}=section.getBoundingClientRect()
@@ -297,7 +299,8 @@ export function showFrontier(root,{mode,finding}){
       const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
       // As with the map's bearing, allow for the rounded scroll offset
       // at the first waypoint so the arrival actually finishes.
-      const t=altitude>=h-1?1:Math.max(0,altitude/h)
+      const halfway=Math.abs(altitude-h/2)<=.5
+      const t=halfway ? .5 : altitude>=h-1 ? 1 : Math.max(0,altitude/h)
       const ascent=smoothStep(t)
       // Zoom to the pad, then lift off. Both phases share one boundary.
       const approach=Math.min(1,t*2)
@@ -311,11 +314,20 @@ export function showFrontier(root,{mode,finding}){
       if(launch!==t){
         launch=t
         panel.style.setProperty('--ascent',ascent)
+        // Pan off the gantry only on lift-off. Bring the shaft clear
+        // of the text column before the first reading comes into focus.
+        const pan=climb?smoothStep(Math.min(1,(t*2-approach)/.68)):ascent
+        panel.style.setProperty('--pan',pan)
+        if(climb){
+          const hint=smoothStep(Math.max(0,1-Math.abs(t-.5)*8))
+          panel.style.setProperty('--hint',hint)
+          panel.classList.toggle('prompt',hint>0)
+        }
         panel.classList.toggle('departing',ascent<.25)
         // The horizon recedes before the first reading becomes opaque.
         // Only the first landing is in view. Never fade the entire stream.
         const ground=1-smoothStep(Math.max(0,Math.min(1,(t-.5)/.3)))
-        const arrival=smoothStep(Math.max(0,Math.min(1,(t-.6)/.4)))
+        const arrival=smoothStep(Math.max(0,Math.min(1,(t-.7)/.3)))
         surface.style.opacity=ground
         panel.classList.toggle('aloft',ground===0)
         if(firstLanding)firstLanding.style.opacity=arrival
@@ -435,6 +447,15 @@ export function showFrontier(root,{mode,finding}){
         else {root.scrollTop=0;follow()}
         return
       }
+      if(climb && e.target.closest('.begin')){
+        // End the button's trip on the gantry. The next half screen
+        // belongs to the reader, including when motion is reduced.
+        root.focus({preventScroll:true})
+        const dock=maximum-h/2
+        if(smooth)ascend(dock)
+        else {root.scrollTop=dock;follow()}
+        return
+      }
       const dest=e.target.closest('[data-stop],[data-anchor]')
       if(!dest)return
       const target=dest.dataset.anchor?articles.get(dest.dataset.anchor):stream.querySelector('[data-stage="'+dest.dataset.stop+'"]')
@@ -445,6 +466,7 @@ export function showFrontier(root,{mode,finding}){
       else {root.scrollTop=top;follow()}
     }
     root.onkeydown=e=>{
+      if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))stop()
       if(e.key==='Escape'&&!menu.hidden){reveal(false);picker.focus({preventScroll:true})}
     }
     dock.onfocusin=e=>{if(!e.target.closest('.stops'))reveal(false)}

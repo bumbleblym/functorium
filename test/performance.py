@@ -121,12 +121,13 @@ def check_journeys(browser, url):
             performance.mark('flight-'+phase+'-start')
             if(button)button.click()
             do {
+              if(phase==='lift')root.scrollTop=start-panel.clientHeight*(times.length+1)/96
               if(step)root.scrollTop-=step
               const now=await next()
               times.push(now-then)
               then=now
               if(phase==='launch')ramp.push(start-root.scrollTop)
-              positions.add(button?root.scrollTop:step?band.getBoundingClientRect().y:star.getBoundingClientRect().x)
+              positions.add(button||phase==='lift'?root.scrollTop:step?band.getBoundingClientRect().y:star.getBoundingClientRect().x)
             } while(button?panel.classList.contains('moving'):times.length<48)
             performance.mark('flight-'+phase+'-end')
             if(ramp.length){
@@ -145,6 +146,8 @@ def check_journeys(browser, url):
             return times
           }
           const launch=await sample(find('.begin'),'launch')
+          const lift=find('.cab')?await sample(null,'lift'):null
+          if(find('.position').hidden)throw Error('Failed to reach the first stop')
           find('.position').click()
           const travel=await sample(find('#destinations [data-stop="'+stages.at(-1).dataset.stage+'"]'),'travel')
           if(stages.at(-1).dataset.stage!==find('#destinations [aria-current=true]').dataset.stop)
@@ -154,9 +157,9 @@ def check_journeys(browser, url):
           if(!layer.querySelector('.meteor')||getComputedStyle(layer).maskImage!=='none')
             throw Error('Expected shooting stars without a full-screen mask')
           const scenery=await sample(null,'scenery')
-          return {launch,travel,scenery,parallax:await sample(null,'parallax')}
+          return {launch,lift,travel,scenery,parallax:await sample(null,'parallax')}
         }""")
-        for phase in ("scenery","parallax"):
+        for phase in ("lift","scenery","parallax"):
             assert (phase in traces) == (mode == "mondrian")
         check_draws(traces)
         check_layers(page, mode)

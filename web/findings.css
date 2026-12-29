@@ -58,7 +58,7 @@
 .planet{position:absolute;left:50%;width:118vw;min-width:770px;max-width:none;height:calc(400% / 3);top:var(--ground);transform:translate(-50%,-12%);
  translate:0 calc(var(--skyHeight)*.44*var(--flight))}
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y;
- transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--ascent))))}
+ transform:translateX(calc((50cqw - var(--rail)*.5)*(1 - var(--pan,0))))}
 .cable{position:absolute;inset:0 calc(50% - 2px);transform:scaleY(calc(.52 + .48*var(--flight)));
  opacity:calc(1 - var(--ascent)*.58);mask-image:linear-gradient(transparent,black 13%)}
 .cable::before,.cable::after{content:"";position:absolute;inset:0;border-inline:1px solid var(--line)}
@@ -69,6 +69,10 @@
    63 map units below its centre. */
 .cab{position:relative;width:calc(79.2*var(--unit));height:calc(129.6*var(--unit));will-change:transform}
 .begin{bottom:5%;padding-inline:18px;font-size:var(--font-sm);color:var(--bg);background:var(--text);border:none;white-space:nowrap;min-height:42px;z-index:1}
+.liftHint{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);white-space:nowrap;
+ font:500 var(--font-sm)/1.4 system-ui,sans-serif;color:var(--text);background:var(--bg);padding:4px 12px;
+ border-radius:16px;opacity:var(--hint);visibility:hidden}
+.prompt .liftHint{visibility:visible}
 .stations .begin:hover:not(:disabled){color:var(--bg)}
 .begin:disabled{display:none}
 .stations:not(.departing) :is(.begin,.launchTitle),.aloft .planet{visibility:hidden}
@@ -82,6 +86,7 @@
 .stops:has(.position[hidden]):not(:has(.openKey)){display:none}
 .position,.openKey{display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px;gap:4px}
 .position:has(+.openKey){opacity:var(--reveal);height:calc(var(--control)*var(--reveal));overflow:hidden}
+.position:has(+.openKey)>*{opacity:calc(4*var(--reveal) - 3)}
 .stops:not(:has(.openKey)){opacity:var(--reveal)}
 .position:not([hidden]):has(+.openKey){border-radius:21px 21px 0 0}
 .position b{min-width:0;line-height:1.2;font-weight:500;white-space:normal;overflow-wrap:anywhere}

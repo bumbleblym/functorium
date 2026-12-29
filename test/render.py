@@ -4420,6 +4420,8 @@ def check_findings(browser, url):
         assert start['y']+start['height']/2>sky['y']+sky['height']*.62
         page.emulate_media(reduced_motion="no-preference")
         travel(page.locator('.begin'))
+        page.clock.fast_forward(3000)
+        leave_gantry(page)
         assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()=="Carriers"
         page.locator(".position").click()
@@ -4836,6 +4838,33 @@ def check_findings(browser, url):
     page.close()
 
 
+def leave_gantry(page):
+    # The old button zoomed through this exact pose and continued to
+    # Carriers, so a test sampling only the halfway point missed it.
+    panel=page.locator('.stations')
+    assert panel.evaluate("""p=>{
+      const edge=(selector,bottom=false)=>{
+        const e=p.querySelector(selector), b=e.getBBox()
+        return new DOMPoint(0,b.y+(bottom?b.height:0)).matrixTransform(e.getScreenCTM())
+      }
+      const a=edge('.gantry'),b=edge('.coupling',true), sky=p.getBoundingClientRect()
+      const css=s=>getComputedStyle(p.querySelector(s))
+      return Math.hypot(a.x-b.x,a.y-b.y)<1 && Math.abs(a.x-sky.x-sky.width/2)<1 &&
+        +css('.planet').opacity===1 && +css('.liftHint').opacity===1 &&
+        parseFloat(css('.launchScene').getPropertyValue('--zoom'))>1.5 &&
+        p.closest('#frontier')===document.activeElement
+    }""")
+    assert page.locator('.position').is_hidden()
+    page.locator('#frontier').evaluate("e=>e.scrollTop-=e.querySelector('.stations').offsetHeight/2")
+    page.wait_for_function("()=>document.querySelector('.stations.aloft') && !document.querySelector('.position').hidden")
+    assert panel.evaluate("""p=>{
+      const cab=p.querySelector('.cab').getBoundingClientRect()
+      return cab.bottom<p.querySelector('.gantry').getBoundingClientRect().top &&
+        cab.right<=p.parentElement.querySelector('.landing').getBoundingClientRect().left &&
+        getComputedStyle(p.querySelector('.liftHint')).visibility==='hidden'
+    }""")
+
+
 def check_corners(page, url):
     # The menu occupies only the rail. Even a populated, unfocused
     # search and an open picker must leave the cards clear together.
@@ -4851,6 +4880,8 @@ def check_corners(page, url):
                 page.locator('.findTabs a[href="#frontier=bifrost"]').click()
                 page.locator('.bifrost .begin').wait_for()
             page.locator('.begin').click()
+            if mode=='mondrian':
+                leave_gantry(page)
             assert page.get_by_label('Status',exact=True).count()==int(mode=='mondrian')
             assert page.locator('.findingMeta span').count()
             search=page.get_by_label('Search findings')
