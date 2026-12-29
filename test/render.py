@@ -4392,6 +4392,16 @@ def check_stop_wheel(page):
                   return b.getBoundingClientRect().bottom<h.top &&
                     getComputedStyle(b).transform==='none'
                 }""")
+            # The native menu keeps all options. Folding a row that
+            # ends outside the menu makes it flash in and rasterise
+            # part way through the return.
+            assert menu.evaluate("""m=>{
+              const rows=[...m.querySelectorAll('button:enabled')]
+              const selected=m.querySelector('[aria-selected=true]')
+              const pitch=selected.offsetHeight
+              return rows.every((b,i)=>Math.abs(i-rows.indexOf(selected))*pitch<=m.clientHeight/2+.5 ||
+                (!b.getAnimations().length && +getComputedStyle(b).opacity===0))
+            }"""), 'Out-of-view row joined the fold'
             # Check actual projected positions at equal time intervals.
             # Repeating a pose and catching up later must fail even if
             # both endpoints and every callback time are correct.

@@ -68,11 +68,12 @@ function fold(d,geometry){
   const start=.28
   const closed=row(d,0,geometry), open=row(d,1,geometry)
   const ratio=Math.abs(d)*geometry.pitch/geometry.hub
+  if(ratio>=1)return []
   const move=[closed,{...closed,offset:start,easing:ease},open]
   if(ratio<=.6)return [move]
   const time=s=>.5-Math.sin(Math.asin(1-2*s)/3)
   const offset=t=>start+(1-start)*t
-  const a=time(.6/ratio), b=time(Math.min(1,1/ratio))
+  const a=time(.6/ratio), b=1
   const peak=row(d,.6/ratio,geometry).opacity
   const slope=t=>6*t*(1-t)
   const rate=t=>slope(t)*(1-2*ratio*ramp(t))/.4
@@ -82,7 +83,7 @@ function fold(d,geometry){
   return [move.map(({opacity,...frame})=>frame),[
     {opacity:0},{offset:start,opacity:0,easing:up},
     {offset:offset(a),opacity:peak,easing:down},
-    {offset:offset(b),opacity:open.opacity}, ...b<1?[{opacity:0}]:[]
+    {offset:1,opacity:open.opacity}
   ]]
 }
 
@@ -161,8 +162,9 @@ export function prepareWheel(panel,menu,picker,walk){
   function bearing(at){
     field.style.transform=`translateY(${(at/options.length-.5)*145}px)`
   }
-  // Preserve the native snap targets. Only fold the visible rows and
-  // one neighbour on each side, even on the full milestone list.
+  // Preserve all native snap targets. Fold only rows that reach
+  // the open wheel. Rows beyond the rim would fade in from zero
+  // and back out, first needing a texture mid-zoom on return.
   function rows(at,visit){
     const {reach}=geometry
     const left=Math.max(0,Math.ceil(at-reach))
@@ -222,7 +224,9 @@ export function prepareWheel(panel,menu,picker,walk){
     const box=picker.getBoundingClientRect()
     const button={x:box.left+box.width/2-sky.left,y:box.bottom-sky.top,
       height:picker.offsetHeight,width:box.width}
-    const reach=Math.ceil(hub/pitch)+1
+    // Keep the rim neighbour folded at rest even when its centre
+    // lands just outside the viewport on a short phone.
+    const reach=Math.ceil(hub/pitch)
     const folds=hub===geometry.hub&&pitch===geometry.pitch?geometry.folds:new Map()
     Object.assign(geometry,{width,axis,hub,size,pitch,reach,button,
       dx:button.x-sky.width/2-width*.185,folds})
@@ -306,12 +310,12 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     function finish(){
       for(const [el,frames] of paths)apply(el,frames.at(closing?0:-1))
       stopMotion()
+      // Restore even the unanimated rim neighbour before turning
+      // snap back on. A folded target can steal the centre.
+      if(!closing&&!tap)roll(selected)
       panel.classList.remove('moving')
       if(closing)remove(true)
-      else if(!tap){
-        menu.scrollTop=selected*geometry.pitch
-        if(selected!==current)roll(selected)
-      }
+      else if(!tap)menu.scrollTop=selected*geometry.pitch
     }
     if(ms<=elapsed){finish();return}
     panel.classList.add('moving')
