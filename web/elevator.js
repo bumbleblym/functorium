@@ -130,6 +130,11 @@ export function showFrontier(root,{mode,finding}){
   const travel=climb||walk
   root.onclick=root.onkeydown=root.onscroll=root.ontouchstart=root.onwheel=null
   root._viewSize?.disconnect()
+  // Mobile WebKit can clip fixed descendants of the journey's scroller.
+  // Give just the globe a viewport layer behind the journey controls.
+  const frame=document.querySelector('.planetFrame')
+  frame.innerHTML=travel&&!single?'<div class="planetCamera"></div>':''
+  const globe=frame.firstElementChild
   root.innerHTML=`${symbols}<div class="findInner"><div class="findHead">
     <nav class="findTabs" aria-label="Frontier">
     ${Object.entries(findingViews).map(([key,label])=>'<a href="'+esc(link(key))+'" '+(key===mode?'aria-current="page"':'')+'>'+label+'</a>').join('')}
@@ -196,12 +201,13 @@ export function showFrontier(root,{mode,finding}){
       picker.setAttribute('aria-expanded','false')
       menu.innerHTML=`<button data-end><span aria-hidden="true">✧</span> ${ending}</button>`+buttons.reverse().join('')
     }
+    if(globe)globe.innerHTML=planet(walk&&stops[0].id)
     const intro=travel?`<aside class="stations">${sky(walk&&stops[0].id)}
         <div class="launchTitle"><h1>${findingViews[mode]}</h1>
          <p>${launchSummary(walk,chosen)}</p>
         </div>
         <div class="launchFrame"><div class="vehicle" aria-hidden="true">
-          <span class="launchScene" aria-hidden="true">${planet(walk&&stops[0].id)}
+          <span class="launchScene" aria-hidden="true">
             ${walk?road(stops,points):elevator()}</span></div></div>
         <button class="begin" data-stop="${stops.findIndex(s=>walk||s.stars.length)}">${walk?'Chart a course':'Start the ascent'} ↑</button>
         ${walk?'<div class="horizon" role="status"></div>':''}
@@ -240,7 +246,7 @@ export function showFrontier(root,{mode,finding}){
     const scenes=[...panel.querySelectorAll('.scenery')]
     const bands=scenes.map(scene=>[...scene.children])
     const camera=panel.querySelector('.launchScene')
-    const surface=camera.querySelector('.planet')
+    const surface=globe.querySelector('.planet')
     const firstLanding=sections[0]?.querySelector('.landing')
     const cab=panel.querySelector('.cab')
     const carriage=panel.querySelector('.carriage')
@@ -275,7 +281,11 @@ export function showFrontier(root,{mode,finding}){
       const box=panel.getBoundingClientRect()
       h=box.height
       width=box.width
-      rail=vehicle.offsetWidth
+      rail=vehicle.getBoundingClientRect().width
+      frame.style.left=box.left+'px'
+      frame.style.top=box.top+'px'
+      frame.style.setProperty('--rail',rail+'px')
+      frame.style.setProperty('--skyHeight',h+'px')
       endingAt=undefined
       if(terminal){
         const module=terminal.getBoundingClientRect()
@@ -286,7 +296,8 @@ export function showFrontier(root,{mode,finding}){
       }
       maximum=root.scrollHeight-root.clientHeight
       // A resize or a font change must not launch a parked cab.
-      if(parked)root.scrollTop=maximum-h
+      if(launch===0)root.scrollTop=maximum
+      else if(parked)root.scrollTop=maximum-h
       const base=box.bottom+maximum-root.scrollTop
       stages=sections.map(section=>{
         const {bottom,height}=section.getBoundingClientRect()
@@ -322,6 +333,7 @@ export function showFrontier(root,{mode,finding}){
       if(launch!==t){
         launch=t
         panel.style.setProperty('--ascent',ascent)
+        frame.style.translate=`${(width-rail)*.5*(1-ascent)}px 0`
         panel.classList.toggle('departing',ascent<.25)
         // The horizon recedes before the first reading becomes opaque.
         // Only the first landing is in view. Never fade the entire stream.
@@ -332,6 +344,7 @@ export function showFrontier(root,{mode,finding}){
         surface.style.translate=`0 ${h*.44*flight}px`
         surface.style.opacity=ground
         panel.classList.toggle('aloft',ground===0)
+        frame.style.visibility=ground===0?'hidden':''
         if(firstLanding)firstLanding.style.opacity=arrival
         picker.parentElement.style.setProperty('--reveal',arrival)
         const flying=arrival>0
@@ -347,9 +360,11 @@ export function showFrontier(root,{mode,finding}){
         const target=`(${launchY})*${1-ascent} + ${walk?0:.13*h*ascent}px`
         const offset=walk?`140*var(--unit)*${(1-zoom)*flight*(1-flight)}`:`${.2*h*zoom*flight}px`
         const projected=`(${launchY})*${zoom*(1-flight)} + ${offset}`
-        camera.style.transform=`translateY(calc(${target} - (${projected}))) scale(var(--zoom))`
-        camera.style.setProperty('--zoom',zoom)
-        camera.style.setProperty('--flight',flight)
+        for(const layer of [camera,globe]){
+          layer.style.transform=`translateY(calc(${target} - (${projected}))) scale(var(--zoom))`
+          layer.style.setProperty('--zoom',zoom)
+          layer.style.setProperty('--flight',flight)
+        }
       }
       const high=Math.min(1,(i+fraction)/(floors.length-1))
       const depth=walk?1:Math.max(0,high*2.5-1.5)

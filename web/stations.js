@@ -157,16 +157,16 @@ const scenery=Object.keys(icons).map((kind,i)=>
       `<div class="flypast ${kind}${(i+j+band)%2?' reverse':''}"
         style="--height:${j?69-i*4:21+i*3}%;--delay:-${(j?2:6)+band*5}s">
         <svg viewBox="0 0 36 32"><use href="#sky-${kind}"/></svg></div>`)}</div>`)}</div>`).join('')
-export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 -120 1000 1000" aria-hidden="true" ${trace}>
+export const planet=home=>`<svg class="planet" ${home?`data-planet="${issued[home]}"`:''} preserveAspectRatio="none" viewBox="-500 -120 1000 1250" aria-hidden="true" ${trace}>
   <defs><radialGradient id="air"><stop offset=".94" stop-color="currentColor" stop-opacity=".03"/>
   <stop offset=".956" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
-  <linearGradient id="earth" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset=".86" stop-color="currentColor" stop-opacity="0"/></linearGradient>
+  <linearGradient id="earth" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset="1" stop-color="currentColor" stop-opacity=".04"/></linearGradient>
   <clipPath id="limb"><circle cy="920" r="920"/></clipPath></defs>
   <circle cy="920" r="963" fill="url(#air)" stroke="none"/>
   <path d="M-490 131A942 942 0 0 1 490 131" opacity=".24" stroke-dasharray="1 5"/>
-  <g clip-path="url(#limb)"><rect x="-500" width="1000" height="880" stroke="none" fill="var(--bg)"/>
-    <rect x="-500" width="1000" height="880" stroke="none" fill="url(#earth)"/>
-    <g stroke-width=".6" opacity=".34">${range(19,i=>`<path d="M${(i-9)*54} -10Q${(i-9)*140} 450 ${(i-9)*162} 880"/>`)}
+  <g clip-path="url(#limb)"><rect x="-500" width="1000" height="1130" stroke="none" fill="var(--bg)"/>
+    <rect x="-500" width="1000" height="1130" stroke="none" fill="url(#earth)"/>
+    <g stroke-width=".6" opacity=".34">${range(19,i=>`<path d="M${(i-9)*54} -10Q${(i-9)*165} 582 ${(i-9)*170} 1130"/>`)}
     ${range(27,i=>`<path d="M-500 ${145+i*i*1.4}Q0 ${-145+i*i*1.37} 500 ${145+i*i*1.4}"/>`)}</g>
   </g><circle cy="920" r="920" stroke-width="1.6"/>
   ${home?`<path class="pad" fill="var(--bg)" stroke-width="2" d="M-47 0H47L55 7H-55Z"/>`:''}

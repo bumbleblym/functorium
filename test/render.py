@@ -3924,6 +3924,43 @@ def check_branches(browser, url):
     page.close()
 
 
+def check_surface(page, w, h):
+    # Real ink must reach the viewport edges even outside the scrollport
+    # and the reserved dock. A large but clipped SVG would pass a box test.
+    def strip():
+        return Image.open(BytesIO(page.screenshot(
+            clip=dict(x=0,y=h-6,width=w,height=6),scale="css"))).convert("RGB")
+    planet=page.locator('.planet')
+    shown=strip()
+    planet.evaluate("e=>e.style.visibility='hidden'")
+    delta=ImageChops.difference(shown,strip()).convert('L')
+    planet.evaluate("e=>e.style.removeProperty('visibility')")
+    for left in (0,w//2,w-6):
+        assert delta.crop((left,0,left+6,6)).getextrema()[0]>3, (w,h,left,'clipped planet')
+
+
+def check_mobile_globe(page, url):
+    # Simulate the safe areas and the hard clip WebKit can impose on
+    # fixed descendants of the journey's scrollport on iPhone.
+    for w,h,insets in ((390,664,'47px 0 34px'),(844,320,'0 47px 21px')):
+        page.set_viewport_size(dict(width=w,height=h))
+        fresh_document(page,url+f"?insets={w}#frontier=mondrian")
+        page.add_style_tag(content='body{padding:'+insets+'}.stations{clip-path:inset(0)}')
+        for mode in ('mondrian','bifrost'):
+            if mode=='bifrost':
+                page.locator('.findTabs a[href="#frontier=bifrost"]').click()
+            page.locator('.'+mode+' .begin').wait_for()
+            for fraction in (0,.25,.5):
+                page.locator('#frontier').evaluate("""(root,t)=>{
+                  root.scrollTop=root.scrollHeight-root.clientHeight-t*root.querySelector('.stations').offsetHeight
+                  root.dispatchEvent(new Event('scroll'))
+                }""",fraction)
+                check_surface(page,w,h)
+            assert page.locator('.planet').evaluate("e=>getComputedStyle(e).pointerEvents==='none'")
+        page.locator('#toOperations').click()
+        page.locator('.planet').wait_for(state='hidden')
+
+
 def check_findings(browser, url):
     page = browser.new_page(reduced_motion="reduce")
     page.clock.install()
@@ -3945,20 +3982,6 @@ def check_findings(browser, url):
         assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
         layout()
 
-    def surface():
-        # Real ink must reach the viewport edges even outside the scrollport
-        # and the reserved dock. A large but clipped SVG would pass a box test.
-        def strip():
-            return Image.open(BytesIO(page.screenshot(
-                clip=dict(x=0,y=h-6,width=w,height=6),scale="css"))).convert("RGB")
-        planet=page.locator('.planet')
-        shown=strip()
-        planet.evaluate("e=>e.style.visibility='hidden'")
-        delta=ImageChops.difference(shown,strip()).convert('L')
-        planet.evaluate("e=>e.style.removeProperty('visibility')")
-        for left in (0,w//2,w-6):
-            assert delta.crop((left,0,left+6,6)).getextrema()[0]>3, (w,h,left,'clipped planet')
-
     def launch_geometry(craft):
         # In a single camera move every distance from the horizon and
         # every dimension is multiplied by the very same scale.
@@ -3974,14 +3997,14 @@ def check_findings(browser, url):
         }""",craft)
 
     def check_launch(craft):
-        surface()
+        check_surface(page,w,h)
         # Sample the actual visible layers through departure. A smooth
         # scrollTop can still hide a one-frame cut to the first reading.
         frames=root.evaluate("""root=>{
-          const find=s=>root.querySelector(s)
+          const find=s=>document.querySelector(s)
           const alpha=e=>{
             let a=1
-            for(;e!==root;e=e.parentElement){
+            for(;e;e=e.parentElement){
               const s=getComputedStyle(e)
               if(s.visibility==='hidden'||s.display==='none')return 0
               a*=+s.opacity
@@ -4868,6 +4891,7 @@ def check_findings(browser, url):
         assert "#orion=" in page.url and "selected=" in page.url
         assert not errors, errors
     check_corners(page,url)
+    check_mobile_globe(page,url)
     assert not errors, errors
     page.close()
 
