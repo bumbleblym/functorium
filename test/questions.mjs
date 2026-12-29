@@ -4,12 +4,20 @@ import {openQuestions,lines,orderOf} from '../dist/questions.js'
 
 const titles=openQuestions(catalogue.findings.notes)
 assert(new Set(titles).size>=2)
-assert.deepEqual(openQuestions([
+const example=openQuestions([
   {basis:'Question',headline:'A topic'},
   {basis:'Question',headline:'Another open question?'},
   {basis:'Proof',headline:'An answered question?'},
   {basis:'Question',headline:'Something new?'}
-]),['A topic','Another open question?','Something new?'])
+])
+assert.deepEqual(example,['A topic','Another open question?','Something new?'])
+
+// Select by basis even when a topic heading needs to be rewritten as a question.
+function checkHeadlines(headlines){
+  for(const title of headlines)assert.match(title,/\p{L}.*\?$/u,'Expected a question: '+title)
+}
+assert.throws(()=>checkHeadlines(example),/Expected a question: A topic/)
+checkHeadlines(titles)
 
 // Keep each word whole and each row within its budget, including spaces.
 for(const title of titles){

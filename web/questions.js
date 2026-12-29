@@ -1,7 +1,7 @@
 import { prose } from './markup.js'
 import { catalogue } from './data.js'
 
-// Keep the catalogue's wording. Some Question notes have topic headings.
+// The note's basis selects it. Show its question verbatim, including the question mark.
 export const openQuestions=notes=>notes.filter(n=>n.basis==='Question').map(n=>n.headline)
 
 // Shuffle indices so a new visit can reuse every pre-rendered mask.
