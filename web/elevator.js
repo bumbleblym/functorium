@@ -746,8 +746,6 @@ export function showFrontier(root,{mode,finding}){
     const stop=()=>{
       cancelAnimationFrame(animation)
       animation=undefined
-      root.removeEventListener('wheel',stop)
-      root.removeEventListener('touchstart',stop)
       if(departure){
         const progress=departure[0].effect.getComputedTiming().progress
         for(const track of departure)track.cancel()
@@ -759,7 +757,16 @@ export function showFrontier(root,{mode,finding}){
       }
       if(!wheel)panel.classList.remove('moving')
     }
+    // Changing the wheel listener rebuilds WebKit's hit regions for
+    // every card. Delegate once and restrict interrupts to this reader.
+    const interrupt=e=>{
+      if((departure||animation!==undefined)&&e.target instanceof Node&&root.contains(e.target))stop()
+    }
+    window.addEventListener('wheel',interrupt,{passive:true})
+    root.addEventListener('touchstart',interrupt,{passive:true})
     root._endFlight=()=>{
+      window.removeEventListener('wheel',interrupt)
+      root.removeEventListener('touchstart',interrupt)
       stop()
       for(const effect of linked)effect.cancel()
       root._endFlight=null
@@ -816,8 +823,6 @@ export function showFrontier(root,{mode,finding}){
       // Give the two phases of a departure room to gather speed and
       // settle. Longer journeys retain the same bounded cruise.
       panel.classList.add('moving')
-      root.addEventListener('wheel',stop,{passive:true})
-      root.addEventListener('touchstart',stop,{passive:true})
       if(begin&&from===maximum)return depart()
       const ms=duration(distance,h)+(from===maximum?800:0)
       const path=from===maximum?launchPath:glide

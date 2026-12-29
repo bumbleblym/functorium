@@ -4706,35 +4706,49 @@ def check_launch_motion(page):
     # Interrupt during the reveal. Derive the scroll to restore from the
     # reading's actual travel, independently of either camera timeline.
     moment=min(path,key=lambda r:abs(r['reading']-.5))
-    before,after=root.evaluate("""async(root,time)=>{
-      const q=s=>document.querySelector(s)
-      const panel=q('.stations'), landing=q('.findingStream .landing'), craft=q('.ship,.cab')
-      const monitor=journeyProbe()
-      const base=root.scrollTop, origin=landing.getBoundingClientRect().bottom
-      const pose=()=>{
-        const m=craft.getScreenCTM(), card=landing.getBoundingClientRect()
-        return {x:m.e,y:m.f,width:craft.getBoundingClientRect().width,
-          scroll:root.scrollTop,reading:+getComputedStyle(landing).opacity,top:card.top,
-          altitude:card.bottom-origin}
-      }
-      q('.begin').click()
-      const effects=document.getAnimations().filter(a=>a.id==='departure')
-      for(const a of effects){a.pause();a.currentTime=time}
-      const before=pose(), start=monitor.pose()
-      root.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:1}))
-      await new Promise(repaint)
-      const first=monitor.pose(), after=pose()
-      if(panel.classList.contains('moving') || document.getAnimations().some(a=>a.id==='departure'))
-        throw Error('Interrupted departure still active')
-      if(before.scroll!==base)throw Error('Scroll moved before handoff')
-      await new Promise(repaint)
-      monitor.check('interruption',[start,first,monitor.pose()])
-      return [before,after]
-    }""",moment['time'])
-    assert .25<before['reading']<.75 and abs(before['reading']-after['reading'])<.015, (before,after)
-    assert abs(before['scroll']-before['altitude']-after['scroll'])<=1, (before,after)
-    assert all(abs(before[k]-after[k])<2 for k in ('x','y','width','top')), (before,after)
-    reset()
+    for input_type in ('wheel','touchstart'):
+        before,after=root.evaluate("""async(root,[time,input])=>{
+          const q=s=>document.querySelector(s)
+          const panel=q('.stations'), landing=q('.findingStream .landing'), craft=q('.ship,.cab')
+          const monitor=journeyProbe()
+          const base=root.scrollTop, origin=landing.getBoundingClientRect().bottom
+          const pose=()=>{
+            const m=craft.getScreenCTM(), card=landing.getBoundingClientRect()
+            return {x:m.e,y:m.f,width:craft.getBoundingClientRect().width,
+              scroll:root.scrollTop,reading:+getComputedStyle(landing).opacity,top:card.top,
+              altitude:card.bottom-origin}
+          }
+          const edits=[]
+          for(const fn of ['addEventListener','removeEventListener']){
+            root[fn]=function(type,...args){
+              if(type==='touchstart'||type==='wheel')edits.push([fn,type])
+              return EventTarget.prototype[fn].call(this,type,...args)
+            }
+          }
+          q('.begin').click()
+          const effects=document.getAnimations().filter(a=>a.id==='departure')
+          for(const a of effects){a.pause();a.currentTime=time}
+          const before=pose(), start=monitor.pose()
+          document.body.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:1}))
+          if(!panel.classList.contains('moving'))throw Error('Wheel outside the reader interrupted launch')
+          root.dispatchEvent(input==='wheel'?new WheelEvent('wheel',{bubbles:true,deltaY:1}):
+            new Event('touchstart',{bubbles:true}))
+          delete root.addEventListener
+          delete root.removeEventListener
+          if(edits.length)throw Error('Event regions changed in flight '+JSON.stringify(edits))
+          await new Promise(repaint)
+          const first=monitor.pose(), after=pose()
+          if(panel.classList.contains('moving') || document.getAnimations().some(a=>a.id==='departure'))
+            throw Error('Interrupted departure still active')
+          if(before.scroll!==base)throw Error('Scroll moved before handoff')
+          await new Promise(repaint)
+          monitor.check('interruption',[start,first,monitor.pose()])
+          return [before,after]
+        }""",[moment['time'],input_type])
+        assert .25<before['reading']<.75 and abs(before['reading']-after['reading'])<.015, (before,after)
+        assert abs(before['scroll']-before['altitude']-after['scroll'])<=1, (before,after)
+        assert all(abs(before[k]-after[k])<2 for k in ('x','y','width','top')), (before,after)
+        reset()
 
 
 @contextmanager
