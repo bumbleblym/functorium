@@ -31,7 +31,8 @@ export function projectViews(data) {
     [key(r),{scope,bad,base,heads}]))
   const shapes = Map.groupBy(data.lawBook.shapeTrials,t=>key(t.law))
   const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads]))
-  const reports = Map.groupBy(data.reports,t=>key(t.ref))
+  const reports = data.reports ?? []
+  const reportsByLaw = Map.groupBy(reports,t=>key(t.ref))
   const byOwner = new Map()
   const byHead = new Map()
   function instanceName(owner,head,documented=false) {
@@ -141,8 +142,11 @@ export function projectViews(data) {
   const fixities = new Map(symbols.map(([,op],i) => [refs[i],op]))
   const env = {refs,fixities,equality:' ≡ '}
   symbols.forEach(([, ,role],i) => { if (role) env[role] = refs[i] })
-  for (const {owner,definitions} of blocks) {
-    const id = ownerId(owner)
+  // An owner can span several blocks. Keep their order for both the
+  // article and the index that pairs terms with their printed identifiers.
+  for (const [id,group] of Map.groupBy(blocks,b=>ownerId(b.owner))) {
+    const {owner} = group[0]
+    const definitions = group.flatMap(b=>b.definitions)
     const context = owner.class ?? classes.get(id)
     const laws = definitions.map(tree => projectLaw(tree,env,methods(context)))
     byOwner.set(id,{definitions,laws})
@@ -157,7 +161,7 @@ export function projectViews(data) {
       const verdict = descriptions[assessment.get(k).scope]
       const labels = named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' '))
       const info = status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
-      info.reports = (reports.get(k) ?? [])
+      info.reports = (reportsByLaw.get(k) ?? [])
         .map(({head,status})=>({instance:instanceName(id,head,true),status}))
       info.shapes = shapes.get(k) ?? []
       if (owner.class || trials.has(k)) info.tested = trials.get(k)?.length ?? 0
@@ -221,7 +225,7 @@ export function projectViews(data) {
   }
   const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources,lawSets,lawCredits)
   const slots = instantiate(data,byOwner,env,methods)
-  return {...data,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,slots,
+  return {...data,reports,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,slots,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
 }
 

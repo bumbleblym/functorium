@@ -130,20 +130,39 @@ const raw = sourceViews(wire)
   const reports=raw.reports.map(({ref,head},i)=>({head,status:i,get ref(){references++; return ref}}))
   const blocks=raw.lawBook.blocks.map(({owner,definitions})=>({owner,
     definitions:definitions.map(({terms,...tree})=>({...tree,get terms(){expansions++; return terms}}))}))
-  const view=projectCatalogue({...raw,reports,lawBook:{...raw.lawBook,blocks}})
+  // Split owners across non-adjacent blocks with separate owner objects.
+  // Repartitioning the book must preserve law order, credits and slot families.
+  const seen=new Set(), first=[], rest=[]
+  for (const {owner,definitions} of blocks) {
+    const id=ownerId(owner)
+    if (!seen.has(id)) first.push({owner,definitions:definitions.slice(0,1)})
+    for (const law of definitions.slice(seen.has(id)?0:1))
+      rest.push({owner:{...owner},definitions:[law]})
+    seen.add(id)
+  }
+  assert(rest.length)
+  const view=projectCatalogue({...raw,reports,lawBook:{...raw.lawBook,blocks:first.concat(rest)}})
   assert.equal(references,raw.reports.length)
   const ordinary=blocks.reduce((n,b)=>n+b.definitions.length,0)
   const slotted=[...catalogue.slots.values()].reduce((n,s)=>n+s.equations.length,0)
   assert(expansions<=ordinary+slotted,'Reprinted a law to find its slot')
   assert.deepEqual(view.slots,catalogue.slots)
+  assert.deepEqual(view.concepts,catalogue.concepts)
+  assert.deepEqual(view.lawSets,catalogue.lawSets)
+  const empty=projectCatalogue({...raw,reports:undefined})
+  assert.deepEqual(empty.reports,[])
   // Distinguish every report, including repeated verdicts on different heads.
   for (const {owner,definitions} of blocks) {
     const id=ownerId(owner)
     const status=view.lawSources[id]?.status ?? view.lawCredits[id]
+    const unreported=empty.lawSources[id]?.status ?? empty.lawCredits[id]
+    const original=catalogue.lawSources[id]?.status ?? catalogue.lawCredits[id]
     for (const {name} of definitions) {
       const expected=raw.reports.flatMap(({ref},i)=>
         ownerId(ref.lawOwner)===id && ref.lawName===name ? [i] : [])
-      assert.deepEqual(status[name].reports.map(r=>r.status),expected,id+' · '+name)
+      const rows=expected.map((status,i)=>({...original[name].reports[i],status}))
+      assert.deepEqual(status[name],{...original[name],reports:rows},id+' · '+name)
+      assert.deepEqual(unreported[name],{...original[name],reports:[]})
     }
   }
 }
