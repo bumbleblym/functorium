@@ -1363,7 +1363,12 @@ at the vehicle and picker positions. Check the same native list survives
 the trip and that only the rows fade at its edges.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
-Use real time on the 3× iPhone 13 profile. Count callback intervals from
+Start with a private empty Mesa shader cache. First check the pixels of
+successive launch, wheel, selection and return poses with the page clock.
+A repeated image must fail. This makes the Linux software driver compile
+its shaders during fixed poses, outside the real-time measurements.
+Close those pages. Each timed trip starts in a fresh 3× iPhone 13 context
+with a real clock and no shared document or site cache. Count intervals from
 the tap through the first refresh after settling. For each launch, open,
 confirmation, reopen and cancellation require a mean at most 35 ms and
 no gap over 200 ms. Limit the launch to 3 s and each wheel transition to

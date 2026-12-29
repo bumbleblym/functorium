@@ -1,6 +1,11 @@
 """Real-clock mobile WebKit frame budgets on the packaged site."""
+from io import BytesIO
 from math import ceil
+import os
 from statistics import mean
+from tempfile import TemporaryDirectory
+
+from PIL import Image, ImageChops
 
 from browser import run_all
 from performance import enforce
@@ -62,6 +67,8 @@ def controls():
             return
         raise AssertionError(("accepted timing regression", args))
 
+    still = Image.new("RGB", (16, 16))
+    reject(moved, still, still.copy())
     good = dict(gaps=[17]*29, poses=26)
     budget("open", good)
     cadence("opening", [good, good])
@@ -74,6 +81,49 @@ def controls():
         gaps[i] = 220
         reject(budget, "close", dict(good, gaps=gaps))
     reject(cadence, "opening", [good, dict(good, gaps=[60]*6+[17]*23)])
+
+
+def moved(before, after):
+    if ImageChops.difference(before, after).getbbox() is None:
+        raise AssertionError("WebKit repeated the same painted pose")
+
+
+def keyframes(browser, profile, url, mode):
+    # Start with an empty driver cache. Exercise real paints at known
+    # poses, including the first reading, before timing a fresh document.
+    # On Linux llvmpipe otherwise compiles shaders in the middle of a trip.
+    page = browser.new_page(**profile, reduced_motion="no-preference")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.clock.install()
+        page.goto(url + "#frontier=" + mode)
+        page.locator(".begin").wait_for()
+        page.evaluate("document.fonts.ready")
+        page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
+
+        def paint():
+            return Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
+
+        def poses(selector, deltas):
+            page.locator(selector).evaluate("b=>b.click()")
+            previous = None
+            for elapsed in deltas:
+                page.clock.fast_forward(elapsed)
+                image = paint()
+                if previous is not None:
+                    moved(previous, image)
+                previous = image
+
+        poses(".begin", [1200, 520, 620])
+        poses(".position", [16, 195, 450])
+        poses('#destinations [data-stop="2"]', [100, 180])
+        poses(".wheelConfirm", [120, 400])
+        assert page.locator('#destinations [aria-current=true]').get_attribute("data-stop") == "2"
+        assert not errors, errors
+        print("WebKit painted launch, wheel, selection and return", mode, flush=True)
+    finally:
+        page.close()
 
 
 def visit(page, url, mode):
@@ -129,12 +179,17 @@ def visit(page, url, mode):
 
 if __name__ == "__main__":
     controls()
-    with site() as url, sync_playwright() as pw, pw.webkit.launch() as browser:
+    with (site() as url, sync_playwright() as pw, TemporaryDirectory() as cache,
+          pw.webkit.launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": cache}) as browser):
+        profile = pw.devices["iPhone 13"]
+        journeys = ["mondrian", "bifrost"]
+        run_all(journeys, lambda mode: keyframes(browser, profile, url, mode))
+
         def check(mode):
-            page = browser.new_page(**pw.devices["iPhone 13"], reduced_motion="no-preference")
+            page = browser.new_page(**profile, reduced_motion="no-preference")
             try:
                 visit(page, url, mode)
             finally:
                 page.close()
-        run_all(["mondrian", "bifrost"], check)
+        run_all(journeys, check)
     print("Mobile WebKit budgets passed", flush=True)
