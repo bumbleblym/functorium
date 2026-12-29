@@ -729,6 +729,23 @@ including rigid parameters, then names local variables by kind in order
 of occurrence. Preserve lexical scope across nested quantifiers. One
 bag can therefore have several display signatures.
 
+The two Frontier journeys share a [camera](web/elevator.js) and
+[selector](web/transit.js). A single scroll position determines the
+vehicle’s pose, its surroundings and the reading. Keep the dock and
+horizon together through the launch. The cab reaches Carriers still
+on its gantry. The ship leaves its pad for the first milestone. A
+title fade runs independently of layout and yields to the scroll
+position on interruption. Keep the moving scene on separate layers
+so advancing one element never requires repainting the entire sky.
+
+The selector names the current stop. Previewing another stop changes
+neither the reading nor the committed selection. Confirm places the
+camera at the destination under the close-up. Cancel restores the
+original view. The wheel and the reading agree on milestone status
+even when a future milestone is in focus. Search restores the original
+stop on clearing and keeps that stop available on a miss. Preserve
+these behaviours for touch, keyboard and reduced motion.
+
 Mondrian groups by claim kind. Within each kind and status, reserve
 [module slots](web/modules.json) by finding identifier. Keep every
 reservation, even after retirement or a change of status. For new
@@ -738,6 +755,9 @@ new findings, skipping all reserved slots. Adding an earlier finding,
 reordering a page or filtering it preserves existing designs. Derive
 arm angles from both caps so distinct assignments differ in at least
 two features. Draw the legend with the same parts as the modules.
+The hull encodes the kind, the fittings encode support and a star
+credits rediscovery. At the top, draw each Question headline once
+per shuffle before repeating.
 
 Bifrost uses the same ascent and takes
 its stops from the [journey](src/Functorium/journey.json). Each reached
@@ -751,6 +771,11 @@ belongs to the first pinned stop whose changed view registry includes it.
 This credits Star Chart with the three pages as a group, including Errata,
 which also appeared in an earlier, unpinned prototype. Planned stops have
 no date and link to the open questions and empty cells they address.
+Reserve each planet by milestone identity. Any pair must differ in
+at least two of silhouette, rings, moons and surface markings. The ship
+follows the tangent at the tip of the travelled path. Pulling back
+preserves milestone order and the same constellation throughout
+a visit, including resizes and reversals.
 
 An IO observation records each action's trace and result or exception
 independently. Two thrown exceptions agree only with matching traces,

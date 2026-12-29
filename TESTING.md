@@ -987,8 +987,9 @@ description and the cab. Measure both corners against the safe viewport, includi
 on screens wider than the readings. Check Key and the selector fit
 the shaft or planet column as they appear opposite search. Scroll a
 reading link to the bottom between the controls and hit-test it there.
-Check the wheel order, the key’s two columns,
-the slash shortcut and the search field’s focus and blur behaviour.
+Check the selector’s centred label and chevron. Mondrian extends the
+level above Key without resizing either button. Check the wheel order,
+the key’s two columns, the slash shortcut and search focus and blur.
 Sample search as it opens and closes. The magnifier rolls with the
 left edge, the text fades in, and the right edge stays fixed. Hide the floating controls while the wheel is open and restore them on exit. Check Bifrost still labels the cards
 without offering a status filter.
@@ -1086,9 +1087,12 @@ Measure the close-up against the projected vehicle at both ends, align
 the names to the pointer, and check the current name travels out of
 the button as adjacent options unfold. Scroll the list in both directions.
 The selected option must change while the reading and committed stop
-stay put. Confirm by touch and Enter. Check cancellation by button and
-Escape, focus restoration and both ends of the wheel. With reduced motion
-the picker still works and opens and closes immediately.
+stay put. Check the dates and compare the star fill and text contrast
+with each milestone’s status, independently of the distance fade.
+Confirm by touch and Enter. The thrusters fire briefly on a change
+of stop during the return from close-up. Check cancellation by button
+and Escape, focus restoration and both ends of the wheel. With reduced
+motion the picker opens and closes immediately without firing.
 For links in the reading, sample the actual scroll in both directions. Bound each step as a fraction
 of the trip, and check the halfway position against the full distance.
 Check milestone prerequisites, planet placement and
@@ -1247,7 +1251,10 @@ stage without scrolling and require the ship to move and return. During
 launch, compare the dimensions and offsets of the vehicle, cable and pad
 relative to the expanding horizon. Each must follow the same scale.
 Measure the projected centres through both directions of the launch, including
-the handoff at full zoom. Verify the cab stays on its gantry until it reaches
+the handoff at full zoom. On a fixed clock, require motion in the first
+100 ms and a sustained pan at peak scale. Bound changes in the projected
+hull’s height per frame, including the effect of the ship’s bank.
+Verify the cab stays on its gantry until it reaches
 the left rail with Carriers visible, including after Start the ascent settles.
 Check the gantry’s foot against the projected horizon through the pan and on
 departure. Probe the lower cable above and below that horizon. Scroll to lift off. Time that leg independently, including compositor draws.
@@ -1268,13 +1275,17 @@ Check a phone in portrait can still use the full width for questions.
 In landscape, tap the stars and check the camera stays at the top.
 Sample the light at each star and halfway between stars. Check that
 reduced motion leaves the current marker in place without the sweep.
-Check every three-question shuffle in Node. Check the progress stars,
+Check every three-question shuffle in Node. Require every Question
+headline to ask a question and reject a topic heading. Check the progress stars,
 every question and wraparound against the catalogue in each browser, and the constellation
 against the actual planets and trail, including the unfinished last leg.
 
 Use Chromium’s compositor trace to check the same 35 ms budget between
 draws, even when the animation callbacks arrive on time. Check layer
-paint counts as well. Inspect the computed styles before and after travel.
+paint counts too, including the title, start button and cable. Check
+the fade’s keyframes for opacity alone. Inspect styles at rest, during
+launch, travel and scenery motion, through the pullback and at the
+ending. Run mask and transform mutations outside the timed samples.
 Restoring the sky mask or dropping the cab’s transform hint must fail
 even under budget. Check that the camera zoom stays local to its layer,
 the hidden flights pause and distant milestones stay outside the wheel
