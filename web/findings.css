@@ -170,6 +170,10 @@
    animation requests a new raster on the first frame of thrust. */
 @property --thrust{syntax:"<number>";inherits:false;initial-value:0}
 .exhaust,.wheelCraft .thrusters{opacity:var(--thrust)}
+/* Keep changing exhaust off the cached hull. Reserve both layers
+   when opening and release them together at the end of the return. */
+.wheelCraft{will-change:transform}
+.wheelCraft .nozzles{will-change:transform,opacity}
 .wheelCraft .thrusters{transform:translateY(var(--nozzle)) scaleY(var(--thrust))}
 /* Keep the path and its aperture in the bounded map paint. Animating
    the SVG path's transform directly allocates a layer many skies tall. */

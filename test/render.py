@@ -4321,6 +4321,11 @@ def check_stop_wheel(page):
           }
         }"""), 'Opening remeasured the parked wheel, reset the selection or lost a native animation'
         step(0)
+        assert page.locator('.wheelCraft').evaluate("""craft=>{
+          const jets=craft.querySelector('.nozzles')
+          return getComputedStyle(craft).willChange.includes('transform') &&
+            ['opacity','transform'].every(k=>getComputedStyle(jets).willChange.includes(k))
+        }"""), 'Exhaust must be isolated before the burn'
         assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
         step(144)
         delayed=pose(True)
@@ -4473,8 +4478,8 @@ def check_stop_wheel(page):
                 assert page.locator('.scenery[data-sky="2"]').evaluate('''s=>
                   s.hidden && !s.getAnimations({subtree:true}).length'''), 'Jump mounted the skipped sky'
             assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>{
-              // A separate opacity or transform track promotes the
-              // flame mid-return, after the moving hull was rasterised.
+              // The flame stays in its existing layer during the
+              // return. Only the strength of the burn changes.
               const effects=jets.getAnimations()
               if(!effects.length||effects.some(a=>a.effect.getKeyframes().some(
                   f=>'opacity' in f||'transform' in f)))throw Error('Independent jet raster')
