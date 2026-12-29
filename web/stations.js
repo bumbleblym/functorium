@@ -338,7 +338,7 @@ export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
     path+=` C${project(Math.max(0,j-1),l,y+dy*t/3)} ${project(j,p,y+2*dy*t/3)}`
     x=u*p+t*q
     y+=dy*t
-    angle=Math.atan2(3*(q-p),-dy)*180/Math.PI
+    angle=Math.atan2(3*(q-p),-dy)
     path+=` ${project(j,x,y)}`
   }
   const chart=svg.querySelector('.chartStars')
@@ -346,9 +346,12 @@ export function navigate(svg,points,progress,project=(i,x,y)=>[x,y]){
   chart.setAttribute('transform',`translate(0 ${shift})`)
   chart.querySelector('.trail').setAttribute('d',path)
   const [tipX,tipY]=project(points.length-1,x,y)
+  // The long hull projects more of its length across the rail as it
+  // banks. Release the launch magnification with that horizontal component.
+  const extra=2*Math.max(0,1-progress)*(1-Math.abs(Math.sin(angle)))
   svg.querySelector('.wanderer').setAttribute('transform',
-    `translate(${tipX} ${tipY+shift}) scale(${1+2*Math.max(0,1-progress)})`)
-  svg.querySelector('.ship').setAttribute('transform',`rotate(${angle})`)
+    `translate(${tipX} ${tipY+shift}) scale(${1+extra})`)
+  svg.querySelector('.ship').setAttribute('transform',`rotate(${angle*180/Math.PI})`)
 }
 
 // Scatter the waypoints into the available sky. Leave space above for

@@ -4240,8 +4240,8 @@ def check_launch_motion(page):
           window.flightPath=[]
           function sample(){
             const m=craft.getScreenCTM()
-            flightPath.push([performance.now()-began,Math.hypot(m.a,m.b),
-                             craft.getBoundingClientRect().height,m.e])
+            const box=craft.getBoundingClientRect()
+            flightPath.push([performance.now()-began,Math.hypot(m.a,m.b),box.height,m.e,box.width])
             if(document.querySelector('.stations.moving'))requestAnimationFrame(sample)
           }
           document.querySelector('.begin').click()
@@ -4256,9 +4256,17 @@ def check_launch_motion(page):
         path=page.evaluate("flightPath")
         assert len(path)>80 and path[-1][0]<2200
         peak=max(row[1] for row in path)
-        assert max(z for t,z,_,_ in path if t<=100)>1.005*path[0][1], 'Delayed zoom'
-        hold=[(t,x) for t,z,_,x in path if z>=.9999*peak]
+        assert max(z for t,z,*_ in path if t<=100)>1.005*path[0][1], 'Delayed zoom'
+        hold=[(t,x) for t,z,_,x,*_ in path if z>=.9999*peak]
         assert hold[-1][0]-hold[0][0]>=150 and hold[0][1]-hold[-1][1]>10, hold
+        # A diminishing scale can hide a broadside rebound. Neither
+        # projected dimension may grow again, even over several frames.
+        for column in (2,4):
+            smallest=math.inf
+            for row in path:
+                if row[0]>=hold[-1][0]:
+                    smallest=min(smallest,row[column])
+                    assert row[column]<=smallest+.2, ('Hull rebound',column,smallest,row)
         size=[row[2] for row in path]
         steps=[b-a for a,b in zip(size,size[1:])]
         jerk=max(abs(a-b) for a,b in zip(steps,steps[1:]))
