@@ -372,7 +372,7 @@
     "slug": "natural-band",
     "subject": "Band",
     "category": "Proposal",
-    "headline": "Natural separators for the band laws",
+    "headline": "Which natural examples separate the band laws?",
     "argument": "Look for familiar, independently occurring functor models that satisfy just one of idempotence and regularity. The constructed examples settle logical independence.",
     "cites": [
       "law/Alt/Associativity",

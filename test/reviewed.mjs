@@ -1342,7 +1342,7 @@ export const road = {
       "note/natural-band",
       "note/only-union"
     ],
-    "text": "17 / Ahead Sieve Keep a class boundary when natural instances can tell the two sides apart. Open questions Natural separators for the band laws · Look for familiar, independently occurring functor models that satisfy just one of idempotence and regularity. The constructed examples settle logical independence. Does alignment characterise Union? · Conjecture that reconstructing align from a compatible pairing and choice forces keywise union. The list calculation establishes only the forward example."
+    "text": "17 / Ahead Sieve Keep a class boundary when natural instances can tell the two sides apart. Open questions Which natural examples separate the band laws? · Look for familiar, independently occurring functor models that satisfy just one of idempotence and regularity. The constructed examples settle logical independence. Does alignment characterise Union? · Conjecture that reconstructing align from a compatible pairing and choice forces keywise union. The list calculation establishes only the forward example."
   },
   "bedrock": {
     "requires": [
