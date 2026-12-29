@@ -988,8 +988,8 @@ the shaft or planet column as they appear opposite search. Scroll a
 reading link to the bottom between the controls and hit-test it there.
 Check the wheel order, the key’s two columns,
 the slash shortcut and the search field’s focus and blur behaviour.
-Sample search at each quarter of its transition. Its left edge must
-move throughout, with the right edge fixed. Hide the floating controls while the wheel is open and restore them on exit. Check Bifrost still labels the cards
+Sample search as it opens and closes. The magnifier rolls with the
+left edge, the text fades in, and the right edge stays fixed. Hide the floating controls while the wheel is open and restore them on exit. Check Bifrost still labels the cards
 without offering a status filter.
 Test each rendered reading independently with `test/reviewed.mjs`.
 The test names missing rows and dependencies before comparing the visible

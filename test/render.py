@@ -5309,25 +5309,44 @@ def check_corners(page, url):
             assert search.bounding_box()['width']>small['width']*2
             search.evaluate('e=>e.blur()')
             assert search.bounding_box()==small
-            if w==320:
-                # Sample the actual transition. With a hard-coded target
-                # wider than the available space, flex shrink used to cut
-                # off the expansion long before the animation finished.
+            if w in (320,568):
+                # Scrub the real opening and closing animations. The glass
+                # rolls with the leading edge, with no cut when the available
+                # width is shorter than the full field.
                 page.emulate_media(reduced_motion='no-preference')
                 assert search.evaluate("""input=>{
-                  const button=input.parentNode
-                  const from=button.getBoundingClientRect()
-                  input.focus()
-                  const open=button.getAnimations().find(a=>a.transitionProperty==='width')
-                  if(!open)return false
-                  open.pause()
-                  const sizes=[from,...[.25,.5,.75,1].map(t=>{
-                    open.currentTime=t*open.effect.getTiming().duration
-                    return button.getBoundingClientRect()
-                  })]
-                  input.blur()
-                  return sizes.every((b,i)=>Math.abs(b.right-from.right)<1 && (!i || b.left<sizes[i-1].left-1))
-                }"""), (mode,'leftward search transition')
+                  const button=input.parentNode,lens=button.querySelector('svg')
+                  function pose(){
+                    const box=button.getBoundingClientRect(),icon=lens.getBoundingClientRect()
+                    const matrix=new DOMMatrix(getComputedStyle(lens).transform)
+                    return {x:box.left,right:box.right,centre:icon.left+icon.width/2,
+                      radius:box.height/2,cos:matrix.a,sin:matrix.b,ink:+getComputedStyle(input).opacity}
+                  }
+                  function roll(direction){
+                    const frames=[pose()]
+                    if(direction<0)input.focus()
+                    else input.blur()
+                    const effects=[button,lens,input].map(el=>el.getAnimations()[0])
+                    if(!effects.every(Boolean))return false
+                    for(const a of effects)a.pause()
+                    const duration=effects[0].effect.getTiming().duration
+                    for(const t of [.25,.5,.75,1]){
+                      for(const a of effects)a.currentTime=t*duration
+                      frames.push(pose())
+                    }
+                    for(const a of effects)a.finish()
+                    const from=frames[0],span=frames.at(-1).x-from.x
+                    if(direction<0 && (frames[1].ink>0 || frames.at(-1).ink<1))return false
+                    if(direction>0 && (frames[0].ink<1 || frames[2].ink>0))return false
+                    return frames.every((b,i)=>{
+                      const angle=direction*2*Math.PI*(b.x-from.x)/span
+                      return Math.abs(b.right-from.right)<1 && Math.abs(b.centre-b.x-b.radius)<1 &&
+                        (!i || direction*(b.x-frames[i-1].x)>1) &&
+                        Math.abs(b.cos-Math.cos(angle))<.05 && Math.abs(b.sin-Math.sin(angle))<.05
+                    })
+                  }
+                  return roll(-1)&&roll(1)
+                }"""), (mode,w,'search unroll and return')
                 page.emulate_media(reduced_motion='reduce')
             page.keyboard.press('/')
             assert search.evaluate("e=>e===document.activeElement && !e.value")

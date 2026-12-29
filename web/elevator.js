@@ -150,8 +150,9 @@ export function showFrontier(root,{mode,finding}){
           aria-expanded="false" aria-controls="destinations" aria-describedby="currentStop" hidden><b id="currentStop"></b></button>
         ${climb?moduleGuide():''}
       </div>`:''}
-      <label class="findSearch">${icon('search')}<input type="search" placeholder="Search"
-        aria-label="Search findings" aria-keyshortcuts="/"></label>
+      <div class="searchSlot"><label class="findSearch">${icon('search')}
+        <input type="search" placeholder="Search" aria-label="Search findings" aria-keyshortcuts="/">
+      </label></div>
     </div>`}`
   root.scrollTop=0
   const body=root.querySelector('.findBody')
