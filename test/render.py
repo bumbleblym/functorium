@@ -4234,40 +4234,75 @@ def check_launch_motion(page):
     # even when the underlying SVG scale is perfectly differentiable.
     page.clock.pause_at(page.evaluate('Date.now()/1000 + 1'))
     try:
-        page.evaluate("""()=>{
+        fades=page.evaluate("""()=>{
+          const camera=document.querySelector('.planetCamera')
+          const title=document.querySelector('.launchTitle')
+          const root=document.querySelector('#frontier')
           const craft=document.querySelector('.ship,.cab')
           const began=performance.now()
           window.flightPath=[]
           function sample(){
             const m=craft.getScreenCTM()
             const box=craft.getBoundingClientRect()
-            flightPath.push([performance.now()-began,Math.hypot(m.a,m.b),box.height,m.e,box.width])
+            const lens=camera.getBoundingClientRect()
+            flightPath.push({time:performance.now()-began, scale:Math.hypot(m.a,m.b),
+              height:box.height, width:box.width, x:m.e, scroll:root.scrollTop,
+              top:lens.top, centre:lens.left+lens.width/2, zoom:lens.width,
+              hidden:getComputedStyle(title).visibility==='hidden'})
             if(document.querySelector('.stations.moving'))requestAnimationFrame(sample)
           }
           document.querySelector('.begin').click()
           sample()
-          for(const element of document.querySelectorAll('.begin,.launchTitle')){
+          return [...document.querySelectorAll('.begin,.launchTitle')].map(element=>{
             const fade=element.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.opacity))
             if(!fade || fade.effect.getKeyframes().some(k=>k.transform||k.filter||k.maskImage))
               throw Error('Expected an independent opacity fade')
-          }
+            const last=fade.effect.getKeyframes().find(frame=>Number(frame.opacity)===0)
+            return last.computedOffset*fade.effect.getComputedTiming().duration
+          })
         }""")
         page.clock.run_for(2200)
         path=page.evaluate("flightPath")
-        assert len(path)>80 and path[-1][0]<2200
-        peak=max(row[1] for row in path)
-        assert max(z for t,z,*_ in path if t<=100)>1.005*path[0][1], 'Delayed zoom'
-        hold=[(t,x) for t,z,_,x,*_ in path if z>=.9999*peak]
-        assert hold[-1][0]-hold[0][0]>=150 and hold[0][1]-hold[-1][1]>10, hold
+        assert len(path)>80 and path[-1]['time']<2200
+        peak=max(row['scale'] for row in path)
+        early=[row['scale'] for row in path if row['time']<=100]
+        assert max(early)>1.005*path[0]['scale'], 'Delayed zoom'
+        hold=[row for row in path if row['scale']>=.9999*peak]
+        assert hold[-1]['time']-hold[0]['time']>=150 and hold[0]['x']-hold[-1]['x']>10, hold
+
+        # During the zoom the top of the camera can surge while scrollTop
+        # remains smooth. Compare actual CSS pixels on the same frames.
+        frames=list(zip(path,path[1:]))
+        scroll=max(a['scroll']-b['scroll'] for a,b in frames)
+        pan=[(b['time'],a['top']-b['top']) for a,b in frames if b['time']<=hold[0]['time']]
+        speed=max(step for _,step in pan)
+        assert speed<=1.33*scroll, ('Camera surge',speed,scroll)
+        fastest=[time for time,step in pan if step>=.97*speed]
+        hidden=next(r['time'] for r in path if r['hidden'])
+        assert len(fades)==2 and max(fades)<=hidden, 'Title cut off before the fade finished'
+        for fade in fades:
+            assert fade<fastest[0]-75 or fade>fastest[-1]+75, ('Fade ends at peak speed',fade,fastest)
+        # Until the lens begins braking, equal pan distances must buy
+        # equal magnification. Inspect the two independent projections.
+        start=path[0]
+        span=hold[0]['zoom']-start['zoom']
+        cruise=[r for r in path if r['zoom']-start['zoom']<=.8*span]
+        end=cruise[-1]
+        assert len(cruise)>20 and span>0
+        for r in cruise:
+            pan_fraction=(r['centre']-start['centre'])/(end['centre']-start['centre'])
+            zoom_fraction=(r['zoom']-start['zoom'])/(end['zoom']-start['zoom'])
+            assert abs(pan_fraction-zoom_fraction)<.01, ('Lens outran pan',r)
+
         # A diminishing scale can hide a broadside rebound. Neither
         # projected dimension may grow again, even over several frames.
-        for column in (2,4):
+        for axis in ('height','width'):
             smallest=math.inf
             for row in path:
-                if row[0]>=hold[-1][0]:
-                    smallest=min(smallest,row[column])
-                    assert row[column]<=smallest+.2, ('Hull rebound',column,smallest,row)
-        size=[row[2] for row in path]
+                if row['time']>=hold[-1]['time']:
+                    smallest=min(smallest,row[axis])
+                    assert row[axis]<=smallest+.2, ('Hull rebound',axis,smallest,row)
+        size=[row['height'] for row in path]
         steps=[b-a for a,b in zip(size,size[1:])]
         jerk=max(abs(a-b) for a,b in zip(steps,steps[1:]))
         assert jerk<.011*max(size), (jerk, size)

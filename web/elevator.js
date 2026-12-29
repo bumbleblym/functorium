@@ -279,6 +279,7 @@ export function showFrontier(root,{mode,finding}){
     const cab=panel.querySelector('.cab')
     const carriage=panel.querySelector('.carriage')
     const gantry=panel.querySelector('.gantry')
+    const magnification=1.51
     // Offsets from the centre. The ship's fins extend 42 units below it.
     // The gantry stands 4% of the sky above the horizon.
     const foot=walk?'42*var(--unit)':'63*var(--unit) + .04*var(--skyHeight)'
@@ -310,7 +311,7 @@ export function showFrontier(root,{mode,finding}){
       // The cab, coupling and gantry need at most 17% of the sky
       // below the cab centre at the first landing, clear of the controls.
       const controls=parseFloat(getComputedStyle(root).getPropertyValue('--dock'))
-      const halfCab=climb&&cab.clientHeight*.73*1.55/2
+      const halfCab=climb&&cab.clientHeight*.73*magnification/2
       if(climb){
         home=Math.min(.63*h,.83*h-controls)
         // A landing fills at least one screen, so at rest the last
@@ -361,10 +362,15 @@ export function showFrontier(root,{mode,finding}){
       if(resized)wheel?.resize()
     }
     const smoothStep=x=>x*x*(3-2*x)
-    // The camera already eases the physical pan. Give its clock an
-    // immediate start instead of composing two stationary departures.
-    const launchPath=x=>.55*x+.45*ease(x)
-    const fadeTime=.32, fadeEnd=launchPath(fadeTime)
+    // Ramp to a steady speed, then mirror the ramp into the landing.
+    const launchPath=x=>{
+      if(x>.5)return 1-launchPath(1-x)
+      const ramp=.165
+      const distance=x<ramp?x*x/ramp*(1-x/(3*ramp)):x-ramp/3
+      return distance/(1-2*ramp/3)
+    }
+    // Keep the title fading through the cruise and into the lens brake.
+    const fadeTime=.49, fadeEnd=launchPath(fadeTime)
     const opacityAt=t=>1-smoothStep(Math.min(1,t/fadeEnd))
     function follow(y=root.scrollTop){
       if(!panel.isConnected)return
@@ -377,12 +383,16 @@ export function showFrontier(root,{mode,finding}){
       // As with the map's bearing, allow for the rounded scroll offset
       // at the first waypoint so the arrival actually finishes.
       const t=altitude>=h-1 ? 1 : Math.max(0,altitude/h)
-      const ascent=smoothStep(t)
-      // Ease into a short hold at full magnification. Continue to pan
-      // throughout the hold, then shrink only as the vehicle takes off.
-      const u=Math.min(1,t/.36)
-      const zoom=1+.55*u*u*(6-u*(8-3*u))
-      const flight=smoothStep(Math.max(0,2*t-1))
+      // Pan and zoom share one distance. Ease just the last stretch
+      // of lens travel into a hold as the pan continues through it.
+      const ascent=.55*t+.45*ease(t)
+      const limit=.5, brake=.075
+      const remaining=Math.max(0,limit-ascent)
+      const reach=limit-brake/2
+      const lens=remaining<brake?reach-remaining*remaining/(2*brake):ascent
+      const zoom=1+(magnification-1)*lens/reach
+      const takeoff=.6
+      const flight=ease(Math.max(0,(t-takeoff)/(1-takeoff)))
       const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
       const focus=altitude+h*lookAhead
       const stage=stages.findLast(s=>s.at<=focus)??stages[0]
@@ -396,7 +406,7 @@ export function showFrontier(root,{mode,finding}){
         vehicle.style.translate=frame.style.translate=`${(width-rail)*.5*(1-ascent)}px 0`
         // Activate the reading during the hold, clear of both the title
         // fade and the start of flight.
-        panel.classList.toggle('departing',t<.39)
+        panel.classList.toggle('departing',t<.52)
         // Only Bifrost leaves its planet during launch.
         if(walk){
           map.style.setProperty('--flight',flight)
@@ -405,7 +415,7 @@ export function showFrontier(root,{mode,finding}){
           // Wait until the planets clear the text column.
           const light=Math.max(0,6*ascent-5)
           for(const planet of planets)planet.style.opacity=light
-          const ground=1-smoothStep(Math.max(0,Math.min(1,(t-.5)/.3)))
+          const ground=1-smoothStep(Math.max(0,Math.min(1,(t-takeoff)/.3)))
           surface.style.translate=`0 ${h*.44*flight}px`
           surface.style.opacity=ground
           frame.style.visibility=ground===0?'hidden':''
@@ -545,7 +555,7 @@ export function showFrontier(root,{mode,finding}){
       const height=panel.offsetHeight, distance=top-from
       // Give the two phases of a departure room to gather speed and
       // settle. Longer journeys retain the same bounded cruise.
-      const ms=duration(distance,height)+(from===maximum?440:0)
+      const ms=duration(distance,height)+(from===maximum?800:0)
       const path=from===maximum?launchPath:glide
       // Run the two opacity animations on their own layers. A wheel
       // or touch interruption hands the current pose back to scrolling.
