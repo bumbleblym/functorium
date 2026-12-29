@@ -3786,6 +3786,11 @@ def check_hierarchy(browser, url):
         details.locator('[data-operation="shape/phantom"]').click()
         page.locator('#tableView .operationFocus').wait_for()
         assert "phantom" in page.locator('#tableView .operationFocus').text_content()
+        assert not page.locator('#vertices button, #viewGroups input').count()
+        page.locator('#slice').select_option('cube')
+        nested = page.locator('#projectionPicker [data-projection=nested]')
+        nested.click()
+        assert nested.get_attribute('aria-pressed') == 'true'
         fresh_document(page, url + f"?withdraw={w}#orion=functor&layer=proposed&selected=MonadZip")
         page.locator(".node.retiring[data-slot=MonadZip]").wait_for()
         assert "Parallel comprehensions" in page.locator(".proposalList").text_content()
@@ -3793,6 +3798,11 @@ def check_hierarchy(browser, url):
             page.keyboard.press("Escape")
         current.click()
         assert page.locator(".node[data-slot=MonadZip][aria-pressed=true]:not(.retiring)").count()
+        # A direct Orion visit needs neither the cube geometry nor its editor.
+        assert not page.locator('#vertices button, #viewGroups input').count()
+        page.locator('#toOperations').click()
+        page.locator('#vertices .chosen').wait_for()
+        assert page.locator('#viewGroups input').count()
     page.close()
     assert not errors, errors
 

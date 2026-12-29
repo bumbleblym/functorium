@@ -680,7 +680,8 @@ function search(slot){
 }
 function guide(){openModal('info',guideArticle())}
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
-const operationsView = setupOperations(update, openModal)
+// Mount the cube and its editors on the first cube visit, including a deep link.
+let operationsView
 // Keep a single native control and its keyboard focus across atlas layouts.
 const dock=$('.chartDock'), pill=$('.chartPill')
 let movingPill, fadingTitle
@@ -693,6 +694,9 @@ function showSlice(id, before){
    host.prepend(dock)
    if(focused) picker.focus({preventScroll:true})
  }
+ // The first visit may come from a table. Bind the projection buttons
+ // only once the shared picker is back inside the cube.
+ if(projections) operationsView ??= setupOperations(update, openModal)
  $('#projectionPicker').hidden=!projections
  picker.value=id
  const name=picker.selectedOptions[0].textContent
@@ -700,8 +704,9 @@ function showSlice(id, before){
  $('#sliceName').textContent=name
  movingPill?.cancel()
  fadingTitle?.cancel()
+ if(!before?.width) return
  const duration=operationsView.pickerDuration()
- if(!before?.width || !duration) return
+ if(!duration) return
  const after=dock.getBoundingClientRect()
  const dx=before.x-after.x, dy=before.y-after.y
  const timing={duration,easing:'cubic-bezier(.2,.7,.25,1)'}
