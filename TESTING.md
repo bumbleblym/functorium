@@ -1442,7 +1442,9 @@ with both wheel and touch, including an unrelated wheel event outside
 the reader. Before first use allow at most one viewport-sized wheel
 surface. Reject an oversized reservation, whichever artwork gets
 the hint. Check
-that the halo uses one bounded texture, is transparent at its top and
+that the halo paints one radial gradient with adjacent, non-overlapping
+halves. Rasterise it at the original 256 × 256 texture budget. Require
+that it has ink at its centre, is transparent at its top and
 bottom, and fades in step with the sky. Dim it separately to exercise
 the check. Its centre must stay on the vehicle as the stars scroll. Check
 that closing frees every wheel layer hint. At each size

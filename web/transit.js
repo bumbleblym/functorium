@@ -82,38 +82,36 @@ function fold(d,geometry){
   ]]
 }
 
-// One soft texture shared by every opening. The inner focus is on
-// the craft. Expand towards an offset ellipse so the violet reaches
-// past the screen edge and falls to zero at the reading column.
+// Use the same radial paint as the planet's atmosphere. The two
+// halves share a centre at the craft but have different horizontal
+// radii. Clip them at that centre so the ink is never stacked.
 function paintHalo(glow,left,right){
   const width=Math.round(left+right)
-  // A route change can measure the hidden sky before disconnecting it.
   if(width<=0)return
   glow.style.width=width+'px'
-  const diameter=left*1.27+right
-  const cx=right-diameter/2
-  // A live canvas creates a separate backing surface on WebKit's first
-  // zoom. Rasterise only on a geometry change and fade the image as
-  // part of the sky. The wheel never changes these pixels on scroll.
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=256
-  const ctx=canvas.getContext('2d')
-  ctx.translate(left/width*canvas.width,canvas.height/2)
-  ctx.scale(diameter/width*canvas.width/2,canvas.height/2)
-  const gradient=ctx.createRadialGradient(0,0,0,cx*2/diameter,0,1)
-  for(let i=0;i<=16;i++){
-    const t=i/16
-    gradient.addColorStop(t,`rgba(153,82,255,${.26*(1-t*t)**2})`)
-  }
-  ctx.fillStyle=gradient
-  ctx.fillRect(-2,-1,4,2)
-  glow.src=canvas.toDataURL()
+  const axis=256*Math.round(left)/width
+  const [near,far]=glow.querySelectorAll('svg')
+  near.setAttribute('width',axis)
+  far.setAttribute('x',axis)
+  far.setAttribute('width',256-axis)
 }
 
 function lightWheel(sky,shaft){
-  const glow=document.createElement('img')
-  glow.className='wheelGlow'
-  glow.alt=''
+  const glow=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  glow.setAttribute('class','wheelGlow')
+  glow.setAttribute('viewBox','0 0 256 256')
+  glow.setAttribute('preserveAspectRatio','none')
+  glow.innerHTML=`<defs>
+    <radialGradient id="halo">
+      <stop stop-color="#9952ff" stop-opacity=".26"/>
+      <stop offset=".32" stop-color="#9952ff" stop-opacity=".21"/>
+      <stop offset=".72" stop-color="#9952ff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#9952ff" stop-opacity="0"/>
+    </radialGradient>
+    <circle id="aura" r="127" cy="128" fill="url(#halo)"/>
+  </defs>
+  <svg viewBox="-100 0 100 256" preserveAspectRatio="none"><use href="#aura"/></svg>
+  <svg viewBox="0 0 127 256" preserveAspectRatio="none"><use href="#aura"/></svg>`
   if(shaft){
     const rails=document.createElement('div')
     rails.className='wheelRails'
@@ -287,8 +285,7 @@ export function prepareWheel(panel,menu,picker,walk){
     const left=axis+sky.left
     wheel.style.setProperty('--edge',sky.left+'px')
     if(geometry.axis!==axis||geometry.width!==width||geometry.left!==left)paintHalo(glow,left,width*.2)
-    // Keep all four texture edges on whole pixels. Fractional coverage
-    // would need a new antialiasing shader on the first wheel frame.
+    // Keep all four edges on whole pixels as the sky fades.
     const halo=Math.round(Math.min(sky.height*.62,480))
     glow.style.height=halo+'px'
     glow.style.top=Math.round(hub-halo/2)+'px'

@@ -546,9 +546,10 @@
 /* Leave the native scroller and its gutters alone. Cover both edges
    with the sky and keep the stars in the original reading column. */
 .wheelSky{background:var(--bg);inset-inline:calc(-1 * var(--edge));overflow:clip}
-.wheelSky svg{position:absolute;left:var(--edge);top:-80px;width:calc(100% - 2 * var(--edge));height:calc(100% + 160px)}
+.wheelSky>svg:first-of-type{position:absolute;left:var(--edge);top:-80px;width:calc(100% - 2 * var(--edge));height:calc(100% + 160px)}
 /* The sky fades as one. Only its star field moves on scroll. */
-.wheelGlow{position:absolute;left:0}
+.wheelGlow{position:absolute;left:0;overflow:hidden}
+.wheelGlow svg{overflow:hidden}
 .wheelRails{position:absolute;left:calc(var(--axis) + var(--edge) - 3px);top:0;width:6px;height:100%}
 /* Use the same two-stop fade as the launch cable on each end.
    Each column is painted once even on the software compositor. */

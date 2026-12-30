@@ -13,18 +13,34 @@ def check_wheel_ink(page):
       const row=q('#destinations [aria-selected=true]').getBoundingClientRect()
       return [hull.e,hull.f,row.left,sky.top,sky.bottom,!!q('.mondrian')]
     }""")
-    # Reopening must reuse one bounded image, with no stack of translucent
-    # shapes to paint. A clipped gradient leaves a seam at either end.
-    assert page.locator('.wheelGlow').evaluate("""e=>{
-      if(!(e instanceof HTMLImageElement) || !e.complete || !e.naturalWidth ||
-        e.naturalWidth*e.naturalHeight>256*256)return false
+    # Paint the actual vector at the original texture budget. Reject
+    # stacked or gapped halves, missing paint and clipped edges.
+    assert page.locator('.wheelGlow').evaluate("""async glow=>{
+      const {width,height}=glow.viewBox.baseVal
+      const halves=glow.querySelectorAll('svg')
+      if(!(width>0 && height>0 && width*height<=256*256) ||
+         glow.querySelectorAll('circle').length!==1 ||
+         glow.querySelectorAll('radialGradient').length!==1 ||
+         glow.querySelectorAll('use').length!==2 || halves.length!==2)return false
+      const [left,right]=halves
+      if(left.x.baseVal.value!==0 || left.width.baseVal.value!==right.x.baseVal.value ||
+         Math.abs(right.x.baseVal.value+right.width.baseVal.value-width)>.001 ||
+         ![...halves].every(h=>getComputedStyle(h).overflow==='hidden'))return false
+      const drawing=glow.cloneNode(true)
+      drawing.removeAttribute('style')
+      drawing.setAttribute('width',width)
+      drawing.setAttribute('height',height)
+      const image=new Image()
+      image.src='data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(drawing))
+      await image.decode()
+      if(image.naturalWidth!==width || image.naturalHeight!==height)return false
       const canvas=document.createElement('canvas')
-      canvas.width=e.naturalWidth
-      canvas.height=e.naturalHeight
+      canvas.width=width
+      canvas.height=height
       const ctx=canvas.getContext('2d')
-      ctx.drawImage(e,0,0)
-      const clear=y=>ctx.getImageData(0,y,canvas.width,1).data.every((v,i)=>i%4!==3 || v<=1)
-      return clear(0) && clear(canvas.height-1)
+      ctx.drawImage(image,0,0)
+      const clear=y=>ctx.getImageData(0,y,width,1).data.every((v,i)=>i%4!==3 || v<=1)
+      return clear(0) && clear(height-1) && !clear(height/2)
     }"""), 'Expected one bounded halo fading out before both edges'
     # Exercise both palettes at each size without disturbing the saved
     # preference or activating controls outside the wheel.
