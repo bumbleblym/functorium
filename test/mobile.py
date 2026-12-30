@@ -359,9 +359,14 @@ def run_visits(launch, check, *, report=print):
                         # Never reuse a cold process, context or disk cache.
                         with (fresh() if stage == "cold" else nullcontext(browser)) as other:
                             obs = check(other, stage, mode, repeat=True)
-                    for action, times in recurring(previous, obs.confirmations).items():
-                        if times:
-                            repeated.setdefault(action, []).extend(times)
+                    # The independent raster probe can agree with either
+                    # visit. Keep both original midpoints, with no averaging
+                    # or transitive widening of the matching window.
+                    current = obs.confirmations
+                    for first, second in ((previous, current), (current, previous)):
+                        for action, times in recurring(first, second).items():
+                            if times:
+                                repeated.setdefault(action, []).extend(times)
                     for action in obs.measured:
                         previous.setdefault(action, []).extend(obs.confirmations.get(action, []))
                     return obs
@@ -447,6 +452,31 @@ def isolation_control():
         *((i, "cold", "bifrost") for i in (4, 5, 6)),
         (7, "keyframes", "mondrian"), (7, "keyframes", "bifrost"),
         *([(7, "warm", "mondrian")] * 3), *([(7, "warm", "bifrost")] * 3)], visits
+
+    # Three refresh clocks. The second visit agrees independently
+    # with both neighbours, even though the endpoints do not match.
+    def drift(order):
+        clocks = iter(order)
+        def shifted(process, stage, mode, repeat=False, scale=3):
+            if stage == 'keyframes':
+                return
+            obs = Outliers()
+            gaps = [17]*29
+            if stage == 'cold' and mode == 'mondrian':
+                i = next(clocks)
+                if i is not None:
+                    gaps[i] = 34
+            wall('open', gaps, obs)
+            return obs
+        try:
+            run_visits(launch, shifted, report=lambda *a, **kw: None)
+        except* AssertionError as errors:
+            assert errors.subgroup(lambda e: 'cross-density stall' in str(e)), errors
+        else:
+            raise AssertionError(('lost a matching visit', order))
+        assert not list(clocks)
+    drift([4, 6, None, 8])
+    drift([6, 4, None, 8])
 
     # Stall with an idle page thread, including before the first callback,
     # at the reading and on the final handoff. Move it two ticks on replay.
