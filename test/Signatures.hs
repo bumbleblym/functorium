@@ -191,7 +191,6 @@ checkComparison = do
 checkDeclarations :: IO ()
 checkDeclarations = do
   let ds = D.declarations
-      keys = map D.classId ds
       isRightType = (== Right Type) . inferKindWith (Just D.classKinds) []
       c = name 'C'
       x = name 'x'
@@ -202,11 +201,6 @@ checkDeclarations = do
       test pred' = Quant Universal [binder, Binder x Type] [pred'] (v 'x')
       infer = inferKindWith (Just (Map.singleton c [Type])) []
       parent = D.Super [Binder (name 'a') Type] C.Functor [App (Var (name 'p')) [v 'a']]
-  check "one row per class and distinct methods within each row" $
-    List.sort keys == localIds && all (\d -> let ns = [m | D.MethodDecl m _ <- D.methods d]
-                                   in length ns == Set.size (Set.fromList ns)) ds
-  check "every declared method and superclass is well kinded" $
-    all ((== Right ()) . D.checkDeclaration) ds
   check "quantified superclass retains its application" $
     D.parents (D.declaration C.Bifunctor) == [parent] &&
     null (C.superclasses C.catalogue C.Bifunctor) &&

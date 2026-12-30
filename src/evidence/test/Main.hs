@@ -64,8 +64,20 @@ main = do
             natural (affine f x) == C.affineTraverse (:[]) (natural . f) x &&
             affine f x == traverse (C.singletonTraverse f) x)
       (fail "Affine traversal must preserve the empty shape and visit every occupied position")
-  let ids = map classId declarations
-  unless (not (null ids) && ids == nub ids) (fail "Empty or ambiguous declarations")
-  forM_ declarations $ \d -> do
-    either (fail . show) pure (checkDeclaration d)
-    unless (all (\(Super _ c _) -> c `elem` ids) (parents d)) (fail "Missing superclass")
+  -- Audit each declaration here. The catalogue suite independently
+  -- checks how GHC declarations project to public classes and edges.
+  let unique xs = nub xs == xs
+      coherent ds = not (null ds) && unique ids && all valid ds
+        where
+          ids = map classId ds
+          valid d = unique [m | MethodDecl m _ <- methods d] &&
+                    all (\(Super _ c _) -> c `elem` ids) (parents d) &&
+                    checkDeclaration d == Right ()
+      -- Break different fields on real declarations, preserving all
+      -- other rows. An omitted superclass argument must fail kinding.
+      corrupt transform = map transform declarations
+      duplicate d = d {methods = methods d ++ take 1 (methods d)}
+      unapply d = d {parents = [Super bs c [] | Super bs c _ <- parents d]}
+  unless (coherent declarations && all (not . coherent)
+           [[], declarations ++ take 1 declarations, corrupt duplicate, corrupt unapply])
+    (fail "Missing, repeated or ill-kinded declarations")
