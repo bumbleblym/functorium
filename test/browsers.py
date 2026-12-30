@@ -20,6 +20,8 @@ PLAYWRIGHT = tuple(sorted(name for name in ENGINES if name != "chrome"))
 def diagnose(engine, status, lines, diagnostics=None):
     """A success line for a case is not a batch or process exit status."""
     active = set()
+    started = set()
+    malformed = set()
     failed = set()
     budget = []
     early_worker = False
@@ -31,10 +33,15 @@ def diagnose(engine, status, lines, diagnostics=None):
         if len(words) >= 4 and words[0] == "Worker":
             key = " ".join(words[2:4])
             if words[1] == "started":
+                if key in started or finished:
+                    malformed.add(key)
+                started.add(key)
                 active.add(key)
                 if engine in BUDGETS and len(budget) < 2:
                     early_worker = True
             if words[1] in ("finished", "failed"):
+                if key not in active or finished:
+                    malformed.add(key)
                 active.discard(key)
             if words[1] == "failed":
                 failed.add(key)
@@ -48,6 +55,10 @@ def diagnose(engine, status, lines, diagnostics=None):
                         "budget unfinished" if budget == ["started"] else f"invalid budget record {budget}")
     if early_worker:
         problems.append("worker started before budget finished")
+    if malformed:
+        problems.append("worker unmatched events " + ", ".join(sorted(malformed)))
+    if engine in BUDGETS and finished and not started:
+        problems.append("no workers started")
     if failed or active:
         problems.append("worker " + " ".join(f"{reason} [{name}]" for reason, keys in
                         (("failed", failed), ("unfinished", active)) for name in sorted(keys)))

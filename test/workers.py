@@ -106,6 +106,7 @@ def check_wrapper():
         # WebKit can exit before reaching the worker barrier. Every
         # independent command, including Chromium, still has to run.
         interrupted = [job("chromium", "Budget started chromium", "Budget finished chromium",
+                           "Worker started chromium/1 pid=8", "Worker finished chromium/1 pid=8",
                            "Harness finished chromium"),
                        job("webkit", "Budget started webkit", status=9),
                        job("last", "Harness finished last")]
@@ -195,6 +196,16 @@ print("Harness finished", name)
         isolated((repo / "order").read_text().splitlines())
         assert report["wrapper"]["engines"]["webkit"]["error"] == "budget failed"
         del env["CONTROL_BUDGET_FAILURE"]
+
+        # A zero exit and a harness footer alone cannot establish that any
+        # browser work ran, or that each worker actually finished once.
+        for name in engines:
+            before = [f"Budget {phase} {name}" for phase in ("started", "finished")]
+            footer = [f"Harness finished {name}"]
+            start, end = (f"Worker {phase} {name}/1 pid=8" for phase in ("started", "finished"))
+            for bad in ([], [end], [start], [start, start, end], [start, end, end],
+                        [end, start], [start, *footer, end]):
+                assert diagnose(name, 0, before + bad + footer), (name, bad)
 
         # A real failure outside the matrix must survive even with a
         # complete success record from every harness.
