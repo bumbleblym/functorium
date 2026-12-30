@@ -334,10 +334,12 @@ def check_timing_policy():
     def closing(times=frames, losses=21):
         wheel_budget('close', 0, [t*1000 for t in times], 480000, dropped=losses)
 
-    def slow(poses=6):
+    def slow(poses=6, *, missing=False):
         # A lost refresh shortens the series. The poses and CPU readings
         # that did arrive must still be valid, even after a severe stall.
         data = dict(gaps=[200]+[17]*6, cpu=[2]*7, poses=poses, motion=200, firstChange=1)
+        if not missing:
+            data['display'] = [200]+[17]*6
         budget('open', data, Outliers())
 
     def rejects(operation):
@@ -359,6 +361,11 @@ def check_timing_policy():
                     else:
                         overrun()
                 rejects(lambda: slow(1))
+                rejects(lambda: slow(missing=True))
+                # The same late observation with continuous delivery
+                # should never reject native motion or trigger a replay.
+                budget('open', dict(gaps=[200]+[17]*6, display=[16]*18+[14],
+                                    cpu=[2]*7, poses=6, motion=200, firstChange=1))
                 rejects(lambda: closing(losses=0))
                 rejects(lambda: closing(times=[]))
                 rejects(lambda: closing(times=frames[::-1]))
@@ -375,7 +382,7 @@ def check_timing_policy():
             if hosted:
                 assert not warnings, warnings
             else:
-                for issue in ('first byte', 'navigation to content', 'worst gap', 'too few measured frames',
+                for issue in ('first byte', 'navigation to content', 'worst gap', 'too few submitted frames',
                               'stalled thread', 'recurring wall miss', 'too few draws'):
                     assert any(s.startswith(PREFIX) and issue in s for s in warnings.splitlines()), warnings
 
