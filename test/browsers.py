@@ -8,12 +8,14 @@ import subprocess
 import sys
 import time
 
+from timing import PREFIX
+
 
 # Every engine times loading. The motion probes also run alone.
 BUDGETS = {"webkit": "mobile.py", "chromium": "performance.py", "firefox": "firefox.py", "chrome": None}
 
 
-def diagnose(engine, status, lines):
+def diagnose(engine, status, lines, diagnostics=None):
     """A success line for a case is not a batch or process exit status."""
     active = set()
     failed = set()
@@ -21,6 +23,8 @@ def diagnose(engine, status, lines):
     early_worker = False
     finished = False
     for line in lines:
+        if line.startswith(PREFIX) and diagnostics is not None:
+            diagnostics.append(line.removeprefix(PREFIX).rstrip())
         words = line.split()
         if len(words) >= 4 and words[0] == "Worker":
             key = " ".join(words[2:4])
@@ -91,8 +95,12 @@ def run_matrix(directory, commands, *, isolate=False):
                                 proc.stdin.close()
                                 released = True
                     engine_run["status"] = status = proc.wait()
+            diagnostics = []
             with log.open(errors="replace") as stream:
-                reason = diagnose(engine, status, stream)
+                reason = diagnose(engine, status, stream, diagnostics)
+            if diagnostics:
+                engine_run["timingDiagnostics"] = diagnostics
+                print(f"{engine} reported {len(diagnostics)} timing diagnostics in {log}", flush=True)
             if between and not released and not reason:
                 reason = "wrapper missed worker barrier"
             engine_run["seconds"] = round(time.monotonic()-start, 3)

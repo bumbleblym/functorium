@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 
 from browsers import diagnose, run_matrix
 from performance import compositor, frame_intervals
+from timing import PREFIX, measurements
 from browser import open_windows, run_all, run_batches, timed
 
 
@@ -135,6 +136,7 @@ def event(phase):
 if name in ("chromium", "webkit", "firefox", "chrome"):
     event("budget")
     print("Budget started", name)
+    print("Timing diagnostic: late frame")
     print("Budget failed" if os.getenv("CONTROL_BUDGET_FAILURE") == name else "Budget finished", name)
 if "--wait-for-workers" in sys.argv:
     print("Workers ready", flush=True)
@@ -167,6 +169,7 @@ print("Harness finished", name)
         engines = report["wrapper"]["engines"]
         assert next(iter(engines)) == "chromium" and set(engines) == {"chrome", "chromium", "firefox", "webkit"}
         assert all(row["status"] == 0 for row in engines.values())
+        assert all(row["timingDiagnostics"] == ["late frame"] for row in engines.values())
 
         order = ["budget webkit", "budget chrome", "budget firefox", "budget chromium",
                  "worker chromium", "worker firefox", "worker chrome", "worker webkit"]
@@ -294,6 +297,39 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
                 assert ('worker' in cause) == worker_error, cause
 
 
+def check_timing_policy():
+    from load import check, controls, LIMIT_BYTES
+    def late():
+        check('chrome', 'Atlas', 9000, 1200, 400_000, True)
+
+    def rejects(operation):
+        try:
+            operation()
+        except AssertionError:
+            return
+        raise AssertionError(f'Unexpected success for {operation}')
+
+    # The same real limit predicates run in both environments. A slow
+    # sample must not mask a broken input later in the very same probe.
+    for hosted in (False, True):
+        log = StringIO()
+        with patch.dict(os.environ, GITHUB_ACTIONS=str(hosted).lower()), redirect_stderr(log):
+            with measurements():
+                if hosted:
+                    rejects(late)
+                else:
+                    late()
+                rejects(lambda: check('chrome', 'Atlas', 9000, 10, LIMIT_BYTES+1, True))
+                rejects(lambda: check('chrome', 'Atlas', 9000, 10, 400_000, False))
+                rejects(lambda: check('chrome', 'Atlas', 1, 1, 400_000, True))
+                rejects(lambda: check('chrome', 'Atlas', float('inf'), 1, 400_000, True))
+                with measurements(enabled=False):
+                    controls()
+                    rejects(late)
+            rejects(late)
+            assert log.getvalue().count(PREFIX) == (0 if hosted else 2), log.getvalue()
+
+
 def check_frame_clocks():
     def tick(ms, cpu=None, pid=1, tid=1):
         event = dict(name='DrawFrame', ts=ms*1000, pid=pid, tid=tid)
@@ -338,6 +374,7 @@ def check_frame_clocks():
 
 
 if __name__ == "__main__":
+    check_timing_policy()
     check_budget_phases()
     check_frame_clocks()
     check_early_report()

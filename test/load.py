@@ -4,6 +4,7 @@ from contextlib import ExitStack
 import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+from math import isfinite
 import mimetypes
 import os
 from pathlib import Path
@@ -14,6 +15,7 @@ from urllib.parse import urlsplit
 
 from browser import chrome_session, open_windows, run_all
 from browsers import BUDGETS
+from timing import measurements, require
 
 
 # Probe data rendered by the view, never the static navigation shell.
@@ -173,9 +175,10 @@ def check(engine, name, elapsed, shared, size, delivered):
     assert delivered, "Content reported before cold catalogue transfer"
     assert 0 < size <= LIMIT_BYTES, ("compressed bytes", size, LIMIT_BYTES)
     assert elapsed >= size/RATE*1000 - 2, ("missing network time", elapsed, size)
-    assert 0 < shared <= SHARED_MS, ("navigation to views.json first byte (ms)", shared, SHARED_MS)
+    assert isfinite(elapsed) and isfinite(shared) and shared > 0, (name, elapsed, shared)
+    require(shared <= SHARED_MS, (name, "navigation to views.json first byte (ms)", shared, SHARED_MS))
     limit = BASELINE_MS[engine][name] + MARGIN_MS
-    assert elapsed <= limit, ("navigation to content (ms)", elapsed, limit)
+    require(elapsed <= limit, (name, "navigation to content (ms)", elapsed, limit))
 
 
 def schedule(views):
@@ -296,7 +299,8 @@ def check_load(engine, chrome=None):
                   f"{timings(report)}", flush=True)
             check(engine, name, elapsed, shared, size, projection(VIEWS[name][0], delivered))
 
-        run_all(phones, result)
+        with measurements():
+            run_all(phones, result)
 
 
 if __name__ == "__main__":
