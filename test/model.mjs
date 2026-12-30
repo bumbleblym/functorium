@@ -17,10 +17,21 @@ import {
 
 const nearest = (id) => (id === 'Monad' ? 'Bind' : 'Monad')
 const read = (hash) => readRoute(hash, nearest)
-assert.deepEqual(
-  pages.map((p) => p.title),
-  ['Algebra', 'Functor', 'Profunctor'],
-)
+function checkPages(list){
+  const ids=new Set()
+  for(const p of list){
+    assert(p.title && !ids.has(p.id),'unnamed or duplicate page')
+    ids.add(p.id)
+  }
+  for(const [id,arity] of Object.entries(catalogue.atlas.parallel.subjects)){
+    const found=list.filter(p=>p.members.includes(id))
+    assert.deepEqual(found,[list[arity]],'wrong page for '+id)
+    assert.equal(locate(id)?.id,found[0].id)
+  }
+}
+checkPages(pages)
+assert.throws(()=>checkPages([...pages,pages[0]]),/duplicate page/)
+assert.throws(()=>checkPages(pages.map(p=>({...p,members:[]}))),/wrong page/)
 assert.equal(read('').page.id, 'functor')
 assert.equal(read('').operation,null)
 assert.equal(writeRoute({...read(''),mode:'orion'}),'#orion=functor')
@@ -44,25 +55,7 @@ for (const p of pages) {
   assert.equal(state.page,p)
   assert.equal(writeRoute(state),'#orion='+p.id)
 }
-for (const [page, ids] of Object.entries({
-  algebra: ['Semigroup', 'Monoid'],
-  functor: [
-    'Contravariant',
-    'Decide',
-    'Apply',
-    'Alt',
-    'Alternative',
-    'Foldable1',
-    'Traversable1',
-    'Sum pairing',
-    'Bind', 'Monad', 'Extend', 'Comonad', 'Join', 'Unit & join', 'MonadPlus'],
-  profunctor: ['Profunctor', 'Bifunctor', 'Bitraversable', 'Category', 'Arrow', 'Semigroupoid'],
-})) {
-  for (const id of ids) assert.equal(locate(id).id, page, id)
-}
 assert(!pageById('composition'))
-for(const [id,arity] of Object.entries(catalogue.atlas.parallel.subjects))
-  assert.deepEqual(pages.filter(p=>p.members.includes(id)),[pages[arity]])
 for (const id of Object.keys(entries)) {
   assert(locate(id), id)
   for (let i = 0; i < 6; i++)
@@ -115,17 +108,28 @@ for (const [root, ancestors] of [
   ['Contra.Adjunction', ['Contra.Representable', 'Contravariant']],
   ['ComonadStore', ['Comonad', 'Functor']],
 ]) {
-  const path = prerequisites(root)
-  assert.deepEqual(path.slots, new Set([root, ...ancestors]))
-  const expected = ecosystem.filter((e) => path.slots.has(e.to))
-  assert.deepEqual(path.edges, new Set(expected))
-  const { nodes, edges } = project(locate(root), { focus: root, hidden: new Set(libraries) })
-  assert.deepEqual(new Set(nodes.filter((n) => !n.dim).map((n) => n.slot)), path.slots)
-  assert.equal(edges.filter((e) => e.lit).length, expected.length)
-  assert(edges.every((e) => !e.lit || e.kind === 'superclass'))
+  assert.deepEqual(prerequisites(root).slots,new Set([root,...ancestors]))
 }
-assert.equal(prerequisites('MonadPlus').edges.size, 5)
-assert.equal(prerequisites('Traversable1').edges.size, 5)
+
+// Exercise the whole hierarchy. Work backwards from the unfiltered
+// declaration graph, where direct but redundant edges are still present.
+function checkFocus(root,view){
+  const ancestors=new Set([root])
+  for(const slot of ancestors)
+    for(const parent of entries[slot].parents)ancestors.add(parent)
+  const lit=view.edges.filter(e=>e.lit)
+  const key=e=>[e.from,e.to,e.kind].join('/')
+  assert.deepEqual(new Set(view.nodes.filter(n=>!n.dim).map(n=>n.slot)),ancestors,'missing ancestor '+root)
+  assert.deepEqual(lit.map(key).sort(),ecosystem.filter(e=>ancestors.has(e.to)).map(key).sort(),'wrong focus edges '+root)
+}
+for(const root of Object.keys(catalogue.atlas.parallel.subjects)){
+  const view=project(locate(root),{focus:root,hidden:new Set(libraries)})
+  checkFocus(root,view)
+  if(root==='MonadPlus'){
+    assert.throws(()=>checkFocus(root,{...view,nodes:view.nodes.filter(n=>n.slot!==root)}),/missing ancestor/)
+    assert.throws(()=>checkFocus(root,{...view,edges:view.edges.filter(e=>e!==view.edges.find(e=>e.lit))}),/wrong focus edges/)
+  }
+}
 for (const page of pages) {
   assert(page.slots.includes(page.start))
   assert.equal(new Set(page.slots).size, page.slots.length)

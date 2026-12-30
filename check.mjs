@@ -71,18 +71,22 @@ assert(structuralLinks.some((r) => r.kind === 'conceptual' && r.from === 'Bind' 
 assert(declared.some((r) => r.subclass === 'Bifunctor' && r.constraint === 'forall a. Functor (p a)'))
 
 const names = Object.keys(entries)
-const checked = new Set()
-function checkParents(id, path = new Set()) {
-  if (checked.has(id)) return
-  assert(!path.has(id), 'Superclass cycle at ' + id)
-  path.add(id)
-  for (const parent of entries[id].parents) {
-    assert(entries[parent], parent)
-    checkParents(parent, path)
+function checkParents(nodes) {
+  const checked=new Set()
+  function visit(id,path){
+    if(checked.has(id))return
+    assert(nodes[id],'unknown parent '+id)
+    assert(!path.has(id),'Superclass cycle at '+id)
+    path.add(id)
+    for(const parent of nodes[id].parents)visit(parent,path)
+    path.delete(id)
+    checked.add(id)
   }
-  path.delete(id)
-  checked.add(id)
+  for(const id of Object.keys(nodes))visit(id,new Set())
 }
+checkParents(entries)
+assert.throws(()=>checkParents({A:{parents:['B']}}),/unknown parent/)
+assert.throws(()=>checkParents({A:{parents:['B']},B:{parents:['A']}}),/Superclass cycle/)
 
 const links = new Set(),
   visited = new Set()
@@ -110,17 +114,18 @@ for (const [k, d] of Object.entries(entries)) {
     k,
   )
   assert.ok(!/undefined|\[object Object\]/.test(JSON.stringify(d)))
-  checkParents(k)
 }
 
-// Read what the browser receives. Check both the waypoint polyline and
-// the rendered curves, including the straight run under the arrowhead.
-for (const page of pages) for (const [i,compact] of [false,true].entries()) {
-  const original=unionLayout(page,compact)
-  const {w,h,coords,outline}=original
-  const wires=unionOf(page).edges.map(edge=>pathFor(original,edge))
-  assert.deepEqual(layouts[page.id][i],JSON.parse(JSON.stringify({w,h,coords,outline,compact,wires})))
+// Read what the browser receives. Both layers must use these positions,
+// including their curves and the straight run under each arrowhead.
+function layoutAsset(original,edges,stored){
+  const {w,h,coords,outline,compact}=original
+  const wires=edges.map(edge=>pathFor(original,edge))
+  assert.deepEqual(stored,JSON.parse(JSON.stringify({w,h,coords,outline,compact,wires})),'stale Orion asset')
 }
+const toy={w:300,h:300,coords:{A:[100,50],B:[100,250]}}
+const arrow={from:'A',to:'B'}
+assert.throws(()=>layoutAsset(toy,[arrow],{...toy,wires:[]}),/stale Orion asset/)
 
 function checkWire(graph, edge, lines) {
   const { from, to } = edge
@@ -189,6 +194,19 @@ function checkCrossings(layer,paths) {
     assert(count<=1,key+' crosses '+other+' more than once')
   }
 }
+assert.throws(()=>checkWire({...toy,coords:{...toy.coords,C:[100,150]}},arrow),/obstructed by C/)
+assert.throws(()=>checkCrossings([arrow,{from:'C',to:'D'}],new Map([
+  ['A/B',[[0,0,4,0]]],['C/D',[[1,-1,0,2],[1,1,2,0],[3,1,0,-2]]]
+])),/more than once/)
+
+function separation(coords){
+  const positions=Object.entries(coords)
+  for(const [i,[a,[x,y]]] of positions.entries())
+    for(const [b,[u,v]] of positions.slice(i+1))
+      assert(Math.abs(y-v)>=nodeH+16 || Math.abs(x-u)>=(nodeW(a)+nodeW(b))/2+10,a+' overlaps '+b)
+}
+assert.throws(()=>separation({A:[5,6],B:[5,7]}),/overlaps/)
+
 const presentation = new Map(Object.entries(pairings))
 for (const page of pages) {
   const { edges } = project(page, { hidden: new Set() })
@@ -203,40 +221,24 @@ for (const page of pages) {
     if (pairings[slot]) visited.add(pairings[slot])
   }
 
-  for (const compact of [false, true]) {
-    const graph = layoutFor(page, compact)
-    const positions = Object.entries(graph.coords)
-    assert.deepEqual(Object.keys(graph.coords).sort(), [...page.slots].sort())
-    // Clearance is symmetric. Check each unordered pair once per layout.
-    for (const [i, [slot, [x, y]]] of positions.entries()) {
-      for (const [other, [u, v]] of positions.slice(i + 1)) {
-        assert(
-          Math.abs(y - v) >= nodeH + 16 || Math.abs(x - u) >= (nodeW(slot) + nodeW(other)) / 2 + 10,
-          slot + ' too close to ' + other,
-        )
-      }
-    }
-    const paths = edges.map(edge => checkWire(graph, edge))
-    for (let i = 0; i < edges.length; i++) {
-      const [x, y] = paths[i].at(-1)
-      for (const other of paths.slice(i + 1)) {
-        const [u, v] = other.at(-1)
-        assert(Math.hypot(x - u, y - v) >= 14, 'Overlapping arrows at ' + edges[i].to)
-      }
-    }
-  }
-
   const union = unionOf(page)
+  const address=e=>[e.from,e.to,e.kind]
+  assert.deepEqual([...union.old].map(address),edges.map(address))
   const uniqueEdges = [...new Map(union.edges.map(e=>[e.from+'/'+e.to,e])).values()]
-  for (const compact of [false,true]) {
+  for (const [i,compact] of [false,true].entries()) {
     const graph = unionLayout(page,compact)
+    layoutAsset(graph,union.edges,layouts[page.id][i])
     assert.deepEqual(Object.keys(graph.coords).sort(),[...union.slots].sort())
-    for (const [a,[x,y]] of Object.entries(graph.coords)) {
-      for (const [b,[u,v]] of Object.entries(graph.coords)) if(a < b)
-        assert(Math.abs(y-v)>=nodeH+16 || Math.abs(x-u)>=(nodeW(a)+nodeW(b))/2+10,a+' overlaps '+b)
-    }
+    // Prove the current geometry is a restriction first. The union checks
+    // then cover both layers without sampling the same curves twice.
     const current = layoutFor(page,compact)
+    assert.deepEqual(Object.keys(current.coords).sort(),[...page.slots].sort())
     for (const slot of page.slots) assert.deepEqual(current.coords[slot],graph.coords[slot])
+    for (const edge of edges){
+      assert.deepEqual(route(current,edge),route(graph,edge))
+      assert.equal(pathFor(current,edge),pathFor(graph,edge))
+    }
+    separation(graph.coords)
     // Compute the earliest legal rank independently from the exported covers.
     // A compact band may have staggered labels, never interleaved ranks.
     const incoming = new Map(union.slots.map(id=>[id,[]]))
