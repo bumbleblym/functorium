@@ -20,6 +20,30 @@ from webprocess import accounting, costs, measure, page_thread
 from render import site, sync_playwright
 
 
+# Decode only after the last frame. Keep the observations in the order
+# they arrived, including a clock tick shared by two callbacks.
+PATH = """({zoom,initial,frames})=>{
+  const origin=new DOMMatrixReadOnly(initial)
+  const point=m=>[Math.hypot(m.a,m.b),m.e,m.f]
+  const path=[point(origin)]
+  let motion=null, firstChange=null, previous=0
+  for(let i=0;i<frames.length;i++){
+    const [elapsed,transform]=frames[i], m=new DOMMatrixReadOnly(transform)
+    const p=point(m)
+    if(elapsed!==previous)path.push(p)
+    previous=elapsed
+    if(zoom){
+      if(Math.abs(p[0]-path[0][0])>.0001)firstChange??=i+1
+      if(Math.hypot(m.e-origin.e,m.f-origin.f)>.5)motion??=elapsed
+    }else if(Math.abs(m.a-origin.a)>.000001){
+      firstChange??=i+1
+      motion??=elapsed
+    }
+  }
+  return {motion,firstChange,path}
+}"""
+
+
 # Measure callback arrivals, including time in the click handler, backing
 # store allocation and the first refresh after the final DOM changes.
 # Web Animations change the computed transforms without touching the
@@ -35,9 +59,12 @@ TRACE = """async selector=>{
   const button=selector && q(selector)
   const zoom=selector && subject.matches('.wheelVessel')
   const dock=selector==='.begin' && q('.findDock'), phases={}
-  const pose=()=>zoom||dock?getComputedStyle(subject).transform:subject.style.transform
-  const landing=dock && q('.findingStream .landing')
-  const camera=dock && new DOMMatrixReadOnly(pose())
+  // Computed styles are live. Reuse the handle, reading the transform
+  // at every refresh without forcing any additional geometry reads.
+  let style
+  const pose=()=>(style??=(zoom||dock?getComputedStyle(subject):subject.style)).transform
+  const arrival=dock && q('.findingStream .landing .arrival')
+  const frames=[], camera=dock && pose()
   const start=await frame(), epoch=Date.now(), ticks=[tick]
   // Opening writes the camera's current pose before playback. Returning
   // starts at the selected close-up. Neither needs a synchronous reflow.
@@ -45,8 +72,6 @@ TRACE = """async selector=>{
   if(selector)button.click()
   const initial=selector==='.position'?subject.style.transform:from
   if(zoom && !initial)throw Error('Missing initial transform: '+selector)
-  const origin=zoom && new DOMMatrixReadOnly(initial)
-  let motion=null, firstChange=null
   const handler=performance.now()-start
   if(selector && !moving() && !turning())throw Error('No motion for '+selector)
   let previous=start, callbacks=0
@@ -61,9 +86,9 @@ TRACE = """async selector=>{
     previous=now
     if(now-start>4000)throw Error('Did not settle: '+selector)
     if(dock){
-      if(getComputedStyle(button).visibility==='hidden')phases.departed??=now-start
+      if(phases.departed===undefined && getComputedStyle(button).visibility==='hidden')phases.departed=now-start
       if(panel.classList.contains('flying'))phases.flights??=now-start
-      if(phases.reading===undefined && +getComputedStyle(landing.querySelector('.arrival')).opacity>0)
+      if(phases.reading===undefined && +getComputedStyle(arrival).opacity>0)
         phases.reading=Math.max(0,gaps.length-1)
       if(!dock.inert)phases.controls??=now-start
     }
@@ -72,26 +97,15 @@ TRACE = """async selector=>{
       ticks.push(tick)
       poses.push(transform)
     }
-    if(dock && motion===null && Math.abs(new DOMMatrixReadOnly(transform).a-camera.a)>.000001){
-      firstChange=callbacks
-      motion=now-start
-    }
-    if(zoom && motion===null){
-      const at=new DOMMatrixReadOnly(transform)
-      if(Math.abs(Math.hypot(at.a,at.b)-Math.hypot(origin.a,origin.b))>.0001)
-        firstChange??=callbacks
-      if(Math.hypot(at.e-origin.e,at.f-origin.f)>.5)motion=now-start
-    }
+    if(zoom||dock)frames.push([now-start,transform])
   }while(selector?moving()||turning():gaps.length<24)
   let end
   do{end=await frame();callbacks++}while(end===previous)
   gaps.push(end-previous)
   ticks.push(tick)
-  // Decode the existing reads after the final callback, without any
-  // additional style flushes. The last refresh has no sampled transform.
-  const point=m=>[Math.hypot(m.a,m.b),m.e,m.f]
-  const path=zoom||dock?[point(origin||camera),...poses.map(t=>point(new DOMMatrixReadOnly(t)))]:null
-  return {start:epoch,gaps,handler,motion,firstChange,phases,ticks,path,
+  const result=zoom||dock?(""" + PATH + """)({zoom,initial:camera||initial,frames}):
+    {motion:null,firstChange:null,path:null}
+  return {start:epoch,gaps,handler,...result,phases,ticks,
           poses:new Set(poses).size,coincident:callbacks-gaps.length}
 }"""
 
@@ -794,6 +808,14 @@ def keyframes(browser, profile, url, mode):
 
 
 def clock_control(page):
+    # Translation alone cannot establish a zoom. Scale can start on a
+    # later callback with the very same timestamp, without earning a pose.
+    def decode(changed):
+        return page.evaluate(PATH, dict(zoom=True,initial="scale(1)",frames=[
+            [17,"translateX(2px)"],[17,changed],[36,"translateX(3px)"]]))
+    moved = decode("scale(2)")
+    assert (moved["motion"],moved["firstChange"],len(moved["path"])) == (17,2,3), moved
+    assert decode("translateX(2px)")["firstChange"] is None
     # Replay the warm reopening that exposed the duplicate timestamp.
     # Keep every positive gap, including the stall preceding a burst.
     replay = [33, 21, 18, 0, 16, 16, 16, 201, 0, *([16]*20)]
