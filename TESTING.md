@@ -1106,8 +1106,10 @@ with each milestone’s status, independently of the distance fade.
 Confirm by touch and Enter. The thrusters fire briefly on a change
 of stop during the return from close-up. Check cancellation by button
 and Escape, focus restoration and both ends of the wheel. The selector
-opens a named modal dialog containing a listbox. Tab and Shift+Tab cycle
-between the list and both actions. Attempt to focus and activate a link
+opens a named nonmodal dialog containing a listbox. Tab and Shift+Tab
+reach the actions and the headers. Change theme while previewing a
+destination and check that the sky changes without losing the preview.
+Use the book, both searches, status and navigation from the open wheel. Attempt to focus and activate a link
 in the reading during the zoomed view. The reading must stay locked
 without changing the whole stream's inert state. Closing, switching views
 or using a search shortcut must release the guard. With reduced

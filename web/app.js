@@ -803,6 +803,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='/' && findingViews[state.mode]){
   e.preventDefault()
   if(!showFrontier)return
+  $('#frontier')._dismissWheel?.()
   if(state.finding)update({finding:null})
   // The shortcut also opens search from the launch screen.
   $('#frontier .findDock').inert=false

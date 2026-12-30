@@ -4092,7 +4092,7 @@ def check_flight_search(page, url):
         page.keyboard.press('Escape')
         assert search.evaluate("e=>document.activeElement!==e")
 
-    # No document-level guard may survive a shortcut or a history change.
+    # No reading guard may survive a shortcut or a history change.
     picker=page.locator('.position')
     for key,field in [('/',search),('Control+k',page.locator('#q'))]:
         picker.click()
@@ -4107,6 +4107,56 @@ def check_flight_search(page, url):
     page.locator('.bifrost .begin').click()
     picker.wait_for()
     assert not page.locator('.stopWheel').count()
+
+
+def check_wheel_header(page, url):
+    page.set_viewport_size(dict(width=390,height=720))
+    picker=page.locator('.position')
+    menu=page.locator('#destinations')
+    def open_wheel():
+        picker.click()
+        check_picker(page)
+    def dismissed():
+        assert not page.locator('.stopWheel').count()
+        assert page.locator('#frontier').evaluate("e=>e.style.overflowY!=='hidden'")
+    def sky():
+        return page.locator('.wheelSky').evaluate("s=>getComputedStyle(s).backgroundColor")
+
+    fresh_document(page,url+'?wheel=header#frontier=mondrian')
+    for mode in ('mondrian','bifrost'):
+        page.locator(f'.{mode} .begin').click()
+        open_wheel()
+        page.keyboard.press('ArrowUp')
+        preview=menu.get_attribute('aria-activedescendant')
+        before=sky()
+        page.locator('#theme').click()
+        assert sky()!=before and page.locator('html.light').count(), (mode,'theme blocked by wheel')
+        assert menu.get_attribute('aria-activedescendant')==preview
+        page.locator('#theme').press('Enter')
+        assert sky()==before and page.locator('.stopWheel').count()
+        # Focus in the header must not leave the keyboard shortcut bound
+        # to a covered control.
+        page.keyboard.press('/')
+        assert page.locator('.findSearch input').evaluate('e=>document.activeElement===e')
+        dismissed()
+        page.keyboard.press('Escape')
+        for button,dialog in [('#searchBtn','#q'),('#guide','#modal.info .modalBody')]:
+            open_wheel()
+            page.locator(button).click()
+            page.locator(dialog).wait_for()
+            dismissed()
+            page.keyboard.press('Escape')
+        open_wheel()
+        if mode=='mondrian':
+            page.locator('.findHead select').select_option('Checked')
+            dismissed()
+            open_wheel()
+            page.locator('.findTabs a[href="#frontier=bifrost"]').click()
+            page.locator('.bifrost .begin').wait_for()
+        else:
+            page.locator('#toOrion').click()
+            page.locator('#explore').wait_for()
+        dismissed()
 
 
 def check_mobile_globe(page, url):
@@ -4361,7 +4411,7 @@ def check_stop_wheel(page):
             parseFloat(glow.width)<=sky.clientWidth*.5+1 &&
             parseFloat(glow.height)<=sky.clientHeight*.62+1 &&
             !document.querySelector('.findingStream').inert &&
-            m.closest('[role=dialog][aria-modal=true]:not([aria-hidden])')?.getAttribute('aria-label')
+            m.closest('[role=dialog]:not([aria-modal=true],[aria-hidden])')?.getAttribute('aria-label')
         }""",track)
         if page.locator('.mondrian').count():
             assert page.locator('.present .flypast').evaluate_all("""flights=>flights.length>0 &&
@@ -4574,10 +4624,14 @@ def check_stop_wheel(page):
     check_picker(page)
     # Keep the reading unavailable without invalidating its whole subtree.
     # Try to leave by keyboard, direct focus and a background activation.
-    for key,target in [('Shift+Tab','.wheelConfirm'),('Tab','#destinations'),
-                       ('Tab','.wheelCancel'),('Tab','.wheelConfirm'),('Tab','#destinations')]:
+    page.keyboard.press('Shift+Tab')
+    assert page.evaluate("!!document.activeElement.closest('.top,.findHead')"), 'Wheel trapped backward Tab'
+    menu.focus()
+    for key,target in [('Tab','.wheelCancel'),('Shift+Tab','#destinations'),
+                       ('Tab','.wheelCancel'),('Tab','.wheelConfirm'),('Tab','.top .brand')]:
         page.keyboard.press(key)
         assert page.locator(target).evaluate("e=>document.activeElement===e"), (key,target)
+    menu.focus()
     assert menu.evaluate("""m=>{
       const link=document.querySelector('.findingStream a[href]')
       if(!link)return false
@@ -4587,9 +4641,9 @@ def check_stop_wheel(page):
       link.focus({preventScroll:true})
       link.click()
       link.removeEventListener('click',record)
-      return !reached && document.activeElement===m &&
+      return !reached && link.closest('[aria-hidden=true]') && document.activeElement===m &&
         getComputedStyle(document.querySelector('#frontier')).overflowY==='hidden'
-    }"""), 'Modal wheel leaked focus or activation to the reading'
+    }"""), 'Wheel leaked focus or activation to the reading'
     assert root.evaluate("e=>e.scrollTop")==before
     for index in [2,1]:
         menu.evaluate("""(list,i)=>{
@@ -4606,7 +4660,7 @@ def check_stop_wheel(page):
     settled(0)
     assert page.locator('.findingStream a[href]').first.evaluate("""a=>{
       a.focus({preventScroll:true})
-      return document.activeElement===a
+      return document.activeElement===a && !a.closest('[aria-hidden=true]')
     }"""), 'Background focus stayed blocked after dismissal'
     page.emulate_media(reduced_motion="reduce")
     try:
@@ -6119,6 +6173,7 @@ def check_frontier_controls(browser, url):
         check_corners(page,url)
         check_mobile_globe(page,url)
         check_flight_search(page,url)
+        check_wheel_header(page,url)
         assert not errors, errors
     finally:
         page.close()

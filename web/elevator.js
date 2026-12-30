@@ -865,7 +865,7 @@ export function showFrontier(root,{mode,finding}){
       stop()
       if(e.target.closest('.position')){
         // Lock only this scroll box. Toggling the wheel must not make
-        // the cascade search the entire reading for a modal descendant.
+        // the cascade search the entire reading for a picker descendant.
         root.style.overflowY='hidden'
         wheel=stopWheel(panel,menu,picker,walk,wheelFrame,land,()=>{
           root.style.overflowY=''
@@ -886,7 +886,6 @@ export function showFrontier(root,{mode,finding}){
       }
     }
     root.onkeydown=e=>{
-      if(e.key==='/')wheel?.remove()
       if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End'].includes(e.key))stop()
     }
     search.onfocus=()=>{
