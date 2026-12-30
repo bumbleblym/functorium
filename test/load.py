@@ -13,6 +13,7 @@ from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 from browser import chrome_session, open_windows, run_all
+from browsers import BUDGETS
 
 
 # Probe data rendered by the view, never the static navigation shell.
@@ -31,8 +32,26 @@ VIEWS = {
 RATE = 1_600_000 / 8
 LATENCY = .060
 BLOCK = 8192
-LIMIT_MS = 4200
 LIMIT_BYTES = 615_000
+
+# Faster of the hosted and local cold loads at dbec810, in ms. A check
+# must catch a regression on the faster runner too. Never recalibrate
+# from the build under test.
+BASELINE_MS = {
+    "chromium": dict(Atlas=2465, Table=2424, Orion=2445, Gemini=2445,
+                     Mondrian=3023, Bifrost=3016, Errata=2959),
+    "chrome": dict(Atlas=2707, Table=2475, Orion=2491, Gemini=2502,
+                   Mondrian=3239, Bifrost=3108, Errata=3006),
+    "firefox": dict(Atlas=2498, Table=2450, Orion=2468, Gemini=2467,
+                    Mondrian=2922, Bifrost=2926, Errata=2866),
+    "webkit": dict(Atlas=2942, Table=2698, Orion=2743, Gemini=2620,
+                   Mondrian=3531, Bifrost=3637, Errata=3200),
+}
+MARGIN_MS = 500
+# Other transfers can fill the link while views.json waits. Its first
+# byte costs at least two latencies (document and data) even on an idle
+# phone. Bound it separately from time to visible content.
+SHARED_MS = 700
 
 
 class Link:
@@ -77,7 +96,9 @@ async function run(){
     const ready=Array.from(w.document.querySelectorAll(selector)).some(visible)
     if(ready && seen){
       if(w.innerWidth!==390)throw Error('Expected phone width, got '+w.innerWidth)
-      return report({elapsed:w.performance.now()})
+      const elapsed=w.performance.now()
+      const [shared]=w.performance.getEntriesByName(w.location.origin+'/views.json', 'resource')
+      return report({elapsed,shared:shared.responseStart})
     }
     seen=ready
   }
@@ -142,13 +163,15 @@ def projection(route, delivered):
     return 'views.json' in delivered
 
 
-def check(elapsed, size, delivered):
+def check(engine, name, elapsed, shared, size, delivered):
     # Reject a cached catalogue, a probe that stops at the shell and a
     # bypassed throttle. Bound payload growth even on a fast renderer.
     assert delivered, "Content reported before cold catalogue transfer"
     assert 0 < size <= LIMIT_BYTES, ("compressed bytes", size, LIMIT_BYTES)
     assert elapsed >= size/RATE*1000 - 2, ("missing network time", elapsed, size)
-    assert elapsed <= LIMIT_MS, ("navigation to content (ms)", elapsed, LIMIT_MS)
+    assert 0 < shared <= SHARED_MS, ("navigation to views.json first byte (ms)", shared, SHARED_MS)
+    limit = BASELINE_MS[engine][name] + MARGIN_MS
+    assert elapsed <= limit, ("navigation to content (ms)", elapsed, limit)
 
 
 def controls():
@@ -156,7 +179,6 @@ def controls():
     first = link.reserve(0, BLOCK)
     assert link.reserve(0, BLOCK) == first*2
     assert link.bytes == 2*BLOCK
-    check(3600, 600_000, True)
     assert projection('#atlas', {'views.json'})
     assert not projection('#atlas', set())
     for route, files in [('#atlas', {'views.json', 'frontier.json'}),
@@ -167,13 +189,31 @@ def controls():
         except AssertionError:
             continue
         raise AssertionError(('accepted wrong projection', route, files))
-    for sample in [(3600, LIMIT_BYTES+1, True), (LIMIT_MS+1, 600_000, True),
-                   (100, 600_000, True), (100, 5000, False)]:
+
+    def reject(*sample):
         try:
             check(*sample)
         except AssertionError:
-            continue
+            return
         raise AssertionError(("accepted load regression", sample))
+
+    assert BASELINE_MS.keys() == BUDGETS.keys()
+    first_byte = 2 * LATENCY * 1000
+    for engine, views in BASELINE_MS.items():
+        assert views.keys() == VIEWS.keys()
+        for name, baseline in views.items():
+            limit = baseline + MARGIN_MS
+            check(engine, name, baseline, first_byte, 400_000, True)
+            check(engine, name, limit, first_byte, 400_000, True)
+            reject(engine, name, limit + 1, first_byte, 400_000, True)
+            # A 600 ms delay on the critical path, or completely
+            # overlapped by other transfers. Neither may pass.
+            reject(engine, name, baseline + 600, first_byte, 400_000, True)
+            reject(engine, name, baseline, first_byte + 600, 400_000, True)
+    check("webkit", "Mondrian", 3600, first_byte, 600_000, True)
+    reject("webkit", "Mondrian", 3600, first_byte, LIMIT_BYTES + 1, True)
+    reject("webkit", "Mondrian", 100, first_byte, 600_000, True)
+    reject("webkit", "Mondrian", 200, first_byte, 5000, False)
 
 
 def check_load(engine, chrome=None):
@@ -213,16 +253,17 @@ def check_load(engine, chrome=None):
             phone = phones[name]
             report, size, delivered = phone.report.get(timeout=max(0, deadline-monotonic()))
             assert "error" not in report, (name, report)
-            elapsed = report["elapsed"]
-            print(f"{engine} {name} mobile load {elapsed:.0f} ms, {size} compressed bytes", flush=True)
-            check(elapsed, size, projection(VIEWS[name][0], delivered))
+            elapsed, shared = report["elapsed"], report["shared"]
+            print(f"{engine} {name} mobile load {elapsed:.0f} ms, {size} compressed bytes, "
+                  f"views.json first byte {shared:.0f} ms", flush=True)
+            check(engine, name, elapsed, shared, size, projection(VIEWS[name][0], delivered))
 
         run_all(phones, result)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("engine", choices=["chromium", "firefox", "webkit", "chrome"])
+    parser.add_argument("engine", choices=BUDGETS)
     parser.add_argument("chrome", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     check_load(args.engine, args.chrome or ["google-chrome"])
