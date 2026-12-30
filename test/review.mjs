@@ -8,7 +8,18 @@ import {card,milestone} from '../dist/elevator.js'
 
 export const text=html=>html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()
   .replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&quot;','"').replaceAll('&#39;',"'").replaceAll('&amp;','&')
-export const reading=(r,byId)=>r.pages.map(p=>text(card(r,p,byId))).join('\n')
+// One editorial review per claim. Check every rendering against it,
+// independent of the page's navigation, floor number and label wording.
+export const reading=(r,byId)=>{
+  const bodies=r.pages.map(p=>{
+    const html=card(r,p,byId)
+    const article=html.match(/<h2>.*?(?=<a class="findingPlace")/s)
+    if(!article)throw Error('Missing reading '+r.id+' on '+p)
+    return text(article[0])
+  })
+  if(new Set(bodies).size!==1)throw Error('Inconsistent reading '+r.id)
+  return bodies[0]
+}
 export const stop=(m,i,byId)=>({
   requires:m.requires,unlocks:m.unlocks,...(m.revision?{revision:m.revision}:{}),
   entities:m.entities.map(k=>typeof k==='string'?k:k.path+':'+k.line+' '+k.name),

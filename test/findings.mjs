@@ -4,7 +4,7 @@ import {glide,nearestStop} from '../dist/transit.js'
 // page generators or their membership and status predicates.
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
-import {inventory,citation,journey,credit,result} from '../dist/findings.js'
+import {inventory,citation,journey,credit,result,levelKinds} from '../dist/findings.js'
 import {course,dock,bearing,allocateModules,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField,trailPath} from '../dist/stations.js'
 import modules from '../dist/modules.json' with { type: 'json' }
 import issued from '../dist/planets.json' with { type: 'json' }
@@ -18,7 +18,7 @@ import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 // The local rendering of an ISO midnight must be a different calendar day.
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
-const {card,itinerary,matches,levelHeader,milestone,landing,moduleGuide}=await import('../dist/elevator.js')
+const {card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
@@ -39,6 +39,9 @@ for(const [id,slot] of Object.entries(c.atlas.parallel.slots)){
 }
 
 const expected=new Set(),errata=new Set(),roadmap=new Set()
+const kinds=Object.values(levelKinds).flat()
+assert.equal(new Set(kinds).size,kinds.length,'Finding kind on two levels')
+assert.deepEqual(floors,Object.keys(levelKinds))
 const {atlas,lawBook,concepts}=c
 const a=atlas.parallel
 // Relevance is an editorial judgment. Audit the actual links against
@@ -123,15 +126,6 @@ const find=id=>rows.find(r=>r.id===id)
 assert(credit({related:['brown']}).novel)
 assert(!credit({related:['brown'],reproduces:['howie']}).novel)
 assert.throws(()=>credit({reproduces:['unpublished']}))
-for(const id of ['coherence','cofree-point','old-zip'])assert.equal(find('note/'+id).status,'Checked')
-for(const id of ['mixed-comonad','rectangular','closed-independent'])assert.equal(find('note/'+id).status,'Conjectured')
-for(const id of ['crt-count','residual-order','diagonal-cancel'])
-  assert.notEqual(rows.flatMap(r=>[r,...r.children]).find(r=>r.id==='note/'+id).status,'Proved')
-for(const id of ['position-band','opposite','fourth-power','commuting','left-regular'])
-  assert.equal(rows.flatMap(r=>[r,...r.children]).find(r=>r.id==='note/'+id).status,'Proved')
-assert(find('note/position-band').novel)
-assert(find('note/cofree-point').novel)
-assert(!find('note/coherence').novel)
 assert.equal(find('note/coherence').lines.filter(l=>/Duplication.*NonEmpty.*Tree/.test(l)).length,1)
 assert(find('note/coherence').lines.some(l=>l.includes('StoreT')))
 assert(find('note/ownership').lines.some(l=>/exception.*ErrorCall/.test(l)))
@@ -208,20 +202,26 @@ for(const [id,count] of Object.entries(findings.headComparisons)){
 for(const b of a.bags)for(const k of b.members)if(!b.adapters[k])assert.equal(citation('method/'+k).formula,b.display[k])
 for(const cell of atlas.slices.find(s=>s.id==='cube').cells)if(!cell.methods.length)roadmap.add('cell/'+cell.id)
 roadmap.add('note/ownership')
+function checkMeta(row,html){
+  const summary=html.match(/<div class="findingMeta">(.*?)<\/div>/s)
+  assert(summary,'Missing finding metadata')
+  assert.equal(text(summary[1]),'L'+row.floor+' '+kindLabel(row.kind)+' '+row.status,'Mislabelled finding')
+}
 function audit(records){
   const actual=new Map(records.map(r=>[r.id,r]))
   assert.equal(records.length,actual.size,'Duplicate finding')
   for(const id of expected)assert(actual.has(id),'Missing finding '+id)
   for(const r of records) {
     assert(expected.has(r.id),'Invented finding '+r.id)
-    assert(r.status && r.heading && r.floor>=0 && r.floor<=4)
+    assert(r.heading)
     assert.deepEqual(r.pages,errata.has(r.id)?['errata']:['mondrian','bifrost'])
-    assert(['Checked','Proved','Conjectured','Argued'].includes(r.status))
     assert.equal(r.novel,!r.prior?.length)
     assert(r.universe&&typeof r.novel==='boolean')
     assert.deepEqual(r.children.map(n=>n.id),children.get(r.id)??[])
     if(errata.has(r.id))assert(r.before && r.source[1].startsWith('https://') && (r.formula||r.text))
     for(const n of [r,...r.children]){
+      if(n===r)assert(levelKinds[floors[n.floor]]?.includes(n.kind),'Wrong floor '+n.id)
+      assert(statuses.includes(n.status),'No status filter for '+n.id)
       for(const [title,url] of [...n.prior??[],...n.related??[]]){
         assert(title&&new URL(url).protocol==='https:')
         assert(card(r,r.pages[0],actual).includes(esc(url)))
@@ -230,14 +230,23 @@ function audit(records){
       if(source){
         const facts=relations[source.slug]??{}
         assert.equal(n.novel,!facts.reproduces?.length)
-        assert.equal(n.status==='Proved',!!source.statements?.length && !!findings.derivations[source.slug])
+        assert.equal(n.kind,source.category==='Correction'?'ClassErratum':source.category)
+        const proved=source.statements?.length && findings.derivations[source.slug]?.length
+        const checked=source.evidence.some(k=>findings.experiments[k]) || facts.axes ||
+          facts.laws?.length || facts.trials?.length || facts.positions?.length || facts.modelsFor
+        assert.equal(n.status,proved?'Proved':checked?'Checked':source.basis==='Argument'?'Argued':'Conjectured',
+                     'Unsupported status '+n.id)
         for(const {left,right} of source.statements??[]){
           assert.notEqual(left,right)
           for(const mode of r.pages)assert(card(r,mode,actual).includes('<pre class="statement">'+esc(left+' = '+right)+'</pre>'))
         }
-        if(source.evidence.some(k=>findings.experiments[k])&&n.status!=='Proved')assert.equal(n.status,'Checked')
         for(const ref of source.cites)assert(n.cites.includes(ref))
         for(const ref of n.cites)assert(citation(ref))
+      }else{
+        const [type]=n.id.split('/')
+        assert.deepEqual([n.kind,n.status],{
+          law:['Law','Checked'],class:['Class','Checked'],erratum:['LawErratum','Argued']
+        }[type],n.id)
       }
     }
     const state=readRoute(r.href,()=>null)
@@ -248,6 +257,7 @@ function audit(records){
     }
     for(const mode of r.pages){
       const html=card(r,mode,actual)
+      checkMeta(r,html)
       assert(html.includes('data-finding="'+esc(r.id)+'"') && html.includes('href="'+esc(r.href)+'"'))
       if(r.source)assert(html.includes('href="'+esc(r.source[1])+'"')&&html.includes(esc(r.source[0])))
       assert(!html.includes('undefined')&&!html.includes('[object Object]'),r.id)
@@ -261,6 +271,11 @@ function audit(records){
   }
 }
 audit(rows)
+{
+  const row=rows[0], html=card(row,row.pages[0],new Map(rows.map(r=>[r.id,r])))
+  assert.throws(()=>checkMeta({...row,status:statuses.find(s=>s!==row.status)},html),/Mislabelled finding/)
+  assert.throws(()=>checkMeta(row,html.replace('findingMeta','')),/Missing finding metadata/)
+}
 function auditRoad(plan,reviewedStops=road){
   const seen=new Set(),placed=new Set()
   const byId=new Map(rows.map(r=>[r.id,r]))
@@ -535,13 +550,19 @@ auditRoad(journey)
   const byId=new Map(rows.map(r=>[r.id,r]))
   auditRoad(plan,{...road,[next.id]:stop(next,1,byId)})
 }
-assert.deepEqual([0,1,2,3,4].map(i=>text(levelHeader(i))),[
-  'Level 0 Carriers What changes with the carrier',
-  'Level 1 Laws Where an equation fails',
-  'Level 2 Classes Where the laws split a class',
-  'Level 3 Edges Separators and implications',
-  'Level 4 Parallels Axes, duals and families of operations'
-])
+function headers(draw){
+  const seen=new Set()
+  for(const [i,title] of floors.entries()){
+    const html=draw(i)
+    assert.equal(text(html.match(/<h2>(.*?)<\/h2>/)[1]),title,'Wrong level heading')
+    const desc=text(html.match(/<p>(.*?)<\/p>/)[1])
+    assert(desc && !/undefined/.test(desc) && !seen.has(desc),'Missing or repeated level description')
+    seen.add(desc)
+  }
+}
+headers(levelHeader)
+assert.throws(()=>headers(i=>levelHeader((i+1)%floors.length)),/Wrong level heading/)
+assert.throws(()=>headers(i=>levelHeader(i).replace(/<p>.*?<\/p>/,'<p></p>')),/level description/)
 for(const change of [j=>j.milestones.find(m=>m.id==='star-chart').views.pop(),
      j=>delete j.milestones[0].date,j=>j.milestones.at(-1).date=j.milestones[0].date,
      j=>j.milestones[1].requires.pop(),j=>j.milestones[0].entities.pop(),j=>j.milestones[0].requires.push(j.milestones[1].id),j=>j.milestones[0].entities.push('law/X/Y'),
@@ -580,8 +601,8 @@ function auditDocks(draw){
     }
   }
   const paths=svg=>Array.from(svg.matchAll(/<path [^>]*?\bd="([^"]+)"/g),m=>m[1]).join('|')
-  for(const kind of new Set(rows.map(r=>r.kind))){
-    for(const status of new Set(rows.map(r=>r.status))){
+  for(const kind of kinds){
+    for(const status of statuses){
       for(const novel of [true,false]){
         const svg=draw({kind,status,novel})
         remember(shapes,kind,paths(svg.match(/<path class="hull"[^>]+>/)?.[0]??''))
@@ -657,31 +678,36 @@ assert.throws(()=>distinctDocks(r=>dock({...r,id:'fixed'})))
 // legend label intact. Read the drawings used by the findings themselves.
 const keyHull=svg=>svg.match(/<path class="hull"[^>]* d="([^"]+)"/)[1]
 const guide=moduleGuide()
-const groups=[...guide.matchAll(/<h4>.*?<\/h4>\s*<ul>(.*?)<\/ul>/gs)].map(([,list])=>
-  [...list.matchAll(/<li>(.*?)<\/li>/gs)].map(([,item])=>[text(item),keyHull(item)]))
-const emblems=new Map(rows.map(row=>[row.kind,keyHull(dock(row))]))
-for(const kind of emblems.keys()){
-  if(!kind.endsWith('Erratum'))continue
-  const family=kind.slice(0,-'Erratum'.length)
-  const label=family+' correction'
-  const together=levels=>levels.some(group=>
-    group.some(([name,path])=>name===family&&path===emblems.get(family))&&
-    group.some(([name,path])=>name===label&&path===emblems.get(kind)))
-  assert(together(groups),kind)
-  const without=groups.map(g=>g.filter(([name])=>name!==label))
-  assert(!together([...without,[[label,emblems.get(kind)]]]))
-  assert(!together(groups.map(g=>g.map(([name,path])=>[name,name===label?emblems.get(family):path]))))
+// The key must use the same names and shapes as the actual stations,
+// including statuses that currently have no rows.
+function auditKey(html){
+  const levels=[...html.matchAll(/<h4>(.*?)<\/h4>\s*<ul>(.*?)<\/ul>/gs)]
+  const items=(list,shape)=>[...list.matchAll(/<li>(.*?)<\/li>/gs)]
+    .map(([,item])=>[text(item),shape(item)])
+  const fixture=svg=>svg.match(/<path class="fitting"[^>]* d="([^"]+)"/)[1]
+  const sample=(kind,status)=>dock({kind,status,novel:true})
+  assert.deepEqual(levels.map(([,title,list])=>[text(title),items(list,keyHull)]),
+    floors.map(title=>[title,levelKinds[title].map(k=>[kindLabel(k),keyHull(sample(k,statuses[0]))])]))
+  const fittings=html.match(/<section><h3>[^<]+<\/h3><ul>(.*?)<\/ul>/s)[1]
+  assert.deepEqual(items(fittings,fixture),statuses.map(s=>[s,fixture(sample(kinds[0],s))]))
+  const badge=html.match(/<ul class="discovery">(.*?)<\/ul>/s)[1]
+  assert(text(badge) && badge.includes('class="rediscovery"'))
+  for(const kind of kinds.filter(k=>k.endsWith('Erratum'))){
+    const family=kind.slice(0,-'Erratum'.length)
+    assert(Object.values(levelKinds).some(group=>group.includes(kind)&&group.includes(family)))
+  }
 }
-const key=text(guide)
-for(const label of ['Law claim','Law correction','Class correction','Proved','Checked','Argued','Conjectured','Reproduces'])
-  assert(key.includes(label))
+auditKey(guide)
+assert.throws(()=>auditKey(guide.replace(/<li>.*?<\/li>/s,'')))
+assert.throws(()=>auditKey(guide.replace(/class="fitting"[^>]* d="[^"]+"/,'class="fitting" d="M0 0"')))
+assert.throws(()=>auditKey(guide.replace('class="rediscovery"','')))
 auditDocks(dock)
 for(const change of [{kind:'Observation'},{status:'Checked'},{novel:true}])
   assert.throws(()=>auditDocks(row=>dock({...row,...change})))
 // Each level starts with a different structure around its central hull.
 function auditStations(draw){
   const wings=new Set()
-  for(const floor of new Set(rows.map(r=>r.floor))){
+  for(const floor of floors.keys()){
     const html=draw(floor)
     assert.equal(html.match(/class="levelStation"/g)?.length,1)
     assert(html.indexOf('class="levelStation"')<html.indexOf('<h2>'))
@@ -696,17 +722,14 @@ const stopAt=floor=>landing({stars:rows.filter(r=>r.floor===floor&&r.pages.inclu
 auditStations(stopAt)
 assert.throws(()=>auditStations(()=>stopAt(0)))
 assert.throws(()=>auditStations(i=>levelHeader(i)))
-for(const floor of [0,1,2,3,4]){
+for(const floor of floors.keys()){
   const rs=rows.filter(r=>r.floor===floor)
-  for(const r of rs.filter(r=>r.pages.includes('mondrian')))assert(key.includes(r.kind),r.id)
   for(const row of rs){
     assert(dock(row).includes('data-dock="module"'),row.id)
     assert(!dock(row).includes('href="#sky-'))
   }
-  for(const status of new Set(rs.map(r=>r.status))){
-    const selected=rs.filter(r=>matches(r,{status}))
-    assert(selected.length && selected.every(r=>r.status===status))
-  }
+  for(const status of statuses)
+    assert.deepEqual(rs.filter(r=>matches(r,{status})),rs.filter(r=>r.status===status))
 }
 const extraLaw=lawBook.blocks.flatMap(b=>b.definitions.map(d=>'law/'+(b.owner.class??b.owner.set??b.owner.presentation)+'/'+d.name)).find(id=>!expected.has(id))
 assert.throws(()=>audit([...rows,{id:extraLaw,kind:'Law'}]),/Invented finding/)
@@ -716,7 +739,11 @@ const proof=rows.find(r=>r.status==='Proved')
 const rest=rows.filter(r=>r!==proof)
 assert.throws(()=>audit(rest),/Missing finding/)
 assert.throws(()=>audit([{...proof,id:'invented'},...rows]),/Invented finding/)
-assert.throws(()=>audit([{...proof,status:'Checked'},...rest]))
+assert.throws(()=>audit([{...proof,floor:(proof.floor+1)%floors.length},...rest]),/Wrong floor/)
+for(const status of statuses){
+  const row=rows.find(r=>r.status===status && r.id.startsWith('note/'))
+  if(row)assert.throws(()=>audit(rows.map(r=>r===row?{...r,status:statuses.find(s=>s!==status)}:r)),/Unsupported status/)
+}
 assert.throws(()=>audit([{...proof,pages:['errata']},...rest]))
 assert.throws(()=>audit([{...proof,cites:['note/absent']},...rest]))
 console.log(rows.length+' findings resolve both ways, including '+errata.size+' corrections and '+roadmap.size+' roadmap entries')

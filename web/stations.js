@@ -39,6 +39,7 @@ const hull=kind=>{
   const [outline,window]=hulls[kind]
   return `<path class="hull" fill="var(--bg)" d="${outline}"/><path d="${window}"/>`
 }
+export const statuses=Object.keys(fittings)
 const fitting=(status,transform='')=>
   `<path class="fitting" transform="${transform}" fill="${status==='Argued'?'currentColor':'var(--bg)'}" d="${fittings[status]}"/>`
 const badge='<path class="rediscovery" fill="currentColor" stroke="var(--bg)" d="M18-33L20-26L27-24L20-22L18-15L16-22L9-24L16-26Z"/>'
@@ -101,7 +102,7 @@ export function moduleKey(levelKinds,label){
     <div><h2 id="keyHeading">Module key</h2>
     <button popovertarget="moduleKey" popovertargetaction="hide" aria-label="Close module key">×</button></div>
     <div class="moduleLegend"><section><h3>Hulls by level</h3>${groups}
-    </section><section><h3>Fitting · status</h3><ul>${Object.keys(fittings).map(k=>sample(k,fitting(k),'12 -14 34 28')).join('')}</ul>
+    </section><section><h3>Fitting · status</h3><ul>${statuses.map(k=>sample(k,fitting(k),'12 -14 34 28')).join('')}</ul>
     <ul class="discovery">${sample('Reproduces an earlier result',badge,'1 -37 34 26')}</ul>
     <p>Winged stations mark levels. Hulls identify kinds of findings.</p>
     <p>Corrections appear in Errata.</p></section></div></aside>`

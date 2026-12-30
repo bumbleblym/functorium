@@ -4,16 +4,16 @@ import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
 import { icon } from './icons.js'
-import { dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, vessel, navigate, constellation, horizon, duration, ease } from './stations.js'
+import { statuses, dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, vessel, navigate, constellation, horizon, duration, ease } from './stations.js'
 
-const floors=Object.keys(levelKinds)
+export const floors=Object.keys(levelKinds)
 const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
 export const levelHeader=(i,climb=false)=>'<header>'+(climb?station(floors[i]):'')+'<small>Level '+i+'</small><h2>'+floors[i]+'</h2><p>'+subtitles[i]+'</p></header>'
 const link=(mode,finding)=>writeRoute({mode,finding})
 const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
-const statuses=['Proved','Checked','Argued','Conjectured']
+export { statuses }
 const labels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim'}
-const kindLabel=kind=>labels[kind]??kind
+export const kindLabel=kind=>labels[kind]??kind
 export const moduleGuide=()=>moduleKey(levelKinds,kindLabel)
 function reference(ref,byId){
   const target=byId.get(ref)
