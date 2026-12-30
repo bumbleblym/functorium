@@ -1,6 +1,6 @@
 """A paced 60 Hz compositor test, separate from the wall-clock budgets."""
 from bisect import bisect_right
-from math import ceil, isfinite
+from math import ceil, cos, isfinite, pi
 from time import monotonic, sleep
 
 from browser import run_all
@@ -20,7 +20,6 @@ def delivery(action, gaps, *, hz, feedback, motion, missed):
     assert 0 <= feedback <= period, (action, 'press', feedback)
     assert 0 < motion <= 2*period, (action, 'first movement', motion)
     assert p95 <= 1.2*period, (action, 'p95', p95)
-    assert peak <= 2*period, (action, 'peak', peak)
     assert not missed and peak < 1.5*period, (action, 'missed refresh', missed, peak)
     return p95, peak
 
@@ -220,7 +219,6 @@ def frames(events, ticks, damage):
 def assess(name, poses, marks, shown, cpu):
     a,b = marks[name+'-start'], marks[name+'-end']
     assert b-a+1==len(poses) and len(poses)>3, (name,a,b,len(poses))
-    assert all(isfinite(x) for x in poses) and poses[0]!=poses[-1], (name, poses)
     assert a in shown and b in shown, (name, 'missing endpoint')
     press = marks.get(name+'-press')
     if name in ('open','reopen'):
@@ -238,8 +236,16 @@ def assess(name, poses, marks, shown, cpu):
     # The driver supplies the presentation ticks. Only actual CPU
     # consumption depends on machine speed.
     require(max(costs)<=PERIOD, (name,'over-budget main thread',max(costs),costs.index(max(costs))))
+    continuity(name, poses)
+    print(f'{name} {len(samples)} presented, {len(missed)} missed, motion {first} ticks, '
+          f'render CPU peak {max(costs):.1f} ms, swap wall peak {max(wall):.1f} ms', flush=True)
+
+
+def continuity(name, poses):
+    """Measure the shape of the trip independently of its duration and curve."""
+    assert all(isfinite(x) for x in poses) and poses[0]!=poses[-1], (name, poses)
+    progress = [(x-poses[0])/(poses[-1]-poses[0]) for x in poses]
     if name in ('launch','pick'):
-        progress = [(x-poses[0])/(poses[-1]-poses[0]) for x in poses]
         # Bound launch speed relative to the average over this journey.
         # The easing ramps briefly then cruises just above that average.
         # A two-frame leap in the cruise is always a discontinuity.
@@ -248,13 +254,14 @@ def assess(name, poses, marks, shown, cpu):
         for x,y in zip(progress,progress[1:]):
             assert y>=x and (x in (0,1) or y>x), (name,'stalled or reversed',x,y)
             assert y-x <= limit, (name,'jump',x,y)
-    else:
-        for i,x in enumerate(poses):
-            t = min(1,i*PERIOD/480)
-            progress = (x-poses[0])/(poses[-1]-poses[0])
-            assert abs(progress-t*t*(3-2*t))<.002, (name,i,progress,t)
-    print(f'{name} {len(samples)} presented, {len(missed)} missed, motion {first} ticks, '
-          f'render CPU peak {max(costs):.1f} ms, swap wall peak {max(wall):.1f} ms', flush=True)
+        return
+    # Each fixed-clock tick should advance the zoom. Express its speed
+    # in multiples of the mean. A doubled step or a sudden change by
+    # a whole average step would be a visible cut in either direction.
+    speeds = [(y-x)*(len(poses)-1) for x,y in zip(progress, progress[1:])]
+    assert all(0 < v < 2 for v in speeds), (name, 'stall, reversal or jump', speeds)
+    assert max(speeds[0], speeds[-1]) < 1, (name, 'abrupt endpoint', speeds)
+    assert all(abs(x-y) < 1 for x,y in zip(speeds, speeds[1:])), (name, 'jerk', speeds)
 
 
 def painted(name, images):
@@ -302,8 +309,21 @@ def controls():
         reject(try_trace, [3*tick, *steady])
         reject(try_trace, [1.3*tick]*8+steady)
 
-    poses = [0, *[min(1,i*PERIOD/480) for i in range(1,30)]]
-    poses = [x*x*(3-2*x) for x in poses]
+    # Independent smooth paths, both directions, at different lengths.
+    for n in (22, 37):
+        poses = [1-cos(i*pi/n) for i in range(n+1)]
+        continuity('open', poses)
+        continuity('cancel', poses[::-1])
+        mid = n//2
+        for i in (mid-1, mid, mid+1):
+            reject(continuity, 'open', [*poses[:i], *poses[i+1:]])
+        for value in (poses[mid-2], poses[mid-1], float('nan')):
+            reject(continuity, 'open', [*poses[:mid], value, *poses[mid+1:]])
+        reject(continuity, 'open', list(range(n)))
+        reject(continuity, 'open', [0, 1, 6, 9, 10])
+        reject(continuity, 'open', [0, 1, 5, 9, 10])
+        reject(continuity, 'open', [0, 4, 6, 9, 10])
+        reject(continuity, 'confirm', [0, 1, 4, 6, 10])
     marks = {'open-press':0, 'open-start':1, 'open-end':len(poses)}
     swaps = {i:i*PERIOD*1000 for i in range(len(poses)+1)}
     costs = dict.fromkeys(swaps, 3)
