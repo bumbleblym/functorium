@@ -1399,8 +1399,10 @@ the left rail with Carriers visible, including after Start the ascent settles.
 Check the gantry’s foot against the projected horizon through the pan and on
 departure. Probe the lower cable above and below that horizon. Scroll to lift off. Time that leg independently, including compositor draws.
 Check the observed acceleration and deceleration against elapsed time.
-The launch takes one screen of travel, about 1.3 seconds. Test the
-old extra 800 ms even when every individual frame arrives on time.
+Compare the scheduled launch with the packaged journey’s duration
+for one screen of travel. Check full trace coverage against the same
+duration. Exercise faster and slower paces and reject a launch-only
+delay even when every individual frame arrives on time.
 All three engines allow 1.6 seconds including presentation. Sample
 the launch geometry at 8 ms intervals on the fixed clock. On controlled
 refreshes bound each step relative to the mean speed of the flight
@@ -1578,7 +1580,7 @@ callback no frame or pose credit. Keep its raw callback index for the zoom
 deadline, report the count, and preserve every positive interval. Replay a
 burst around a 201 ms stall and require the stall to fail the check.
 Apply the same limits to each cold and warm action. Require the full
-launch (at least 1.2 seconds) and at least 30 samples per second.
+one-screen launch and at least 30 samples per second.
 A constant count penalises shorter flights and accepts a clipped
 recording at a high frame rate. Require a mean at most 35 ms for each
 opening, confirmation, reopening and cancellation. Apply an 80 ms
@@ -1600,27 +1602,24 @@ Charge every frame independently against the 30 ms
 work limit. Replay single 30 and 60 ms overruns and inject a real 60 ms
 stall at the first reading and in the wheel after warm measurements.
 
-WebKit’s 3× software compositor often takes two refreshes to paint.
-Log every interval. On any action, including press feedback, fail
-a gap of four refreshes confirmed at the same phase by at least 45 ms
-on another visit. Exercise the observed 74 and 54 ms pair in both
-orders with zero page CPU. Inside the zoom, retain the tighter
-deadline below 60 ms. Warn on the onset of a 30 ms delay in the
-cruise and every interval of at least 45 ms there or 60 ms elsewhere.
-Reject a warning present on all three visits near its original
-position. Never move that anchor.
+Log every interval. At 3×, fail a 45 ms or longer gap matched on a
+second visit, including at the press and the final handoff. A matching
+gap in the zoom cruise need only reach 30 ms. Keep the tighter peak
+limit below 60 ms there. Replay the observed 74 and 54 ms pair in both
+orders with zero page CPU. For each zoom also compare successive
+intervals from the tap through the last paint. When both take at least
+30 ms, use their shared boundary as the time of the pair. A repeated
+pair fails even if the third interval speeds up. Exercise the 35, 41,
+40 ms opening against its 34, 40, 19 ms replay.
 
-A smaller stall can also be visible. If at least 45 ms (30 ms in the
-cruise) recurs in the same phase of two visits, run one comparison
-with the same CSS viewport at 1×. This cuts raster area by a factor of nine. A cold comparison
-uses another fresh process and empty caches before any paused poses.
-A matching delay still present at 1× fails. A run of 34, 38 and 37 ms
-from the tap is slow from the outset. Check its full extent at 1×
-without counting its third interval as a new hitch. Report a pause
-confined to 3× separately. This comparison cannot overturn any other failure
-or establish what a hardware GPU would have presented. Inject a stall
-at departure, reading, opening, handoff and press with an idle page
-thread. Check that a clean comparison leaves the lesser delay diagnostic.
+Retain the three-visit check for a single 30 ms cruise onset. For a
+shorter isolated cruise delay recurring on two visits, also compare
+with the same CSS viewport at 1×, a ninth of the raster area. Match
+against either original midpoint, using the same drift window each time.
+A match here is an additional failure. Exercise visits two refreshes
+apart with the comparison a further two refreshes along, in both orders.
+A cold comparison starts another fresh process with empty caches.
+No lower-density result can clear a phone-density failure.
 
 For every opening, require the first animation callback within 55 ms
 of the click, including its handler. Test a single 56 ms first interval
@@ -1685,3 +1684,46 @@ pullback. Check that entering the questions never reads pixels back to
 prepare the lettering. To investigate a hitch, run the journeys in a
 headed browser and compare dropped frames, draw gaps and raster tasks
 over the same route and viewport.
+
+#### Which timing checks pay for themselves
+
+Review the complete trace when a candidate fails, including warnings on
+other journeys. A smaller drawing surface reduces both the page’s work
+and the software renderer’s work. A faster 1× trip cannot distinguish
+the two. For example, Bifrost’s second callback took 56 ms twice at 3×
+and 41 ms at 1× in [#441](https://github.com/bumbleblym/functorium/actions/runs/52711429678).
+It later reached 64–66 ms. Preparing the sky reduced it to 22 ms twice
+in [#444](https://github.com/bumbleblym/functorium/actions/runs/52715417979).
+Keep the second frame inside the budget. Treat a narrow margin as a
+reason to investigate the scene.
+
+Across those four candidates the seven 3× cold Mondrian launch traces
+averaged 17.7–28.8 ms per callback. The slowest left 4.5 ms to the
+two-refresh mean limit. Keep that floor for sustained motion. Count
+visible first use, including shader compilation, against the cold trip.
+The renderer determines the cost of a shader, but the page determines
+when to introduce it. Paused poses may prime only the separate warm run.
+These measurements describe Linux WebKit. Measuring an actual phone
+requires a separate device trace.
+
+The table covers all 22 [CI](https://github.com/bumbleblym/functorium/actions/workflows/ci.yml)
+candidates on 30 December 2026 through #444. Exclude promotions and
+count a candidate once per failing bound in its browser logs. Checks
+can fail together and an earlier failure can prevent a later verdict.
+The 18 rejected revisions used 6h32m26s summed over non-skipped jobs.
+Since [#434](https://github.com/bumbleblym/functorium/actions/runs/52684635542)
+made hosted timing authoritative, six of nine candidates failed,
+costing 2h11m05s across jobs. All six included recurring WebKit delays.
+A rejected matrix's entire cost cannot be attributed to any one check.
+
+| Observed bound | Rejections | Decision and regression caught |
+| --- | ---: | --- |
+| WebKit recurrence | 10 | Keep. Five were the only failing category. Include tap sequences that disappear in an average. |
+| WebKit 80 ms frame and 59 ms zoom cruise | 8 and 3 | Keep. A large peak at any phase and a hitch in steady motion warrant independent confirmation. All eight absolute frame rejections predate the isolated-peak rule. |
+| WebKit 50 ms directional p90 and launch mean | 5 and 2 | Keep. They catch sustained unevenness or low throughput across a whole action. All five p90 misses preceded [#432](https://github.com/bumbleblym/functorium/actions/runs/52678326939). |
+| WebKit pose floor and fixed frame count | 2 and 1 | Keep actual motion. Replace a fixed count with completion and samples per second. The old count rejected 46 timely samples of the shorter flight. |
+| WebKit lower-density confirmation | 1 | Keep as extra evidence for short, isolated cruise gaps. The Classes confirmation recurred even on the smaller surface. |
+| WebKit navigation and Firefox first byte | 5 and 2 | Keep. A late response and a late reading are separate reader costs. |
+| Chromium transition | 1 | Keep. It alone caught a handoff freeze. |
+| Other load and interaction limits | 0 | Keep transfer size, time after receipt, overall load, pan and switch checks. A fast server can mask late content or expensive interaction. |
+| Other callback, draw, CPU, press, movement and action limits | 0 | Keep. Delivery, visible movement, input feedback, work per frame and time to finish can each regress independently. Exercise with injected stalls, missing draws and stationary poses. |
