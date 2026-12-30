@@ -1427,7 +1427,9 @@ pixel of travel, ending at the rail on the final frame. Interrupt at
 partial reading opacity. Require the scroll offset to take over at the
 projected altitude with no jump in craft, reading position or fade.
 Keep the sky clips stationary in opacity. Only the small silhouettes
-fade in and out as levels change.
+fade in and out as levels change. Require the two depths to tint the
+strokes directly. Keep the lower rail on the fading cable rather than
+requesting a second layer for it.
 Sample the planet and the first landing through departure. Keep the
 reading stream and its ancestors visible at full opacity throughout.
 Intersect the reading column with the viewport and all scroll clips.
@@ -1572,10 +1574,10 @@ of machine affinity. Use 768 × 768 backing tiles. This covers a
 but cost more on first upload. Keep all the pixels on each
 density run. Report whole-process CPU per buffer alongside the timing
 of individual gaps to distinguish changes in steady raster cost.
-Set `GALLIVM_PERF=nopt` on these processes. This
-chooses Mesa’s low-latency JIT, trading optimisation passes for potentially
-slower subsequent draws. It still compiles the shaders from scratch in
-each cold process and pays for the first use during motion. Load only the
+Clear `GALLIVM_PERF` so cold and warm visits both use Mesa’s normal
+optimising compiler. The quick JIT saved time on first use but cost
+more on every subsequent draw. Pay the full cost of shader compilation
+in each cold process. Load only the
 landing page, record its idle intervals and time the first launch, wheel
 opening, selection and confirmation. Include any shader compilation
 during motion. A cold failure must survive a successful warm run.

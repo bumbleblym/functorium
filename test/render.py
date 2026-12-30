@@ -5279,8 +5279,9 @@ def findings_journey(browser, url, w, h):
               throw Error('Reading above the first landing entered the launch')
             const cable=find('.cable')
             if(cable && (getComputedStyle(cable).maskImage!=='none' ||
-               getComputedStyle(cable,'::before').borderImageSource==='none'))
-              throw Error('Fade the upper rails without masking the moving cable')
+               getComputedStyle(cable,'::before').borderImageSource==='none' ||
+               getComputedStyle(cable,'::after').willChange!=='auto'))
+              throw Error('Keep the cable on one layer with its upper rail fade')
             if(camera){
               const surface=getComputedStyle(find('.planet'))
               if(getComputedStyle(camera).filter!=='none'||surface.filter!=='none'||
@@ -5538,7 +5539,8 @@ def findings_journey(browser, url, w, h):
             const lines=[...drawing.querySelectorAll('path')]
             if(!lines.length || lines.some(p=>p.getAttribute('d').slice(1).includes('M')) ||
                +getComputedStyle(f).opacity!==1 ||
-               +getComputedStyle(ink).opacity!==(f.closest('.near') ? .4 : .36))
+               +getComputedStyle(ink).opacity!==1 ||
+               +getComputedStyle(ink).strokeOpacity!==(f.closest('.near') ? .4 : .36))
               throw Error('Expected individual strokes and tint inside the silhouette')
             const band=f.closest('.skyBand')
             if(!band.offsetHeight || band.offsetHeight!==f.offsetHeight)
