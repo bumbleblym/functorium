@@ -2678,8 +2678,6 @@ def check_switch_spring(browser, url):
     # page so the native pointer and slide checks keep the browser clock.
     page = browser.new_page(viewport=dict(width=320, height=568), has_touch=True,
                             reduced_motion="no-preference")
-    errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
     page.clock.install(time=1000000000)
     page.clock.pause_at(1000000001)
     try:
@@ -2727,7 +2725,6 @@ def check_switch_spring(browser, url):
             toggle()
             page.clock.fast_forward(240)
             assert position() == endpoint and sample()['sheet'] == 'collapsed'
-        assert not errors, errors
     finally:
         page.close()
 
@@ -2943,7 +2940,7 @@ VIEWPORTS = [(320, 568), (568, 320), (402, 681), (390, 760), (844, 390),
              (1361, 900), (1362, 900), (1440, 900)]
 
 
-def check_coordinates(page, errors, url, width, height):
+def check_coordinates(page, url, width, height):
     """Visit all 16 states in both coordinate systems, projections and themes."""
     page.set_viewport_size(dict(width=width, height=height))
     for projection in ["cube", "nested"]:
@@ -3061,7 +3058,6 @@ def check_coordinates(page, errors, url, width, height):
                   return seen.size
                 }""")
                 assert result == 16, (width, height, projection, chart, theme, result)
-        assert not errors, errors
         assert page.evaluate("!localStorage.length && !sessionStorage.length")
 
 
@@ -3761,9 +3757,7 @@ def check_arrowheads(page):
 
 def check_hierarchy(browser, url):
     """Switch layers without moving, remounting or losing the selected class."""
-    errors = []
     page = browser.new_page(reduced_motion="reduce")
-    page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(5000)
     for w, h in [(390, 844), (1440, 900)]:
         page.set_viewport_size(dict(width=w, height=h))
@@ -3928,7 +3922,6 @@ def check_hierarchy(browser, url):
             root.querySelector('#vertices .chosen').getBoundingClientRect().width>0
         }''',phone)
     page.close()
-    assert not errors, errors
 
 
 def check_orion_frame(browser, url):
@@ -3977,9 +3970,7 @@ def check_branches(browser, url):
     """Navigate one plane, retaining independent filter, camera and focus state."""
     version = json.loads(Path("dist/catalogue.json").read_text())["packages"]["semialign"]
     split_zip = tuple(map(int, version.split(".")[:2])) >= (1, 4)
-    errors = []
     page = browser.new_page(reduced_motion="reduce")
-    page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(5000)
     for w, h in [(320, 568), (402, 874), (844, 390), (1440, 900)]:
         page.set_viewport_size(dict(width=w, height=h))
@@ -4061,7 +4052,6 @@ def check_branches(browser, url):
         assert page.locator('[data-slot="RepeatWithIndex"]:not(.offstage)').count() == 1
         assert nodes.evaluate_all("""nodes => nodes.every(el =>
           el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)"""), w
-        assert not errors, errors
         assert page.evaluate("!localStorage.length && !sessionStorage.length")
     page.close()
 
@@ -4953,10 +4943,8 @@ def frontier_page(browser):
     page.context.add_init_script("window.repaint=requestAnimationFrame.bind(window)")
     page.context.add_init_script(JOURNEY)
     page.clock.install()
-    errors = []
-    page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(5500)
-    return page, errors
+    return page
 
 
 def check_frontier_phone(browser, url):
@@ -5336,7 +5324,7 @@ def legend_groups(page):
 
 
 def findings_journey(browser, url, w, h):
-    page, errors = frontier_page(browser)
+    page = frontier_page(browser)
     root = page.locator("#frontier")
 
     def layout():
@@ -6500,20 +6488,18 @@ def findings_journey(browser, url, w, h):
         page.locator(".findingPlace").first.click()
         page.locator("#explore").wait_for()
         assert "#orion=" in page.url and "selected=" in page.url
-        assert not errors, errors
     finally:
         page.close()
 
 
 def check_frontier_controls(browser, url):
-    page, errors = frontier_page(browser)
+    page = frontier_page(browser)
     try:
         page.emulate_media(color_scheme="dark")
         check_corners(page,url)
         check_mobile_globe(page,url)
         check_flight_search(page,url)
         check_wheel_header(page,url)
-        assert not errors, errors
     finally:
         page.close()
 
@@ -6912,9 +6898,25 @@ class AuditedBrowser:
         self.version = browser.version
         self.strict = strict
         self.errors = []
+        self.probed = False
+
+    def clean(self):
+        assert not self.errors, self.errors
 
     def new_page(self, **kwargs):
         page = self.browser.new_page(**kwargs)
+        # Checks that create their own context must not quietly succeed
+        # if the application throws during a click or a later navigation.
+        page.on('pageerror', lambda error: self.errors.append(str(error)))
+        if not self.probed:
+            self.probed=True
+            # Exercise a genuine asynchronous exception before loading
+            # any document. Only this precise fault may be consumed.
+            with page.expect_event("pageerror",timeout=5000):
+                page.evaluate("setTimeout(()=>{throw Error('uncaught browser control')},0)")
+            reject(self.clean)
+            assert len(self.errors)==1 and 'uncaught browser control' in self.errors[0], self.errors
+            self.errors.clear()
         prefix = 'Count audit: '
         page.on('console', lambda msg: self.errors.append(msg.text) if msg.text.startswith(prefix) else None)
         page.add_init_script(script=f"globalThis.strictCounts = {json.dumps(self.strict)}")
@@ -6924,7 +6926,6 @@ class AuditedBrowser:
 def run_group(browser, url, engine, group, sizes):
     browser = AuditedBrowser(browser, group == 'counts')
     page = None
-    errors = []
     command = f"python3 test/render.py {engine} --group {group}"
     try:
         for check in GROUPS[group]:
@@ -6938,11 +6939,10 @@ def run_group(browser, url, engine, group, sizes):
                     w, h = size
                     with timed(f"{label}/{w}x{h}", f"{command} --viewport {w}x{h}"):
                         if page is None:
-                            errors.clear()
                             page = browser.new_page(viewport=dict(width=w, height=h), reduced_motion="reduce")
-                            page.on("pageerror", lambda error: errors.append(str(error)))
                         try:
-                            check(page, errors, url, w, h)
+                            check(page, url, w, h)
+                            browser.clean()
                         except Exception:
                             failed, page = page, None
                             failed.close()
@@ -6956,17 +6956,16 @@ def run_group(browser, url, engine, group, sizes):
                     if page is None:
                         page = browser.new_page(base_url=url, viewport=dict(width=1440, height=960),
                                                 has_touch=True, reduced_motion="reduce")
-                        page.on("pageerror", lambda error: errors.append(str(error)))
                         # These checks load their own document after selecting
                         # the first viewport. Avoid loading the app twice.
                         if check not in (check_breakpoints, check_formula, check_switches):
                             load_cube(page, url)
                     check(page)
-                    assert not errors, errors
+                browser.clean()
     finally:
         if page:
             page.close()
-    assert not browser.errors, browser.errors
+    browser.clean()
 
 
 def run(engine, url, groups, sizes):

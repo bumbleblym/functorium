@@ -47,7 +47,23 @@ def check_wheel_ink(page):
     toggle = "()=>document.documentElement.classList.toggle('light')"
     def capture():
         image = Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
-        painted(image, x, y, row, top, bottom, shaft)
+        geometry=(x,y,row,top,bottom,shaft)
+        painted(image, *geometry)
+        # Remove the violet channel, then the shaft. Each fault should
+        # reach the corresponding ink check on the original screenshot.
+        red,green,_=image.split()
+        for missing,reason in [(Image.merge("RGB",(red,green,green)), "wheel glow"),
+                               (image.copy(), "wheel shaft")]:
+            if reason=="wheel shaft":
+                if not shaft:
+                    continue
+                missing.paste((0,0,0),(round(x)-8,round(top),round(x)+9,round(bottom)))
+            try:
+                painted(missing, *geometry)
+            except AssertionError as error:
+                assert error.args[0][0]==reason, error
+            else:
+                raise AssertionError("Accepted missing "+reason)
 
     capture()
     page.evaluate(toggle)
