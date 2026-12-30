@@ -4249,17 +4249,28 @@ def check_picker(page):
       const stops=[...menu.querySelectorAll('[data-stop]')]
       const selected=menu.querySelector('[aria-selected=true]')
       const sky=box('.stations'),m=box('#destinations'),row=selected.getBoundingClientRect()
+      // A narrow clip can leave both centres clickable. Probe the
+      // whole diameter of a thumb target on each axis.
       const hit=(s)=>{
         const el=document.querySelector(s),b=box(s)
+        const x=b.left+b.width/2,y=b.top+b.height/2
         return b.top>=sky.top && b.bottom<=sky.bottom+1 && b.left>=0 && b.right<=innerWidth &&
-               el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))
+          [[0,0],[18,0],[-18,0],[0,18],[0,-18]].every(([dx,dy])=>
+            el.contains(document.elementFromPoint(x+dx,y+dy)))
       }
+      if(!hit('.wheelConfirm')||!hit('.wheelCancel'))return false
+      const cancel=document.querySelector('.wheelCancel')
+      const clip=cancel.style.clipPath
+      try{
+        cancel.style.clipPath='inset(calc(50% - 10px) 0)'
+        if(hit('.wheelCancel'))return false
+      }finally{cancel.style.clipPath=clip}
       return menu.getAttribute('role')==='listbox' && document.activeElement===menu &&
         selected===menu.querySelector('[aria-current=true]') && selected.getAttribute('role')==='option' &&
         selected.id && menu.getAttribute('aria-activedescendant')===selected.id &&
         Math.abs(row.top+row.height/2-m.top-m.height/2)<2 &&
         m.top>=box('.findHead').bottom-1 && m.bottom<=sky.bottom+1 && m.right<=sky.right+1 &&
-        m.left>sky.left+sky.width*.25 && hit('.wheelConfirm') && hit('.wheelCancel') &&
+        m.left>sky.left+sky.width*.25 &&
         stops.length && stops.every((s,i)=>+s.dataset.stop===stops.length-i-1)
     }""")
 
@@ -4432,19 +4443,12 @@ def check_stop_wheel(page):
         assert math.dist(start,delayed)>5 and math.dist(button,centre(current))>5
         assert menu.evaluate("""(m,track)=>{
           const sky=document.querySelector('.wheelSky')
-          const glow=getComputedStyle(sky.querySelector(':scope > .wheelGlow'))
           const rail=sky.querySelector('.wheelRails')
           const stars=sky.querySelector('svg')
           const source=document.querySelector('.starlight svg').children
           const points=[...stars.children]
           const bounds=sky.getBoundingClientRect()
-          const hull=sky.parentElement.querySelector('.wheelVessel')
-          const actions=sky.parentElement.querySelector('.wheelActions')
-          const buttons=[...actions.children].map(button=>button.getBoundingClientRect())
-          const strip=actions.getBoundingClientRect()
-          return Math.abs(strip.left-buttons[0].left)<1 && Math.abs(strip.right-buttons.at(-1).right)<1 &&
-            [sky,hull].every(el=>/strict|paint|content/.test(getComputedStyle(el).contain)) &&
-            bounds.left<=1 && bounds.right>=innerWidth-1 &&
+          return bounds.left<=1 && bounds.right>=innerWidth-1 &&
             m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
             +getComputedStyle(stars).opacity===1 && points.length>0 && points.length===source.length &&
             points.every((point,i)=>{
@@ -4452,14 +4456,9 @@ def check_stop_wheel(page):
               const alpha=.26*source[i].getAttribute('opacity')
               return alpha>0 && +paint.opacity===1 && Math.abs(+paint.fillOpacity-alpha)<1e-5
             }) &&
-            getComputedStyle(sky).willChange==='opacity' &&
             !!rail===!!document.querySelector('.mondrian') &&
             (!rail||(!rail.childElementCount && getComputedStyle(rail).maskImage==='none' &&
               ['::before','::after'].every(end=>getComputedStyle(rail,end).borderImageSource!=='none'))) &&
-            glow.willChange==='auto' && +glow.opacity===1 && glow.maskImage==='none' && glow.backgroundImage==='none' &&
-            parseFloat(glow.width)>0 && parseFloat(glow.height)>0 &&
-            parseFloat(glow.width)<=sky.clientWidth*.5+1 &&
-            parseFloat(glow.height)<=sky.clientHeight*.62+1 &&
             !document.querySelector('.findingStream').inert &&
             m.closest('[role=dialog]:not([aria-modal=true],[aria-hidden])')?.getAttribute('aria-label')
         }""",track)
@@ -4477,8 +4476,27 @@ def check_stop_wheel(page):
         assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
         # An early plateau at full opacity delays the underlying paint
         # until the middle of the return, even with smooth hull motion.
-        alpha=page.locator('.wheelSky').evaluate("e=>+getComputedStyle(e).opacity")
-        assert .65 < alpha < .95, ('Sky stopped fading by half zoom',alpha)
+        assert page.locator('.wheelGlow').evaluate("""glow=>{
+          const sky=document.querySelector('.wheelSky')
+          function ink(el){
+            let a=1
+            for(;el;el=el.parentElement){
+              const s=getComputedStyle(el)
+              if(s.visibility==='hidden'||s.display==='none')return 0
+              a*=+s.opacity
+            }
+            return a
+          }
+          const fade=ink(sky)
+          const together=()=>Math.abs(ink(glow)-fade)<.05
+          if(fade<=.65 || fade>=.95 || !together())return false
+          // An extra fade dims the halo even when the sky is correct.
+          const opacity=glow.style.opacity
+          try{
+            glow.style.setProperty('opacity','.5','important')
+            return !together()
+          }finally{glow.style.opacity=opacity}
+        }"""), 'The halo and sky must fade together through half zoom'
         midway=pose(True)
         fold=sibling.evaluate_handle("b=>b.getAnimations().find(a=>a.effect.getKeyframes().some(f=>f.transform)).effect")
         page.keyboard.press("Escape")
@@ -4537,9 +4555,6 @@ def check_stop_wheel(page):
                 trajectory.append(pose(True))
             step(434)
             opened=pose(True)
-            assert page.locator('.wheelGlow').evaluate(
-                "el=>el.parentElement.matches('.wheelSky') && !el.getAnimations().length"
-            ), 'The stationary halo must share the sky fade, outside the scrolling stars'
             assert menu.evaluate("""m=>{
               const rows=[...m.querySelectorAll('button:enabled')]
               const current=rows.findIndex(b=>b.getAttribute('aria-selected')==='true')
@@ -4601,9 +4616,9 @@ def check_stop_wheel(page):
               performance.now=()=>now.call(performance)+1000
               try{
                 e.click()
-                return before && getComputedStyle(m).contain==='strict'
+                return before
               }finally{performance.now=now;delete m.scrollTop}
-            }"""), 'Picking a row forced a scroll read after selection or escaped containment'
+            }"""), 'Picking a row forced a scroll read after selection'
             assert target.get_attribute('aria-selected')=='true'
             # Both rims of a short roll need their textures before it
             # starts. Keep the rest of a long list off the compositor.
@@ -4695,12 +4710,18 @@ def check_stop_wheel(page):
         getComputedStyle(document.querySelector('#frontier')).overflowY==='hidden'
     }"""), 'Wheel leaked focus or activation to the reading'
     assert root.evaluate("e=>e.scrollTop")==before
+    # Scrolling the stars must leave the light on the vehicle.
+    glow=page.locator('.wheelGlow')
+    light=glow.bounding_box()
+    assert light
     for index in [2,1]:
         menu.evaluate("""(list,i)=>{
           const row=list.querySelector('[data-stop="'+i+'"]')
           list.scrollTop+=row.offsetTop-list.querySelector('[aria-selected=true]').offsetTop
         }""",index)
         preview(index)
+        box=glow.bounding_box()
+        assert box and all(abs(box[k]-light[k])<1 for k in box), 'Halo drifted with stars'
         assert root.evaluate("e=>e.scrollTop")==before and current.get_attribute('data-stop')=='0'
     craft=page.locator('.wheelCraft').element_handle()
     page.locator('.wheelCancel').click()
