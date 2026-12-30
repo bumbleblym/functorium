@@ -6,6 +6,7 @@ module Finite (checkReductions) where
 import Control.Monad (forM_, unless)
 import Data.List (elemIndex)
 import qualified Data.Set as Set
+import qualified Data.Map.Strict as Map
 import Functorium.Dual (dual)
 import Checked
 import Timing (timed)
@@ -150,16 +151,29 @@ formSize m@(_,_,_,f) = size . normal (\i -> case i of {})
       let inner = normal (enter k env) body in if k == Type then quantified q inner else inner
     result env (AFix fp body) = fixed fp (normal (enter Type env) body)
 
+-- Closure alone accepts an unrelated terminal vertex and even a graph
+-- with its root dropped. Walk from the source and compare all vertices,
+-- counting duplicates before indexing. Check outgoing edges separately.
+complete :: Closed -> [(Closed, Set.Set Closed)] -> Bool
+complete root graph =
+  length graph == Map.size rows &&
+  visit Set.empty [root] == Map.keysSet rows &&
+  any (Set.null . snd) graph &&
+  all (\(source,targets) -> targets == Set.map snd (oneStep source)) graph
+  where
+    rows = Map.fromList graph
+    visit seen [] = seen
+    visit seen (x:xs)
+      | x `Set.member` seen = visit seen xs
+      | otherwise = visit (Set.insert x seen) (Set.toList (Map.findWithDefault Set.empty x rows) ++ xs)
+
 -- Comparing the original with every reachable form checks each step,
 -- including intermediate states and types that match no other sample.
 verify :: [Model] -> Ty -> IO ()
 verify ms t = do
   let graph = reductions t
-      visited = Set.fromList (map fst graph)
-      missing = Set.unions (map snd graph) Set.\\ visited
-  unless (Set.size visited == length graph) (fail ("Repeated reduction state for " ++ show t))
-  unless (Set.null missing) (fail ("Unvisited reducts for " ++ show t ++ ": " ++ show missing))
-  unless (any (Set.null . snd) graph) (fail ("No irreducible form for " ++ show t))
+  unless (complete (factorise t) graph) (fail ("Incomplete reduction graph for " ++ show t))
+  unless (not (null ms)) (fail "No finite models")
   forM_ ms $ \m@(i,j,label,_) -> do
     let original = cardinality m t
     forM_ graph $ \(n,_) -> do
@@ -183,6 +197,8 @@ checkCoverage label cases = timed label $ do
   let results = [(s,t,valid,matches s t) | (s,t,valid) <- cases]
       hits = length [() | (_,_,True,True) <- results]
       total = length [() | (_,_,True,_) <- results]
+  unless (total > 0 && total < length cases) $
+    fail (label ++ " needs both admissible and rejected examples")
   forM_ results $ \(s,t,valid,found) ->
     unless (valid || not found) $
       fail (label ++ " admitted " ++ show (renderTy s,renderTy t))
@@ -263,6 +279,14 @@ checkEmptiness a b = do
 
 checkReductions :: [Ty] -> IO ()
 checkReductions tys = do
+  let root = factorise (unit Product)
+      stray = factorise (unit Sum)
+      row = (root,Set.empty)
+      unrelated = (stray,Set.empty)
+  unless (not (null tys) && complete root [row] && all (not . complete root)
+    [[],[unrelated],[row,row],[row,unrelated],[(root,Set.singleton stray)],
+     [(root,Set.singleton stray),unrelated]]) $
+    fail "A missing, duplicate, unreachable or invented reduction passed"
   timed "generated finite models" (forM_ tys (verify models))
   let v c = App (Var (singletonName c)) []
       a = v 'a'
