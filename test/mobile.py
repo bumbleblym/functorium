@@ -349,9 +349,12 @@ def run_visits(launch, check, *, report=print):
         # A new context alone doesn't isolate GPU resources or disk shaders.
         # Fix software raster concurrency across the Linux runners.
         # The default depends on affinity, even on the same machine.
+        # Compile the actual cold shaders with llvmpipe's low-latency
+        # JIT. Trade LLVM optimisation time for potentially slower draws.
+        # Keep every draw, fresh caches and the same wall/CPU budgets.
         with (TemporaryDirectory() as mesa, TemporaryDirectory() as xdg,
               launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": mesa, "XDG_CACHE_HOME": xdg,
-                          "LP_NUM_THREADS": "4", "WEBKIT_SKIA_CPU_PAINTING_THREADS": "4",
+                          "GALLIVM_PERF": "nopt", "LP_NUM_THREADS": "4", "WEBKIT_SKIA_CPU_PAINTING_THREADS": "4",
                           "WEBKIT_SKIA_GPU_PAINTING_THREADS": "2"}) as browser):
             yield browser
 
@@ -410,6 +413,7 @@ def isolation_control():
     caches, visits = set(), []
 
     def launch(*, env):
+        assert env["GALLIVM_PERF"] == "nopt"
         assert env["LP_NUM_THREADS"] == env["WEBKIT_SKIA_CPU_PAINTING_THREADS"] == "4"
         assert env["WEBKIT_SKIA_GPU_PAINTING_THREADS"] == "2"
         for key in ("MESA_SHADER_CACHE_DIR", "XDG_CACHE_HOME"):
