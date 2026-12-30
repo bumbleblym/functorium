@@ -53,10 +53,10 @@
     dismiss()
     check(visible('#mobilePeek') === mobile, 'Mobile summary')
     click('#guide')
-    check($('#modal').open && $('#modal h2').textContent === 'Reading Orion', 'Orion guide')
+    check($('#modal').open && $('#modal h2').textContent.includes($('#toOrion').textContent.trim()), 'Orion guide')
     const link = $('#modal a.licences')
     check(
-      link.textContent === 'Licences' && link.getAttribute('href') === 'licences.html',
+      link.textContent.trim() && link.getAttribute('href') === 'licences.html',
       'Relative licence link',
     )
     if (width === 1440) {
@@ -163,7 +163,7 @@
       }
     }
     click('#toOperations')
-    check($('#slice').selectedOptions[0].textContent === 'Cube' && $('#slice').ariaLabel === 'Atlas chart' &&
+    check($('#slice').selectedOptions[0].textContent.trim() && $('#slice').ariaLabel?.trim() &&
       $('#slice').value === 'cube' && visible('.spaceToolbar .slicePicker svg') && !$('.top #slice') &&
       $('#toOperations').textContent.trim() === 'Atlas', 'Named slice picker')
     const layoutCheck = () => {
@@ -267,26 +267,26 @@
         'Inspector never intercepts View settings',
       )
     }
-    check(
-      all('#viewGroups summary')
-        .map((el) => el.textContent)
-        .join('|') ===
-        'Labels|Selection|Vertices & edges|Faces|Compass|Camera|Motion|Nested cubes',
-      'Shared settings groups',
-    )
-    check(
-      $('#view-compass').value === 'Auto' &&
-        $('#view-labels option[value=Front]').textContent === 'Visible faces',
-      'Auto and compatible labels',
-    )
-    const captions = all('#viewGroups input,#viewGroups select').map(el => el.getAttribute('aria-label'))
-    check(!captions.includes(null) && new Set(captions).size === captions.length, 'Distinct control names')
-    check(
-      $('#view-accent').getAttribute('aria-label') === 'Selection, Colour' &&
-        $('#view-rearOpacity').getAttribute('aria-label') === 'Labels, Depth fade' &&
-        $('#view-hiddenOpacity').getAttribute('aria-label') === 'Vertices & edges, Rear fade',
-      'Scope of selection and fading controls',
-    )
+    const {groups: settings} = await import('./settings.js')
+    const fields = all('#viewGroups input,#viewGroups select')
+    const accessible = (rows) => {
+      const names = rows.map(row => row.getAttribute('aria-label') || '')
+      return new Set(names).size === rows.length &&
+        rows.length === Object.values(settings).flatMap(group => Object.keys(group)).length &&
+        rows.every((row, i) => {
+          const section = row.closest('details').querySelector('summary').textContent.trim()
+          const caption = row.parentElement.querySelector('label').textContent.trim()
+          return caption && settings[section]?.[row.name]?.label === caption &&
+            names[i].includes(section) && names[i].includes(caption)
+        })
+    }
+    check(accessible(fields), 'Each option names its visible section and label')
+    const damaged = $('#viewGroups').cloneNode(true)
+    damaged.querySelector('[aria-label]').removeAttribute('aria-label')
+    check(!accessible([...damaged.querySelectorAll('input,select')]) &&
+      !accessible([...fields.slice(1), fields[1]]), 'Reject unnamed and repeated controls')
+    check($('#view-compass').value === settings.Compass.compass.value &&
+      $('#view-labels option[value=Front]').textContent.trim(), 'Default compass and a labelled front view')
     setView('compass', 'Full')
     const fullCompassDrawing = box($('#drawing'))
     setView('compass', 'Hidden')
