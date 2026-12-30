@@ -16,6 +16,7 @@ class Outliers:
         self.measured = set()
         self.misses = {}
         self.warnings = {}
+        self.delivered = set()
         self.suspects = {}
         self.confirmations = {}
 
@@ -106,7 +107,20 @@ def verify(label, sample, *, report=print):
         if visit < 2:
             report(label, 'checking wall timing again', sorted(seen), late,
                    trace.suspects, trace.confirmations, flush=True)
-    require(not any(late.values()), (label, 'recurring wall stall (ms)', late))
+    # Keep all visits and the original anchor. A callback can be late
+    # despite timely native delivery. Require independent evidence for
+    # every matching warning, even when one visit has several matches.
+    for action, anchors in late.items():
+        for at in anchors:
+            matches = [(trace, t) for trace in earlier
+                       for t in trace.warnings.get(action, [])
+                       if abs(at-t) <= 3*REFRESH_MS]
+            if all((action, t) in trace.delivered for trace, t in matches):
+                report(label, action, 'late callbacks with continuous native delivery',
+                       [t for _, t in matches], flush=True)
+            else:
+                require(False, (label, 'recurring wall stall (ms)', late))
+                return
 
 
 def controls():

@@ -233,6 +233,13 @@ def continuous(start, end, commits):
     return len(inside) >= 2 and all(b-a < 30 for a, b in zip([start, *inside], [*inside, end]))
 
 
+def bracketed(start, end, commits):
+    # Include the complete intervals containing each edge. A partial
+    # trace, or a slow frame straddling the callback, proves nothing.
+    return (continuous(start, end, commits) and commits[0] <= start and commits[-1] >= end
+            and all(b-a < 30 for a, b in zip(commits, commits[1:]) if a < end and b > start))
+
+
 def wall(label, gaps, observations, *, commits=(), callbacks=None):
     assert gaps, (label, "no frames")
     submitted = callbacks is not None
@@ -271,7 +278,9 @@ def wall(label, gaps, observations, *, commits=(), callbacks=None):
             observations.watch(action + ' consecutive gaps', elapsed, min(gaps[i-1], gap))
         onset = cruising and gaps[i-1] < 30 <= gap
         if onset or gap >= (45 if cruising else 60):
-            observations.warn(action, elapsed + gap/2)
+            observations.warn(action, midpoint)
+            if onset and gap < 45 and bracketed(elapsed, elapsed + gap, commits):
+                observations.delivered.add((action, midpoint))
         elapsed += gap
 
 
@@ -674,6 +683,19 @@ def controls():
     split = dict(train(17,17,51), display=[17]*31)
     opening(split, split, delivered())
     reject(opening, split, split, split)
+    # Replay the cold 38 ms callback. Buffer commits at 49 and 68 ms
+    # fall inside it, with 26 and 19 ms on the edges. All three visits
+    # must independently show delivery, including the entire edge gaps.
+    def coalesced(*initial):
+        return dict(train(21,26,38,8), display=[*initial,23,*([17]*24)])
+    uninterrupted = coalesced(2,21,26,19,19)
+    opening(uninterrupted, uninterrupted, uninterrupted)
+    for missing in (coalesced(2,21,23,21,20), coalesced(2,17,30,19,19),
+                    coalesced(2,21,26,8,30)):
+        for i in range(3):
+            visits = [uninterrupted]*3
+            visits[i] = missing
+            reject(opening, *visits)
     for parts in ([26,25], [30,6,15]):
         stalled = dict(split, display=[17,17,*parts,*([17]*26)])
         reject(opening, stalled, stalled)

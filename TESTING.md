@@ -1668,8 +1668,16 @@ When both consecutive native intervals take at least
 pair fails even if the third interval speeds up. Exercise the 35, 41,
 40 ms opening against its 34, 40, 19 ms replay.
 
-Retain the three-visit check for a single 30 ms cruise onset. For a
-shorter isolated cruise delay recurring on two visits, also compare
+Retain the three-visit check for a single 30 ms cruise onset. Report
+a repeated 30–44 ms callback gap as continuous native delivery only
+if **every** matching warning on **all three** visits has two submissions
+inside it and every full buffer interval it overlaps is under 30 ms.
+Include both intervals straddling the endpoints. A missing bracket or
+a single slow delivery on any visit fails this test. Replay the 38 ms
+callback spanning the 49 and 68 ms commits and break each visit in turn.
+Keep the independent callback limits, the 45 ms recurrence trigger and
+the cross-density check. For a shorter isolated cruise delay recurring
+on two visits, also compare
 with the same CSS viewport at 1×, a ninth of the raster area. Match
 against either original midpoint, using the same drift window each time.
 A match here is an additional failure. Exercise visits two refreshes
