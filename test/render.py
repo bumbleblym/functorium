@@ -4425,6 +4425,15 @@ def check_stop_wheel(page):
                 trajectory.append(pose(True))
             step(434)
             opened=pose(True)
+            assert menu.evaluate("""m=>{
+              const rows=[...m.querySelectorAll('button:enabled')]
+              const current=rows.findIndex(b=>b.getAttribute('aria-selected')==='true')
+              const reach=Math.ceil(m.clientHeight/(2*rows[current].offsetHeight))
+              return getComputedStyle(m.parentElement).willChange==='transform' &&
+                rows.every((b,i)=>Math.abs(current-i)<=reach ?
+                  ['transform','opacity'].every(k=>getComputedStyle(b).willChange.includes(k)) :
+                  getComputedStyle(b).willChange==='auto')
+            }"""), 'Keep only the folded rows ready between zoom and scroll'
             for i,point in enumerate(trajectory,1):
                 t=i/6
                 fraction=t*t*(3-2*t)

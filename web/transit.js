@@ -186,13 +186,17 @@ export function prepareWheel(panel,menu,picker,walk){
     const right=Math.min(options.length-1,Math.floor(at+reach))
     for(let i=first;i<=last;i++){
       if(i<left||i>right){
+        options[i].classList.remove('inReach')
         options[i].style.transform=''
         options[i].style.opacity=0
       }
     }
+    for(let i=left;i<=right;i++){
+      if(i<first||i>last)options[i].classList.add('inReach')
+      visit(options[i],i-at)
+    }
     first=left
     last=right
-    for(let i=left;i<=right;i++)visit(options[i],i-at)
   }
   function roll(at){
     bearing(at)
