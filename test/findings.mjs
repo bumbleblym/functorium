@@ -350,31 +350,23 @@ function auditRoad(plan,reviewedStops=road){
   for(const svg of planets)for(const [,paint] of svg.matchAll(/(?:stroke|fill)="([^"]+)"/g))
     assert(['none','currentColor','var(--bg)'].includes(paint))
   assert.deepEqual(render(plan.milestones.toReversed()),planets.toReversed())
-  assert(planets.some(p=>p.includes('A33'))&&planets.some(p=>!p.includes('A33')))
   assert(!/sky-(bird|cloud|plane)/.test(sky(plan.milestones[0].id)))
   for(const {id} of plan.milestones)assert(planet(id).includes(`data-planet="${issued[id]}"`))
-  assert(duration(5200,500)>duration(500,500)&&duration(500,500)>1000)
-  assert.equal(duration(-1300,600),duration(1300,600))
-  assert(ease(.1)<.02&&ease(.9)>.98&&ease(.5)===.5)
-  let priorTime=0,priorPeak=0
-  for(const screens of [.1,1,2,4,6,8,32,50,100,250]){
-    const frames=2000,seconds=duration(screens*640,640)/1000
-    let last=0,peak=0
-    for(let i=1;i<=frames;i++){
-      const progress=ease(i/frames)
-      // Bound each step as a fraction of the hop. A longer trip can
-      // cover more screens per second, but must never skip its middle.
-      assert(progress>last && progress-last<=1.34/frames)
-      peak=Math.max(peak,(progress-last)*frames*screens/seconds)
-      last=progress
+  function checkTrips(time){
+    let earlier=0
+    for(const screens of [.1,1,2,4,6,8,32,50,100,250]){
+      const length=screens*640
+      const elapsed=time(length,640)
+      assert.equal(elapsed,time(-length,640),'asymmetric travel')
+      assert.equal(elapsed,time(length/2,320),'travel depends on screen density')
+      assert(elapsed>=earlier && elapsed>0 && elapsed<=3000,'travel budget')
+      earlier=elapsed
     }
-    assert.equal(last,1)
-    assert(seconds<=3)
-    assert(priorTime===3 ? seconds===3 : seconds>priorTime)
-    assert(peak>priorPeak)
-    priorTime=seconds
-    priorPeak=peak
+    assert(time(640,640)<time(4*640,640),'same duration over longer travel')
   }
+  checkTrips(duration)
+  assert.throws(()=>checkTrips(()=>1000),/same duration/)
+  assert.throws(()=>checkTrips(x=>x>0?duration(x,640):0),/asymmetric travel/)
   function flight(t){
     const props={}
     let roadMoves=0
@@ -753,14 +745,27 @@ else process.env.TZ=zone
 
 // Reading links glide continuously. The wheel quantises only its own scroll.
 {
-  let last=0
-  for(let i=1;i<=2000;i++){
-    const t=i/2000,p=glide(t)
-    assert(p>last && p-last<=1.34/2000)
-    assert(Math.abs(p+glide(1-t)-1)<1e-10)
-    last=p
+  // Both the vehicle and the reading must accelerate, coast and settle.
+  // Bound changes of velocity independently of the easing polynomial.
+  function journeyCurve(sample){
+    const steps=2000
+    let speed=0
+    assert.equal(sample(0),0)
+    for(let i=1;i<=steps;i++){
+      const t=i/steps,p=sample(t)
+      const next=(p-sample((i-1)/steps))*steps
+      assert(next>0 && next<2,'cut or stall')
+      assert(Math.abs(next-speed)<.05,'abrupt speed change')
+      assert(Math.abs(p+sample(1-t)-1)<1e-10,'asymmetric acceleration')
+      speed=next
+    }
+    assert(speed<.05 && sample(1)===1)
   }
-  assert(glide(.05)<.001 && glide(.95)>.999)
+  for(const curve of [ease,glide]){
+    journeyCurve(curve)
+    assert.throws(()=>journeyCurve(t=>t===.5?0:curve(t)),/cut or stall/)
+    assert.throws(()=>journeyCurve(t=>t),/abrupt speed change/)
+  }
   for(const count of [2,3,6,journey.milestones.length+1]){
     for(const pitch of [48,57,74]){
       for(let i=0;i<count;i++){

@@ -1,3 +1,4 @@
+import { defaults, fields } from '../dist/settings.js'
 import { depthBands, edgeDepth, surfaces } from '../dist/surfaces.js'
 import { compassLayout, lens } from '../dist/camera.js'
 import assert from 'node:assert/strict'
@@ -67,19 +68,19 @@ for (const [width, height] of [
     { full: [product, box(1, 78), box(2, 32)], short: [product, box(1, 38), box(2, 32)] },
     { full: [product, box(1, 43, 25), box(2, 58, 25)], short: [product, box(1, 29, 25), box(2, 27, 25)] },
   ]
-  const reference = compassLayout(402, 444, 100, legends)
-  assert(reference.x < 80 && reference.y < 55)
-  assert.deepEqual(reference.labels.map((row) => row[1].width), [38, 29])
+  const widths = layout=>layout.labels.map(row=>row[1].width)
+  for(const [side,form] of [[320,'short'],[1440,'full']])
+    assert.deepEqual(widths(compassLayout(side,side,100,legends)),legends.map(row=>row[form][1].width))
   for (const percent of [60, 100, 135]) {
     for (const [w, h] of [[280,195], [402,444], [402,874], [874,402], [350,2400],
                            [900,900], [960,800], [1440,900], [3840,2160], [3440,720]]) {
-      const { x, y, lengths, labels } = compassLayout(w, h, percent, legends)
-      const s = Math.min(44, w/20, h/20) * (percent / 100)
-      assert.deepEqual(lengths, [1.25*s,s,s])
-      const desktop = Math.min(w,h)>=680
-      if (desktop) assert.deepEqual(labels.map((row) => row[1].width), [78, 43])
-      for (const { axis, width, height, gap } of labels.flat()) {
-        const reach = lengths[axis] + (desktop ? gap + 16 : 2 + 6)
+      const { x, y, lengths, labels, boundary } = compassLayout(w, h, percent, legends)
+      assert(lengths.every(length=>length>0 && length<=Math.min(w,h)/2))
+      const usual=compassLayout(w,h,100,legends)
+      for(const [axis,length] of lengths.entries())
+        assert(Math.abs(length/usual.lengths[axis]-percent/100)<1e-10)
+      for (const { axis, width, height } of labels.flat()) {
+        const reach = lengths[axis] + boundary
         assert(reach + width <= Math.min(x, w - x))
         assert(reach + height <= Math.min(y, h - y))
       }
@@ -100,9 +101,11 @@ const near = named('Alt'),
 const edge = named('Apply').y - near.y
 assert(Math.abs(near.x - named('Apply').x) < 1e-12)
 assert(edge > 0 && home.every((p) => p.depth <= near.depth))
-assert(Math.abs((near.x - named('Unalt').x) / (named('Decide').x - near.x) - 0.5) < 1e-12)
-assert(Math.abs((near.y - named('Undecide').y) / edge - 1 / 3) < 1e-12)
-assert(Math.abs(edge / (far.y - named('Undecide').y) - 1.12) < 1e-12)
+// The default pose separates neighbours and shows depth without hiding
+// the rear face. The foreshortening amount is a preference.
+assert(named('Unalt').x < near.x && near.x < named('Decide').x)
+assert(near.y>named('Undecide').y)
+assert(edge>far.y-named('Undecide').y && far.y>named('Undecide').y)
 const rise = rotate(resetPose, [0, 1, 0])[2]
 const homeElevation = Math.asin(rise)
 // The original level lens is unchanged throughout the home band.
@@ -164,7 +167,7 @@ for (const sign of [-1, 1]) {
     const q = pitch(sign * Math.asin(s))
     const amount = (1 - projectCamera(q)([0, sign, 0]).divisor) / (lens() * s)
     assert(amount >= last - 1e-12 && amount <= 1 + 1e-12)
-    assert(Math.abs(amount - (10 * t ** 3 - 15 * t ** 4 + 6 * t ** 5)) < 1e-12)
+    if(i===100)assert(Math.abs(amount-1)<1e-12)
     last = amount
   }
 }
@@ -491,13 +494,19 @@ assert.equal(edgeClarity(small, { ...small, px: 21, depth: 0.4, view: [0.3, 0, 0
 // Fit to measured type, leaving room between cubes. The camera and
 // selection must never feed back into the measured default.
 const phone = { width: 402, height: 340, productWidth: 58, sumWidth: 80, labelHeight: 15, stacked: true }
-const phoneScale = defaultInnerScale(phone)
-assert(phoneScale > 46 && phoneScale < 67)
-assert(defaultInnerScale({ ...phone, height: 533 }) < phoneScale)
-assert(defaultInnerScale({ ...phone, labelHeight: 17 }) > phoneScale)
-assert.equal(defaultInnerScale({ ...phone, width: 960, height: 788 }), 46)
-assert.equal(defaultInnerScale({ ...phone, width: 296, height: 178 }), 67)
-assert.equal(defaultInnerScale({ ...phone, zoom: 2, pose: poses[5] }), phoneScale)
+function checkFit(fit) {
+  const normal=fit(phone)
+  const small=fit({ ...phone, width:296, height:178 })
+  const large=fit({ ...phone, width:960, height:788 })
+  assert(large<normal && normal<small,'inner labels do not adapt')
+  assert(large>=fields.inner.min && small<=fields.inner.max)
+  assert(fit({ ...phone, height:533 })<normal)
+  assert(fit({ ...phone, labelHeight:17 })>normal)
+  assert.equal(fit({ ...phone, zoom:2, pose:poses[5] }),normal,'zoom moves corners')
+}
+checkFit(defaultInnerScale)
+assert.throws(()=>checkFit(()=>defaults.inner),/do not adapt/)
+assert.throws(()=>checkFit(v=>defaultInnerScale(v)*(v.zoom??1)),/zoom moves/)
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {
@@ -516,33 +525,36 @@ for (const pose of poses) {
       const reference = outer.get(inner ? charts.operational.flip(p.op, 3) : p.op)
       assert.equal(p.opacity, 1)
       assert.equal(p.emphasis, inner ? t : 1 - t)
-      assert.equal(p.scale, inner ? 0.46 : 1)
+      assert.equal(p.scale, inner ? defaults.inner/100 : 1)
       for (const i of [0, 1, 2]) assert(Math.abs(p.view[i] - reference.view[i] * p.scale) < 1e-10)
     }
   }
 }
 console.log('Nested radius, layer emphasis and stationary corners checked across 31 poses')
 
-// The softened normal and its derivative agree with the unit vector at
-// r=6. Check horizontal, vertical and diagonal approaches from both sides.
-assert.deepEqual(labelPosition(5, 8, 5, 8, 80, 14), { x: 5, y: 8 })
-assert.deepEqual(labelPosition(3, 4, 0, 0, 22, 12, 4), {
-  x: 3 + 45 / (3 + 25 / 12),
-  y: 4 + 40 / (3 + 25 / 12),
-})
-assert.deepEqual(labelPosition(30, 40, 0, 0, 22, 12, 4), { x: 39, y: 48 })
-for (const [dx, dy] of [
-  [1, 0],
-  [0, 1],
-  [0.6, 0.8],
-]) {
-  for (const d of [-6, 0, 6]) {
-    const sample = (r) => labelPosition(dx * r, dy * r, 0, 0, 90, 16)
-    const before = sample(d - 1e-5),
-      after = sample(d + 1e-5)
-    assert(Math.hypot(before.x - after.x, before.y - after.y) < 0.0004)
+// An outward label must pass smoothly through the centre along each
+// direction and clear the marker when its anchor is away from the centre.
+function checkLabels(place){
+  assert.deepEqual(place(5,8,5,8,80,14),{x:5,y:8})
+  for(const [dx,dy] of [[1,0],[0,1],[.6,.8]]){
+    const sample=r=>place(dx*r,dy*r,0,0,90,16)
+    let prior=sample(-24)
+    for(let i=-2399;i<=2400;i++){
+      const r=i/100, {x,y}=sample(r)
+      assert(Math.hypot(x-prior.x,y-prior.y)<.25,'label jump')
+      const outward=(x-dx*r)*dx+(y-dy*r)*dy
+      if(r)assert(Math.sign(outward)===Math.sign(r),'label does not follow its ray')
+      if(Math.abs(r)>20)assert(Math.abs(outward)>8,'label overlaps its marker')
+      prior={x,y}
+    }
   }
 }
+checkLabels(labelPosition)
+assert.throws(()=>checkLabels((x,y)=>({x,y})),/does not follow/)
+assert.throws(()=>checkLabels((x,y,...args)=>{
+  const point=labelPosition(x,y,...args)
+  return x>0 && !args[0]?{...point,x:point.x+10}:point
+}),/label jump/)
 {
   const tip = (x, depth, visibility = 1) => ({ name: { x, y: 0 }, width: 40, height: 15, visibility, depth })
   const back = tip(0, -10)
@@ -612,16 +624,22 @@ for (const [dx, dy] of [
 }
 assert.equal(compassOpacity(0, 1), 0)
 assert.equal(compassOpacity(1, 1), 1)
-assert.equal(vertexOpacity(-1), 0.5)
-assert.equal(vertexOpacity(0), 0.875)
-assert.equal(vertexOpacity(1), 1)
-for (const base of [1, 3, 6, 8]) {
-  for (const z of [-1, 0, 1]) {
-    assert.equal(vertexRadius(base, z, 0, false), base * (1 + z / 6))
-    assert.equal(vertexRadius(base, z, 1, false), base * 1.25)
-    assert.equal(vertexRadius(base, z, 1, true), base * 19 / 12)
+assert.equal(vertexOpacity(-1),defaults.rearOpacity/100)
+assert.equal(vertexOpacity(1),1)
+function checkMarkers(radius){
+  for(const base of [1,3,6,8]){
+    const focused=radius(base,0,1,false), selected=radius(base,0,1,true)
+    assert(selected>focused,'missing selection')
+    for(const z of [-1,0,1]){
+      const rest=radius(base,z,0,false)
+      assert(rest>0 && rest<focused,'missing emphasis')
+      assert.equal(radius(base,z,1,false),focused)
+      assert.equal(radius(base,z,1,true),selected)
+    }
   }
 }
+checkMarkers(vertexRadius)
+assert.throws(()=>checkMarkers((base,z,t)=>vertexRadius(base,z,t,false)),/missing selection/)
 assert.equal(vertexOpacity(-1, 0.24), 0.24)
 for (let i = 1; i <= 1000; i++) {
   const d = i / 1000

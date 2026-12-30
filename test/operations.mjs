@@ -17,11 +17,31 @@ assert.deepEqual(scroll([100, 100, 100], 80), [1, 1, 1])
 assert.deepEqual(scroll([15, 15], 200), [1, 1])
 
 const turn = slideTo(0, 1)
-assert.ok(Math.abs(turn(1000 / 44).position - (1 - 2 / Math.E)) < 1e-12)
-assert.ok(spring(0, 0, 1, 0.145).moving)
-assert.ok(!spring(0, 0, 1, 0.155).moving)
-assert.ok(turn(180).moving)
-assert.deepEqual(turn(190), { position: 1, velocity: 0, moving: false })
+// At rest both controls must move towards the request, visibly cross the
+// middle, then stop without overshooting or snapping straight to the end.
+function settle(sample) {
+  let prior=sample(0)
+  assert.equal(prior.position,0)
+  let travelling=false
+  for(let ms=1;ms<=500;ms++){
+    const state=sample(ms)
+    assert(state.position>=prior.position && state.position<=1 && state.velocity>=0,'reversed')
+    assert(state.position-prior.position<.1,'jump')
+    if(!state.moving){
+      assert(travelling,'no motion')
+      assert.deepEqual(state,{position:1,velocity:0,moving:false})
+      return
+    }
+    travelling ||= state.position>0 && state.position<1 && state.velocity>0
+    prior=state
+  }
+  assert.fail('did not settle')
+}
+settle(turn)
+settle(ms=>spring(0,0,1,ms/1000))
+assert.throws(()=>settle(ms=>turn(ms?Infinity:0)),/jump/)
+assert.throws(()=>settle(()=>turn(0)),/did not settle/)
+assert.throws(()=>settle(ms=>turn(ms===40?0:ms)),/reversed/)
 for (const t of [5, 50, 128, 183, 201]) {
   const { position, velocity } = turn(t)
   for (const target of [0, 2]) {

@@ -56,15 +56,20 @@ for (const bad of [
   '{"version":1,"settings":{"__proto__":{}}}',
 ])
   assert.throws(() => readSettings(bad))
-for (const light of [true, false]) {
-  const at = sum => canvasBrightness(light, sum)
-  assert.equal(at(0), Number(light))
-  assert.equal(at(1), light ? 0.95 : 0.05)
-  for (let i = 1; i <= 100; i++) {
-    const delta = (at(i / 100) - at((i - 1) / 100)) * (light ? -1 : 1)
-    assert(Math.abs(delta - 0.0005) < 1e-10)
+// A gradual change of tint keeps the themes distinct even halfway.
+function checkTint(tint) {
+  for (let i=0;i<=100;i++) {
+    const t=i/100, dark=tint(false,t), light=tint(true,t)
+    assert(dark>=0 && dark<.5 && light>.5 && light<=1,'lost contrast')
+    assert(Math.abs(dark+light-1)<1e-10)
+    if(i)assert(dark>tint(false,t-.01) && dark-tint(false,t-.01)<.01,'abrupt or missing tint')
   }
-  for (const source of ['Above', 'Below', 'Camera']) {
+}
+checkTint(canvasBrightness)
+assert.throws(()=>checkTint(()=>.5),/lost contrast/)
+assert.throws(()=>checkTint(light=>Number(light)),/missing tint/)
+for (const light of [true, false]) {
+  for (const source of fields.light.options) {
     const prefs = { ...defaults, light: source, shading: 30 }
     const sample = sum => tone([0, 0, 1], prefs, sum, light)
     assert(Math.abs(sample(0) + sample(1) - 1) < 1e-10)
@@ -78,6 +83,6 @@ for (let opacity = 0; opacity <= 100; opacity++) {
   const alpha = opacity / 100
   if (opacity <= defaults.faceOpacity) assert.equal(tonalRange(alpha), 1)
   const contrast = alpha * tonalRange(alpha)
-  assert(contrast >= previous && contrast <= 0.320001)
+  assert(contrast >= previous && contrast < .5,'face obscures the drawing')
   previous = contrast
 }

@@ -17,7 +17,9 @@ for (let step = 0; step < 2; step++) {
   assert(coming.scale > 1 && going.scale < 1 && going.opacity === 0)
   assert(Math.abs(coming.x) < 1e-10 && coming.y > 1.3)
   for (const term of orbit(step)) assert(term.scale === 1 && term.opacity === 1 && !term.y)
-  assert.equal(orbit(step)[step].x, -6)
+  const [left,right]=[orbit(step)[step],orbit(step)[1-step]]
+  assert(left.x<0 && right.x>0)
+  assert(Math.abs(left.x+right.x)<1e-10)
 }
 assert.deepEqual(orbit(2), orbit(0))
 for (let i = 0; i <= 2000; i++) {
