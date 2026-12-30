@@ -178,17 +178,21 @@ def check(engine, name, elapsed, shared, size, delivered):
     assert elapsed <= limit, ("navigation to content (ms)", elapsed, limit)
 
 
-def schedule(views):
+def schedule(engine):
+    views = BASELINE_MS[engine]
     # Keep the independent links busy, but stagger both navigation and
     # expected first paint. At fixed half-second starts, WebKit finished
     # Bifrost and Errata only 63 ms apart, competing for raster threads.
     start, finish = 0, 0
-    for name in VIEWS:
+    for i, name in enumerate(VIEWS):
         duration = views[name] / 1000
         start = max(start, finish + .6 - duration)
         yield name, start
         finish = start + duration
-        start += .5
+        # The first cold WebKit composite can occupy the entire gap
+        # to the next phone. Reserve its full budget before letting
+        # further pages navigate. Their independent links still overlap.
+        start = finish + MARGIN_MS/1000 if engine == "webkit" and i == 0 else start + .5
 
 
 def timings(report):
@@ -234,8 +238,11 @@ def controls():
     first_byte = 2 * LATENCY * 1000
     for engine, views in BASELINE_MS.items():
         assert views.keys() == VIEWS.keys()
-        starts = dict(schedule(views))
+        starts = dict(schedule(engine))
         assert list(starts) == list(VIEWS) and min(starts.values()) == 0
+        if engine == "webkit":
+            first, *rest = starts
+            assert min(starts[k] for k in rest)*1000 >= views[first]+MARGIN_MS, starts
         finishes = [round(t*1000) + views[name] for name,t in starts.items()]
         assert all(b-a >= 600 for a,b in zip(finishes,finishes[1:])), finishes
         for name, baseline in views.items():
@@ -261,7 +268,7 @@ def check_load(engine, chrome=None):
     ready = Event()
     with ExitStack() as stack:
         urls, phones = [], {}
-        for name, delay in schedule(BASELINE_MS[engine]):
+        for name, delay in schedule(engine):
             target = VIEWS[name]
             phone = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Phone))
             phone.link, phone.report = Link(), Queue()
