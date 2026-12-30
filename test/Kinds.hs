@@ -13,7 +13,7 @@ import Functorium.Variance (Polarity (..), variances, (\/), (/\), after)
 import qualified Functorium.Variance as V
 import Timing (timed)
 import qualified Data.Map.Strict as Map
-import Laws (check, checkCase, checkAll, roundTrip)
+import Laws (check, checkCase)
 
 -- §4.4, pp. 51–52. List the requirements each declaration can satisfy.
 -- Each row checks both membership and exclusion against the whole lattice.
@@ -32,10 +32,6 @@ checkVariance = do
               [Phantom,Covariant,Contravariant,Invariant],
               [Phantom,Contravariant,Covariant,Invariant],
               [Phantom,Invariant,Invariant,Invariant]]
-  check "traversal enumerates the four combinations in polarity order" $
-    [(v,[p | p <- universe, V.index v p]) | v <- variances] ==
-      [(Invariant,[]),(Contravariant,[Negative]),(Covariant,[Positive]),(Phantom,[Positive,Negative])]
-  checkAll "index then tabulate" variances (roundTrip V.index V.tabulate)
   check "tabulate then index on every polarity endomorphism" $
     and [V.index (V.tabulate f) p == f p | f <- [id,dual] ++ map const universe, p <- universe]
   let actions = V.VarianceF id not

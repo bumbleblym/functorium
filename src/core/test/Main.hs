@@ -7,14 +7,23 @@ import Functorium.Law.Syntax
 import Functorium.Law.Typing
 import Functorium.Ty
 import Data.Either (isLeft, isRight)
+import Data.List (sort)
+import Functorium.Universe (universe)
 import Data.List.NonEmpty (NonEmpty(..))
 
 main :: IO ()
 main = do
-  unless (dual Covariant == Contravariant && dual Positive == Negative)
-    (fail "Duality did not exchange the polarities")
-  unless (and [dual (dual v) == v && tabulate (index v) == v | v <- variances])
-    (fail "Variance projection lost a direction")
+  -- Quantify over the independent Boolean product. Testing only the
+  -- exported list would let a missing variance validate its own image.
+  let table = VarianceF <$> universe <*> universe
+      faithful values lookupAt =
+        sort values == sort table &&
+        and [lookupAt v Positive == p && lookupAt v Negative == n &&
+             tabulate (lookupAt v) == v && dual v == VarianceF n p
+            | v@(VarianceF p n) <- values]
+  unless (faithful variances index && not (faithful (drop 1 variances) index) &&
+          not (faithful variances (\v -> index v . dual)))
+    (fail "Variance must preserve both directions exactly once")
   let x = Variable "x"
       a = singletonName 'a'
       v = App (Var a) []
