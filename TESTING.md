@@ -1576,9 +1576,12 @@ settling. When callbacks share a millisecond timestamp, give the extra
 callback no frame or pose credit. Keep its raw callback index for the zoom
 deadline, report the count, and preserve every positive interval. Replay a
 burst around a 201 ms stall and require the stall to fail the check.
-Apply the same limits to each cold and warm action. For each
-launch, open, confirmation, reopen and cancellation require a mean at
-most 35 ms and a frame deadline of 80 ms. Require the launch camera to move
+Apply the same limits to each cold and warm action. Require the full
+launch (at least 1.2 seconds) and at least 30 samples per second.
+A constant count penalises shorter flights and accepts a clipped
+recording at a high frame rate. Require a mean at most 35 ms for each
+opening, confirmation, reopening and cancellation. Apply an 80 ms
+deadline on individual intervals throughout. Require the launch camera to move
 within two callbacks and 100 ms. Limit the interval into the first
 visible reading and the three following intervals to 75 ms each.
 Inject a 77 ms wait at each position with an idle page thread.

@@ -246,11 +246,19 @@ def budget(label, data, observations=None):
     # WPE callbacks at 3x include software compositing. Bound each tap
     # separately, so a warm reopen cannot rescue an unresponsive first tap.
     gaps = data["gaps"]
-    frames, poses, deadline = {"launch": (48, 24, LAUNCH_DEADLINE_MS), "pick": (4, 3, 600)}.get(label, (12, 8, 900))
+    elapsed = sum(gaps)
+    # Require the complete one-screen flight and at least one sample
+    # per two refreshes. A fixed count changes the rate with duration.
+    if label == "launch":
+        frames, poses, deadline = ceil(elapsed/(2*REFRESH_MS)), 24, LAUNCH_DEADLINE_MS
+    else:
+        frames, poses, deadline = (4, 3, 600) if label == "pick" else (12, 8, 900)
     # A blocked click can also leave too little of the shared timeline
     # for the minimum pose count. Report its original cause first.
     observations = observations or Outliers(strict=True)
     wall(label, gaps, observations)
+    if label == "launch":
+        require(elapsed >= 1200, ("incomplete launch (ms)", elapsed))
     motion_samples(label, data, poses)
     require(len(gaps) >= frames, (label, "too few measured frames", len(gaps), frames))
     if label in ("launch", "open", "reopen", "confirm", "cancel"):
@@ -267,8 +275,9 @@ def budget(label, data, observations=None):
         assert 0 < index and index + HANDOFF_INTERVALS <= len(gaps), ("missing reading crossing", data)
         for i in range(index, index + HANDOFF_INTERVALS):
             observations.frame(label, gaps, i, 75, "reading reveal")
-    enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
-    enforce(label + " elapsed", [sum(gaps)], deadline)
+    if label != "launch":
+        enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
+    enforce(label + " elapsed", [elapsed], deadline)
     return observations.warnings.get(label, [])
 
 
@@ -602,6 +611,13 @@ def controls():
         reject(budget, action, dict(good, cpu=[0]*29, gaps=[17]*14+[60]+[17]*14))
     launch=dict(good, gaps=[17]*LAUNCH_FRAMES, cpu=[2]*LAUNCH_FRAMES, poses=LAUNCH_FRAMES-1, phases=dict(reading=50))
     budget("launch", launch)
+    # A complete shortened launch at two refreshes per callback is
+    # legitimate. A clipped trace with as many samples is not.
+    def flight(n, gap):
+        return dict(launch, gaps=[gap]*n, cpu=[2]*n, poses=n-1, phases=dict(reading=n*2//3))
+    budget("launch", flight(46, 29))
+    reject(budget, "launch", flight(48, 17))
+    reject(budget, "launch", flight(39, 34))
     # A full-speed animation can still spend an extra 800 ms in transit.
     reject(budget, "launch", dict(launch, gaps=[17]*122, poses=121, cpu=[2]*122))
     # A cold launch with a 74 ms wait followed by a shorter one
