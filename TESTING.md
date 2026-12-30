@@ -1565,7 +1565,10 @@ Measure Mondrian and Bifrost cold first. Each journey starts a separate
 WebKit process with empty private Mesa and XDG caches. Use four llvmpipe
 threads and request four CPU and two GPU painting threads from Skia.
 Keep both rendering paths enabled and fix the pool sizes independently
-of machine affinity. Load only the
+of machine affinity. Set `GALLIVM_PERF=nopt` on these processes. This
+chooses Mesa’s low-latency JIT, trading optimisation passes for potentially
+slower subsequent draws. It still compiles the shaders from scratch in
+each cold process and pays for the first use during motion. Load only the
 landing page, record its idle intervals and time the first launch, wheel
 opening, selection and confirmation. Include any shader compilation
 during motion. A cold failure must survive a successful warm run.
@@ -1629,8 +1632,13 @@ Log every interval. At 3×, fail a 45 ms or longer gap matched on a
 second visit, including at the press and the final handoff. A matching
 gap in the zoom cruise need only reach 30 ms. Keep the tighter peak
 limit below 60 ms there. Replay the observed 74 and 54 ms pair in both
-orders with zero page CPU. For each zoom also compare successive
-intervals from the tap through the last paint. When both take at least
+orders with zero page CPU. Apply the individual and recurring wall
+limits independently to callbacks and WPE delivery, including both ends
+of the recording. Reject missing, unordered or mixed-surface recordings.
+For native zooms compare successive **buffer** intervals from tap to
+handoff. Two late callbacks with an intervening sequence of on-time
+frames need not mean two slow paints. Replay both this case and a stall
+in delivery despite smooth callbacks. When both take at least
 30 ms, use their shared boundary as the time of the pair. A repeated
 pair fails even if the third interval speeds up. Exercise the 35, 41,
 40 ms opening against its 34, 40, 19 ms replay.

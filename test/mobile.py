@@ -225,28 +225,33 @@ def feedback(data, observations=None):
     watch(observations, "press", data["callback"]/2, data["callback"])
 
 
-def wall(label, gaps, observations):
+def wall(label, gaps, observations, *, native=False, submitted=False):
     assert gaps, (label, "no frames")
+    action = label + " display" if submitted else label
     opening = label in ("open", "reopen")
     zoom = opening or label in ("confirm", "cancel")
     elapsed = 0
     for i, gap in enumerate(gaps):
-        observations.frame(label, gaps, i, 80)
+        observations.frame(action, gaps, i, 80)
         if opening and i == 0:
-            observations.frame(label, gaps, i, 55, "tap to first callback")
+            observations.frame(action, gaps, i, 55, "tap to first buffer" if submitted else "tap to first callback")
         # The middle of the zoom should only need transform and opacity.
         cruising = zoom and 2 <= i < len(gaps)-2
         if cruising:
-            observations.frame(label, gaps, i, 59, "moving gap")
-        watch(observations, label, elapsed + gap/2, gap, cruising=cruising)
+            observations.frame(action, gaps, i, 59, "moving gap")
+        # Native movement can continue across a missed page callback.
+        # Keep the callback budgets as well as the independent display
+        # checks. A pair of late callbacks alone cannot identify a train
+        # of slow paints. JS-driven scrolling still needs every tick.
+        watch(observations, action, elapsed + gap/2, gap, cruising=cruising)
         # Track every adjacent pair in a slow zoom, including the tap
         # and handoff. Match the time between them on independent visits.
         # A single slow callback is not itself a train.
-        if zoom and i:
-            observations.watch(label + ' consecutive gaps', elapsed, min(gaps[i-1], gap))
+        if zoom and i and not native:
+            observations.watch(action + ' consecutive gaps', elapsed, min(gaps[i-1], gap))
         onset = cruising and gaps[i-1] < 30 <= gap
         if onset or gap >= (45 if cruising else 60):
-            observations.warn(label, elapsed + gap/2)
+            observations.warn(action, elapsed + gap/2)
         elapsed += gap
 
 
@@ -274,7 +279,11 @@ def budget(label, data, observations=None):
     # A blocked click can also leave too little of the shared timeline
     # for the minimum pose count. Report its original cause first.
     observations = observations or Outliers(strict=True)
-    wall(label, gaps, observations)
+    wall(label, gaps, observations, native="display" in data and label != "pick")
+    if "display" in data:
+        delivered = data["display"]
+        assert abs(sum(delivered) - elapsed) < .001, (label, "partial display trace")
+        wall(label, delivered, observations, submitted=True)
     if label == "launch":
         complete_launch(elapsed, data["oneScreen"])
     motion_samples(label, data, poses)
@@ -617,6 +626,17 @@ def controls():
     # even though neither single interval crosses the peak limit.
     def train(*gaps):
         return dict(fast, gaps=[*gaps,*fast["gaps"][len(gaps):]])
+    # A display stall with on-time callbacks is a real miss. Conversely
+    # two 34 ms callbacks can straddle four on-time submissions.
+    def delivered(*start):
+        return dict(fast, display=[*start, *fast["gaps"][sum(start)//17:]])
+    reject(opening, delivered(34,34), delivered(34,34))
+    reject(opening, delivered(51), delivered(51))
+    reject(opening, delivered(136))
+    reject(opening, dict(fast, display=[17]*28))
+    reject(opening, dict(train(51), display=[17]*31), dict(train(51), display=[17]*31))
+    smooth = dict(train(34,34), display=[17]*31)
+    opening(smooth)
     reject(opening, train(35,41,40), train(34,40,19))
     reject(opening, train(34,38,37), train(32,40,38))
     # Two cold zooms stalled on their third callback while freezing
@@ -888,7 +908,7 @@ def visit(page, url, mode, stage, repeat, scale, screen):
     def sample(name, selector):
         trace = measure(thread, lambda: page.evaluate(TRACE, selector))
         if name != "idle":
-            screen.report(f"{stage} {mode} {name}", trace)
+            trace["display"] = screen.report(f"{stage} {mode} {name}", trace)
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
         motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms zoomTick={trace['firstChange']} "

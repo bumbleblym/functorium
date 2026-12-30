@@ -14,6 +14,7 @@ EVENT = re.compile(r'^\[\s*(\d+)\.(\d{3})\]\s+wl_surface[@#](\d+)\.(attach|commi
 
 def submissions(lines, start, elapsed):
     pending = set()
+    active = None
     for line in lines:
         match = EVENT.match(line)
         if not match:
@@ -27,7 +28,18 @@ def submissions(lines, start, elapsed):
             pending.remove(surface)
             offset = ((int(ms) - start) * 1000 + int(us)) % PERIOD
             if offset <= 1000 * elapsed:
+                assert active is None or active == surface, "mixed WPE surfaces"
+                active = surface
                 yield offset / 1000
+
+
+def intervals(frames, elapsed):
+    assert len(frames) >= 2, ('missing WPE buffer submissions', frames)
+    # Include the time from the tap and through the final callback.
+    # Neither boundary counts as a buffer. Do not round for budgets.
+    bounds = [0, *frames, elapsed]
+    assert all(x <= y for x, y in zip(bounds, bounds[1:])), bounds
+    return [y-x for x, y in zip(bounds, bounds[1:]) if y > x]
 
 
 def controls():
@@ -48,6 +60,21 @@ def controls():
     at = list(submissions(lines, 4294965, 80))
     assert at == [1.296, 43.296] and at[1] - at[0] == 42, at
     assert list(submissions(lines, 4294965, 26)) == at[:1]
+    try:
+        list(submissions(lines + ['[      43.000] wl_surface#2.attach(wl_buffer#6, 0, 0)',
+                                  '[      44.000] wl_surface#2.commit()'], 4294965, 80))
+    except AssertionError as error:
+        assert 'mixed WPE surfaces' in str(error)
+    else:
+        raise AssertionError('accepted a second surface filling a stall')
+    assert intervals([34, 65, 82], 132) == [34, 31, 17, 50]
+    assert intervals([0, 17, 34], 34) == [17, 17]
+    for invalid in ([], [2], [21, 20], [16, 41]):
+        try:
+            intervals(invalid, 40)
+        except AssertionError:
+            continue
+        raise AssertionError(('accepted incomplete display trace', invalid))
 
 
 class Display:
@@ -82,7 +109,8 @@ class Display:
         elapsed = sum(trace['gaps'])
         with self.log.open(errors='replace') as stream:
             frames = list(submissions(stream, trace['start'], elapsed))
-        assert len(frames) >= 2, (label, 'missing WPE buffer submissions', frames)
-        gaps = [round(y-x, 1) for x, y in zip(frames, frames[1:])]
+        gaps = intervals(frames, elapsed)
         print(f'{label} WPE buffers={len(frames)} first={frames[0]:.1f}ms '
-              f'last={frames[-1]:.1f}ms peak={max(gaps)}ms intervals={gaps}', flush=True)
+              f'last={frames[-1]:.1f}ms peak={max(gaps):.1f}ms '
+              f'intervals={[round(g, 1) for g in gaps]}', flush=True)
+        return gaps
