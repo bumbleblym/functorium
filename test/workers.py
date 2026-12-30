@@ -252,6 +252,11 @@ def check_budget_phases():
         import render
 
     check_publication(render)
+    plan = render.pool_order()
+    render.check_partition(plan)
+    render.reject(render.check_partition, plan[:-1])
+    render.reject(render.check_partition, plan[:-1] + [plan[-2]])
+    render.reject(render.check_partition, plan[1:] + plan[:1])
     import browser
     with tempfile.TemporaryDirectory() as tmp:
         events = Path(tmp) / 'events'
@@ -304,6 +309,23 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
                 else:
                     assert not (budget or load or worker_error), 'failed phase passed'
             return events.read_text().splitlines(), log.getvalue().splitlines()
+
+        # Capture the real parser's plan without forking a test double.
+        # Explicit groups and shard membership must never inherit a full
+        # pool's ordering, even with the same number of workers.
+        def planned(groups, workers, check, engine):
+            assert workers == 4
+            browser.worker(engine + '/1', groups, check)
+
+        with patch.object(render, 'run_batches', planned):
+            def selection(*options):
+                rows, _ = run(PLAYWRIGHT[0], '--workers', '4', *options)
+                return rows[-1].split()[1:]
+
+            assert selection() == plan
+            requested = list(reversed(render.GROUPS))
+            assert selection(*(arg for g in requested for arg in ('--group', g))) == requested
+            assert selection('--shard', '2/2') == list(render.GROUPS)[1::2]
 
         rows, _ = run()
         probes, batches = rows[:-len(PLAYWRIGHT)], rows[-len(PLAYWRIGHT):]

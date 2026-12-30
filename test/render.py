@@ -6900,9 +6900,8 @@ def check_nested_wires(page):
 # Each group starts with an independent session. Ordered page checks within
 # a group can share a gesture sequence (e.g. entering Nested then inspecting it).
 # Browser checks already create contexts with their own media and input options.
-# Start the count walk and all three Frontier groups immediately. Each
-# block below is one round across the four CI workers. Balance whole
-# groups by their logged durations, keeping gestures in their original order.
+# Canonical order for focused runs and shards. The complete four-worker
+# run can balance whole groups without changing this order for callers.
 GROUPS = {
     "counts": (check_counts,),
     "frontier_controls": (check_frontier_controls,),
@@ -7026,6 +7025,27 @@ def run(engine, url, groups, sizes):
     print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)
 
 
+def check_partition(groups):
+    assert sorted(groups) == sorted(GROUPS), groups
+    # The three journeys and the count walk each start a distinct worker.
+    first = (check_counts, check_frontier_phone, check_frontier_desktop, check_frontier_controls)
+    for check in first:
+        name = check.__name__.removeprefix("check_")
+        assert GROUPS.get(name) == (check,), check
+        assert name in groups[:len(first)], name
+
+
+def pool_order():
+    # The count walk finishes early. Move settings into that worker and
+    # leave sheets with the controls. Balance the last round on the
+    # remaining critical paths. Never reorder checks within a group.
+    groups = list(GROUPS)
+    for a, b in (("settings", "sheets"), ("appearance", "formula")):
+        i, j = groups.index(a), groups.index(b)
+        groups[i], groups[j] = groups[j], groups[i]
+    return groups
+
+
 def main():
     parser = ArgumentParser(description=__doc__, allow_abbrev=False)
     engines = PLAYWRIGHT
@@ -7047,14 +7067,7 @@ def main():
         if groups and "coordinates" not in groups:
             parser.error("--viewport applies to the coordinates group")
         groups = groups or ["coordinates"]
-    # Check the full CI partition even on a focused or sharded run. The
-    # journeys each need their own watchdog, and none should queue behind
-    # an unrelated group before a failure can be seen.
-    first = (check_counts, check_frontier_phone, check_frontier_desktop, check_frontier_controls)
-    for check in first:
-        name = check.__name__.removeprefix("check_")
-        assert GROUPS.get(name) == (check,), check
-        assert name in list(GROUPS)[:len(first)], name
+    full = not groups
     groups = groups or list(GROUPS)
     try:
         part, count = map(int, args.shard.split("/"))
@@ -7062,6 +7075,10 @@ def main():
         parser.error("--shard expects I/N")
     if not 1 <= part <= count <= len(groups):
         parser.error("--shard requires 1 <= I <= N <= number of selected groups")
+    plan = pool_order()
+    check_partition(plan)
+    if full and count == 1 and args.workers == 4:
+        groups = plan
     groups = groups[part - 1::count]
     sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
 
@@ -7083,7 +7100,7 @@ def main():
 
     # Run all applicable budgets before the first worker. Keep testing
     # workers and the other engines even after a failed budget.
-    if not args.group and not args.viewport and not args.typography and part == 1:
+    if full and part == 1:
         for name in BUDGETS:
             if name in selected:
                 phases["budget " + name] = partial(check_budget, name)
