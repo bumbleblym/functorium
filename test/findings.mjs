@@ -379,13 +379,13 @@ function auditRoad(plan,reviewedStops=road){
     const curves=segments.map(c=>c.split(' ').map(xy))
     const stops=[turn??start,...curves.map(c=>c[2])]
     const [x,y]=stops.at(-1),shift=t<1?0:-y
-    assert(props['.wanderertransform'].startsWith(`translate(${x} ${y+shift})`))
+    assert(props['.wanderertransform'].startsWith(`translate(${x}px,${y+shift}px)`))
     assert.equal(props['.chartStarstransform'],`translate(0 ${shift})`)
     const cut=props['.trailWindow--trailCut'], road=props['.trailWindow--trailShift']
     assert.equal(cut,(y+shift)+'px')
     assert.equal(road,shift+'px')
     assert.equal(parseFloat(road)-parseFloat(cut),-y||0,'Trail behind the moving aperture')
-    const angle=+props['.shiptransform'].slice(7,-1)
+    const angle=+props['.banktransform'].match(/^rotate\(([^)]+)rad\)$/)[1]*180/Math.PI
     if(!curves.length)assert.equal(angle,0)
     else{
       const [u,v]=curves.at(-1)[1]

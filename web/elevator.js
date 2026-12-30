@@ -588,7 +588,7 @@ export function showFrontier(root,{mode,finding}){
       if(walk)scene.push(
         [map.querySelector('.wanderer'),'transform',p=>`translate(${p.x}px,${p.y}px) scale(${p.size})`,
           [p=>p.x,p=>p.y,p=>p.size*36]],
-        [map.querySelector('.ship'),'transform',p=>'rotate('+p.angle+'rad)',[p=>p.angle*72]],
+        [map.querySelector('.bank'),'transform',p=>'rotate('+p.angle+'rad)',[p=>p.angle*72]],
         [map.querySelector('.trailWindow'),'--trailCut',p=>p.y+'px',[p=>p.y]])
       else scene.push(
         [carriage,'transform',carriageAt,[p=>p.centre,p=>p.size*lens.foot]],
@@ -608,6 +608,10 @@ export function showFrontier(root,{mode,finding}){
       // Invert the lens at the physical screen edge, below the safe
       // area. Keep two spare pixels for rounding and interpolation.
       if(walk){
+        // Project the hull in the chart's units, with enough ink for
+        // its largest size anywhere along the camera move.
+        map.style.setProperty('--projection',lens.unit)
+        map.style.setProperty('--hullScale',lens.unit*Math.max(...forward.map(p=>p.zoom*p.mapScale*p.size)))
         // On a phone much of the wide arc is outside the viewport.
         // Keep the same projection and landing pad, but only blend
         // the part either edge can reach at any point in the pan.

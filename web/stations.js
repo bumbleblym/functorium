@@ -314,14 +314,16 @@ export function road(stops,points){
         <text x="-16" y="-10" text-anchor="end" fill="currentColor">${horizon}</text>
       </g></g>
     </g></g>
-    <g class="wanderer">
+    </g></svg>
+    <span class="pilot"><span class="wanderer">
+    <svg class="bank" viewBox="-18 -26 36 52" ${trace} aria-hidden="true">
       <g class="ship" fill="var(--bg)" stroke-width="2.8">
         <path class="exhaust" d="M-3 13L0 23L3 13"/>
         <path class="fins" fill="currentColor" d="M-6 0Q-14 3-14 14L-6 9H6L14 14Q14 3 6 0Z"/>
         <path d="M0-22Q-12-10-6 10H6Q12-10 0-22Z"/>
         <circle cy="-5" r="3.6" fill="currentColor" stroke="none"/>
       </g>
-    </g></g></svg></span>`
+    </svg></span></span></span>`
 }
 // Drawing needs the whole course. Projecting a moving ship needs only
 // its current leg, using the same cubic and the same terminal tangent.
@@ -389,11 +391,9 @@ export function navigate(svg,points,progress,projection){
   window.style.setProperty('--trailCut',y+shift+'px')
   window.style.setProperty('--trailShift',shift+'px')
   const [tipX,tipY]=project(points.length-1,x,y)
-  svg.querySelector('.wanderer').setAttribute('transform',
-    `translate(${tipX} ${tipY+shift}) scale(${size})`)
-  const ship=svg.querySelector('.ship')
-  const bank=`rotate(${angle*180/Math.PI})`
-  if(ship.getAttribute('transform')!==bank)ship.setAttribute('transform',bank)
+  svg.querySelector('.wanderer').style.setProperty('transform',
+    `translate(${tipX}px,${tipY+shift}px) scale(${size})`)
+  svg.querySelector('.bank').style.setProperty('transform',`rotate(${angle}rad)`)
   return {x:tipX,y:tipY+shift,angle,size}
 }
 
@@ -458,10 +458,12 @@ function skyFor(svg,points,w,h){
 export function constellation(vehicle,points,finish,width,height,rail){
   const svg=vehicle.querySelector('.starMap')
   const scene=svg.querySelector('.voyage')
+  const pilot=vehicle.querySelector('.pilot')
   const wasWide=svg.classList.contains('wide')
   svg.classList.toggle('wide',finish>0)
   if(!finish){
     skies.delete(svg)
+    pilot.removeAttribute('style')
     scene.removeAttribute('transform')
     scene.removeAttribute('style')
     if(wasWide)svg.querySelector('.trail').setAttribute('d',trailPath(points))
@@ -485,6 +487,8 @@ export function constellation(vehicle,points,finish,width,height,rail){
   scene.setAttribute('transform',
     `translate(${x/unit(width)} ${y/unit(width)}) rotate(${angle}) scale(${zoom/unit(width)})`)
   scene.style.setProperty('--discovery',finish**3)
+  pilot.style.transform=`translate(${x}px,${y}px) rotate(${angle}deg) scale(${zoom})`
+  pilot.style.opacity=1-finish**3
   svg.querySelector('.beacon').setAttribute('transform',`rotate(${-angle}) scale(${1/zoom})`)
   // Express the final sky in the course's own coordinates by
   // inverting the final camera. Bring every planet and its corresponding

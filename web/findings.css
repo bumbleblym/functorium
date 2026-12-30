@@ -164,10 +164,19 @@
    layout during the zoom, even while its parent is transparent. */
 .chartStars .world{--discovery:0}
 .starMap:not(.wide) :is(.beacon text,.starlit){display:none}
-.wanderer{color:var(--accent)}
+/* A separate, hull-sized surface lets the ship bank without painting
+   the road. Its origin and scale coincide with the map viewBox. */
+.pilot{position:absolute;inset:50%;color:var(--accent);will-change:transform;
+ transform:scale(calc(var(--projection)*var(--density)))}
+.wanderer{position:absolute;inset:0}
+/* Raster at the largest projected size.
+   Centre the drawing before scaling it back to the course coordinates. */
+.bank{position:absolute;max-width:none;--detail:calc(var(--hullScale)*var(--density));
+ left:calc(-18px*var(--detail));top:calc(-26px*var(--detail));
+ width:calc(36px*var(--detail));height:calc(52px*var(--detail));scale:calc(1/var(--detail))}
 /* The ship banks inside its translating frame. Keep its pixels
    independent of the moving aperture and all the worlds behind it. */
-.wanderer,.ship{will-change:transform}
+.wanderer,.bank{will-change:transform}
 /* Fade the exhaust in the hull's paint. A standalone opacity
    animation requests a new raster on the first frame of thrust. */
 @property --thrust{syntax:"<number>";inherits:false;initial-value:0}
@@ -492,7 +501,6 @@
 .starMap .bridge{opacity:.55}
 .starMap .beacon text{font-size:16px;font-weight:500}
 .starMap.wide .trail{stroke-width:1.25;vector-effect:non-scaling-stroke;stroke-dasharray:none;opacity:.66}
-.starMap.wide .wanderer{opacity:calc(1 - var(--discovery))}
 .starMap.wide .world{opacity:calc(1 - var(--discovery));--discovery:inherit}
 @media(prefers-reduced-motion:no-preference){
  .starMap.wide .sparkle{animation:sparkle 1.8s ease-in-out infinite}

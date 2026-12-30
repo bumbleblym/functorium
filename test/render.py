@@ -5234,7 +5234,7 @@ def findings_journey(browser, url, w, h):
             // cold first frame. Keep the rail fade stable through launch.
             if(map && getComputedStyle(map).maskImage==='none')
               throw Error('Late road mask during lift-off')
-            if(map && ['.ship','.wanderer'].some(s=>!getComputedStyle(find(s)).willChange.includes('transform')))
+            if(map && ['.bank','.wanderer'].some(s=>!getComputedStyle(find(s)).willChange.includes('transform')))
               throw Error('Banking the ship can repaint the road')
             for(const c of dock.querySelectorAll('.findSearch,.position,.openKey')){
               if(!getComputedStyle(c).willChange.includes('opacity'))
@@ -6064,9 +6064,13 @@ def findings_journey(browser, url, w, h):
         check_planet_axes(page)
         def ship_at_tip():
             flown()
-            assert page.locator(".starMap").evaluate("""svg=>{
+            assert page.locator(".mapFrame").evaluate("""svg=>{
               const ship=svg.querySelector(".wanderer .ship")
-              return ship.querySelector('circle').getBoundingClientRect().width>1 &&
+              // The hull banks on its own small surface. A transform hint
+              // on a group inside the moving chart still repaints the rail.
+              const hull=ship.ownerSVGElement, chart=svg.querySelector('.trail').ownerSVGElement
+              return hull!==chart && hull.clientWidth<chart.clientWidth && hull.clientHeight<chart.clientHeight &&
+                ship.querySelector('circle').getBoundingClientRect().width>1 &&
                 ship.querySelector('.exhaust').getBoundingClientRect().height>2 &&
                 ship.getBoundingClientRect().height>14 && !svg.querySelector('.needle')
             }""")
@@ -6124,7 +6128,7 @@ def findings_journey(browser, url, w, h):
         # field, independent of which planets happen to cross its edges.
         probe=page.add_style_tag(content="""
           .starMap {background:red}
-          .starMap .voyage,.stops {visibility:hidden}
+          .starMap .voyage,.pilot,.stops {visibility:hidden}
         """)
         try:
             rect=page.locator('.starMap').bounding_box()
@@ -6139,7 +6143,7 @@ def findings_journey(browser, url, w, h):
             probe.evaluate('style=>style.remove()')
         assert center()-sky['x']<sky['width']*.18
         assert flying['y']<launch['y'] and flying['width']<launch['width']
-        before=page.locator('.wanderer').get_attribute('transform')
+        before=page.locator('.wanderer').evaluate('e=>e.style.transform')
         # Scroll within a stage, away from both boundaries. Retrace the same
         # curve on the way back. Moving only at the next header would stall.
         y=root.evaluate("e=>e.scrollTop")
@@ -6148,8 +6152,8 @@ def findings_journey(browser, url, w, h):
         arcs=[]
         for fraction in (.3,.5,.7,.5,.3,0):
             root.evaluate("(e,y)=>e.scrollTop=y", arg=y-extent*fraction)
-            page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')!==x",arg=previous)
-            previous=page.locator('.wanderer').get_attribute('transform')
+            page.wait_for_function("x=>document.querySelector('.wanderer').style.transform!==x",arg=previous)
+            previous=page.locator('.wanderer').evaluate('e=>e.style.transform')
             arcs.append(flown())
             ship_at_tip()
         assert arcs[0]<arcs[1]<arcs[2] and arcs[3:5]==arcs[1::-1] and arcs[-1]<arcs[0]
@@ -6164,14 +6168,14 @@ def findings_journey(browser, url, w, h):
           d.open=true
           stage.append(d)
         }""")
-        page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')!==x",arg=before)
+        page.wait_for_function("x=>document.querySelector('.wanderer').style.transform!==x",arg=before)
         assert root.evaluate('e=>e.scrollTop')==y
         page.locator('#test-disclosure').evaluate('el=>el.remove()')
-        page.wait_for_function("x=>document.querySelector('.wanderer').getAttribute('transform')===x",arg=before)
+        page.wait_for_function("x=>document.querySelector('.wanderer').style.transform===x",arg=before)
         onward=page.locator('[data-stage="0"] .nextStop')
         with direct_link(onward):
             travel(onward)
-        assert page.locator('.wanderer').get_attribute('transform')!=before
+        assert page.locator('.wanderer').evaluate('e=>e.style.transform')!=before
         assert page.locator('.position b').inner_text()=="Tesseract"
         jump(2)
         ship_at_tip()
