@@ -3,15 +3,17 @@ import issued from './planets.json' with { type: 'json' }
 
 // Profile silhouettes live in the scenery layer, separate from the shaft.
 const icons={
- bird:'M2 16L9 17Q16 10 25 14L30 12L35 14L30 15Q26 20 19 20L14 27L16 20L9 19L2 21L6 18Z M12 16Q8 7 3 5Q14 5 21 14',
- cloud:'M9 23a5 5 0 1 1 0-10 8 8 0 0 1 15-2 6 6 0 0 1 3 12ZM6 27H17M20 27H25',
- plane:'M2 8H6L12 15H26Q30 15 34 19Q33 21 27 21H21L11 26H7L13 21H8L2 17H5ZM17 12L13 9H9L14 15M25 18H26M21 18H22M17 18H18',
- satellite:'M12 14L20 8L26 16L18 22ZM15 10L10 3L3 8L8 15ZM24 21L29 28L36 23L31 16ZM11 19A7 7 0 0 0 18 27ZM12 25L7 29M7 25L11 30',
- meteor:'M1 16H23M9 12L21 14M9 20L21 18M29 10L31 14L35 16L31 18L29 22L27 18L23 16L27 14Z'
+ bird:['M2 16L9 17Q16 10 25 14L30 12L35 14L30 15Q26 20 19 20L14 27L16 20L9 19L2 21L6 18Z','M12 16Q8 7 3 5Q14 5 21 14'],
+ cloud:['M9 23a5 5 0 1 1 0-10 8 8 0 0 1 15-2 6 6 0 0 1 3 12Z','M6 27H17','M20 27H25'],
+ plane:['M2 8H6L12 15H26Q30 15 34 19Q33 21 27 21H21L11 26H7L13 21H8L2 17H5Z','M17 12L13 9H9L14 15','M25 18H26','M21 18H22','M17 18H18'],
+ satellite:['M12 14L20 8L26 16L18 22Z','M15 10L10 3L3 8L8 15Z','M24 21L29 28L36 23L31 16Z','M11 19A7 7 0 0 0 18 27Z','M12 25L7 29','M7 25L11 30'],
+ meteor:['M1 16H23','M9 12L21 14','M9 20L21 18','M29 10L31 14L35 16L31 18L29 22L27 18L23 16L27 14Z']
 }
 const trace='stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round"'
-export const symbols='<svg class="stationSymbols" aria-hidden="true">'+Object.entries(icons).map(([k,d])=>
-  '<symbol id="sky-'+k+'" viewBox="0 0 36 32"><path '+trace+' stroke-width="1.65" d="'+d+'"/></symbol>').join('')+'</svg>'
+// Keep disconnected strokes separate on first paint, including a
+// destination reached through the wheel while the sky is still fading.
+export const symbols='<svg class="stationSymbols" aria-hidden="true">'+Object.entries(icons).map(([k,lines])=>
+  `<symbol id="sky-${k}" viewBox="0 0 36 32" ${trace} stroke-width="1.65">${lines.map(d=>`<path d="${d}"/>`).join('')}</symbol>`).join('')+'</svg>'
 // A hull and its window identify the kind even without the side fittings.
 // The legend and the devices on the shaft share the same drawings.
 const hulls={

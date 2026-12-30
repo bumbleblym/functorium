@@ -266,9 +266,12 @@
 /* Put both ends of each flight outside the rail. The return to its
    starting point is invisible even with the widest tilted wings. */
 .flypast{--direction:1;--reach:calc(50cqw + 85%);position:relative;width:clamp(21px,3vw,32px);
- color:var(--text);opacity:.36;left:50%;
+ color:var(--text);left:50%;
  translate:-50% 0;animation:pass 16s var(--delay) linear infinite}
-.near .flypast{width:clamp(21px,3vw,38px);opacity:.4}
+.near .flypast{width:clamp(21px,3vw,38px)}
+/* Tint the drawing itself. Only its reveal needs a composited fade. */
+.flypast use{opacity:.36}
+.near .flypast use{opacity:.4}
 .flypast svg{animation-play-state:inherit;display:block;width:100%;transform:scaleX(var(--direction))}
 .flypast.reverse{--direction:-1;animation-direction:reverse}
 /* Paint both motions together for each bird. Separate accelerated

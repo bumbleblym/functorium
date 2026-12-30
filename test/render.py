@@ -5482,6 +5482,13 @@ def findings_journey(browser, url, w, h):
           }
           for(const f of figures){
             const fades=e=>getComputedStyle(e).transitionProperty.split(', ').includes('opacity')
+            const ink=f.querySelector('use')
+            const drawing=document.querySelector(ink.getAttribute('href'))
+            const lines=[...drawing.querySelectorAll('path')]
+            if(!lines.length || lines.some(p=>p.getAttribute('d').slice(1).includes('M')) ||
+               +getComputedStyle(f).opacity!==1 ||
+               +getComputedStyle(ink).opacity!==(f.closest('.near') ? .4 : .36))
+              throw Error('Expected individual strokes and tint inside the silhouette')
             const band=f.closest('.skyBand')
             if(!band.offsetHeight || band.offsetHeight!==f.offsetHeight)
               throw Error('Moving layer should be one silhouette high')
@@ -5595,7 +5602,8 @@ def findings_journey(browser, url, w, h):
           const figures=[...p.querySelectorAll('.present .flypast')]
           return figures.length===4 && figures.every(el=>{
             const rect=el.getBoundingClientRect(), style=getComputedStyle(el)
-            return rect.width<innerWidth*.1 && +style.opacity>0 && +style.opacity<=.4 &&
+            const alpha=style.opacity*getComputedStyle(el.querySelector('use')).opacity
+            return rect.width<innerWidth*.1 && alpha>0 && alpha<=.4 &&
               style.animationName!=='none' && parseFloat(style.animationDuration)>=12 &&
               el.compareDocumentPosition(p.querySelector('.cab'))&Node.DOCUMENT_POSITION_FOLLOWING
           })
