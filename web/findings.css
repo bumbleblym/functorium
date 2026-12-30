@@ -39,7 +39,9 @@
 .findBody{position:relative}
 /* The scroll box uses ordinary, positive scrollTop in all engines.
    Reverse only the order of the stages, never the text in a card. */
-.stations,.wheelFrame{height:var(--skyHeight);position:sticky;top:calc(100% - var(--skyHeight));
+/* Both scenes have known bounds. Keep changes to the moving scenery
+   local when the wheel freezes it, away from the long reading. */
+.stations,.wheelFrame{contain:layout style;height:var(--skyHeight);position:sticky;top:calc(100% - var(--skyHeight));
  margin-bottom:calc(-1 * var(--skyHeight));overflow:clip;pointer-events:none;
  z-index:2;text-align:center;isolation:isolate}
 .stations button{pointer-events:auto}
@@ -526,7 +528,7 @@
 /* The wheel shares the sky's bounds, above the readings. Opening
    it leaves the stacking order of the sky and every reading intact.
    Keep the native list in layout while closed, without input or ink. */
-.wheelFrame{contain:layout style;overflow:visible;z-index:4;text-align:left}
+.wheelFrame{overflow:visible;z-index:4;text-align:left}
 /* Only the interactive subtree changes visibility. Do not invalidate
    inherited styles on the sky, every star and the two hulls on a tap. */
 .wheelSky,.wheelGlow,.wheelVessel{pointer-events:none}

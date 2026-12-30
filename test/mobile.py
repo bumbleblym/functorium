@@ -590,6 +590,9 @@ def controls():
         return dict(fast, gaps=[*gaps,*fast["gaps"][len(gaps):]])
     reject(opening, train(35,41,40), train(34,40,19))
     reject(opening, train(34,38,37), train(32,40,38))
+    # Two cold zooms stalled on their third callback while freezing
+    # the scene. A 44 ms repeat can confirm a 45 ms cruise hitch.
+    reject(opening, train(25,27,45), train(27,28,44))
     for i in (0, 8, 27):
         delayed_pair = train(*([17]*i), 30, 30)
         reject(opening, delayed_pair, fast, delayed_pair)
