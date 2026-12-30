@@ -11,7 +11,7 @@ from PIL import Image, ImageChops
 
 from browser import run_all
 from performance import enforce, frame_work, recurring
-from webprocess import costs, measure, page_thread
+from webprocess import accounting, costs, measure, page_thread
 from render import site, sync_playwright
 
 
@@ -472,6 +472,10 @@ def controls():
         reject(budget, label, dict(good, motion=136))
     # One slow frame in an otherwise healthy trace. The same elapsed
     # gap can also come from queuing the thread or waiting for the GPU.
+    # 12+8 process ticks and four stolen ticks, independently of the
+    # page thread, even for a command name with a closing parenthesis.
+    assert accounting("23 (web ) page) S " + "0 "*10 + "12 8 2 3",
+                      "cpu 10 20 30 40 50 60 70 4 16 17", 250) == (80,16)
     assert list(costs([(0,0,0),(10,4,2),(70,64,2),(90,64,6)],5,[5,60,10])) == [
         (2,1),(60,0),(0,2)]
     for action in ("launch", "open", "pick", "confirm", "reopen", "cancel"):
@@ -648,7 +652,9 @@ def visit(page, url, mode, stage, repeat=False):
         cpu, wait = trace["cpu"], trace["wait"]
         peak = gaps.index(max(gaps))
         print(f"{stage} {mode} {name} web thread CPU peak {max(cpu):.1f}ms at {cpu.index(max(cpu))}, "
-              f"worst wall frame {peak}: CPU {cpu[peak]:.1f}ms, runnable wait {wait[peak]:.1f}ms", flush=True)
+              f"worst wall frame {peak}: CPU {cpu[peak]:.1f}ms, runnable wait {wait[peak]:.1f}ms, "
+              f"whole web process ~{trace['work'][peak]:.0f} CPU ms, "
+              f"machine steal ~{trace['steal'][peak]:.0f} CPU ms", flush=True)
         print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
               f"coincident={trace['coincident']} handler={trace['handler']}ms first={gaps[0]}ms {motion}mean={mean(gaps):.1f}ms "
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)

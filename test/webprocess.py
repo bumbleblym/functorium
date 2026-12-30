@@ -9,7 +9,7 @@ from time import time_ns, sleep
 
 def page_thread():
     # This budget owns one Playwright driver, one WPE browser and one
-    # page. Never sample a sibling test or a system-wide CPU counter.
+    # page. Only this page thread contributes to its CPU budget.
     pages = []
     for path in Path("/proc").glob("[0-9]*"):
         try:
@@ -47,15 +47,27 @@ def costs(samples, start, gaps):
         previous = current
 
 
+def accounting(process, machine, hz):
+    # comm may itself contain spaces and parentheses. utime and stime
+    # are fields 14 and 15, aggregated across the web process's threads.
+    fields = process.rsplit(")", 1)[1].split()
+    cpu = int(fields[11]) + int(fields[12])
+    # Field 8 of the aggregate CPU counters is guest time lost to the
+    # hypervisor, summed over all virtual CPUs, including unrelated work.
+    steal = int(machine.split()[8])
+    return cpu * 1000 / hz, steal * 1000 / hz
+
+
 def measure(path, action):
     # Poll outside the page. A per-refresh Playwright round trip would
     # itself become part of the foreground rendering workload.
     done, ready = Event(), Event()
-    samples = []
+    samples, totals = [], []
+    hz = os.sysconf("SC_CLK_TCK")
     end = 0
 
     def sample():
-        with path.open() as clock:
+        with path.open() as clock, path.with_name("stat").open() as process, open("/proc/stat") as machine:
             while True:
                 # Take a final reading *after* the response. A busy
                 # sampler may have missed the last one or two ticks.
@@ -63,6 +75,12 @@ def measure(path, action):
                 clock.seek(0)
                 cpu, wait, _ = map(int, clock.read().split())
                 samples.append((time_ns()/1e6, cpu/1e6, wait/1e6))
+                # Keep the precise page clocks separate from these
+                # coarser diagnostics. Never subtract either from a gap.
+                if finished or not totals or samples[-1][0] - totals[-1][0] >= 5:
+                    process.seek(0)
+                    machine.seek(0)
+                    totals.append((samples[-1][0], *accounting(process.read(), machine.readline(), hz)))
                 ready.set()
                 if finished:
                     if samples[-1][0] >= end:
@@ -85,4 +103,5 @@ def measure(path, action):
     rows = list(costs(samples, trace["start"], trace["gaps"]))
     cpu, wait = zip(*rows)
     assert max(cpu)>0 and min(cpu)>=0 and min(wait)>=0, ("bad Web process samples", rows)
-    return dict(trace, cpu=cpu, wait=wait)
+    work, steal = zip(*costs(totals, trace["start"], trace["gaps"]))
+    return dict(trace, cpu=cpu, wait=wait, work=work, steal=steal)

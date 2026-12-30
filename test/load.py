@@ -89,7 +89,7 @@ async function run(){
       r.top<844 && r.left<390 && node.checkVisibility({opacityProperty:true,visibilityProperty:true})
   }
   const start=performance.now()
-  let seen=false
+  let seen=0
   while(performance.now()-start<10000){
     await new Promise(requestAnimationFrame)
     const w=frame.contentWindow
@@ -100,11 +100,11 @@ async function run(){
       const [shared]=w.performance.getEntriesByName(w.location.origin+'/views.json', 'resource')
       // Retire the measured page, including any running sky or cube.
       // Only one phone at a time should be painting its main content.
-      const firstByte=shared.responseStart
+      const phases={elapsed,shared:shared.responseStart,download:shared.responseEnd,visible:seen}
       frame.remove()
-      return report({elapsed,shared:firstByte})
+      return report(phases)
     }
-    seen=ready
+    seen=ready?w.performance.now():0
   }
   throw Error('Missing visible content: '+selector)
 }
@@ -191,7 +191,23 @@ def schedule(views):
         start += .5
 
 
+def timings(report):
+    first, last, visible, end = (report[k] for k in ("shared", "download", "visible", "elapsed"))
+    assert 0 < first <= last <= visible <= end, ("inconsistent load trace", report)
+    return (f"views.json first byte {first:.0f} ms, transfer {last-first:.0f} ms, "
+            f"then visible in {visible-last:.0f} ms, next refresh {end-visible:.0f} ms")
+
+
 def controls():
+    phases = dict(shared=147, download=2174, visible=2415, elapsed=2433)
+    assert timings(phases) == ("views.json first byte 147 ms, transfer 2027 ms, "
+                               "then visible in 241 ms, next refresh 18 ms")
+    try:
+        timings(dict(phases, visible=125))
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("accepted content before the shared response")
     link = Link()
     first = link.reserve(0, BLOCK)
     assert link.reserve(0, BLOCK) == first*2
@@ -277,7 +293,7 @@ def check_load(engine, chrome=None):
             assert "error" not in report, (name, report)
             elapsed, shared = report["elapsed"], report["shared"]
             print(f"{engine} {name} mobile load {elapsed:.0f} ms, {size} compressed bytes, "
-                  f"views.json first byte {shared:.0f} ms", flush=True)
+                  f"{timings(report)}", flush=True)
             check(engine, name, elapsed, shared, size, projection(VIEWS[name][0], delivered))
 
         run_all(phones, result)

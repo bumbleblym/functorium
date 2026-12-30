@@ -1295,7 +1295,9 @@ populated content visible. Reject a missing catalogue transfer or
 implausibly short network time. Allow 500 ms above the faster local or
 hosted cold load at `dbec810` for each engine and view. Limit navigation
 to the first byte of `views.json` to 700 ms. Overlapping transfers can
-hide a late response even when the content is on time. Inject 600 ms
+hide a late response even when the content is on time. Report time to
+first byte, transfer time, time from receipt to visible content and the
+following refresh separately. Inject 600 ms
 delays at each boundary. Limit total gzip transfer to 615,000 bytes.
 The site keeps the complete publication for download. Load the shared
 view data once, then load the Frontier code and findings only for its
@@ -1513,8 +1515,12 @@ For Linux WebKit, sample the content thread’s `/proc` scheduler counters
 outside the page. Interpolate cumulative CPU and runnable wait at the
 callback boundaries. Keep the click and final refresh. Reject missing
 measurements. A gap with little foreground work can include software
-compositing or other waits. Only the run-queue counter directly records
-scheduler delay. Charge every frame independently against the 30 ms
+compositing or other waits. For the longest interval also report
+approximate CPU time summed over all web-process threads and time the
+hypervisor took from the whole machine. These coarser counters include
+parallel activity. Neither measures the delay of this page. Only the
+thread’s run-queue counter measures how long it was runnable but waiting.
+Charge every frame independently against the 30 ms
 work limit. Replay single 30 and 60 ms overruns and inject a real 60 ms
 stall at the first reading and in the wheel after warm measurements.
 
