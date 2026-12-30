@@ -141,7 +141,10 @@ export function prepareWheel(panel,menu,picker,walk){
   const craft=panel.querySelector(walk?'.ship':'.cab')
   const body=craft.cloneNode(true)
   body.removeAttribute('transform')
-  if(walk)hull.style.color='var(--accent)'
+  if(walk){
+    hull.classList.add('prepared')
+    hull.style.color='var(--accent)'
+  }
   for(const part of [body,...body.querySelectorAll('[class]')])part.removeAttribute('class')
   hull.append(...(walk?[body]:body.children))
 
@@ -424,7 +427,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     panel.classList.remove('moving')
     wheel.classList.remove('stopWheel')
     panel.classList.remove('choosing')
-    hull.classList.remove('wheelCraft')
+    hull.classList.remove('wheelCraft','prepared')
     jets[0].classList.remove('thrusters')
     wheel.onclick=wheel.onkeydown=null
     menu.onscroll=menu.onwheel=menu.ontouchstart=menu.onpointerdown=null

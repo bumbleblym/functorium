@@ -5795,6 +5795,14 @@ def findings_journey(browser, url, w, h):
               if(Math.hypot(tip.x-craft.x,tip.y-craft.y)>=1)throw Error('Ship left trail')
               return low
             }""")
+        # Reserve only the bounded ship texture on the first visit.
+        # The parked check after cancellation requires it to be released.
+        assert page.locator('.wheelFrame').evaluate("""wheel=>{
+          const hinted=[...wheel.querySelectorAll('*')].filter(e=>getComputedStyle(e).willChange!=='auto')
+          const ship=wheel.querySelector('.wheelVessel')
+          return hinted.length===1 && hinted[0]===ship && getComputedStyle(ship).willChange==='transform' &&
+            ship.clientHeight<=464 && ship.clientWidth<=209
+        }""")
         assert flown()<.001
         assert page.locator('.starMap').evaluate("""svg=>{
           return getComputedStyle(svg.querySelector('.beacon text')).display==='none' &&
