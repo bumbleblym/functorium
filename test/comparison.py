@@ -37,10 +37,23 @@ class Visit(Outliers):
             available = intervals(main[action])
             for _, at in sorted(pair for pair in self.slow if pair[0] == action):
                 gap = intervals(self.data[action])[at]
-                matches = [t for t in available if abs(at-t) <= 3*REFRESH_MS and available[t] >= gap]
+                phase = segment(action, self.data[action], at)
+                matches = [t for t in available if abs(at-t) <= 3*REFRESH_MS and available[t] >= gap
+                           and segment(action, main[action], t) == phase]
                 assert matches, ('unmatched callback delay', self.journey, action, at, gap, available)
                 t = min(matches, key=lambda t: abs(at-t))
                 report(self.journey, action, 'callback ms candidate/main', (at, gap), (t, available.pop(t)), flush=True)
+
+
+def segment(action, trace, at):
+    if action == 'launch':
+        return 'launch'
+    gaps = trace['gaps']
+    if at < sum(gaps[:2]):
+        return 'start'
+    if at >= sum(gaps[:-2]):
+        return 'handoff'
+    return 'cruise'
 
 
 def intervals(trace):
@@ -103,6 +116,13 @@ def controls():
     b.compare(trip(49).data, report=quiet)
     reject(lambda: b.compare(trip(47).data, report=quiet))
     reject(lambda: b.compare({'launch':dict(gaps=[17]*6+[49])}, report=quiet))
+    # A slow third callback on main cannot clear the candidate's tap,
+    # even with both midpoints inside the three-refresh drift window.
+    tap = Visit('cold', 'bifrost')
+    tap.data['open'] = dict(gaps=[49,17,17,17,17])
+    tap.slow.add(('open',24.5))
+    tap.compare(dict(open=dict(gaps=[50,17,17,17,17])), report=quiet)
+    reject(lambda: tap.compare(dict(open=dict(gaps=[17,17,50,17,17])), report=quiet))
     ref = a.data['launch']
     reference('launch', ref)
     for changes in (dict(cpu=[31]*4), dict(poses=1), dict(display=[17]*4), dict(gaps=[120])):

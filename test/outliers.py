@@ -19,6 +19,10 @@ class Outliers:
         self.delivered = set()
         self.suspects = {}
         self.confirmations = {}
+        # A lower confirmation threshold can belong to just one part
+        # of the action. Keep the full threshold across phase boundaries.
+        self.interior = set()
+        self.interior_only = set()
 
     def watch(self, action, midpoint, gap, *, trigger=30, confirm=30):
         # A shorter stall on another visit can confirm the original.
@@ -93,13 +97,15 @@ def verify(label, sample, *, report=print, defer=None):
         # confirmation. Never match two gaps within a single trace.
         for prior in earlier:
             for first, second in ((prior, trace), (trace, prior)):
-                common = recurring(first.suspects, second.confirmations)
-                for action, times in common.items():
-                    if not times:
+                for action, times in first.suspects.items():
+                    pairs = [(x,y) for x in times for y in second.confirmations.get(action, [])
+                             if abs(x-y) <= 3*REFRESH_MS and
+                             ((action,y) not in second.interior_only or (action,x) in first.interior)]
+                    if not pairs:
                         continue
-                    matches = [(first, t) for t in times] + [
-                        (second, t) for t in second.confirmations[action]
-                        if any(abs(t-x) <= 3*REFRESH_MS for x in times)]
+                    common = {action: sorted({x for x, _ in pairs})}
+                    matches = [(first, x) for x in common[action]] + [
+                        (second, y) for y in sorted({y for _, y in pairs})]
                     if defer is None or not defer(action, matches):
                         require(False, (label, 'recurring wall stall (ms)', common))
                         return

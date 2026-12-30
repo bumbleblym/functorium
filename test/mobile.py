@@ -280,6 +280,15 @@ def wall(label, gaps, observations, *, commits=(), callbacks=None, path=None):
             watch(observations, action, midpoint, gap, cruising=cruising)
         else:
             observations.watch(action, midpoint, gap, trigger=4*REFRESH_MS, confirm=30)
+        # A shorter cruise callback can corroborate a cruise stall.
+        # It cannot identify a repeat at the tap or handoff when the
+        # camera advanced and the compositor kept delivering on time.
+        # Keep the independent display and cross-density checks intact.
+        if not submitted and cruising:
+            observations.interior.add((action, midpoint))
+            if (30 <= gap < 45 and path is not None and path[i] != path[i+1]
+                    and bracketed(elapsed, elapsed + gap, commits)):
+                observations.interior_only.add((action, midpoint))
         # Track every adjacent pair in a slow zoom, including the tap
         # and handoff. Match the time between them on independent visits.
         # A single slow callback is not itself a train.
@@ -779,6 +788,25 @@ def controls():
     # Two cold zooms stalled on their third callback while freezing
     # the scene. A 44 ms repeat can confirm a 45 ms cruise hitch.
     reject(opening, train(25,27,45), train(27,28,44))
+    # A 49 ms tap and a third callback at 51–91 ms have midpoints
+    # within the matching window. Only the cruise has the 30 ms rule.
+    # Native submissions at 53 and 73 ms bracket an advancing pose.
+    def third(gap=40, edge=26, moving=True):
+        data = train(24,27,gap)
+        path = list(range(len(data['gaps'])))
+        if not moving:
+            path[3] = path[2]
+        display = [edge,53-edge,20,20] + [17]*25
+        display.append(sum(data['gaps'])-sum(display))
+        return dict(data, display=display, path=path)
+    tap = dict(train(49), display=[49]+[17]*28)
+    opening(tap, third(), delivered())
+    opening(third(), tap, delivered())
+    reject(opening, tap, third(45))
+    reject(opening, tap, third(edge=23))
+    reject(opening, tap, third(moving=False))
+    reject(opening, tap, third(), tap)
+    reject(opening, dict(train(24,27,45), display=[25,25,29,22]+[17]*25+[12]), third())
     for i in (0, 8, 27):
         delayed_pair = train(*([17]*i), 30, 30)
         reject(opening, delayed_pair, fast, delayed_pair)

@@ -1643,7 +1643,14 @@ stall at the first reading and in the wheel after warm measurements.
 
 Log every interval. At 3×, fail a 45 ms or longer gap matched on a
 second visit, including at the press and the final handoff. A matching
-gap in the zoom cruise need only reach 30 ms. Keep the tighter peak
+gap in the zoom cruise need only reach 30 ms. A 30–44 ms cruise
+callback can confirm another cruise stall. If the pose advanced and
+two submissions inside it and all overlapping native intervals prove
+continuous delivery, it cannot confirm a tap or handoff delay. Require
+both other visits to stay clear at that boundary. Keep matches across
+phases for gaps of 45 ms or more and for every display check. Replay
+the 49 ms tap against a 40 ms third callback and break the pose, the
+delivery and the second tap independently. Keep the tighter peak
 limit below 60 ms there. Replay the observed 74 and 54 ms pair in both
 orders with zero page CPU. Apply the individual and recurring wall
 limits independently to callbacks and WPE delivery, including both ends
@@ -1716,7 +1723,8 @@ cold visit gets a new process and empty caches. Warm visits follow
 the same keyframes in a separate process. Pair visits in order.
 Require the published launch mean to be at least as slow, or a
 distinct published callback at least as late within three refreshes
-of each matching midpoint, on the same action. Reject missing or
+of each matching midpoint, on the same action and in the same zoom
+phase (start, cruise or handoff). Reject missing or
 invalid comparisons. Report the measured values and added time.
 Never transfer timings between runners, even at the same revision.
 Promotion reuses the exact candidate and runs no new comparison.
