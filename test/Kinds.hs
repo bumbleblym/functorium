@@ -9,7 +9,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Functorium.Dual (dual)
 import Functorium.Ty
 import Functorium.Universe (universe)
-import Functorium.Variance (Polarity (..), variances, (\/), (/\), after)
+import Functorium.Variance (variances, (\/), (/\), after)
 import qualified Functorium.Variance as V
 import Timing (timed)
 import qualified Data.Map.Strict as Map

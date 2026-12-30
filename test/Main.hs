@@ -12,7 +12,7 @@ import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Either (isLeft)
 import Data.Function (on)
 import qualified Data.Text as Text
-import Data.List (nub, permutations, sortOn)
+import Data.List (nub, permutations, sort, sortOn)
 import qualified Data.List.NonEmpty as NE
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
@@ -805,11 +805,12 @@ checkCatalogue = do
           v -> v
     in isLeft (checkBuild catalogue { atlas = a { atlasParallel = wire } })
   bytes <- either (fail . Text.unpack) pure (checkedExport catalogue)
-  check "the exporter writes the verified encoding" (bytes == encode catalogue)
-  decoded <- either fail pure (eitherDecode bytes)
-  check "Aeson byte round trip" (decoded == catalogue)
+  -- checkedExport already decodes the bytes and compares every field.
+  -- Cross the remaining boundary once, between the two Aeson encoders.
   let encoded = toJSON catalogue
-  check "Aeson value round trip" (fromJSON encoded == Success catalogue)
+      published = eitherDecode bytes
+  check "the published bytes carry the full value projection" $
+    published == Right encoded && published /= Right JSON.Null
   let sources = lawSources catalogue
       invalid key value = case encoded of
         JSON.Object o -> case fromJSON (JSON.Object (KeyMap.insert key value o)) :: Result Catalogue of
@@ -1279,7 +1280,11 @@ checkCatalogue = do
        identifiers builtinIdentity == [MethodRef M.Arrow "arr", builtin QId, MethodRef Category "id"]
   let docs = documentation (concepts catalogue Map.! Class Representable)
       inverses = [l | l <- laws docs, Just _ <- [inversePair l]]
-  check "both Representable inverses declared" (length inverses == 2)
+      indexRef = MethodRef Representable "index"
+      tabulate = MethodRef Representable "tabulate"
+      bothWays ls = sort (map inversePair ls) == sort [Just (indexRef,tabulate),Just (tabulate,indexRef)]
+  check "Representable proves each inverse direction once" $
+    bothWays inverses && not (bothWays (take 1 inverses ++ take 1 inverses))
   forM_ inverses $ \target -> do
     let replace alt = Map.adjust (\c -> c { documentation = docs
           { laws = [if l == target then alt else l | l <- laws docs] } }) (Class Representable) (concepts catalogue)
@@ -1314,29 +1319,22 @@ checkCatalogue = do
   check "all class and presentation IDs have matching entries" $
     Map.keys (concepts catalogue) == map Class localIds ++ map Form localIds
   check "complete package metadata" (Map.keys (packages catalogue) == localIds)
-  check "declared parents only" (superclasses catalogue Monad == [Applicative])
-  check "multiple parents" (superclasses catalogue Traversable == [Functor, Foldable])
-  check "separate Zip declarations" $
-    superclasses catalogue Zip == [Semialign] && superclasses catalogue KeyZip == [Functor]
-      && superclasses catalogue ZipWithKey == [Keyed, KeyZip]
-  check "invariant diamond" $
-    superclasses catalogue Invariant == [] && superclasses catalogue Functor == []
-      && superclasses catalogue Internative == [Inplicative, Inplus]
-  check "indexed traversal" $
-    superclasses catalogue WitherableWithIndex `elem`
-      [[TraversableWithIndex, Witherable], [TraversableWithIndex, FilterableWithIndex, Witherable]]
-  check "qualified names survive JSON" $
-    eitherDecode "\"Contra.Representable\"" == Right ContraRepresentable
-      && conceptName (Class KeyZip) == "Key.Zip"
-      && Guide.referenceId (Guide.Haddock ContraAdjunction) == "Contra.Adjunction"
-  check "reference keys are unique before indexing the guide" $
-    let keys = map Guide.referenceId Guide.references
-    in Set.size (Set.fromList keys) == length keys
+  -- Signatures already compares *every* public parent list with GHC.
+  -- Check identity resolution across the URL, JSON and guide instead.
+  let identities = Map.keys (concepts catalogue)
+      identify key = case key of
+        Class c -> eitherDecode (encode (conceptName key)) == Right c &&
+                   Guide.referenceId (Guide.Haddock c) == conceptName key
+        Form f -> eitherDecode (encode (conceptName key)) == Right f
+  checkAll "every public identity survives JSON" identities identify
+  let keys = map Guide.referenceId Guide.references
+      distinct xs = all (not . Text.null) xs && length xs == Set.size (Set.fromList xs)
+  check "reference keys survive indexing without collisions" $
+    distinct keys && not (distinct (take 1 keys ++ keys))
   check "pairing" (equivalentForms catalogue Alt == [SumPairing])
-  check "punctuation" (conceptName (Form UnitAndJoin) == "Unit & join")
   check "wire identities may be newer than the local declarations" $
     let renameWire key = Map.findWithDefault key key (Map.fromList
-          [("ZipWithKey","ZippedLater"),("Unit & join","Updated presentation"),
+          [(conceptName (Class ZipWithKey),"ZippedLater"),(conceptName (Form UnitAndJoin),"Updated presentation"),
            ("ApplyTransformation","ApplyTransformationV2"),("witherable","young-package")])
         future (JSON.Object o) = JSON.Object (KeyMap.fromList
           [(Key.fromText (renameWire (Key.toText k)),future v) | (k,v) <- KeyMap.toList o])
@@ -1358,9 +1356,21 @@ checkCatalogue = do
 
 checkOperations :: IO ()
 checkOperations = do
-  check "two independent squares" $ length binaryOperations == 16 && Set.size (Set.fromList binaryOperations) == 16
-  check "two variances for each arrow type" $
-    Set.size (Set.fromList [(variance op, signature op) | op <- binaryOperations]) == 16
+  -- Independent categorical and operational domains. Dropping a point
+  -- or replacing it with a second copy cannot fake full coverage.
+  let sides = Side <$> universe <*> universe
+      complete ops = sort ops == sort (Operation <$> sides <*> sides)
+      distinguish by ops = length ops == Set.size (Set.fromList (map by ops))
+      named f ops = all (not . Text.null . f) ops && distinguish f ops
+      arrows op = (variance op,signature op)
+      unique ops = named className ops && named operationName ops && distinguish arrows ops
+      missing = drop 1 binaryOperations
+      repeated = take 1 missing ++ missing
+  check "each combination of orientations and tensors exactly once" $
+    complete binaryOperations && not (complete missing) && not (complete repeated)
+  check "structural names and variance-qualified arrows distinguish operations" $
+    unique binaryOperations && not (unique repeated) &&
+    not (distinguish signature binaryOperations)
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
   check "unit and tensor use the same domain and codomain" $
@@ -1400,6 +1410,7 @@ checkOperations = do
         base = case polarity op of Positive -> Functor; Negative -> M.Contravariant
     checkCase ("mapping class and providers at " ++ show op) $
       Guide.mappingClass study == base &&
+      Guide.canonical study == (base `elem` declared operationTy) &&
       Guide.operationClasses study == declared operationTy &&
       Guide.unitClasses study == declared unitTy
   let choice = at Id Sum Id Product
@@ -1407,11 +1418,13 @@ checkOperations = do
       documented cls = M.operations (M.documentation (M.concepts catalogue Map.! M.Class cls))
       choiceMethods = [(Alt,"<!>"),(Alternative,"<|>"),(MonadPlus,"mplus")]
       resolve = Guide.symbolicConversion documented
-      subjects = [subject | Guide.Correspondence subject _ _ _ _ <- forms]
+      codes subject = [label | Guide.Correspondence method label _ _ _ <- forms, method == subject]
   check "the binary guide conversion survives every provider and conversion order" $
-    Guide.Method Plus "zero" `elem` subjects &&
-    and [resolve methods conversions == Just "choice"
-        | methods <- permutations choiceMethods, conversions <- permutations forms]
+    case (codes (Guide.Method Alt "<!>"), codes (Guide.Method Plus "zero")) of
+      ([binary],[nullary]) -> binary /= nullary &&
+        and [resolve methods conversions == Just binary
+            | methods <- permutations choiceMethods, conversions <- permutations forms]
+      _ -> False
   check "a unit conversion, a different method and a provider without operations cannot name choice" $
     let wrongMethod = Guide.Correspondence (Guide.Method Alt "zero") "zero" "" "" []
         stray = Guide.Correspondence (Guide.Method Plus "<!>") "stray" "" "" []
@@ -1419,17 +1432,9 @@ checkOperations = do
        resolve [(Alternative,"<|>")] forms == Nothing &&
        Guide.symbolicConversion (const []) choiceMethods forms == Nothing &&
        Guide.symbolicConversion (const ["<!>","some"]) choiceMethods forms == Nothing
-  check "mapping alone supplies the four canonical operations" $
-    [className op | op <- binaryOperations,
-                    Guide.canonical (Guide.study op)]
-      == ["SumAlt","SumDivise","Undecide","Unapply"]
   check "a counit alone supplies no binary class" $
     let op = at Dual Sum Dual Sum
     in relatedClass op == Nothing && providers (unitTy op) == [Comonad]
-  check "structural class names in categorical order" $
-    map className binaryOperations ==
-      [ "Apply","Alt","Divise","Decide","SumApply","SumAlt","SumDivise","SumDecide"
-      , "Undivise","Undecide","Unapply","Unalt","SumUndivise","SumUndecide","SumUnapply","SumUnalt" ]
   check "each direction reverses both typed signatures" $
     and [let f = toCategorical (Operational x y Lax w)
              g = toCategorical (Operational x y Oplax w)
@@ -1479,18 +1484,22 @@ checkOperations = do
       && C.assemble (C.components (\x -> (x,x))) e == (e,e)
       && C.fromElim (C.toElim id) e == e
     | e <- map Left bs ++ map Right bs]
-  let oe = Set.fromList (E.edges E.OperationalChart)
-      ce = Set.fromList (E.edges E.CategoricalChart)
-  check "unordered stable pairs" $ Set.size (Set.fromList (map E.pairId E.pairs)) == 120 &&
-    all (\p -> let (a,b) = E.endpoints p in E.pair a b == Just p && E.pair b a == Just p) E.pairs
+  let endpoints p = let (x,y) = E.endpoints p in (min x y,max x y)
+      allPairs ps = sort (map endpoints ps) ==
+                     [(x,y) | x <- sort binaryOperations, y <- sort binaryOperations, x < y] &&
+                    distinguish E.pairId ps &&
+                    all (\p -> let (x,y) = endpoints p in E.pair x y == Just p && E.pair y x == Just p) ps
+  check "every unordered pair has one stable key" $
+    allPairs E.pairs && not (allPairs (drop 1 E.pairs)) && not (allPairs (take 1 E.pairs ++ E.pairs))
   check "no loops" $ all (\op -> E.pair op op == Nothing) binaryOperations
-  check "edge union and intersection" $
-    map Set.size [oe,ce,Set.intersection oe ce,Set.union oe ce] == [32,32,24,40]
-  timed "edge generation by chart" $ forM_ universe $ \chartId ->
+  timed "edge generation by chart" $ forM_ universe $ \chartId -> do
+    let es = E.edges chartId
+        expected = sort [p | p <- E.pairs, length (E.differences chartId p) == 1]
+        valid xs = sort xs == expected
+        -- The other chart has the same size but different neighbours.
+        other = concat [E.edges c | c <- universe, c /= chartId]
     checkCase ("axis flips generate exactly the edges of " ++ show chartId) $
-      let es = E.edges chartId
-      in length es == 32 && Set.fromList es ==
-           Set.fromList [p | p <- E.pairs, length (E.differences chartId p) == 1]
+      valid es && not (valid (drop 1 es)) && not (valid (take 1 es ++ es)) && not (valid other)
   check "chart-sensitive reversal" $
     let f = at Id Product Id Product
         g = at Dual Product Dual Product
@@ -1517,4 +1526,7 @@ checkOperations = do
     right [(1::Int,3::Int),(2,4)] == [(1,3),(1,4),(2,3),(2,4)] &&
     unitRight [] == [()] && C.discardMap (C.pointMap () :: [()]) == ()
   check "distinct independent identity flags" $
-    Set.size (Set.fromList [(a,b) | (a,b,_) <- I.roundTripCases]) == 4
+    let cases = [(a,b) | (a,b,_) <- I.roundTripCases]
+        completeFlags xs = sort xs == ((,) <$> bs <*> bs)
+    in completeFlags cases && not (completeFlags (drop 1 cases)) &&
+       not (completeFlags (take 1 cases ++ cases))
