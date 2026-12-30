@@ -1565,8 +1565,9 @@ Measure Mondrian and Bifrost cold first. Each journey starts a separate
 WebKit process with empty private Mesa and XDG caches. Use four llvmpipe
 threads and request four CPU and two GPU painting threads from Skia.
 Keep both rendering paths enabled and fix the pool sizes independently
-of machine affinity. Use 1024 × 1024 backing tiles. This covers a
-1170 × 1992 surface in four tiles, keeping all the pixels on each
+of machine affinity. Use 768 × 768 backing tiles. This covers a
+1170 × 1992 surface in six tiles. Larger tiles cut the number of draws
+but cost more on first upload. Keep all the pixels on each
 density run. Report whole-process CPU per buffer alongside the timing
 of individual gaps to distinguish changes in steady raster cost.
 Set `GALLIVM_PERF=nopt` on these processes. This
