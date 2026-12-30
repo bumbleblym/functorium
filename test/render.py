@@ -5453,6 +5453,13 @@ def findings_journey(browser, url, w, h):
           return raised.length===1 && raised[0].contains(a.querySelector('h2')) &&
             raised[0].contains(a.querySelector('.findingPlace')) && !raised[0].contains(a.querySelector('.skyNode'))
         })"""), 'Group each reading above the shaft while its station stays behind'
+        assert page.locator('.findingStream section .landing').evaluate_all("""landings=>{
+          const layer=e=>getComputedStyle(e).zIndex
+          const sky=+layer(document.querySelector('.stations'))
+          return landings.length>1 && +layer(landings[0])>sky && landings.slice(1).every(stop=>
+            layer(stop)==='auto' && getComputedStyle(stop).willChange==='auto' &&
+            [...stop.children].every(el=>+layer(el)>sky))
+        }"""), 'Raise the contents of each wheel destination without lifting a screen of empty space'
         assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
             "module"}
         # The keyboard shortcut can start the ascent. The legend then

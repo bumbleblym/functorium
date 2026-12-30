@@ -227,7 +227,12 @@
    picker, and the open menu above both. */
 /* One stacking context per reading keeps its text above the moving
    shaft without making each heading, claim and link a hit-test layer. */
-.mondrian .findingStream :is(.landing,.findingText){z-index:3}
+.mondrian .findingStream .findingText{z-index:3}
+/* Only the departure moves a whole landing. When the wheel reveals
+   another, raise the title and links at their own bounds. Including
+   the station in a screen-height layer also paints the empty shaft. */
+.mondrian .findingStream section:first-of-type .landing,
+.mondrian .findingStream section:not(:first-of-type) .landing>*{z-index:3}
 /* Clip each plane separately but fade only the little silhouettes.
    Fading a plane composites a full-height surface at reading reveal. */
 .scenery{display:contents}
