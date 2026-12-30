@@ -396,16 +396,16 @@ checkShapes = do
       fixed x = quantifyTy Universal [unary 't',element] (fun (t a) x)
       e = App (Con (Constructor "e" Type [])) []
       cases =
-        [ (law [premise 'g'] exchange, [("distributive","lax")])
-        , (law [premise 'g'] reverseLaw, [("distributive","oplax")])
-        , (Quant Universal [element,unary 'g',unary 't'] [extra,premise 'g'] exchange, [("distributive","lax")])
-        , (Quant Universal [unary 'g',element,unary 't'] [premise 'g',premise 't'] reverseLaw, [("distributive","oplax")])
+        [ (law [premise 'g'] exchange, [(Shapes.sliceId Shapes.Distributive,"lax")])
+        , (law [premise 'g'] reverseLaw, [(Shapes.sliceId Shapes.Distributive,"oplax")])
+        , (Quant Universal [element,unary 'g',unary 't'] [extra,premise 'g'] exchange, [(Shapes.sliceId Shapes.Distributive,"lax")])
+        , (Quant Universal [unary 'g',element,unary 't'] [premise 'g',premise 't'] reverseLaw, [(Shapes.sliceId Shapes.Distributive,"oplax")])
         , (law [] exchange, []), (law [premise 't'] exchange, [])
         , (law [extra] exchange, []), (law [premise 'g'] (fun (t (g a)) (t (g a))), [])
-        , (fixed e, [("fixed","oplax")]), (fixed (fun e a), [("fixed","oplax")])
-        , (Quant Universal [element,unary 't'] [extra] (fun e (fun (t a) a)), [("fixed","oplax")])
-        , (Quant Universal [unary 't',element] [] (fun (tensor Product e (t a)) a), [("fixed","oplax")])
-        , (Quant Universal [element,unary 't'] [extra] (fun (fun e a) (t a)), [("fixed","lax")])
+        , (fixed e, [(Shapes.sliceId Shapes.Fixed,"oplax")]), (fixed (fun e a), [(Shapes.sliceId Shapes.Fixed,"oplax")])
+        , (Quant Universal [element,unary 't'] [extra] (fun e (fun (t a) a)), [(Shapes.sliceId Shapes.Fixed,"oplax")])
+        , (Quant Universal [unary 't',element] [] (fun (tensor Product e (t a)) a), [(Shapes.sliceId Shapes.Fixed,"oplax")])
+        , (Quant Universal [element,unary 't'] [extra] (fun (fun e a) (t a)), [(Shapes.sliceId Shapes.Fixed,"lax")])
         , (fixed a, []), (fixed (fun a a), []), (fixed (fun e e), []) ]
   check "every shape seed is closed and well kinded" $
     all (\(_,_,_,ty) -> kindOf [] ty == Right Type) Shapes.seeds

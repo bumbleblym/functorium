@@ -92,7 +92,7 @@ nodes docs = [object ["id" .= k,"name" .= name,"signature" .= text]
   where
     names = Map.fromListWith min $
       concatMap binary binaryOperations ++
-      [(component (source r),(if slice r == "base" then BaseMapping else Coordinate,title r,coordinate r,printed r))
+      [(component (source r),(if slice r == S.sliceId S.Base then BaseMapping else Coordinate,title r,coordinate r,printed r))
        | r <- rows] ++
       [(component (unitTy op),(UnitLabel,unitName op,unitTy op,display (unitTy op))) | op <- binaryOperations] ++
       [(component t,(if m `elem` documented c then Introductory else Other,m,t,spelling c t t)) | (c,m,t) <- methods]
@@ -167,32 +167,34 @@ chart system = object ["coordinates" .= coordinates, "flips" .= flips]
 
 slices :: Docs -> [Value]
 slices docs = object
-  [ "id" .= ("cube" :: Text), "name" .= ("Cube" :: Text)
+  [ "id" .= S.sliceId S.Cube, "name" .= fst (description S.Cube)
   , "cells" .= map cell binaryOperations
   , "charts" .= object ["operational" .= chart E.OperationalChart,"categorical" .= chart E.CategoricalChart]
-  ] : map table tables
+  ] : [table tab | tab <- universe, tab /= S.Cube]
   where
-    tables :: [(Text,Text,Text)]
-    tables =
-      [ ("closed","Closed","f (a → b) → (f a → f b)")
-      , ("strengths","Strengths","c ⊗ f a → f (c ⊗ a)")
-      , ("distributive","Distributive laws","t (g a) ↔ g (t a)")
-      , ("fixed","Fixed functors","f a ↔ (k → a), [a], e")
-      , ("composition","Composition","f (f a) ↔ f a ↔ a")
-      , ("base","Base","Mapping actions")
-      ]
-    boundary :: Text -> Text
-    boundary "distributive" = "A class constraint must apply to g. The exchange keeps the same element. A mapping argument may contract to identity. An extra index changes the shape."
-    boundary "fixed" = "The index k and constant e are independent of a. The reader returns a and the list contains a directly. Keyed lists, NonEmpty and contravariant representations have different shapes."
+    description :: S.Slice -> (Text,Text)
+    description S.Cube = ("Cube","")
+    description S.Closed = ("Closed","f (a → b) → (f a → f b)")
+    description S.Strengths = ("Strengths","c ⊗ f a → f (c ⊗ a)")
+    description S.Distributive = ("Distributive laws","t (g a) ↔ g (t a)")
+    description S.Fixed = ("Fixed functors","f a ↔ (k → a), [a], e")
+    description S.Composition = ("Composition","f (f a) ↔ f a ↔ a")
+    description S.Base = ("Base","Mapping actions")
+    boundary :: S.Slice -> Text
+    boundary S.Distributive = "A class constraint must apply to g. The exchange keeps the same element. A mapping argument may contract to identity. An extra index changes the shape."
+    boundary S.Fixed = "The index k and constant e are independent of a. The reader returns a and the list contains a directly. Keyed lists, NonEmpty and contravariant representations have different shapes."
     boundary _ = ""
-    table (s,name,shape) = object $
+    table tab = object $
       ["id" .= s,"name" .= name,"shape" .= shape,
        "rows" .= [object ["operation" .= key (source r),"name" .= title r,
                           "direction" .= direction r,"strong" .= strong docs r,
                           "requires" .= requires (coordinate r),
                           "display" .= printed r, "signature" .= display (coordinate r)]
                  | r <- nubBy same (filter ((== s) . slice) rows)]] ++
-      ["boundary" .= boundary s | boundary s /= ""]
+      ["boundary" .= boundary tab | boundary tab /= ""]
+      where
+        s = S.sliceId tab
+        (name,shape) = description tab
     same x y = component (source x) == component (source y)
 
 atlas :: [M.Relationship] -> Map.Map M.ConceptId M.Concept -> M.Atlas

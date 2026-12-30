@@ -23,25 +23,27 @@ import qualified Functorium.Normal as N
 import qualified Functorium.Operations as O
 import Functorium.Reification (qualifiedSignature)
 import Functorium.Shapes (seeds)
+import qualified Functorium.Shapes as S
+import Functorium.Universe (universe)
 import Functorium.Ty
 import qualified Language.Haskell.TH as TH
 
 type Edge = (C.ClassId,Text,Text,Text,Text,Map.Map Text Text)
 type Coordinate = (Text,Text,Text,Text,Text)
 
-readAtlas :: Value -> Parser ([Text],[Edge],[Coordinate],[C.Superclass])
+readAtlas :: Value -> Parser ([Text],[Edge],[(Text,[Coordinate])],[C.Superclass])
 readAtlas = withObject "atlas" $ \o -> do
   nodes <- o .: "operations" >>= mapM (withObject "node" (.: "id"))
   edges <- o .: "provisions" >>= mapM (withObject "provision" $ \e ->
     (,,,,,) <$> e .: "class" <*> e .: "witness" <*> e .: "basis" <*> e .: "operation" <*> e .: "signature" <*> e .: "owner")
   tables <- o .: "slices" >>= mapM (withObject "slice" $ \s -> do
     label <- s .: "id"
-    if label `elem` ["fixed","distributive"]
+    (,) label <$> if label `elem` [S.sliceId S.Fixed,S.sliceId S.Distributive]
       then s .: "rows" >>= mapM (withObject "row" $ \r ->
         (,,,,) label <$> r .: "operation" <*> r .: "name" <*> r .: "direction" <*> r .: "signature")
       else pure [])
   parents <- o .: "superclasses"
-  pure (nodes,edges,concat (tables :: [[Coordinate]]),parents)
+  pure (nodes,edges,tables,parents)
 
 -- Inspect actual arrow arguments. A reader may take its index before
 -- the functor, or bundle the two as a product.
@@ -65,8 +67,8 @@ coordinates owners (Quant Universal bs cs body) =
     owns f = App (Var f) [] `elem` owners
     classify (App (Var t) [App (Var g) [a]]) target
       | owns t && t /= g && element a && target == App (Var g) [App (Var t) [a]]
-      , or [App (Var g) [] `elem` args | Class _ args <- cs] = ["distributive"]
-    classify source (App (Var t) [a]) | owns t && element a = ["fixed" | fixed source]
+      , or [App (Var g) [] `elem` args | Class _ args <- cs] = [S.sliceId S.Distributive]
+    classify source (App (Var t) [a]) | owns t && element a = [S.sliceId S.Fixed | fixed source]
       where
         fixed (Fix Least n rhs) = rhs == tensor Sum (unit Product) (tensor Product a (App (Var n) []))
         fixed (App (Former Fun) [k,b]) = b == a && index k
@@ -86,7 +88,13 @@ expect label wanted got = unless (sort wanted == sort got) $
 
 checkAtlas :: [Provision] -> TH.Q ()
 checkAtlas witnesses = do
-  (nodes,edges,rows,parents) <- either fail pure (parseEither readAtlas (toJSON (C.atlas C.catalogue)))
+  (nodes,edges,tables,parents) <- either fail pure (parseEither readAtlas (toJSON (C.atlas C.catalogue)))
+  let rows = concatMap snd tables
+      ids = map fst tables
+      complete xs = sort xs == sort (map S.sliceId universe) && Set.size (Set.fromList xs) == length xs
+  unless (complete ids && not (complete (drop 1 ids)) &&
+          not (complete (take 1 ids ++ drop 1 (reverse ids)))) $
+    fail "Every slice needs one distinct route"
   methods <- fmap concat $ forM D.declarations $ \d ->
     forM (D.methods d) $ \(D.MethodDecl m _) -> do
       TH.ClassOpI n ty owner <- TH.reify m

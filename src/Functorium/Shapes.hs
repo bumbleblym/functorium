@@ -2,12 +2,21 @@
 
 -- | Additional closed roots, written independently of the class inventory.
 -- They participate in the same search as methods and cube coordinates.
-module Functorium.Shapes (seeds, strength, classify) where
+module Functorium.Shapes (Slice (..), sliceId, seeds, strength, classify) where
 
 import Data.List (nub, nubBy, sortOn)
 import Data.Text (Text)
+import qualified Data.Text as Text
 import Functorium.Normal (ReductionGraph, connected)
 import Functorium.Ty
+
+-- The constructor order is the presentation order. Each route,
+-- seed and inferred coordinate uses the same public vocabulary.
+data Slice = Cube | Closed | Strengths | Distributive | Fixed | Composition | Base
+  deriving (Eq, Ord, Show, Enum, Bounded)
+
+sliceId :: Slice -> Text
+sliceId = Text.toLower . Text.pack . show
 
 var :: Char -> Ty
 var c = App (Var (singletonName c)) []
@@ -30,18 +39,18 @@ strength op = close Covariant "ca" (fun (combine (f a)) (f (combine a)))
 -- occur in several slices (notably application and pairing).
 seeds :: [(Text,Text,Text,Ty)]
 seeds =
-  [ ("closed","apply","lax",co "ab" (fun (f ab) (fun (f a) (f b))))
-  , ("strengths","product strength","lax",strength (Tensor Product))
-  , ("strengths","sum strength","lax",strength (Tensor Sum))
-  , ("strengths","function strength","lax",strength Fun)
-  , ("composition","join","lax",co "a" (fun (f (f a)) (f a)))
-  , ("composition","pure","lax",co "a" (fun a (f a)))
-  , ("composition","duplicate","oplax",co "a" (fun (f a) (f (f a))))
-  , ("composition","extract","oplax",co "a" (fun (f a) a))
-  , ("base","fmap","lax",co "ab" (fun ab (fun (f a) (f b))))
-  , ("base","contramap","oplax",close Contravariant "ab" (fun ab (fun (f b) (f a))))
-  , ("base","invmap","strong",close Invariant "ab" (fun ab (fun (fun b a) (fun (f a) (f b)))))
-  , ("base","phantom","strong",close Phantom "ab" (fun (f a) (f b)))
+  [ (sliceId Closed,"apply","lax",co "ab" (fun (f ab) (fun (f a) (f b))))
+  , (sliceId Strengths,"product strength","lax",strength (Tensor Product))
+  , (sliceId Strengths,"sum strength","lax",strength (Tensor Sum))
+  , (sliceId Strengths,"function strength","lax",strength Fun)
+  , (sliceId Composition,"join","lax",co "a" (fun (f (f a)) (f a)))
+  , (sliceId Composition,"pure","lax",co "a" (fun a (f a)))
+  , (sliceId Composition,"duplicate","oplax",co "a" (fun (f a) (f (f a))))
+  , (sliceId Composition,"extract","oplax",co "a" (fun (f a) a))
+  , (sliceId Base,"fmap","lax",co "ab" (fun ab (fun (f a) (f b))))
+  , (sliceId Base,"contramap","oplax",close Contravariant "ab" (fun ab (fun (f b) (f a))))
+  , (sliceId Base,"invmap","strong",close Invariant "ab" (fun ab (fun (fun b a) (fun (f a) (f b)))))
+  , (sliceId Base,"phantom","strong",close Phantom "ab" (fun (f a) (f b)))
   ]
   where
     a = var 'a'
@@ -72,7 +81,7 @@ classify graph owner source@(Quant Universal bs cs body) =
     -- At least one class predicate must constrain the other constructor.
     -- A predicate on the owner alone cannot reverse the law.
     exchanges f a at =
-      [ ("distributive",at (g a),g (at a))
+      [ (sliceId Distributive,at (g a),g (at a))
       | h <- unary, h /= f, any (constrains h) cs, let g x = App (Var h) [x] ]
     constrains h (Class _ xs) = App (Var h) [] `elem` xs
     constrains _ _ = False
@@ -81,7 +90,7 @@ classify graph owner source@(Quant Universal bs cs body) =
     -- the element. A reader returns the element, and a list carries
     -- that element unchanged. NonEmpty and keyed lists have other shapes.
     fixed f a fa =
-      [("fixed",target,fa) | target <- constants ++ map (`fun` a) indices ++ lists]
+      [(sliceId Fixed,target,fa) | target <- constants ++ map (`fun` a) indices ++ lists]
       where
         tys = nub (parts body)
         constants = filter rigid tys
