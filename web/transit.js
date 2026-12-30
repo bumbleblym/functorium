@@ -34,7 +34,7 @@ function thrusters(hull,walk){
     <path d="${inner}${core}"/>
     <path fill="var(--bg)" d="${core}"/>`
   hull.insertAdjacentHTML('beforeend',`<g class="nozzles" style="--nozzle:${nozzle}px" fill-opacity="0" fill-rule="evenodd" fill="var(--accent)" stroke="none">
-    ${outlets.map(x=>`<g transform="translate(${x} 0)">${flame}</g>`).join('')}</g>`)
+    ${outlets.map(x=>`<g style="--outlet:${x}px">${flame}</g>`).join('')}</g>`)
   const burn=(offset,strength)=>({offset,easing:ease,'--thrust':strength})
   // Rise, hold and exhaust. After the burn the jets stay dark.
   return [hull.lastElementChild,[burn(0,0),burn(1/8,1),burn(.58-1/3,1),burn(.58,0),burn(1,0)]]

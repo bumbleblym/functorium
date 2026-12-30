@@ -4734,7 +4734,13 @@ def check_stop_wheel(page):
               const s=getComputedStyle(e)
               return +s.opacity===1 && +s.fillOpacity===0 &&
                 [...e.querySelectorAll('path')].every(p=>+getComputedStyle(p).fillOpacity===0) &&
-                new DOMMatrixReadOnly(s.transform).d>0
+                [...e.children].every(g=>{
+                  const style=getComputedStyle(g)
+                  const m=new DOMMatrixReadOnly(style.transform)
+                  return m.a===.5 && m.d===m.a &&
+                    m.e===parseFloat(style.getPropertyValue('--outlet')) &&
+                    m.f===parseFloat(style.getPropertyValue('--nozzle'))
+                })
             }"""), 'Exhaust must go dark without collapsing its layer'
             assert page.locator('.stations.moving').count()==1
             end=pose(True)

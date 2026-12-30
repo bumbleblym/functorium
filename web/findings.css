@@ -185,9 +185,10 @@
    layers when the craft returns to the reading. */
 .wheelCraft{will-change:transform}
 .wheelCraft .nozzles{will-change:transform}
-/* Double the plume length during ignition. Opacity extinguishes it
-   without making the exhaust transform singular midway through return. */
-.wheelCraft .thrusters{fill-opacity:var(--thrust);transform:translateY(var(--nozzle)) scaleY(calc((1 + var(--thrust)) / 2))}
+/* Expand each plume around its own outlet. Unequal scales make Skia
+   compile a distance-field shader in the middle of the first burn. */
+.wheelCraft .thrusters{fill-opacity:var(--thrust);--plume:calc((1 + var(--thrust)) / 2)}
+.wheelCraft .thrusters>g{transform:translate(var(--outlet),var(--nozzle)) scale(var(--plume))}
 /* Keep the path and its aperture in the bounded map paint. Animating
    the SVG path's transform directly allocates a layer many skies tall. */
 @property --trailCut{syntax:"<length>";inherits:false;initial-value:0px}
