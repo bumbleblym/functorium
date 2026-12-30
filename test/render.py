@@ -131,6 +131,14 @@ def check_appearance(browser, url):
     page.on("request", lambda request: requests.append(request.url))
     page.goto(url)
     check(True, initial=True)
+    # Only the moving thumb casts a shadow. The generic pressed style
+    # adds a second, stationary blur even on the initial projection.
+    assert page.locator('#projectionPicker [aria-pressed=true]').evaluate("""button=>{
+      const thumb=getComputedStyle(button.parentElement,'::before')
+      const depth=getComputedStyle(button.parentElement,'::after')
+      return getComputedStyle(button).boxShadow==='none' &&
+        [thumb,depth].every(layer=>layer.content!=='none' && layer.backgroundColor!=='rgba(0, 0, 0, 0)')
+    }"""), 'Expected one moving highlight and shadow on the projection picker'
     catalogue = urljoin(url, "views.json")
     assert page.locator('head link[rel=modulepreload][as=json][href="views.json"][fetchpriority=high]').count() == 1
     # Engines without JSON modulepreload must be able to discover the

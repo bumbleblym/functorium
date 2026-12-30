@@ -28,7 +28,9 @@
   #cameraReset.home:hover {opacity:1}
 }
 /* The inactive button occupies the icon end of the track. The selected
-   button covers the remaining highlight. Neither changes size per frame. */
+   button covers the remaining highlight. Neither changes size per frame.
+   The moving thumb already casts a shadow. A second fixed shadow on
+   the pressed button adds a blur pass and stays behind during a slide. */
 #operations .binary {
   --target:clamp(21px,50cqi - 27px,30px);--pad:2px;--position:0;
   --raised:#39393b;--caption:var(--text);background:var(--surface);
@@ -49,7 +51,7 @@
 .binary.inspected::before {background:color-mix(in srgb,var(--accent) 13%,var(--raised))}
 #operations .binary button {
   flex:0 0 var(--target);min-width:0;gap:0;padding:0;border-radius:4px;filter:none;
-  color:var(--mid);height:34px;background:transparent;outline-offset:-1px
+  color:var(--mid);height:34px;background:transparent;box-shadow:none;outline-offset:-1px
 }
 #operations .binary button[aria-pressed=true] {flex-grow:1}
 #operations .binary button[aria-pressed=true] {color:var(--accent)}
