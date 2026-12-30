@@ -1291,20 +1291,23 @@ origin per 390 × 844 frame. Charge every compressed body to the same
 60 ms request latency. Overlap independent transfers and stagger their
 starts. Measure navigation through two consecutive refreshes with
 populated content visible. Reject a missing catalogue transfer or
-implausibly short network time. The 3.5–3.6 s baseline leaves 0.6 s
-to the 4.2 s ceiling. Also limit total gzip transfer to 615,000 bytes.
+implausibly short network time. Allow 500 ms above the faster local or
+hosted cold load at `dbec810` for each engine and view. Limit navigation
+to the first byte of `views.json` to 700 ms. Overlapping transfers can
+hide a late response even when the content is on time. Inject 600 ms
+delays at each boundary. Limit total gzip transfer to 615,000 bytes.
 The site keeps the complete publication for download. Load the shared
 view data once, then load the Frontier code and findings only for its
 three routes. Check the requests on cold origins. Reassemble both JSON
 projections and compare every field with the pinned catalogue in Node.
 
-The full WebKit and Chromium commands run `test/mobile.py` and
-`test/performance.py` respectively in fresh interpreters before starting
-their render workers. Running the pool first puts the timing
+The full WebKit, Firefox and Chromium commands run `test/mobile.py`,
+`test/firefox.py` and `test/performance.py` respectively in fresh
+interpreters before starting their render workers. Running the pool first puts the timing
 sample immediately after sustained parallel load, even though all the
 workers have exited. The standalone command `python3 -B test/performance.py`
 uses the same browser selection, including `CHROMIUM`. Use the same packaged
-site and Playwright environment for both. The budget runs once on the first
+site and Playwright environment for all three. The budget runs once on the first
 shard and stays out of focused group, viewport and typography checks.
 Workers still run if the budget fails. Both phases must pass.
 
@@ -1359,14 +1362,20 @@ Keep the sky clips stationary in opacity. Only the small silhouettes
 fade in and out as levels change.
 Sample the planet and the first landing through departure. Keep the
 reading stream and its ancestors visible at full opacity throughout.
-Sample the rendered reading, planet and vehicle at uniform increments
-on departure, handoff, manual return and direct travel. Check the
-wheel hull separately. Reject a displacement over three CSS pixels
+Intersect the reading column with the viewport and all scroll clips.
+It must span the sky even behind the wheel. Translate it off screen or
+clip it or its parent to verify the check. Sample the reading, planet
+and active hull on departure, handoff, manual return, direct travel and
+wheel transitions. Advance by at most 16 ms even on the three-second
+trip. Inject a one-frame jump between progress checkpoints. Reject a displacement over three CSS pixels
 from the midpoint of adjacent samples. Verify the checks by hiding the
 stream for a sample and moving each drawing by twelve pixels. Interrupt
 with both wheel and touch, including an unrelated wheel event outside
-the reader. On the open wheel sample both sides of the halo and both
-ends of Mondrian’s shaft for a progressive fade. Only the first landing can
+the reader. Check that only Bifrost’s bounded hull is reserved before
+first use and that closing frees every wheel layer hint. At each size
+and in both themes measure violet strength and continuity from the
+screen edge to the vehicle, clearance at the selected row and contrast
+along both ends of Mondrian’s shaft. Only the first landing can
 enter the viewport during launch, and that landing fades in gradually.
 Reserve the controls’ layout while keeping them hidden and unfocusable.
 Require hidden controls to stay out of paint and hit testing until
@@ -1449,6 +1458,14 @@ browser, software compositor and frame capture. Report late dispatch and
 the longest tasks of any over-budget frame. Compare those with the ordinary
 unpaced Chromium trace and real-clock WebKit samples on the same build.
 
+Run `python3 -B test/firefox.py` to measure both journeys on Firefox.
+Use a fresh browser per journey at phone width and 2× scale. Retain
+Firefox’s own user agent with touch enabled. Measure launch, opening,
+selection, confirmation, reopening and cancellation independently.
+Require a mean at most 21 ms, p90 at most 25 ms, every gap at most
+60 ms, distinct poses and prompt motion. Inject individual stalls,
+sustained delays, late zoom and missing poses.
+
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
 Measure Mondrian and Bifrost cold first. Each journey starts a separate
 WebKit process with empty private Mesa and XDG caches. Use four llvmpipe
@@ -1483,7 +1500,7 @@ deadline, report the count, and preserve every positive interval. Replay a
 burst around a 201 ms stall and require the stall to fail the check.
 Apply the same limits to each cold and warm action. For each
 launch, open, confirmation, reopen and cancellation require a mean at
-most 35 ms and no gap over 120 ms. Require the launch camera to move
+most 35 ms and no gap over 80 ms. Require the launch camera to move
 within two callbacks and 100 ms. Limit the interval into the first
 visible reading and the following interval to 75 ms each. Reject a
 single 77 ms gap on either side even with little CPU work.
@@ -1497,9 +1514,20 @@ scheduler delay. Charge every frame independently against the 30 ms
 work limit. Replay single 30 and 60 ms overruns and inject a real 60 ms
 stall at the first reading and in the wheel after warm measurements.
 
-For every opening, require the first
-animation callback within 100 ms of the click, including its handler.
-Test a single 101 ms first interval with a 1 ms handler on the cold
+Check elapsed time independently of CPU. During the zoom reject any
+gap of 60 ms or more between the first two and last two refreshes.
+Flag gaps from 30 ms during that motion and from 60 ms during the
+handoffs, full-screen launch and list scroll. Reproduce a flagged
+interval at most twice. Fail if it recurs within one 60 Hz refresh of
+its original elapsed position on both visits. Keep each action and
+journey separate. Use fresh processes with empty caches for cold
+reproductions and fresh contexts in the warm process for warm ones.
+Every visit must pass the individual limits. Exercise delays with zero
+content thread work and an unrelated pause at a different phase.
+
+For every opening, require the first animation callback within 55 ms
+of the click, including its handler. Test a single 56 ms first interval
+with a 1 ms handler on the cold
 opening, warm opening and warm reopening independently. Each must
 fail even when the mean, p90 and general maximum pass. Limit the
 launch to 3 s and each wheel transition to 900 ms. Require distinct
