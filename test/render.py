@@ -5013,8 +5013,14 @@ def findings_journey(browser, url, w, h):
             if(cable && (getComputedStyle(cable).maskImage!=='none' ||
                getComputedStyle(cable,'::before').borderImageSource==='none'))
               throw Error('Fade the upper rails without masking the moving cable')
-            if(camera&&!getComputedStyle(camera).filter.startsWith('opacity('))
-              throw Error('Planet fade was not prepared before lift-off')
+            if(camera){
+              const surface=getComputedStyle(find('.planet'))
+              if(getComputedStyle(camera).filter!=='none'||surface.filter!=='none'||
+                 !surface.willChange.includes('opacity')||!surface.willChange.includes('transform'))
+                throw Error('Fade the prepared planet surface without filtering the camera')
+              if(i===15 && Math.abs(+surface.opacity-.5)>.02)
+                throw Error('Planet did not reach half ink midway through lift-off')
+            }
             if(+getComputedStyle(dock).opacity!==1)throw Error('Fading both corners as one layer')
             for(const edge of [getComputedStyle(dock.querySelector('.stops'),'::before'),
                                getComputedStyle(dock.querySelector('.findSearch'))]){

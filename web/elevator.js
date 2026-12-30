@@ -561,7 +561,9 @@ export function showFrontier(root,{mode,finding}){
       [map,'translate',p=>'0px '+p.mapY+'px',[p=>p.mapY]],
       [map,'transform',p=>'scale('+p.mapScale+')',[p=>p.mapScale*h]],
       [surface,'translate',p=>'0px '+h*.44*p.flight+'px',[p=>h*.44*p.flight]],
-      [globe,'filter',p=>'opacity('+p.surface+')',[p=>100*p.surface]],
+      // The cropped planet already has a texture. Filtering its parent
+      // blends another camera-sized surface while the road is moving.
+      [surface,'opacity',p=>p.surface],
       [frame,'visibility',p=>p.surface?'visible':'hidden'],
       [planets,'opacity',p=>Math.max(0,6*p.ascent-5)],
       [exhaust,'--thrust',p=>Math.min(1,p.flight*12)])

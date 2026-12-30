@@ -1384,8 +1384,10 @@ enter the viewport during launch, and that landing fades in gradually.
 Reserve the controls’ layout while keeping them hidden and unfocusable.
 Require hidden controls to stay out of paint and hit testing until
 their reveal. Check the controls and the backdrop separately.
-Check Bifrost’s camera is ready to fade before lift-off and include its
-filter in the measured opacity. Mondrian’s planet stays opaque.
+Check that Bifrost fades its prepared, cropped planet directly, with no
+filter on the camera or the planet. Require half opacity midway through
+the fade and measure the effective opacity through all ancestors.
+Mondrian’s planet stays opaque.
 Compare painted pixels with and without the planet at both lower corners
 and below the dock to catch clipping by the scrollport or the controls.
 Repeat in both orientations with phone safe areas and a hard clip on
