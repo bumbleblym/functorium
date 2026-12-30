@@ -16,14 +16,18 @@ def check_wheel_ink(page):
     # Reopening must reuse one bounded image, with no stack of translucent
     # shapes to paint. A clipped gradient leaves a seam at either end.
     assert page.locator('.wheelGlow').evaluate("""e=>{
-      if(!(e instanceof HTMLCanvasElement) || e.childElementCount ||
-        e.width*e.height>256*256)return false
-      const ctx=e.getContext('2d')
-      const clear=y=>ctx.getImageData(0,y,e.width,1).data.every((v,i)=>i%4!==3 || v<=1)
-      return clear(0) && clear(e.height-1)
+      if(!(e instanceof HTMLImageElement) || !e.complete || !e.naturalWidth ||
+        e.naturalWidth*e.naturalHeight>256*256)return false
+      const canvas=document.createElement('canvas')
+      canvas.width=e.naturalWidth
+      canvas.height=e.naturalHeight
+      const ctx=canvas.getContext('2d')
+      ctx.drawImage(e,0,0)
+      const clear=y=>ctx.getImageData(0,y,canvas.width,1).data.every((v,i)=>i%4!==3 || v<=1)
+      return clear(0) && clear(canvas.height-1)
     }"""), 'Expected one bounded halo fading out before both edges'
     # Exercise both palettes at each size without disturbing the saved
-    # preference or activating controls outside the modal.
+    # preference or activating controls outside the wheel.
     toggle = "()=>document.documentElement.classList.toggle('light')"
     def capture():
         image = Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")

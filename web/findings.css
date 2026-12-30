@@ -513,7 +513,7 @@
 /* Keep the faded sky on the same surface while the list is open.
    Rebuilding it at full opacity blocks both the last opening frame
    and the first return frame. */
-.wheelSky.prepared,.stopWheel :is(.wheelSky,.wheelGlow,.wheelActions,.wheelNeedle){will-change:opacity}
+.wheelSky.prepared,.stopWheel :is(.wheelSky,.wheelActions,.wheelNeedle){will-change:opacity}
 /* Retain the same folded rows from zoom to scroll. Limit the textures
    to the current window, even on the long milestone list. */
 .stopWheel .wheelTrack{will-change:transform}
@@ -522,9 +522,8 @@
    with the sky and keep the stars in the original reading column. */
 .wheelSky{background:var(--bg);inset-inline:calc(-1 * var(--edge));overflow:clip}
 .wheelSky svg{position:absolute;left:var(--edge);top:-80px;width:calc(100% - 2 * var(--edge));height:calc(100% + 160px)}
-/* Keep the static halo separate from the moving stars through both
-   zooms. Neither scrolling nor closing needs to repaint its contours. */
-.wheelGlow{position:absolute;left:calc(-1 * var(--edge));top:var(--hub);transform:translateY(-50%);
+/* The sky fades as one. Only its star field moves on scroll. */
+.wheelGlow{position:absolute;left:0;top:var(--hub);transform:translateY(-50%);
  height:min(62%,480px)}
 .wheelRails{position:absolute;left:calc(var(--axis) + var(--edge) - 3px);top:0;width:6px;height:100%}
 /* Use the same two-stop fade as the launch cable on each end.

@@ -85,16 +85,19 @@ function fold(d,geometry){
 // One soft texture shared by every opening. The inner focus is on
 // the craft. Expand towards an offset ellipse so the violet reaches
 // past the screen edge and falls to zero at the reading column.
-function paintHalo(canvas,left,right){
+function paintHalo(glow,left,right){
   const width=left+right
   // A route change can measure the hidden sky before disconnecting it.
   if(width<=0)return
-  canvas.style.width=width+'px'
+  glow.style.width=width+'px'
   const diameter=left*1.27+right
   const cx=right-diameter/2
+  // A live canvas creates a separate backing surface on WebKit's first
+  // zoom. Rasterise only on a geometry change and fade the image as
+  // part of the sky. The wheel never changes these pixels on scroll.
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=256
   const ctx=canvas.getContext('2d')
-  ctx.clearRect(0,0,canvas.width,canvas.height)
-  ctx.save()
   ctx.translate(left/width*canvas.width,canvas.height/2)
   ctx.scale(diameter/width*canvas.width/2,canvas.height/2)
   const gradient=ctx.createRadialGradient(0,0,0,cx*2/diameter,0,1)
@@ -104,20 +107,19 @@ function paintHalo(canvas,left,right){
   }
   ctx.fillStyle=gradient
   ctx.fillRect(-2,-1,4,2)
-  ctx.restore()
+  glow.src=canvas.toDataURL()
 }
 
 function lightWheel(sky,shaft){
-  const glow=document.createElement('canvas')
+  const glow=document.createElement('img')
   glow.className='wheelGlow'
-  glow.width=glow.height=256
-  glow.setAttribute('aria-hidden','true')
-  sky.after(glow)
+  glow.alt=''
   if(shaft){
     const rails=document.createElement('div')
     rails.className='wheelRails'
     sky.append(rails)
   }
+  sky.append(glow)
   return glow
 }
 
@@ -151,7 +153,7 @@ export function prepareWheel(panel,menu,picker,walk){
     star.setAttribute('fill-opacity',.26*star.getAttribute('opacity'))
     star.removeAttribute('opacity')
   }
-  backdrop.append(field)
+  glow.before(field)
   // The unbanked hull is identical on every visit to this itinerary.
   const hull=wheel.querySelector('.wheelVessel')
   const craft=panel.querySelector(walk?'.ship':'.cab')
@@ -251,7 +253,7 @@ export function prepareWheel(panel,menu,picker,walk){
   // The controls follow the reverse curve. Neither surface leaves
   // the composition while the vehicle is still in flight.
   const fade=(a,b)=>[{opacity:0,easing:cubic(a,b)},{opacity:1}]
-  const fades=[dissolve(backdrop,fade(.85,.9)),dissolve(glow,fade(.85,.9)),
+  const fades=[dissolve(backdrop,fade(.85,.9)),
     dissolve(actions,fade(.1,.15)),dissolve(needle)]
   const labels=new Map()
   function labelFades(){
