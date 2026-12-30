@@ -4742,7 +4742,8 @@ def check_frontier_desktop(browser, url):
 
 
 def check_launch_motion(page):
-    # Observe the CSS and SVG transforms together on a fixed 16 ms clock.
+    # Sample every 8 ms, keeping every 16 ms pose and its midpoint.
+    # The faster lift-off bends the planet path within one 60 Hz frame.
     # The axis-aligned height catches a sudden reversal of the ship's bank
     # even when the underlying SVG scale is perfectly differentiable.
     page.clock.pause_at(page.evaluate('Date.now()/1000 + 1'))
@@ -4765,9 +4766,13 @@ def check_launch_motion(page):
           const controls=[title,document.querySelector('.begin')]
           const layers=controls.map(e=>getComputedStyle(e).transform)
           const path=[]
+          const height=panel.clientHeight
+          const oneScreen=(await import('./stations.js')).duration(height,height)
           controls[1].click()
           const effects=document.getAnimations().filter(a=>a.id==='departure')
           const duration=effects[0]?.effect.getTiming().duration
+          if(Math.abs(duration-oneScreen)>1000/60 || Math.abs(duration-1300)>100)
+            throw Error('Launch should take one screen of travel, about 1.3 seconds: '+duration)
           if(!effects.length || !Number.isFinite(duration) || !effects.every(a=>
             a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
             a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
@@ -4817,7 +4822,7 @@ def check_launch_motion(page):
               top:lens.top, centre:lens.left+lens.width/2, zoom:lens.width,
               hidden:getComputedStyle(title).visibility==='hidden'})
           }
-          for(let t=0;t<duration;t+=16)sample(t)
+          for(let t=0;t<duration;t+=8)sample(t)
           sample(duration)
           // Return to the full zoom before the craft lifts off.
           const peak=Math.max(...path.map(p=>p.zoom))
@@ -4841,7 +4846,7 @@ def check_launch_motion(page):
           monitor.trip()
           return path
         }""")
-        assert len(path)>80 and path[-1]['time']<2200
+        assert all(0 < b['time']-a['time'] <= 8 for a,b in zip(path,path[1:]))
         assert abs(path[-1]['scroll'])<1 and path[-1]['reading']==1
         # Rounding the camera with scrollTop used to leave the last
         # refreshes stationary even with perfectly punctual callbacks.
@@ -4854,7 +4859,7 @@ def check_launch_motion(page):
         early=[row['scale'] for row in path if row['time']<=100]
         assert max(early)>1.005*path[0]['scale'], 'Delayed zoom'
         hold=[row for row in path if row['scale']>=.9999*peak]
-        assert hold[-1]['time']-hold[0]['time']>=150 and hold[0]['x']-hold[-1]['x']>10, hold
+        assert hold[-1]['time']-hold[0]['time']>=.075*path[-1]['time'] and hold[0]['x']-hold[-1]['x']>10, hold
 
         # During the zoom the top of the camera can surge while scrollTop
         # remains smooth. Compare actual CSS pixels on the same frames.

@@ -240,10 +240,14 @@ def assess(name, poses, marks, shown, cpu):
     require(max(costs)<=PERIOD, (name,'over-budget main thread',max(costs),costs.index(max(costs))))
     if name in ('launch','pick'):
         progress = [(x-poses[0])/(poses[-1]-poses[0]) for x in poses]
+        # Bound launch speed relative to the average over this journey.
+        # The easing ramps briefly then cruises just above that average.
+        # A two-frame leap in the cruise is always a discontinuity.
+        limit = 1.5/(len(progress)-1) if name=='launch' else .18
         # Native list scroll rounds to whole pixels at the two ends.
         for x,y in zip(progress,progress[1:]):
             assert y>=x and (x in (0,1) or y>x), (name,'stalled or reversed',x,y)
-            assert y-x <= (.016 if name=='launch' else .18), (name,'jump',x,y)
+            assert y-x <= limit, (name,'jump',x,y)
     else:
         for i,x in enumerate(poses):
             t = min(1,i*PERIOD/480)
@@ -309,6 +313,14 @@ def controls():
     for bad in (0, float('nan'), float('inf'), PERIOD+1):
         reject(assess, 'open', poses, marks, swaps, {**costs, 15:bad})
     reject(assess, 'open', [0]*len(poses), marks, swaps, costs)
+    # Preserve a monotone run of distinct poses but make one jump twice
+    # as large, at both the old and the new number of ticks.
+    for count in (77, 125):
+        track = [i/count for i in range(count+1)]
+        track[41] += 1/count
+        track[42] += .5/count
+        ticks = {i:i*PERIOD*1000 for i in range(len(track))}
+        reject(assess, 'launch', track, {'launch-start':0, 'launch-end':count}, ticks, dict.fromkeys(ticks, 3))
     frozen = poses[:14]+poses[13:14]+poses[15:]
     reject(assess, 'open', frozen, marks, swaps, costs)
     reject(assess, 'pick', frozen, {'pick-start':1,'pick-end':len(poses)}, swaps, costs)

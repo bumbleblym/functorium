@@ -7,6 +7,11 @@ from outliers import Outliers, SEVERE_MS, recurring, verify
 from timing import measurements, require
 
 
+# One screen takes about 1.3 s. Include the tap and handoff, with
+# room for the final presentation even on a software renderer.
+LAUNCH_DEADLINE_MS = 1600
+
+
 def enforce(label, samples, limit, fraction=.90):
     assert samples and all(isfinite(t) and t > 0 for t in samples), (label, samples)
     value = sorted(samples)[ceil(fraction * len(samples))-1]
@@ -354,6 +359,8 @@ def check_ending(page, guard):
 
 def callback_budget(mode, phase, samples):
     label = mode+' '+phase
+    if phase == 'launch':
+        enforce(label+' elapsed', [sum(samples)], LAUNCH_DEADLINE_MS)
     if phase == 'travel':
         enforce(label+' selector elapsed', [sum(samples)], 3000)
     return enforce(label, samples, 35)
@@ -461,7 +468,7 @@ def check_journeys(browser, url):
                 if(t>.10 && t<.21 && p<t*.72)takeoff=true
                 if(t>.79 && t<.90 && 1-p<(1-t)*.72)approach=true
               }
-              if(total<1350 || !takeoff || !approach)
+              if(total<1200 || !takeoff || !approach)
                 throw Error('Abrupt departure or arrival '+JSON.stringify({total,distance,takeoff,approach,times,ramp}))
             }
             if(positions.size<32)throw Error('No sustained motion')
@@ -537,14 +544,16 @@ def transition_controls():
 
 def budget_controls():
     transition_controls()
-    # Timely callbacks alone can still total more than three seconds.
-    callback_budget('control', 'travel', [20]*150)
-    try:
-        callback_budget('control', 'travel', [20]*151)
-    except AssertionError:
-        pass
-    else:
-        raise AssertionError('Accepted an overlong selector trip')
+    # A smooth launch can still take an extra 800 ms. Keep independent
+    # elapsed budgets for the launch and the selector trip.
+    for phase, good, late in [('launch', 64, 104), ('travel', 150, 151)]:
+        callback_budget('control', phase, [20]*good)
+        try:
+            callback_budget('control', phase, [20]*late)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError(('Accepted overlong trip', phase))
     # A callback may start before a click mark or finish after the
     # final mark. Charge nested work once and keep both endpoints.
     def tick(ts, name="BeginMainThreadFrame", cost=0):

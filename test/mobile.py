@@ -11,7 +11,7 @@ from PIL import Image, ImageChops
 
 from browser import run_all
 from outliers import REFRESH_MS, Outliers, verify, controls as outlier_controls
-from performance import HANDOFF_INTERVALS, enforce, frame_work
+from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, enforce, frame_work
 from timing import measurements, require
 from webprocess import accounting, costs, measure, page_thread
 from render import site, sync_playwright
@@ -243,7 +243,7 @@ def budget(label, data, observations=None):
     # WPE callbacks at 3x include software compositing. Bound each tap
     # separately, so a warm reopen cannot rescue an unresponsive first tap.
     gaps = data["gaps"]
-    frames, poses, deadline = {"launch": (48, 24, 3000), "pick": (4, 3, 600)}.get(label, (12, 8, 900))
+    frames, poses, deadline = {"launch": (48, 24, LAUNCH_DEADLINE_MS), "pick": (4, 3, 600)}.get(label, (12, 8, 900))
     # A blocked click can also leave too little of the shared timeline
     # for the minimum pose count. Report its original cause first.
     observations = observations or Outliers(strict=True)
@@ -349,6 +349,11 @@ def run_visits(launch, check, *, report=print):
     run_all([*cold, warm], process)
 
 
+# A complete one-screen launch at a nominal 60 Hz, with the reading
+# entering about two thirds of the way through.
+LAUNCH_FRAMES = 77
+
+
 def isolation_control():
     # A fast warm pass must never rescue an isolated cold hitch.
     caches, visits = set(), []
@@ -366,12 +371,12 @@ def isolation_control():
         visits.append((process, stage, mode))
 
         def sample(name, selector):
-            gaps = [17] * (120 if name == "launch" else 29)
+            gaps = [17] * (LAUNCH_FRAMES if name == "launch" else 29)
             if stage == "cold" and name == ("launch" if mode == "mondrian" else "open"):
                 # Exceed the maximum but stay within the mean, elapsed
                 # time, frame and pose counts and p90 budgets.
                 gaps[len(gaps)//2 if name == "launch" else 0] = 201
-            return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), poses=len(gaps)-1, firstChange=1, motion=34)
+            return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=50), poses=len(gaps)-1, firstChange=1, motion=34)
 
         if stage != "keyframes":
             obs = Outliers()
@@ -414,10 +419,10 @@ def opening_control(cold, delayed):
     # Keep the handler fast and delay only the first callback of one
     # opening. All general motion budgets still pass, even for that tap.
     def sample(name, selector):
-        gaps = [17] * (120 if name == "launch" else 29)
+        gaps = [17] * (LAUNCH_FRAMES if name == "launch" else 29)
         if name == delayed:
             gaps[0] = 56
-        return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), handler=1, poses=len(gaps)-1, firstChange=1, motion=gaps[0]+17)
+        return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=50), handler=1, poses=len(gaps)-1, firstChange=1, motion=gaps[0]+17)
 
     try:
         check_trip(sample, cold)
@@ -510,10 +515,10 @@ def controls():
     assert list(costs([(0,0,0),(10,4,2),(70,64,2),(90,64,6)],5,[5,60,10])) == [
         (2,1),(60,0),(0,2)]
     for action in ("launch", "open", "pick", "confirm", "reopen", "cancel"):
-        n=120 if action=="launch" else 29
+        n=LAUNCH_FRAMES if action=="launch" else 29
         for i in (0,n//2,n-1):
             gaps=[17]*n
-            fast=dict(good, gaps=gaps, poses=n-1, cpu=[3]*n, phases=dict(reading=80))
+            fast=dict(good, gaps=gaps, poses=n-1, cpu=[3]*n, phases=dict(reading=50))
             budget(action, fast)
             delayed=gaps.copy()
             delayed[i]=81
@@ -539,22 +544,24 @@ def controls():
             reject(recurrence, late, lambda:late)
             recurrence(late, lambda:{action:[late[action][0]+80]})
         reject(budget, action, dict(good, cpu=[0]*29, gaps=[17]*14+[60]+[17]*14))
-    launch=dict(good, gaps=[17]*120, cpu=[2]*120, poses=119, phases=dict(reading=80))
+    launch=dict(good, gaps=[17]*LAUNCH_FRAMES, cpu=[2]*LAUNCH_FRAMES, poses=LAUNCH_FRAMES-1, phases=dict(reading=50))
     budget("launch", launch)
+    # A full-speed animation can still spend an extra 800 ms in transit.
+    reject(budget, "launch", dict(launch, gaps=[17]*122, poses=121, cpu=[2]*122))
     # A cold launch with a 74 ms wait followed by a shorter one
     # in the same phase of a new visit. No main-thread time involved.
     def launch_replay(first, second):
         def sample(gap, i):
             obs = Outliers()
-            gaps = [17]*120
+            gaps = launch["gaps"].copy()
             gaps[i] = gap
-            budget("launch", dict(launch, gaps=gaps, cpu=[0]*120), obs)
+            budget("launch", dict(launch, gaps=gaps, cpu=[0]*len(gaps)), obs)
             return obs
         visits = iter([sample(first,70), sample(second,71), sample(17,70)])
         verify("launch", visits.__next__, report=lambda *a, **kw: None)
     reject(launch_replay, 74, 54)
     reject(launch_replay, 54, 74)
-    for i in (80,81,82,83):
+    for i in (50,51,52,53):
         gaps=launch["gaps"].copy()
         gaps[i]=77
         reject(budget, "launch", dict(launch, gaps=gaps))
@@ -612,7 +619,8 @@ def keyframes(browser, profile, url, mode):
                     moved(previous, image)
                 previous = image
 
-        poses(".begin", [1200, 520, 620])
+        # Observe the pan, the reading reveal and the settled launch.
+        poses(".begin", [720, 320, 400])
         poses(".position", [16, 195, 450])
         poses('#destinations [data-stop="2"]', [100, 180])
         poses(".wheelConfirm", [120, 400])

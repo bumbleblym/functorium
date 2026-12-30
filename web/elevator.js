@@ -632,7 +632,7 @@ export function showFrontier(root,{mode,finding}){
         surface.style.setProperty('--crop',100*crop/750+'%')
       }
       scene.push([firstLanding,'transform',p=>shiftY(p.altitude),[p=>p.altitude]])
-      const timing={duration:duration(h,h)+800,fill:'both'}
+      const timing={duration:duration(h,h),fill:'both'}
       // One clock drives the CSS for both corners. Giving each part its
       // own compositor effect drops a frame when the dock becomes visible.
       scene.push([dock,'--dock-reveal',p=>p.controls])
@@ -859,11 +859,9 @@ export function showFrontier(root,{mode,finding}){
     function ascend(top,begin){
       const from=root.scrollTop
       const distance=top-from
-      // Give the two phases of a departure room to gather speed and
-      // settle. Longer journeys retain the same bounded cruise.
       panel.classList.add('moving')
       if(begin&&from===maximum)return depart()
-      const ms=duration(distance,h)+(from===maximum?800:0)
+      const ms=duration(distance,h)
       const path=from===maximum?launchPath:glide
       const began=performance.now()
       function frame(now){

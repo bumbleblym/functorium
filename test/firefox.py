@@ -11,7 +11,7 @@ from browser import run_all
 from mobile import TRACE, motion_samples, trip
 from timing import measurements
 from outliers import Outliers, verify
-from performance import enforce
+from performance import LAUNCH_DEADLINE_MS, enforce
 from render import site, sync_playwright
 
 
@@ -25,6 +25,8 @@ def budget(name, trace, observations=None):
     enforce(name + ' p90', gaps, 25)
     enforce(name + ' mean', [mean(gaps)], 21)
     motion_samples(name, trace, {'launch': 60, 'pick': 5}.get(name, 14))
+    if name == 'launch':
+        enforce(name + ' elapsed', [sum(gaps)], LAUNCH_DEADLINE_MS)
     if name != 'pick':
         motion = trace['motion']
         assert trace['firstChange'] in (1, 2) and motion is not None and motion > 0, (name, trace)
@@ -58,6 +60,14 @@ def controls():
         except AssertionError:
             continue
         raise AssertionError(('Firefox accepted a stalled opening', change))
+
+    budget('launch', dict(good, gaps=[17]*77, poses=76))
+    try:
+        budget('launch', dict(good, gaps=[17]*122, poses=121))
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError('Firefox accepted a smooth but overlong launch')
 
     def check(visits, *, fails=False):
         caches = []
