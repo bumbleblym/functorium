@@ -54,8 +54,8 @@ class AuditedSite(Quiet):
 
 
 @contextmanager
-def site(handler=Quiet):
-    with ThreadingHTTPServer(("127.0.0.1", 0), partial(handler, directory="dist")) as server:
+def site(handler=Quiet, *, directory="dist"):
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(handler, directory=directory)) as server:
         Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
         try:
             yield f"http://127.0.0.1:{server.server_port}/"

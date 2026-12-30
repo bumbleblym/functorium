@@ -65,7 +65,7 @@ def recurring(first, other):
             for key, times in first.items()}
 
 
-def verify(label, sample, *, report=print):
+def verify(label, sample, *, report=print, defer=None):
     """Measure once. A peak exception needs two other clean observations."""
     seen = set()
     late = {}
@@ -94,9 +94,15 @@ def verify(label, sample, *, report=print):
         for prior in earlier:
             for first, second in ((prior, trace), (trace, prior)):
                 common = recurring(first.suspects, second.confirmations)
-                if any(common.values()):
-                    require(False, (label, 'recurring wall stall (ms)', common))
-                    return
+                for action, times in common.items():
+                    if not times:
+                        continue
+                    matches = [(first, t) for t in times] + [
+                        (second, t) for t in second.confirmations[action]
+                        if any(abs(t-x) <= 3*REFRESH_MS for x in times)]
+                    if defer is None or not defer(action, matches):
+                        require(False, (label, 'recurring wall stall (ms)', common))
+                        return
         earlier.append(trace)
         # Secondary warnings on the software rasterizer require all
         # three visits. Keep the first timestamp as the fixed anchor.
@@ -118,7 +124,7 @@ def verify(label, sample, *, report=print):
             if all((action, t) in trace.delivered for trace, t in matches):
                 report(label, action, 'late callbacks with continuous native delivery',
                        [t for _, t in matches], flush=True)
-            else:
+            elif defer is None or not defer(action, matches):
                 require(False, (label, 'recurring wall stall (ms)', late))
                 return
 

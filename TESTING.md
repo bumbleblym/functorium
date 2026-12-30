@@ -1696,6 +1696,31 @@ apart with the comparison a further two refreshes along, in both orders.
 A cold comparison starts another fresh process with empty caches.
 No lower-density result can clear a phone-density failure.
 
+**Compare marginal callbacks on the same hosted machine**
+
+A hosted candidate or probe push can refer two marginal misses to
+[the comparison](test/comparison.py). The first is a launch averaging
+over two refreshes per callback but still reaching 25 callbacks per
+second. The second is a recurring callback delay during a launch or
+zoom where every matching interval is 30 ms to under 60 ms. Keep all
+other checks absolute, including all WPE delivery limits, page CPU,
+consecutive gaps, cold isolation, peak limits, cross-density failures,
+movement, presses, loads, functional checks and controls.
+
+Finish the candidate before preparing a reference. A clean job or a
+hard failure needs no reference. For a marginal miss only, [build
+main](test/reference.py) once in that job. Require its SHA to match
+published Pages, the locked build and a strict ancestor of the
+candidate. Use the same browser, scale and viewport. Each affected
+cold visit gets a new process and empty caches. Warm visits follow
+the same keyframes in a separate process. Pair visits in order.
+Require the published launch mean to be at least as slow, or a
+distinct published callback at least as late within three refreshes
+of each matching midpoint, on the same action. Reject missing or
+invalid comparisons. Report the measured values and added time.
+Never transfer timings between runners, even at the same revision.
+Promotion reuses the exact candidate and runs no new comparison.
+
 For every opening, require the first animation callback within 55 ms
 of the click, including its handler. Test a single 56 ms first interval
 with a 1 ms handler on the cold

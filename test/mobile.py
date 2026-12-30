@@ -7,11 +7,14 @@ import os
 from pathlib import Path
 from statistics import mean
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 from PIL import Image, ImageChops
 
 from browser import run_all
+import comparison
 import display
+import reference
 from outliers import REFRESH_MS, Outliers, recurring, verify, controls as outlier_controls
 from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, complete_launch, enforce, frame_work, one_screen
 from timing import measurements, require
@@ -326,7 +329,9 @@ def budget(label, data, observations=None):
     if label == "launch":
         complete_launch(elapsed, data["oneScreen"])
     motion_samples(label, data, poses)
-    require(len(gaps) >= frames, (label, "too few measured frames", len(gaps), frames))
+    if len(gaps) < frames:
+        require(label == "launch" and "display" in data and isinstance(observations, comparison.Visit)
+                and observations.rate(gaps), (label, "too few measured frames", len(gaps), frames))
     if label in ("launch", "open", "reopen", "confirm", "cancel"):
         assert data["motion"] is not None, (label, "stationary craft", data)
         enforce(label + " first movement", [data["motion"]], 100 if label == "launch" else 130)
@@ -387,7 +392,7 @@ def check_trip(sample, cold, observations=None):
     run_all([*actions, *directions], check)
 
 
-def run_visits(launch, check, *, report=print):
+def run_visits(launch, check, *, report=print, compare=None):
     journeys = ("mondrian", "bifrost")
     cold = [[("cold", mode)] for mode in journeys]
     warm = [(stage, mode) for stage in ("keyframes", "warm") for mode in journeys]
@@ -408,6 +413,8 @@ def run_visits(launch, check, *, report=print):
                           "WEBKIT_SKIA_GPU_PAINTING_THREADS": "2"}) as browser):
             yield browser
 
+    candidates = []
+
     def process(visits):
         with fresh() as browser:
             def measure_visit(pair):
@@ -427,6 +434,8 @@ def run_visits(launch, check, *, report=print):
                     # The independent raster probe can agree with either
                     # visit. Keep both original midpoints, with no averaging
                     # or transitive widening of the matching window.
+                    if compare is not None:
+                        candidates.append(obs)
                     current = obs.confirmations
                     for first, second in ((previous, current), (current, previous)):
                         for action, times in recurring(first, second).items():
@@ -436,7 +445,8 @@ def run_visits(launch, check, *, report=print):
                         previous.setdefault(action, []).extend(obs.confirmations.get(action, []))
                     return obs
 
-                verify(stage + " " + mode, sample, report=report)
+                verify(stage + " " + mode, sample, report=report,
+                       defer=comparison.defer if compare is not None else None)
                 # Smaller isolated cruise gaps can also recur on a
                 # smaller surface. Only this additional check needs 1×.
                 # No comparison can overrule a phone-density failure.
@@ -451,6 +461,11 @@ def run_visits(launch, check, *, report=print):
             run_all(visits, measure_visit)
 
     run_all([*cold, warm], process)
+    # Complete all absolute checks, including the independent 1× check,
+    # before preparing a reference. Never retry the candidate.
+    pending = [v for v in candidates if v.pending()]
+    if pending:
+        compare(fresh, pending)
 
 
 # A complete one-screen launch at a nominal 60 Hz, with the reading
@@ -612,6 +627,8 @@ def controls():
     assert processors("processor : 1\nmodel name : A\nmodel name : B\nmodel name : A") == ["A", "B"]
     assert processors("model : 23") == []
     display.controls()
+    comparison.controls()
+    reference.controls()
     outlier_controls()
     isolation_control()
     opening_control(True, "open")
@@ -624,6 +641,44 @@ def controls():
         except AssertionError:
             return
         raise AssertionError(("accepted timing regression", args))
+
+    # Only a hosted probe/candidate push may consult a deployed ancestor.
+    env = dict(GITHUB_EVENT_NAME="push", GITHUB_ACTIONS="true", GITHUB_SHA="abc", GITHUB_REF_NAME="probe/abc")
+    assert eligible(env) and eligible(dict(env, GITHUB_REF_NAME="candidate/abc"))
+    for change in (dict(GITHUB_EVENT_NAME="pull_request"), dict(GITHUB_ACTIONS="false"),
+                   dict(GITHUB_REF_NAME="candidate/def"), dict(GITHUB_REF_NAME="main")):
+        assert not eligible(dict(env, **change))
+
+    # Reproduce a 36-callback, 67-submission flight. A faster main
+    # rejects the candidate. Removing either clock or delaying the page
+    # thread must still fail without consulting the reference.
+    def flight(n=36, buffers=67, work=2):
+        obs = comparison.Visit("cold", "bifrost")
+        data = dict(gaps=[1332/n]*n, display=[1332/(buffers+1)]*(buffers+1),
+                    poses=n-1, motion=37, firstChange=1, oneScreen=1280,
+                    phases=dict(reading=20), cpu=[work]*n)
+        budget("launch", data, obs)
+        return obs
+    missed = flight()
+    assert missed.pending() and not flight(41).pending()
+    reject(lambda: missed.compare(dict(launch=dict(gaps=[31]*43)), report=lambda *a, **kw: None))
+    reject(flight, 33)
+    reject(flight, 36, 39)
+    reject(flight, 36, 67, 30)
+
+    def recurring_control(display_gap=17):
+        visits = []
+        def sample():
+            v = comparison.Visit("warm", "mondrian")
+            v.data["open"] = dict(gaps=[17, 48, 17, 17])
+            v.watch("open", 41, 48, trigger=45)
+            v.watch("open display", 41, display_gap, trigger=45)
+            visits.append(v)
+            return v
+        verify("control", sample, defer=comparison.defer, report=lambda *a, **kw: None)
+        assert len(visits) == 3 and all(v.pending() for v in visits)
+    recurring_control()
+    reject(recurring_control, 45)
 
     # The same wall gaps may hide different motion. Distinguish a
     # stalled pose followed by a jump from a late callback after a jump.
@@ -1003,8 +1058,10 @@ def motion_report(data):
         yield f"{i} {gap:.1f}/{step:.1f} {point} {cpu:.1f}/{wait:.1f}/~{work:.0f}"
 
 
-def visit(page, url, mode, stage, repeat, scale, screen):
+def visit(page, url, mode, stage, repeat, scale, screen, *, candidate=False, baseline=False):
     cold = stage == "cold"
+    if baseline:
+        stage = "published " + stage
     if repeat:
         stage = ("replay " if scale == 3 else "density check ") + stage
     errors = []
@@ -1015,11 +1072,16 @@ def visit(page, url, mode, stage, repeat, scale, screen):
     assert page.evaluate("devicePixelRatio") == scale, scale
     print(f"WebKit {stage} {mode} {page.viewport_size} DPR {scale}", flush=True)
 
+    script = TRACE
+    if baseline:
+        # Earlier releases faded the whole landing. This read only
+        # timestamps its entrance. The candidate must have .arrival.
+        script = TRACE.replace("landing.querySelector('.arrival')", "landing.querySelector('.arrival') ?? landing")
     expected = one_screen(page)
     thread = page_thread()
 
     def sample(name, selector):
-        trace = measure(thread, lambda: page.evaluate(TRACE, selector))
+        trace = measure(thread, lambda: page.evaluate(script, selector))
         if name != "idle":
             trace["display"] = screen.report(f"{stage} {mode} {name}", trace)
         gaps = trace["gaps"]
@@ -1047,8 +1109,19 @@ def visit(page, url, mode, stage, repeat, scale, screen):
                   " | ".join(motion_report(trace)), flush=True)
         return trace
 
-    observations = Outliers()
-    check_trip(sample, cold, observations)
+    if baseline:
+        actions = trip(sample, cold)
+        assert not errors, errors
+        return actions
+
+    observations = comparison.Visit("cold" if cold else "warm", mode) if candidate else Outliers()
+
+    def measured(name, selector):
+        trace = sample(name, selector)
+        if candidate:
+            observations.data[name] = trace
+        return trace
+    check_trip(measured, cold, observations)
     assert page.locator('#destinations [aria-current=true]').get_attribute("data-stop") == "2"
     assert page.locator(".position").get_attribute("aria-expanded") == "false"
     press = page.evaluate(PRESS)
@@ -1092,6 +1165,44 @@ def live_controls(page, thread):
     stall_control(page, thread, "open", ".position")
 
 
+def against_main(fresh, pending, profile, screen):
+    start = monotonic()
+    revision = reference.build()
+    root = Path(os.environ["RUNNER_TEMP"]) / "reference"
+    assert (root / "revision.txt").read_text().strip() == revision
+    with site(directory=root) as base:
+        def match(browser, v):
+            stage, mode = v.journey
+            page = browser.new_page(**profile, reduced_motion="no-preference")
+            try:
+                actions = visit(page, base, mode, stage, False, 3, screen, baseline=True)
+                for action in {name for name, _ in v.slow} | ({"launch"} if v.pace else set()):
+                    comparison.reference(action, actions[action])
+                v.compare(actions)
+            finally:
+                page.close()
+
+        try:
+            for v in pending:
+                if v.journey[0] == "cold":
+                    with fresh() as browser:
+                        match(browser, v)
+            warm = [v for v in pending if v.journey[0] == "warm"]
+            if warm:
+                with fresh() as browser:
+                    for mode in ("mondrian", "bifrost"):
+                        keyframes(browser, profile, base, mode)
+                    for v in warm:
+                        match(browser, v)
+        finally:
+            print(f"WebKit comparison with {revision} including setup {monotonic()-start:.1f}s", flush=True)
+
+
+def eligible(env):
+    return (env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_EVENT_NAME") == "push"
+            and env.get("GITHUB_REF_NAME") in {f"{branch}/{env['GITHUB_SHA']}" for branch in ("probe","candidate")})
+
+
 if __name__ == "__main__":
     controls()
     print("WebKit host", processors(Path("/proc/cpuinfo").read_text()) or os.uname().machine,
@@ -1101,16 +1212,20 @@ if __name__ == "__main__":
 
         screen = display.Display(pw.webkit)
 
+        enabled = eligible(os.environ)
+
         def check(browser, stage, mode, repeat=False, scale=3):
             if stage == "keyframes":
                 keyframes(browser, profile, url, mode)
                 return
             page = browser.new_page(**dict(profile, device_scale_factor=scale), reduced_motion="no-preference")
             try:
-                return visit(page, url, mode, stage, repeat, scale, screen)
+                return visit(page, url, mode, stage, repeat, scale, screen, candidate=enabled and scale == 3)
             finally:
                 page.close()
 
         with measurements():
-            run_visits(screen.launch, check)
+            def compare(fresh, pending):
+                against_main(fresh, pending, profile, screen)
+            run_visits(screen.launch, check, compare=compare if enabled else None)
     print("Mobile WebKit budgets complete", flush=True)
