@@ -131,7 +131,7 @@ def check_appearance(browser, url):
     page.goto(url)
     check(True, initial=True)
     catalogue = urljoin(url, "views.json")
-    assert page.locator('head link[rel=modulepreload][as=json][href="views.json"]').count() == 1
+    assert page.locator('head link[rel=modulepreload][as=json][href="views.json"][fetchpriority=high]').count() == 1
     assert requests.count(catalogue) == 1, requests
     for path in ('catalogue.json','elevator.js','frontier.json'):
         assert urljoin(url,path) not in requests, ('eager data on Atlas',path)
