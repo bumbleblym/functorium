@@ -2,39 +2,49 @@ import assert from 'node:assert/strict'
 import { expressions, orbit, phase } from '../dist/formula.js'
 import { vertices } from '../dist/space.js'
 
-for (const op of vertices) {
+function checkExpression(op,shown) {
   const name = op.className
   const outer = name.startsWith('Sum') ? 'F a + F b' : 'F a × F b'
   const inner = /alt|decide/i.test(name) ? 'F (a + b)' : 'F (a × b)'
   const expected = name.includes('Un') ? [inner, outer] : [outer, inner]
-  assert.deepEqual(expressions(op), expected, name)
+  assert.deepEqual(shown, expected, name)
 }
 
-for (let step = 0; step < 2; step++) {
-  const [front, back] = orbit(step + 0.5)
-  const coming = step ? back : front
-  const going = step ? front : back
-  assert(coming.scale > 1 && going.scale < 1 && going.opacity === 0)
-  assert(Math.abs(coming.x) < 1e-10 && coming.y > 1.3)
-  for (const term of orbit(step)) assert(term.scale === 1 && term.opacity === 1 && !term.y)
-  const [left,right]=[orbit(step)[step],orbit(step)[1-step]]
-  assert(left.x<0 && right.x>0)
-  assert(Math.abs(left.x+right.x)<1e-10)
+for(const op of vertices){
+  const shown=expressions(op)
+  checkExpression(op,shown)
+  assert.throws(()=>checkExpression(op,shown.toReversed()),assert.AssertionError)
 }
-assert.deepEqual(orbit(2), orbit(0))
-for (let i = 0; i <= 2000; i++) {
-  for (const { x, y, scale, opacity } of orbit(i / 1000)) {
-    // The approaching expression clears the arrow, including at its
-    // leading and trailing glyphs. The far side has already faded.
-    if (Math.abs(x) <= 5 && opacity) assert(y > 0.75)
-    if (Math.abs(x) <= 4.5 && opacity) assert(y > 0.89)
-    if (Math.abs(x) <= 1.5 && opacity) assert(y > 1.25)
-    if (opacity) {
-      assert(y * 18 + 12.15 * scale < 37)
-      assert(y * 18 - 12.15 * scale > -26)
+function checkOrbit(sample){
+  for (let step = 0; step < 2; step++) {
+    const [front, back] = sample(step + 0.5)
+    const coming = step ? back : front
+    const going = step ? front : back
+    assert(coming.scale > 1 && going.scale < 1 && going.opacity === 0)
+    assert(Math.abs(coming.x) < 1e-10 && coming.y > 1.3)
+    for (const term of sample(step)) assert(term.scale === 1 && term.opacity === 1 && !term.y)
+    const [left,right]=[sample(step)[step],sample(step)[1-step]]
+    assert(left.x<0 && right.x>0)
+    assert(Math.abs(left.x+right.x)<1e-10)
+  }
+  assert.deepEqual(sample(2), sample(0))
+  for (let i = 0; i <= 2000; i++) {
+    for (const { x, y, scale, opacity } of sample(i / 1000)) {
+      // The approaching expression clears the arrow, including at its
+      // leading and trailing glyphs. The far side has already faded.
+      if (Math.abs(x) <= 5 && opacity) assert(y > 0.75)
+      if (Math.abs(x) <= 4.5 && opacity) assert(y > 0.89)
+      if (Math.abs(x) <= 1.5 && opacity) assert(y > 1.25)
+      if (opacity) {
+        assert(y * 18 + 12.15 * scale < 37)
+        assert(y * 18 - 12.15 * scale > -26)
+      }
     }
   }
 }
+checkOrbit(orbit)
+assert.throws(()=>checkOrbit(t=>orbit(t).map(p=>({...p,x:0}))),assert.AssertionError)
+assert.throws(()=>checkOrbit(t=>orbit(t).map(p=>({...p,opacity:1}))),assert.AssertionError)
 
 // A second tap during a step adds zero instantaneous displacement and velocity.
 for (const period of [2, 8]) {

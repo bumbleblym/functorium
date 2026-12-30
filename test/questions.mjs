@@ -20,22 +20,31 @@ assert.throws(()=>checkHeadlines(example),/Expected a question: A topic/)
 checkHeadlines(titles)
 
 // Keep each word whole and each row within its budget, including spaces.
-for(const title of titles){
+function checkLines(title,wrap){
   const words=title.split(' ')
   const width=Math.max(...words.map(word=>word.length))
-  const rows=lines(words,width,text=>text.length)
-  assert.equal(rows.join(' '),title)
-  assert(rows.every(row=>row.length<=width))
+  const rows=wrap(words,width,text=>text.length)
+  assert.equal(rows.join(' '),title,'lost words')
+  assert(rows.every(row=>row.length<=width),'overflow')
 }
+
+for(const title of titles)checkLines(title,lines)
+assert.throws(()=>checkLines('one two',()=>['one']),/lost words/)
+assert.throws(()=>checkLines('one two',()=>['one two']),/overflow/)
 
 // Exercise every draw for three questions. All starts and both orders
 // of the remaining pair must occur, with no repeats within a cycle.
-const deals=new Set()
-for(const a of [0,.5,.99])for(const b of [0,.99]){
-  const draws=[a,b]
-  const deal=orderOf(3,()=>draws.shift())
-  assert.deepEqual([...deal].sort(),[0,1,2])
-  deals.add(deal.join())
+function checkDeals(shuffle){
+  const deals=new Set()
+  for(const a of [0,.5,.99])for(const b of [0,.99]){
+    const draws=[a,b]
+    const deal=shuffle(3,()=>draws.shift())
+    assert.deepEqual([...deal].sort(),[0,1,2])
+    deals.add(deal.join())
+  }
+  assert.equal(deals.size,6)
 }
-assert.equal(deals.size,6)
+checkDeals(orderOf)
+assert.throws(()=>checkDeals(()=>[0,1,2]),assert.AssertionError)
+assert.throws(()=>checkDeals(()=>[0,1,1]),assert.AssertionError)
 assert.deepEqual(orderOf(1),[0])

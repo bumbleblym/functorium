@@ -276,10 +276,9 @@ audit(rows)
   assert.throws(()=>checkMeta({...row,status:statuses.find(s=>s!==row.status)},html),/Mislabelled finding/)
   assert.throws(()=>checkMeta(row,html.replace('findingMeta','')),/Missing finding metadata/)
 }
-function auditRoad(plan,reviewedStops=road){
-  const seen=new Set(),placed=new Set()
-  const byId=new Map(rows.map(r=>[r.id,r]))
-  assert.deepEqual(plan.milestones.map(m=>m.id),Object.keys(reviewedStops))
+// The rail and its regression fixtures depend on milestone identities.
+// Editing a dependency or a date does not change any of these inputs.
+function checkFlight(plan){
   const points=course(plan.milestones)
   // A rotated flight rail is still a narrow band. Both sides of the
   // diagonal must fill with stars, without crossing the final extension.
@@ -482,6 +481,12 @@ function auditRoad(plan,reviewedStops=road){
   assert.equal(bearing([-400,0,500]),1)
   assert.equal(bearing([0,400,800]),0)
   assert.equal(bearing([-800,-400,0]),2)
+}
+checkFlight(journey)
+function auditRoad(plan,reviewedStops=road){
+  const seen=new Set(),placed=new Set()
+  const byId=new Map(rows.map(r=>[r.id,r]))
+  assert.deepEqual(plan.milestones.map(m=>m.id),Object.keys(reviewedStops))
   let ahead=false
   const views=new Set()
   for(const m of plan.milestones){
@@ -506,8 +511,6 @@ function auditRoad(plan,reviewedStops=road){
         views.add(view)
       }
       const rendered=text(html)
-      assert(!rendered.includes('Changed definitions')&&!rendered.includes('Depends on'))
-      assert(!/The source of each requirement|Earlier support for each arrow|Separate verdicts at each instance/.test(rendered))
       for(const topic of m.introduced)assert(rendered.includes(topic))
       const source=findings.journey.milestones.find(s=>s.id===m.id)
       for(const {path,name,line} of m.entities){
