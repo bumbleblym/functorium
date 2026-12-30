@@ -43,7 +43,7 @@ import qualified Functorium.Constructions as C
 import Data.Functor.Contravariant (Predicate (..))
 import Control.Applicative ((<|>))
 import Data.Void (absurd)
-import Laws (check, checkCase, checkAll, roundTrip)
+import Laws (check, checkCase, checkAll, checkControls, roundTrip)
 
 checkBinders :: IO ()
 checkBinders = forM_ binaryOperations $ \op -> do
@@ -512,6 +512,7 @@ checkStructuralLaws = do
 
 main :: IO ()
 main = do
+  checkControls
   timed "Duality.checkDuality" Duality.checkDuality
   timed "Kinds.checkKinds" Kinds.checkKinds
   timed "checkBinders" checkBinders
