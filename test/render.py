@@ -4994,6 +4994,12 @@ def findings_journey(browser, url, w, h):
           const panel=find('.stations'), camera=find('.ship')&&find('.planetCamera')
           const h=panel.offsetHeight,base=root.scrollHeight-root.clientHeight
           const map=find('.mapFrame')
+          const classes=panel.classList, toggle=classes.toggle
+          let flights=0
+          classes.toggle=function(key,...args){
+            if(key==='flying')flights++
+            return toggle.call(classes,key,...args)
+          }
           const frames=[]
           for(let i=0;i<=20;i++){
             root.scrollTop=base-i*h/20
@@ -5043,6 +5049,9 @@ def findings_journey(browser, url, w, h):
               throw Error('Cropped planet exposed the bottom of the sky')
             frames.push([alpha(planet),visible])
           }
+          delete classes.toggle
+          if(flights!==(map?0:1)||classes.contains('flying')!==!map)
+            throw Error('Expected a single scenery change only on the lift, got '+flights)
           root.scrollTop=base
           await new Promise(repaint)
           return frames

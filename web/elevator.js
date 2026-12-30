@@ -638,6 +638,7 @@ export function showFrontier(root,{mode,finding}){
         })
       }
     }
+    let showingLanding
     function follow(y=root.scrollTop,departing){
       if(!panel.isConnected||previous===y)return
       previous=y
@@ -648,16 +649,16 @@ export function showFrontier(root,{mode,finding}){
       const previousPose=pose
       if(launch!==t)pose=lens.at(t)
       const {ascent,zoom,flight}=pose
-      const here=location(altitude)
-      const {focus,i,progress}=here
       const direct=departing===undefined&&(!linked.length||!previousPose||t===0||t===1)
       if(launch!==t){
         launch=t
         if(direct)for(const [el,prop,f] of fixed)el.style.setProperty(prop,f(pose))
         if(!walk&&previousPose?.flight!==flight)cable.style.setProperty('--stretch',.52+.48*flight)
-        if(firstLanding&&previousPose?.reading!==pose.reading){
-          firstLanding.style.pointerEvents=pose.reading?'':'none'
-          panel.classList.toggle('flying',pose.reading>0)
+        const readable=pose.reading>0
+        if(firstLanding&&showingLanding!==readable){
+          showingLanding=readable
+          firstLanding.style.pointerEvents=readable?'':'none'
+          if(!walk)panel.classList.toggle('flying',readable)
         }
         if(previousPose?.controls!==pose.controls){
           if(departing===undefined)dock.style.setProperty('--dock-reveal',pose.controls)
@@ -667,6 +668,11 @@ export function showFrontier(root,{mode,finding}){
           }
         }
       }
+      // Bifrost's departure already has a sampled route. Only manual
+      // travel and the handoff need a bearing through all milestones.
+      if(walk&&departing!==undefined)return
+      const here=location(altitude)
+      const {focus,i,progress}=here
       if(direct){
         const {light,far,drift}=field(ascent,here,finish)
         stars.firstElementChild.style.opacity=light
@@ -675,7 +681,6 @@ export function showFrontier(root,{mode,finding}){
       }
       let craft
       if(walk){
-        if(departing!==undefined)return
         // Leave the pad only after the camera move. At the first stop
         // rejoin the unmodified scroll bearing for all the planet hops.
         const next=progress<1?flight:progress
