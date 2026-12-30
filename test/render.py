@@ -4021,6 +4021,13 @@ def check_surface(page, w, h):
       const size=e.getBoundingClientRect().height
       const zoom=e.parentElement.getBoundingClientRect().height/h
       const unit=size/(zoom*e.viewBox.baseVal.height)
+      if(e.hasAttribute('data-planet')){
+        // Crop the artwork, never compress the globe or its launch pad.
+        const width=e.getBoundingClientRect().width/zoom
+        const scale=width/e.viewBox.baseVal.width
+        if(Math.abs(scale-Math.max(.77,innerWidth*1.18/1000))>.001)return false
+        if(innerWidth<=420 && width>innerWidth*1.2)return false
+      }
       return e.clientHeight<=maxHeight*h+1 && Math.abs(unit-h/750)<.004
     }'''), 'Both journeys must crop its off-screen texture without rescaling the planet'
     shown=strip()
@@ -5129,8 +5136,12 @@ def findings_journey(browser, url, w, h):
             // The planet can rise as the camera pans. Its backing store
             // must still cover the bottom at the highest visible pose.
             const planet=find('.planet')
-            if(alpha(planet)>0 && planet.getBoundingClientRect().bottom<innerHeight)
-              throw Error('Cropped planet exposed the bottom of the sky')
+            if(alpha(planet)>0){
+              const bounds=planet.getBoundingClientRect()
+              if(bounds.bottom<innerHeight)throw Error('Cropped planet exposed the bottom of the sky')
+              if(map && (bounds.left>0 || bounds.right<innerWidth))
+                throw Error('Cropped planet exposed a side of the sky')
+            }
             frames.push([alpha(planet),visible])
           }
           delete classes.toggle

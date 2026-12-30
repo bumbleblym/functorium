@@ -506,7 +506,7 @@ export function showFrontier(root,{mode,finding}){
       }
       if(stages.length&&(!script||resized||range!==maximum)){
         range=maximum
-        prepareFlight()
+        prepareFlight(box.left)
       }
       previous=launch=pose=undefined
       follow()
@@ -571,7 +571,7 @@ export function showFrontier(root,{mode,finding}){
 
     // Use the same projected geometry with the document clock on
     // departure and the last screen of the scroll timeline on return.
-    function prepareFlight(){
+    function prepareFlight(left){
       for(const effect of linked)effect.cancel()
       linked=[]
       const scene=[...fixed,
@@ -601,6 +601,21 @@ export function showFrontier(root,{mode,finding}){
       const forward=knots(launchPath)
       // Invert the lens at the physical screen edge, below the safe
       // area. Keep two spare pixels for rounding and interpolation.
+      if(walk){
+        // On a phone much of the wide arc is outside the viewport.
+        // Keep the same projection and landing pad, but only blend
+        // the part either edge can reach at any point in the pan.
+        const diameter=Math.max(770,1.18*innerWidth)
+        const radius=Math.max(...forward.map(p=>{
+          const centre=left+p.pan+rail/2
+          return Math.max(centre,innerWidth-centre)/p.zoom
+        }))
+        const span=2*Math.ceil(radius+2)
+        const view=surface.viewBox.baseVal
+        view.width=1000*span/diameter
+        view.x=-view.width/2
+        surface.style.setProperty('--span',span+'px')
+      }
       const depth=Math.max(...forward.map(p=>{
         const horizon=walk?lens.ground-h/2+h*.44*p.flight:p.centre+lens.foot*p.size
         return (h/2+inset-p.offset)/p.zoom-horizon

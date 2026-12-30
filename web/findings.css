@@ -64,13 +64,13 @@
    their anchors. The lens and all screen positions stay unchanged. */
 .planet,.mapFrame,.cab,.gantry,.cable{--density:1.03125}
 .mapFrame,.cab,.gantry,.cable{scale:calc(1 / var(--density))}
-.planet{position:absolute;left:50%;width:calc(118vw * var(--density));
- min-width:calc(770px * var(--density));max-width:none;height:calc(var(--crop,60%) * var(--density));
+.planet{position:absolute;left:50%;width:calc(var(--span) * var(--density));
+ max-width:none;height:calc(var(--crop,60%) * var(--density));
  top:var(--ground);transform-origin:50% 0;will-change:transform,opacity;
  transform:translate(-50%,calc(-.08 * var(--skyHeight))) scale(calc(1 / var(--density)))}
 /* On Mondrian the horizon travels with the cab into the left rail.
    Leave enough arc to cover the opposite corner even there. */
-.planet:not([data-planet]){top:50%;width:calc(158vw * var(--density))}
+.planet:not([data-planet]){top:50%;--span:max(770px,158vw)}
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y}
 /* Fade the two one-pixel rails in their own ink. A mask would
    composite the entire stretched cable to fade just its top. */
