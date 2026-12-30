@@ -414,6 +414,7 @@ export function showFrontier(root,{mode,finding}){
     const camera=panel.querySelector('.launchScene')
     const title=panel.querySelector('.launchTitle')
     const map=panel.querySelector('.mapFrame')
+    const mapDensity=map&&parseFloat(getComputedStyle(map).getPropertyValue('--density'))
     const exhaust=panel.querySelector('.exhaust')
     const planets=panel.querySelector('.waypoints')
     const surface=globe.querySelector('.planet')
@@ -571,9 +572,10 @@ export function showFrontier(root,{mode,finding}){
     ]
     fixed.push([reading,'opacity',p=>p.reading])
     if(walk)fixed.push(
-      // Translate in panel pixels outside the common map and mask scale.
-      [map,'translate',p=>'0px '+p.mapY+'px',[p=>p.mapY]],
-      [map,'transform',p=>'scale('+p.mapScale+')',[p=>p.mapScale*h]],
+      // Move the road in its texture coordinates. One transform keeps
+      // the mask and the road on the same native interpolation at lift-off.
+      [map,'transform',p=>`translateY(${p.mapY*mapDensity}px) scale(${p.mapScale})`,
+        [p=>p.mapY,p=>p.mapScale*h]],
       [surface,'translate',p=>'0px '+h*.44*p.flight+'px',[p=>h*.44*p.flight]],
       // The cropped planet already has a texture. Filtering its parent
       // blends another camera-sized surface while the road is moving.

@@ -4860,6 +4860,11 @@ def check_launch_motion(page):
           if(!effects.length || !Number.isFinite(duration) || !effects.every(a=>
             a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
             a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
+          if(map){
+            const motion=effects.filter(a=>a.effect.target===map.parentElement)
+            if(motion.length!==1||motion[0].effect.getKeyframes().some(f=>!f.transform))
+              throw Error('Road moves on independent transform tracks')
+          }
           const fade=effects.find(a=>a.effect.target.closest('.landing')&&
             a.effect.getKeyframes().some(f=>'opacity' in f))?.effect.target
           if(!fade?.contains(landing.querySelector('header'))||
