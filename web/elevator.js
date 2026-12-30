@@ -165,11 +165,14 @@ function journeyCamera(width,height,rail,home,walk){
     // road counter-zooms about the ship's starting position.
     const lift=walk?pad*unit*(1-zoom)*flight*(1-flight):.2*height*zoom*flight
     const offset=target-zoom*launchY*(1-flight)-lift
+    // Start the surface fade when the lens settles. Round its tail
+    // to transparent below half a step of 8-bit alpha. This gives
+    // visibility the same end hold on the scroll and launch clocks,
+    // even if WebKit lands a fractional pixel short after a resize.
+    const surface=1-reveal(t,limit)
     return {ascent,flight,zoom,pan,offset,
       title:1-smoothStep(Math.min(1,t/fadeEnd)),
-      // Start the long surface fade when the lens settles. The ship
-      // can then light its engine without also starting a new blend.
-      surface:1-reveal(t,limit),
+      surface:surface<.5/255?0:surface,
       reading:reveal(t,.66),controls:reveal(t,controlsAt),
       mapY:(launchY-pad*unit)*(1-flight),mapScale:1+flight*(1/zoom-1)}
   }

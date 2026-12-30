@@ -4088,6 +4088,25 @@ def check_flight_search(page, url):
         search.click()
         keyboard(True)
         landing(0)
+        if mode=='bifrost':
+            # A rounded scroll position can leave a native scroll
+            # animation just inside its range despite the inline pose
+            # already having reached the landing. Visit both offsets.
+            assert page.evaluate("""async()=>{
+              const root=document.querySelector('#frontier')
+              const panel=root.querySelector('.stations')
+              const base=root.scrollHeight-root.clientHeight-panel.offsetHeight
+              const planet=document.querySelector('.planet')
+              for(const delta of [1,0]){
+                root.scrollTop=base+delta
+                await new Promise(done=>repaint(()=>repaint(done)))
+                const style=getComputedStyle(planet)
+                if(Math.abs(root.scrollTop-base-delta)>.5 ||
+                   style.visibility!=='hidden' || +style.opacity!==0)return false
+              }
+              return true
+            }"""), 'A rounded first landing revealed the planet'
+            landing(0)
         page.keyboard.press('Escape')
         keyboard(False)
         page.locator('.position').click()
