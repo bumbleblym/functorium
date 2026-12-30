@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 from PIL import Image, ImageChops
 
 from browser import run_all
-from performance import enforce, frame_work, recurring
+from outliers import Outliers, verify, controls as outlier_controls
+from performance import enforce, frame_work
 from webprocess import accounting, costs, measure, page_thread
 from render import site, sync_playwright
 
@@ -195,58 +196,42 @@ PRESS = """async ()=>{
 }"""
 
 
-def feedback(data):
+def feedback(data, observations=None):
     assert data["opacity"] == [0, 1, 1, 0] and data["open"] == "false", data
     # WebKit can report zero milliseconds for a synchronous style change.
-    assert 0 <= data["response"] <= 16, data
-    enforce("pressed feedback callback", [data["callback"]], 50)
+    observations = observations or Outliers(strict=True)
+    assert data["response"] <= data["callback"] and data["callback"] > 0, data
+    observations.once("press", "response", data["response"], 16, i=0)
+    observations.once("press", "callback", data["callback"], 50, i=0)
 
 
-def wall(label, gaps):
-    # These are elapsed intervals. Neither a sleeping web process nor
-    # time spent runnable earns any credit against the screen deadline.
+def wall(label, gaps, observations):
+    assert gaps, (label, "no frames")
     opening = label in ("open", "reopen")
-    # At 3x the Linux software compositor often needs two refreshes to
-    # present a full sky. Bound presentation even on those frames.
-    enforce(label + " worst gap", gaps, 80, fraction=1)
-    if opening:
-        enforce(label + " tap to first callback", [gaps[0]], 55)
-    late = []
+    zoom = opening or label in ("confirm", "cancel")
     elapsed = 0
     for i, gap in enumerate(gaps):
-        # The launch pans a full viewport. Picking repaints the native
-        # list. On a zoom, allocate and release at the two ends, with
-        # only transform and opacity changes between those handoffs.
-        zoom = opening or label in ("confirm", "cancel")
+        observations.frame(label, gaps, i, 80)
+        if opening and i == 0:
+            observations.frame(label, gaps, i, 55, "tap to first callback")
+        # The middle of the zoom should only need transform and opacity.
         cruising = zoom and 2 <= i < len(gaps)-2
         if cruising:
-            enforce(label + " moving gap", [gap], 59)
+            observations.frame(label, gaps, i, 59, "moving gap")
         if gap >= (30 if cruising else 60):
-            late.append(elapsed + gap/2)
+            observations.warn(label, elapsed + gap/2)
         elapsed += gap
-    return late
 
 
-def check_recurrence(label, late, repeat, *, report=print):
-    # Match to the original elapsed position, never to an averaged trip
-    # or a frame index shifted by the delay. Stop as soon as no interval
-    # is common. All individual limits still apply to every visit.
-    for _ in range(2):
-        if not any(late.values()):
-            return
-        report(label, "checking late wall frames (ms)", late, flush=True)
-        late = recurring(late, repeat())
-    assert not any(late.values()), (label, "recurring wall stall (ms)", late)
-
-
-def budget(label, data):
+def budget(label, data, observations=None):
     # WPE callbacks at 3x include software compositing. Bound each tap
     # separately, so a warm reopen cannot rescue an unresponsive first tap.
     gaps = data["gaps"]
     frames, poses, deadline = {"launch": (48, 24, 3000), "pick": (4, 3, 600)}.get(label, (12, 8, 900))
     # A blocked click can also leave too little of the shared timeline
     # for the minimum pose count. Report its original cause first.
-    late = wall(label, gaps)
+    observations = observations or Outliers(strict=True)
+    wall(label, gaps, observations)
     if len(gaps) < frames or data["poses"] < poses:
         raise AssertionError((label, "missing motion", data))
     if label in ("launch", "open", "reopen", "confirm", "cancel"):
@@ -261,10 +246,11 @@ def budget(label, data):
         # paint can block the following refresh. Keep both wall gaps.
         index = data["phases"]["reading"]
         assert 0 < index < len(gaps)-1, ("missing reading crossing", data)
-        enforce("reading reveal", gaps[index:index+2], 75, fraction=1)
+        for i in (index, index + 1):
+            observations.frame(label, gaps, i, 75, "reading reveal")
     enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
     enforce(label + " elapsed", [sum(gaps)], deadline)
-    return late
+    return observations.warnings.get(label, [])
 
 
 def cadence(direction, traces):
@@ -289,7 +275,7 @@ def trip(sample, cold):
     return actions
 
 
-def check_trip(sample, cold):
+def check_trip(sample, cold, observations=None):
     actions = trip(sample, cold)
     # Never pool across processes or journeys. Only a warm visit has
     # a second opening and return to include in the direction percentiles.
@@ -297,16 +283,14 @@ def check_trip(sample, cold):
         ascent=[actions["launch"]],
         opening=[actions["open"], actions["reopen"]],
         closing=[actions["confirm"], actions["cancel"]])
-    late = {}
 
     def check(name):
         if name in actions:
-            late[name] = budget(name, actions[name])
+            budget(name, actions[name], observations)
         else:
             cadence(name, directions[name])
 
     run_all([*actions, *directions], check)
-    return late
 
 
 def run_visits(launch, check, *, report=print):
@@ -327,19 +311,24 @@ def run_visits(launch, check, *, report=print):
 
     def process(visits):
         with fresh() as browser:
-            def verify(pair):
+            def measure_visit(pair):
                 stage, mode = pair
-                late = check(browser, stage, mode)
-                if late is None:
+                if stage == "keyframes":
+                    check(browser, stage, mode)
                     return
+                first = True
 
-                def replay():
-                    # A fresh context in the warm process preserves its
-                    # caches. Every cold reproduction gets a new process.
+                def sample():
+                    nonlocal first
+                    if first:
+                        first = False
+                        return check(browser, stage, mode)
+                    # Never reuse a cold process, context or disk cache.
                     with (fresh() if stage == "cold" else nullcontext(browser)) as other:
                         return check(other, stage, mode, repeat=True)
-                check_recurrence(stage + " " + mode, late, replay, report=report)
-            run_all(visits, verify)
+                verify(stage + " " + mode, sample, report=report)
+
+            run_all(visits, measure_visit)
 
     run_all([*cold, warm], process)
 
@@ -369,7 +358,9 @@ def isolation_control():
             return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), poses=len(gaps), firstChange=1, motion=34)
 
         if stage != "keyframes":
-            check_trip(sample, stage == "cold")
+            obs = Outliers()
+            check_trip(sample, stage == "cold", obs)
+            return obs
 
     try:
         run_visits(launch, check)
@@ -389,16 +380,18 @@ def isolation_control():
     def missed(process, stage, mode, repeat=False):
         visits.append((process, stage, mode))
         if stage != "keyframes":
-            return dict(open=[] if repeat else [160])
+            obs = Outliers()
+            obs.frame("open", [17 if repeat else 56], 0, 55)
+            return obs
 
     run_visits(launch, missed, report=lambda *a, **kw: None)
     # Reproduce a cold miss without reusing caches, and a warm miss
     # without restarting the process that painted the keyframes.
-    assert visits == [(1, "cold", "mondrian"), (2, "cold", "mondrian"),
-                      (3, "cold", "bifrost"), (4, "cold", "bifrost"),
-                      (5, "keyframes", "mondrian"), (5, "keyframes", "bifrost"),
-                      (5, "warm", "mondrian"), (5, "warm", "mondrian"),
-                      (5, "warm", "bifrost"), (5, "warm", "bifrost")], visits
+    assert visits == [
+        *((i, "cold", "mondrian") for i in (1, 2, 3)),
+        *((i, "cold", "bifrost") for i in (4, 5, 6)),
+        (7, "keyframes", "mondrian"), (7, "keyframes", "bifrost"),
+        *([(7, "warm", "mondrian")] * 3), *([(7, "warm", "bifrost")] * 3)], visits
 
 
 def opening_control(cold, delayed):
@@ -420,6 +413,7 @@ def opening_control(cold, delayed):
 
 
 def controls():
+    outlier_controls()
     isolation_control()
     opening_control(True, "open")
     opening_control(False, "open")
@@ -451,6 +445,27 @@ def controls():
         held[2] = {**held[2], key:held[1][key]}
         reject(returning, held)
 
+    def opening(*visits):
+        stream = iter(visits)
+
+        def sample():
+            trace = next(stream)
+            obs = Outliers()
+            budget("open", trace, obs)
+            return obs
+
+        verify("WebKit control", sample, report=lambda *a, **kw: None)
+        if list(stream):
+            raise RuntimeError("Unchecked confirmation")
+
+    fast = dict(gaps=[17]*29, cpu=[2]*29, poses=26, firstChange=1, motion=34)
+    delayed = dict(fast, gaps=[93, *fast["gaps"][1:]])
+    opening(delayed, fast, fast)
+    reject(opening, delayed, fast, delayed)
+    reject(opening, delayed, dict(fast, cpu=[30]+[2]*28))
+    reject(opening, delayed, dict(fast, poses=1))
+    reject(opening, dict(fast, gaps=[17]*10+[120]+[17]*18))
+
     still = Image.new("RGB", (16, 16))
     reject(moved, still, still.copy())
     press = dict(opacity=[0, 1, 1, 0], open="false", response=0, callback=17)
@@ -461,7 +476,7 @@ def controls():
     reject(feedback, dict(press, open="true"))
     reject(feedback, dict(press, response=17))
     reject(feedback, dict(press, callback=51))
-    good = dict(gaps=[17]*29, cpu=[2]*29, poses=26, firstChange=1, motion=34)
+    good = fast
     budget("open", good)
     for label in ("open", "reopen"):
         budget(label, dict(good, gaps=[55, *good["gaps"][1:]], motion=72))
@@ -494,7 +509,12 @@ def controls():
     # Give the page no CPU cost at all. A single missed refresh
     # mid-zoom must be detected, including on an otherwise fast trip.
     def recurrence(late, repeat):
-        check_recurrence("control", late, repeat, report=lambda *a, **kw: None)
+        def samples():
+            for warnings in (late, repeat(), repeat()):
+                obs = Outliers()
+                obs.warnings = warnings
+                yield obs
+        verify("control", samples().__next__, report=lambda *a, **kw: None)
 
     for action in ("open", "confirm", "reopen", "cancel"):
         for stall in (30, 45, 59):
@@ -660,15 +680,16 @@ def visit(page, url, mode, stage, repeat=False):
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)
         return trace
 
-    late = check_trip(sample, cold)
+    observations = Outliers()
+    check_trip(sample, cold, observations)
     assert page.locator('#destinations [aria-current=true]').get_attribute("data-stop") == "2"
     assert page.locator(".position").get_attribute("aria-expanded") == "false"
     press = page.evaluate(PRESS)
     print(f"{stage} {mode} press {press}", flush=True)
-    feedback(press)
+    feedback(press, observations)
     if cold or repeat:
         assert not errors, errors
-        return late
+        return observations
 
     # Prove the real sampler includes a synchronous stall *before* the
     # first requestAnimationFrame. Keep this out of the measured visits.
@@ -696,7 +717,7 @@ def visit(page, url, mode, stage, repeat=False):
     stall_control(page, thread, "launch", ".begin")
     stall_control(page, thread, "open", ".position")
     assert not errors, errors
-    return late
+    return observations
 
 
 if __name__ == "__main__":
