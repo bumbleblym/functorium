@@ -1638,7 +1638,21 @@ of the recording. Reject missing, unordered or mixed-surface recordings.
 For native zooms compare successive **buffer** intervals from tap to
 handoff. Two late callbacks with an intervening sequence of on-time
 frames need not mean two slow paints. Replay both this case and a stall
-in delivery despite smooth callbacks. When both take at least
+in delivery despite smooth callbacks.
+
+Use the same cruise phase on each clock, from the second callback to
+the penultimate pair, classified by interval midpoint. A buffer queued
+before the tap cannot move the start of cruise. During native zoom only,
+distinguish a late callback from a missing paint. Require at least two
+submissions strictly inside the callback and every intervening gap,
+including both ends, below 30 ms to establish continuous delivery.
+In that case retain the four-refresh callback recurrence check, the
+three-visit warnings, cross-density comparisons and every hard limit.
+The 45 ms delivery check always applies. A single submission, a 30 ms
+hole, the tap, the return handoff and script-driven scrolling receive
+no such attribution.
+
+When both consecutive native intervals take at least
 30 ms, use their shared boundary as the time of the pair. A repeated
 pair fails even if the third interval speeds up. Exercise the 35, 41,
 40 ms opening against its 34, 40, 19 ms replay.

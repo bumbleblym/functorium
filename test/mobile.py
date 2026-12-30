@@ -1,6 +1,7 @@
 """Real-clock mobile WebKit frame budgets on the packaged site."""
 from contextlib import contextmanager, nullcontext
 from io import BytesIO
+from itertools import accumulate
 from math import ceil
 import os
 from pathlib import Path
@@ -225,8 +226,16 @@ def feedback(data, observations=None):
     watch(observations, "press", data["callback"]/2, data["callback"])
 
 
-def wall(label, gaps, observations, *, native=False, submitted=False):
+def continuous(start, end, commits):
+    # A lone buffer can be a queued frame from before the callback.
+    # Require two inside it and bound every piece including the ends.
+    inside = [t for t in commits if start < t < end]
+    return len(inside) >= 2 and all(b-a < 30 for a, b in zip([start, *inside], [*inside, end]))
+
+
+def wall(label, gaps, observations, *, commits=(), callbacks=None):
     assert gaps, (label, "no frames")
+    submitted = callbacks is not None
     action = label + " display" if submitted else label
     opening = label in ("open", "reopen")
     zoom = opening or label in ("confirm", "cancel")
@@ -236,18 +245,29 @@ def wall(label, gaps, observations, *, native=False, submitted=False):
         if opening and i == 0:
             observations.frame(action, gaps, i, 55, "tap to first buffer" if submitted else "tap to first callback")
         # The middle of the zoom should only need transform and opacity.
-        cruising = zoom and 2 <= i < len(gaps)-2
+        # A buffered frame can arrive a fraction of a millisecond
+        # after the click. Use the same two callback boundaries on
+        # both clocks, regardless of the number of queued buffers.
+        midpoint = elapsed + gap/2
+        cruising = zoom and (sum(callbacks[:2]) <= midpoint < sum(callbacks[:-2])
+                             if submitted else 2 <= i < len(gaps)-2)
         if cruising:
             observations.frame(action, gaps, i, 59, "moving gap")
         # Native movement can continue across a missed page callback.
         # Keep the callback budgets as well as the independent display
         # checks. A pair of late callbacks alone cannot identify a train
         # of slow paints. JS-driven scrolling still needs every tick.
-        watch(observations, action, elapsed + gap/2, gap, cruising=cruising)
+        # Only attribute a long callback to a visual stall if it
+        # wasn't spanned by multiple on-time native submissions.
+        # Keep every page peak, warning, CPU and cadence check intact.
+        if not (cruising and continuous(elapsed, elapsed + gap, commits)):
+            watch(observations, action, midpoint, gap, cruising=cruising)
+        else:
+            observations.watch(action, midpoint, gap, trigger=4*REFRESH_MS, confirm=30)
         # Track every adjacent pair in a slow zoom, including the tap
         # and handoff. Match the time between them on independent visits.
         # A single slow callback is not itself a train.
-        if zoom and i and not native:
+        if zoom and i and not commits:
             observations.watch(action + ' consecutive gaps', elapsed, min(gaps[i-1], gap))
         onset = cruising and gaps[i-1] < 30 <= gap
         if onset or gap >= (45 if cruising else 60):
@@ -279,11 +299,13 @@ def budget(label, data, observations=None):
     # A blocked click can also leave too little of the shared timeline
     # for the minimum pose count. Report its original cause first.
     observations = observations or Outliers(strict=True)
-    wall(label, gaps, observations, native="display" in data and label != "pick")
+    # The recording ends at the last callback, not an extra submission.
+    commits = list(accumulate(data.get("display", ())))[:-1]
+    wall(label, gaps, observations, commits=commits)
     if "display" in data:
         delivered = data["display"]
         assert abs(sum(delivered) - elapsed) < .001, (label, "partial display trace")
-        wall(label, delivered, observations, submitted=True)
+        wall(label, delivered, observations, callbacks=gaps)
     if label == "launch":
         complete_launch(elapsed, data["oneScreen"])
     motion_samples(label, data, poses)
@@ -635,6 +657,24 @@ def controls():
     reject(opening, delivered(136))
     reject(opening, dict(fast, display=[17]*28))
     reject(opening, dict(train(51), display=[17]*31), dict(train(51), display=[17]*31))
+    # Queued pre-click work does not move the start of cruise.
+    # A gap starting after callback two must be detected either way.
+    for delivered_at_tap in ([1,21,37], [22,37]):
+        obs = Outliers()
+        wall("open", [*delivered_at_tap,17,37,17,17], obs, callbacks=[22,37,17,37,17,17])
+        assert obs.warnings == {"open display": [94.5]}, obs.warnings
+    assert continuous(64, 109, [66, 88, 110])
+    for commits in ([86], [64, 87], [82, 112], [65, 95], [65, 73]):
+        assert not continuous(64, 109, commits)
+    # Cover a slow callback with timely submissions. One new frame,
+    # a 30 ms hole or a CPU overrun still fails.
+    split = dict(train(17,17,51), display=[17]*31)
+    opening(split, split, delivered())
+    reject(opening, split, split, split)
+    for parts in ([26,25], [30,6,15]):
+        stalled = dict(split, display=[17,17,*parts,*([17]*26)])
+        reject(opening, stalled, stalled)
+    reject(opening, dict(split, cpu=[0,0,30]+[0]*26))
     smooth = dict(train(34,34), display=[17]*31)
     opening(smooth)
     reject(opening, train(35,41,40), train(34,40,19))
