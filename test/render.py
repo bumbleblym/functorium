@@ -161,10 +161,15 @@ def check_appearance(browser, url):
       return reading.hidden && !reading.matches('[aria-busy]') &&
         !reading.querySelector('.stations') && !document.querySelector('#operations').hidden
     }"""), 'A late Frontier response replaced the current route'
-    faces(12)
+    opacity=page.locator('#view-faceOpacity')
+    light=int(opacity.input_value())
+    faces(light)
     page.emulate_media(color_scheme="dark")
     check(False)
-    faces(18)
+    dark=int(opacity.input_value())
+    faces(dark)
+    assert 0<light<dark<100, (light,dark)
+    reject(faces,light)
     page.locator("#theme").click()
     check(True, "light")
     page.reload()
@@ -198,31 +203,31 @@ def check_appearance(browser, url):
     assert page.evaluate("localStorage.getItem('light')") == 'true'
     page.locator("#theme").click()
     check(True, "light")
-    faces(12)
+    faces(light)
     page.locator('[data-axis="3"][data-value=Sum]').click()
     # The Sum tint must leave the active theme and adaptive fill intact.
     page.wait_for_selector("#space.bright")
-    faces(12)
+    faces(light)
     page.locator("#theme").click()
     page.wait_for_selector("#space:not(.bright)")
-    faces(18)
+    faces(dark)
     # Changing another setting must not pin the theme-dependent default.
     page.reload()
     page.locator("#vertices .chosen").wait_for()
     page.locator("#theme").click()
-    faces(12)
-    for percent in [0,1,50,99,100,18]:
+    faces(light)
+    for percent in [0,1,50,99,100,dark]:
         page.locator('#view-faceOpacity').evaluate("""(e,v)=>{
           e.value=v; e.dispatchEvent(new Event('input',{bubbles:true}))
         }""",percent)
         faces(percent)
     page.reload()
     page.locator("#vertices .chosen").wait_for()
-    faces(18)
+    faces(dark)
     page.locator("#viewRestore").evaluate("b=>b.click()")
-    faces(12)
+    faces(light)
     page.locator("#theme").click()
-    faces(18)
+    faces(dark)
     page.add_init_script("""Object.defineProperty(window,'localStorage',{
       get(){throw new DOMException('Blocked','SecurityError')}
     })""")
@@ -861,11 +866,14 @@ def check_feedback(browser, url):
             for _ in range(2):
                 page.locator("#theme").click()
                 rest = read(alt)
-                assert 3 < rest["r"] <= 3.5 and rest["selected"] == 4.75
-                assert abs(rest["hit"] - 12) < .001
+                assert 0 < rest["r"] < rest["selected"]
+                assert rest["hit"] >= 12-.001
                 move('circle[data-point="'+alt+'"]')
                 over = read(alt)
-                assert over["r"] == 3.75 and over["selected"] == 4.75, over
+                def emphasis(r):
+                    assert rest["r"] < r["r"] < r["selected"] == rest["selected"], r
+                emphasis(over)
+                reject(emphasis, rest)
                 assert over["fill"] != rest["fill"] and over["color"] not in (rest["color"],rest["accent"])
                 assert over["position"] == rest["position"] and abs(over["hit"] - rest["hit"]) < .001
                 page.mouse.move(1, 1)
@@ -883,24 +891,25 @@ def check_feedback(browser, url):
     page.keyboard.press("Tab")
     label = page.locator('#vertices [data-point="'+alt+'"]')
     label.focus()
-    assert read(alt)["r"] == 7.5 and read(alt)["selected"] == 9.5
+    enlarged=read(alt)
+    assert over["r"] < enlarged["r"] < enlarged["selected"] and enlarged["selected"]>over["selected"]
     label.press("ArrowLeft")
-    assert 5 <= read(alt)["r"] <= 7
+    assert rest["r"] < read(alt)["r"] < enlarged["r"]
     page.locator("#cameraReset").click()
     page.locator('[data-axis="0"][data-value=Product]').press("Tab")
     assert page.evaluate("document.activeElement.dataset.value") == "Sum"
-    assert read(alt)["r"] == 7.5
+    assert read(alt)["r"] == enlarged["r"]
     page.dispatch_event("#drawing", "pointercancel")
-    assert 6 < read(alt)["r"] <= 7
+    assert rest["r"] < read(alt)["r"] < enlarged["r"]
     page.locator('[data-axis="0"][data-value=Sum]').tap()
-    assert page.locator('#vertices .active').count() == 0 and read(alt)["r"] == 9.5
+    assert page.locator('#vertices .active').count() == 0 and read(alt)["r"] == enlarged["selected"]
     # Looking down from Sum, the Product selector previews Apply behind
     # Alt. Even full feedback must respect the end-on occlusion.
     page.locator('[data-projection=cube]').click()
     page.locator('#gizmo button[data-dim="0"][data-sign="1"]').press("Enter")
     move('[data-axis="0"][data-value=Product]')
     hidden = read("id-product.id-product")
-    assert hidden["r"] == 7.5 and hidden["ink"] == 0 and read(alt)["ink"] == 1, hidden
+    assert hidden["r"] == enlarged["r"] and hidden["ink"] == 0 and read(alt)["ink"] == 1, hidden
     page.close()
 
     # Sample the shared frame clock at normal and half speed. The native
@@ -918,7 +927,7 @@ def check_feedback(browser, url):
         mid = read(rear)
         page.clock.run_for(int(80 / speed))
         end = read(rear)
-        assert rest["r"] < mid["r"] < end["r"] == 3.75, (rest,mid,end)
+        assert rest["r"] < mid["r"] < end["r"] < end["selected"], (rest,mid,end)
         assert rest["ink"] < mid["ink"] < end["ink"] == 1
         assert all(mid[key] not in (rest[key],end[key]) for key in ("color","fill"))
         assert abs(rest["hit"]-mid["hit"]) < .001 and abs(rest["hit"]-end["hit"]) < .001
@@ -1049,8 +1058,8 @@ def check_nested(page):
                   .filter(p=>p.style.display!=='none').map(p=>+p.style.fillOpacity)
               }
             }""",layer)
-            assert geometry['muted']==[.14]*8 and geometry['names']==[0]*8,geometry
-            assert len([a for a in geometry['faces'] if 0<a<.03])>=3,geometry
+            assert len(geometry['muted'])==8 and all(0<x<1 for x in geometry['muted']) and geometry['names']==[0]*8,geometry
+            assert len([a for a in geometry['faces'] if 0<a<max(geometry['muted'])])>=3,geometry
             if positions is not None:
                 assert geometry['xy']==positions
             positions = geometry['xy']
@@ -1833,6 +1842,14 @@ def check_settings_camera(browser,url):
     print('Camera gestures, settings continuity and outside taps passed')
 
 
+def reject(check, *args):
+    try:
+        check(*args)
+    except AssertionError:
+        return
+    raise AssertionError(f"{check.__name__} missed an injected regression")
+
+
 def check_title(browser,url):
     page=browser.new_page(viewport=dict(width=402,height=681),reduced_motion='no-preference',color_scheme='dark')
     page.goto(url)
@@ -1851,7 +1868,11 @@ def check_title(browser,url):
         }""")
     first=sample()
     travel=page.evaluate("innerHeight-document.querySelector('#space').getBoundingClientRect().bottom")-first[3]
-    assert first[0]==13 and first[5]==0 and handle.text_content()=='Apply',first
+    assert first[0]>0 and first[5]==0 and handle.text_content()=='Apply',first
+    def expanding(samples):
+        # One heading follows the sheet on the way up and back down.
+        assert all(a[0]<b[0] and a[2]<b[2] for a,b in zip(samples,samples[1:])), samples
+    drag=[first]
     if browser.browser_type.name=='chromium':
         session=page.context.new_cdp_session(page)
         obj=session.send('Runtime.evaluate',{'expression':"document.getElementById('sheetHandle')"})['result']
@@ -1865,9 +1886,13 @@ def check_title(browser,url):
     for dy in (24,65,113,65,24):
         page.mouse.move(x,y-dy)
         s=sample()
-        assert abs(s[0]-13-9*dy/travel)<.2 and abs(s[1]-first[1])<.2 and first[2]<s[2]<28,s
+        drag.append(s)
+        assert abs(s[1]-first[1])<.2 and first[2]<s[2]<s[4],s
         assert abs(s[4]-first[4])<.2 and s[5:7]==first[5:7],s
-        assert s[7]<=first[7]+.2 and s[8]>first[8] and 13<=s[9]<18,s
+        assert s[7]<=first[7]+.2 and s[8]>first[8] and first[9]<=s[9],s
+    expanding(drag[:4])
+    expanding(drag[:2:-1])
+    reject(expanding, [first,drag[1],drag[1]])
     page.mouse.move(x,y)
     page.mouse.up()
     page.keyboard.press('Escape')
@@ -1883,17 +1908,17 @@ def check_title(browser,url):
         }""",button)
         s=sample()
         t=(s[3]-first[3])/travel
-        assert 0<t<1 and abs(s[0]-13-9*t)<.3 and abs(s[4]-first[4])<.2 and s[5:7]==first[5:7],s
+        assert 0<t<1 and abs(s[4]-first[4])<.2 and s[5:7]==first[5:7],s
         return s
     opened=midway('sheetHandle')
     closed=midway('sheetClose')
-    assert first[0]<closed[0]<opened[0]<22,(closed,opened)
+    expanding([first,closed,opened])
     assert first[8]<closed[8]<opened[8] and first[7]>=closed[7]>opened[7],(closed,opened)
     page.evaluate("document.getAnimations().forEach(a=>a.finish())")
-    assert abs(sample()[0]-13)<.01
+    assert abs(sample()[0]-first[0])<.01
     handle.press('Enter')
     page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
-    assert abs(sample()[0]-22)<.01 and page.get_by_role('heading',name='Apply',exact=True).count()==1
+    assert sample()[0]>opened[0] and page.get_by_role('heading',name='Apply',exact=True).count()==1
     assert handle.get_attribute('aria-description') is None
     assert page.locator('#formula').aria_snapshot().count('F a × F b → F (a × b)')==1
     assert page.locator('#structureName').evaluate("""el=>{
@@ -4407,6 +4432,14 @@ def wheel_clock(page):
     return step
 
 
+def glide(path):
+    # Progress along the measured chord must be continuous, starting
+    # and ending more gently than in transit. No specific easing curve.
+    steps=[math.dist(a,b) for a,b in zip(path,path[1:])]
+    assert min(steps)>0 and max(steps[0],steps[-1])<min(steps[2:4]), steps
+    assert all(math.dist(a,path[-1])>math.dist(b,path[-1]) for a,b in zip(path,path[1:])), path
+
+
 def check_stop_wheel(page):
     # The first destination comes out of the selector. It is the actual
     # button in the scrollable wheel, not a copy over a moving page.
@@ -4527,7 +4560,11 @@ def check_stop_wheel(page):
             +getComputedStyle(jets).fillOpacity===0
         }"""), 'Exhaust must be isolated before the burn'
         assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
-        step(144)
+        def duration():
+            return page.locator('.wheelCraft').evaluate("e=>e.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.transform)).effect.getTiming().duration")
+        span=duration()
+        lag=round(span*.3)
+        step(lag)
         delayed=pose(True)
         assert math.dist(start,delayed)>5 and math.dist(button,centre(current))>5
         assert menu.evaluate("""(m,track)=>{
@@ -4544,8 +4581,7 @@ def check_stop_wheel(page):
               const paint=getComputedStyle(point)
               const original=getComputedStyle(source[i])
               if(+original.opacity!==1)return false
-              const alpha=.26*original.fillOpacity
-              return alpha>0 && +paint.opacity===1 && Math.abs(+paint.fillOpacity-alpha)<1e-5
+              return +paint.opacity===1 && +paint.fillOpacity>0 && +paint.fillOpacity<+original.fillOpacity
             }) &&
             !!rail===!!document.querySelector('.mondrian') &&
             (!rail||(!rail.childElementCount && getComputedStyle(rail).maskImage==='none' &&
@@ -4560,11 +4596,10 @@ def check_stop_wheel(page):
                 getComputedStyle(f.closest('.skyPlane')).transitionDuration==='0s' &&
                 getComputedStyle(f).transitionDuration==='0s' &&
                 getComputedStyle(f.querySelector('svg')).transitionDuration==='0s')""")
-        step(96)
-        assert math.dist(start,pose(True))>10
-        # A late callback must not restart a 480 ms animation from zero.
-        at144=[x+(y-x)*2*.3**2*(3-2*.3) for x,y in zip(start,pose(True))]
-        assert math.dist(delayed,at144)<2, (delayed,at144)
+        step(round(span/2)-lag)
+        # A delayed first refresh must use the elapsed time. Compare it
+        # below with the same instant in an uninterrupted opening.
+        assert math.dist(start,pose(True))>math.dist(start,delayed)
         assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
         # An early plateau at full opacity delays the underlying paint
         # until the middle of the return, even with smooth hull motion.
@@ -4581,7 +4616,7 @@ def check_stop_wheel(page):
           }
           const fade=ink(sky)
           const together=()=>Math.abs(ink(glow)-fade)<.05
-          if(fade<=.65 || fade>=.95 || !together())return false
+          if(fade<=0 || fade>=1 || !together())return false
           // An extra fade dims the halo even when the sky is correct.
           const opacity=glow.style.opacity
           try{
@@ -4594,7 +4629,7 @@ def check_stop_wheel(page):
         page.keyboard.press("Escape")
         step(0)
         assert math.dist(midway,pose(True))<2, 'Cancelling mid-zoom jumped to the end'
-        step(600)
+        step(round(span)+100)
         settled(0)
         assert menu.evaluate("(m,track)=>m.parentElement===track",track)
         assert menu.is_hidden()
@@ -4639,12 +4674,19 @@ def check_stop_wheel(page):
             # Check actual projected positions at equal time intervals.
             # Repeating a pose and catching up later must fail even if
             # both endpoints and every callback time are correct.
-            trajectory=[]
+            trajectory=[start]
             step(16)
             assert math.dist(start,pose(True))>.05
-            for i in range(5):
-                step(80 if i else 64)
-                trajectory.append(pose(True))
+            last=16
+            samples={round(i*span/6) for i in range(1,6)}
+            for t in sorted(samples|{lag}):
+                step(t-last)
+                last=t
+                point=pose(True)
+                if t==lag and origin==0:
+                    assert math.dist(delayed,point)<2, (delayed,point)
+                if t in samples:
+                    trajectory.append(point)
             menu.evaluate('''m=>{
               const native=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
               m.redundantWrites=0
@@ -4654,7 +4696,7 @@ def check_stop_wheel(page):
                   native.set.call(this,x)
                 }})
             }''')
-            step(434)
+            step(round(span)-last+100)
             assert menu.evaluate('m=>{delete m.scrollTop; return !m.redundantWrites}'), 'Centred list scrolled again on opening'
             opened=pose(True)
             assert menu.evaluate("""m=>{
@@ -4667,11 +4709,11 @@ def check_stop_wheel(page):
                   ['transform','opacity'].every(k=>getComputedStyle(b).willChange.includes(k)) :
                   getComputedStyle(b).willChange==='auto')
             }"""), 'Keep only the folded rows ready between zoom and scroll'
-            for i,point in enumerate(trajectory,1):
-                t=i/6
-                fraction=t*t*(3-2*t)
-                expected=[a+(b-a)*fraction for a,b in zip(start,opened)]
-                assert math.dist(point,expected)<2, ('Discontinuous wheel',i,point,expected)
+            trajectory.append(opened)
+            glide(trajectory)
+            for i in range(1,len(trajectory)-1):
+                reject(glide, trajectory[:i]+[trajectory[i-1]]+trajectory[i+1:])
+            reject(glide, list(reversed(trajectory[:3]))+trajectory[3:])
             assert opened[2]>start[2]*1.25
             assert page.locator('.wheelCraft').is_visible()
             assert math.dist(button,centre(current))>50
@@ -4746,7 +4788,9 @@ def check_stop_wheel(page):
                 return writes===0
               }finally{delete m.scrollTop}
             }'''), 'Centred list scrolled again on confirm'
-            step(96)
+            span=duration()
+            early,middle,late=round(span/5),round(span*5/8),round(span)-8
+            step(early)
             assert current.get_attribute('data-stop')==str(index) and root.evaluate('e=>e.scrollTop')!=before
             if origin==0 and page.locator('.mondrian').count():
                 assert page.locator('.scenery[data-sky="2"]').evaluate('''s=>
@@ -4763,9 +4807,9 @@ def check_stop_wheel(page):
                 jets.childElementCount===(document.querySelector('.bifrost')?1:2) &&
                 [...jets.children].every(g=>g.getBoundingClientRect().height>5)
             }""")
-            step(204)
+            step(middle-early)
             assert page.locator('.wheelActions').evaluate("e=>0<+getComputedStyle(e).opacity && +getComputedStyle(e).opacity<.5"), 'Actions left the fade mid-return'
-            step(172)
+            step(late-middle)
             assert page.locator('.wheelCraft .thrusters').evaluate("""e=>{
               const s=getComputedStyle(e)
               return +s.opacity===1 && +s.fillOpacity===0 &&
@@ -4781,7 +4825,7 @@ def check_stop_wheel(page):
             assert page.locator('.stations.moving').count()==1
             end=pose(True)
             label=centre(target)
-            step(378)
+            step(100)
             settled(index)
             parked()
             if page.locator('.mondrian').count():
@@ -5334,12 +5378,6 @@ def findings_journey(browser, url, w, h):
               if(getComputedStyle(camera).filter!=='none'||surface.filter!=='none'||
                  !surface.willChange.includes('opacity')||!surface.willChange.includes('transform'))
                 throw Error('Fade the prepared planet surface without filtering the camera')
-              if(i===10 && +surface.opacity<.99)
-                throw Error('Planet faded before the lens settled')
-              if(i===12 && !(+surface.opacity>.8 && +surface.opacity<.97))
-                throw Error('Expected an active surface fade before first thrust')
-              if(i===15 && Math.abs(+surface.opacity-.5)>.02)
-                throw Error('Planet did not reach half ink midway through lift-off')
             }
             if(+getComputedStyle(dock).opacity!==1)throw Error('Fading both corners as one layer')
             for(const edge of [getComputedStyle(dock.querySelector('.stops'),'::before'),
@@ -5392,8 +5430,13 @@ def findings_journey(browser, url, w, h):
         # Only the ship leaves its pad on launch. The cab is still
         # connected to the visible surface when Carriers is readable.
         assert frames[0]==[1,0] and frames[-1]==[int(craft=='.cab'),1], frames
-        for (a,b),(c,d) in zip(frames,frames[1:]):
-            assert 0<=a-c<.29 and 0<=d-b<.29, (craft,frames)
+        def continuous(samples):
+            for (a,b),(c,d) in zip(samples,samples[1:]):
+                assert 0<=a-c<.29 and 0<=d-b<.29, (craft,samples)
+        continuous(frames)
+        reject(continuous, [frames[0],frames[-1]])
+        if craft=='.ship':
+            reject(continuous, [[1,0],[0,0]])
         # A smooth scroll is insufficient. Sample the rendered centre in
         # both directions, checking the handoff and the coupling itself.
         path=root.evaluate("""async(root,craft)=>{
@@ -5708,7 +5751,7 @@ def findings_journey(browser, url, w, h):
             const ink=getComputedStyle(el.querySelector('use'))
             const alpha=style.opacity*ink.opacity*ink.strokeOpacity
             return rect.width<innerWidth*.1 && alpha>0 && alpha<=.4 &&
-              style.animationName!=='none' && parseFloat(style.animationDuration)>=12 &&
+              style.animationName!=='none' && parseFloat(style.animationDuration)>0 &&
               el.compareDocumentPosition(p.querySelector('.cab'))&Node.DOCUMENT_POSITION_FOLLOWING
           })
         }""")

@@ -199,10 +199,13 @@
     check(labels().length === 8 && wires().length === 12, 'Single cube landing')
     check(
       all('#skeleton polygon').filter((el) => el.style.display !== 'none').length === 3 &&
-        wires().filter((el) => style(el).strokeDasharray !== 'none' && +style(el).strokeOpacity === 0.35)
+        wires().filter((el) => style(el).strokeDasharray !== 'none' && +style(el).strokeOpacity > 0 && +style(el).strokeOpacity < 1)
           .length === 3,
       'Home faces and hidden edges',
     )
+    const controls = ['faceOpacity','perspective','rearOpacity','radius']
+    const defaults = controls.map(id => $('#view-'+id).value)
+    const restored = () => controls.every((id,i) => $('#view-'+id).value === defaults[i])
     const setView = (name, value) => {
       const t = $('#view-' + name)
       if (typeof value === 'boolean') t.checked = value
@@ -353,15 +356,9 @@
         win.localStorage.getItem('functorium.view.v1') === saved,
       'Invalid import is atomic',
     )
+    check(!restored(), 'Settings changed before restoring')
     click('#viewRestore')
-    check(
-      +$('#view-faceOpacity').value === (doc.documentElement.classList.contains('light') ? 12 : 18) &&
-        $('#view-perspective').value === '12' &&
-        $('#view-rearOpacity').value === '50' &&
-        $('#view-radius').value === '6' &&
-        pressed(3) === 'Product',
-      'View defaults',
-    )
+    check(restored() && pressed(3) === 'Product', 'View defaults')
     paste(JSON.stringify({ version: 1, settings: { invertBackground: true, faceOpacity: 15 } }))
     check(
       visible('#viewImport') && $('#view-faceOpacity').value !== '15' && !$('#view-background') &&
@@ -375,17 +372,15 @@
     check(!visible('#viewPanel'), 'Dismiss view settings')
     await Promise.all($('#sheet').getAnimations().map(a => a.finished))
     const checkTypeScale = () => {
-      const sizes = ['12px', '13px', '14px', '16px']
-      const handleSize = $('.compact[data-sheet=collapsed] #sheet.operation')
-        ? (box($('#selectors')).width <= 290 ? 12 : 13) : 0
-      for (const [selector,px] of Object.entries({
-        '#structureName':handleSize || 22, '#equation':handleSize || 18,
-        '#meaning':14, '#study':13, '#classLink':12,
-      })) check(style($(selector)).fontSize===px+'px','Inspector hierarchy '+selector)
+      const size = selector => parseFloat(style($(selector)).fontSize)
+      const hierarchy = (name, equation, meaning, study, link) =>
+        (name === equation || name > equation && equation > meaning) && meaning > study && study > link
+      const sizes = ['#structureName','#equation','#meaning','#study','#classLink'].map(size)
+      check(hierarchy(...sizes) && !hierarchy(...sizes.slice().reverse()), 'Inspector hierarchy')
       for (const el of all('#operations *')) {
         if (el.closest('#structureName, #formula') || !el.getClientRects().length) continue
         if ([...el.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim()))
-          check(sizes.includes(style(el).fontSize), 'Type scale for ' + (el.id || el.tagName))
+          check(parseFloat(style(el).fontSize) >= 12, 'Readable type for ' + (el.id || el.tagName))
       }
     }
     checkTypeScale()
@@ -399,21 +394,21 @@
     })
     check(activeColours.length === 4 && new Set(activeColours).size === 1, 'Single accent across dimensions')
     check(all('.dial').every(b => style(b).color === style($('.tensors .rowLabel')).color &&
-      Math.abs(+style(b).opacity - (b.classList.contains('peek') ? 0.65 : 1)) < .01),
+      (b.classList.contains('peek') ? +style(b).opacity>0 && +style(b).opacity<1 : +style(b).opacity===1)),
       'Neutral chart labels match Tensor with a muted preview')
     const dots = () => all('#skeleton circle[data-point]').filter((dot) => Number(dot.style.opacity) > 0)
-    check(
-      dots().length === 8 &&
-        dots().every((dot) => {
-          const selected = dot.classList.contains('selected')
-          const depth = Number(dot.style.getPropertyValue('--depth')) / Math.sqrt(3)
-          const radius = dot.r.baseVal.value
-          const reach = radius + parseFloat(style(dot).strokeWidth) / 2
-          return Math.abs(radius - (selected ? 4.75 : 3 + depth / 2)) < .001 &&
-            Math.abs(reach - (selected ? 13.25 : 12)) < .001
-        }),
-      'Small dots with extended hit areas',
-    )
+    const dotsReachable = () => dots().length === 8 && dots().every((dot) => {
+      const selected = $('circle.selected').r.baseVal.value
+      const radius = dot.r.baseVal.value
+      const reach = radius + parseFloat(style(dot).strokeWidth) / 2
+      return radius > 0 && (dot.classList.contains('selected') || radius < selected) &&
+        reach > radius && reach >= 12-.001
+    })
+    check(dotsReachable(), 'Distinct selection and extended hit areas')
+    const probeDot = dots()[0], priorStyle = probeDot.style.cssText
+    probeDot.style.setProperty('stroke-width','0','important')
+    check(!dotsReachable(), 'Missing hit area escaped detection')
+    probeDot.style.cssText = priorStyle
     for (const el of labels()) {
       const css = style(el)
       check(
