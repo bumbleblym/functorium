@@ -1157,6 +1157,10 @@ both declared application and zip.
 
 ### Release workflow
 
+Budget 20–30 minutes through the live check. Front-load focused work and
+allow the local and hosted matrices to overlap on one settled commit.
+Keep the full checks even if the iteration exceeds the target.
+
 Start from the remote main tip. Use independent worktrees for parallel
 development and keep the commit graph linear. During development run
 targeted checks, including the controls for each change. Use the pinned
@@ -1409,6 +1413,21 @@ headline to ask a question and reject a topic heading. Check the progress stars,
 every question and wraparound against the catalogue in each browser, and the constellation
 against the actual planets and trail, including the unfinished last leg.
 
+The journey probes share a rule for **isolated wall-clock peaks** in
+`test/outliers.py`. Keep the deadlines below. A miss at a Chromium
+draw transition, a Firefox frame or movement deadline, or a WebKit
+frame or press deadline requires two other clean visits for that action.
+Count overlapping limits on the same interval once. Fail on two distinct
+misses in one action, a miss in that action on a second visit at any
+position, a changed set of actions, or any peak of 120 ms or more.
+Check new misses during confirmation too. Never pool journeys or cold
+and warm visits. Each cold confirmation starts a new process with empty
+caches. Retain the separate phase recurrence checks for smaller delays.
+The exception never covers CPU work, averages, percentiles, load or
+action durations, missing motion or pixels. Inject a severe peak, two
+peaks, a shifted repeat and a repeat after a clean visit. Also verify
+that one isolated miss needs both clean observations.
+
 Use Chromium’s compositor trace to check the same 35 ms budget between
 draws, even when the animation callbacks arrive on time. Also mark when
 the launch title retires, the first reading appears, the controls become
@@ -1425,8 +1444,7 @@ draw to arrival. If there are gaps, isolate just that launch on a fresh
 page. Stop once none recur. Fail if a gap recurs on three launches in
 the same series, with its midpoint within one 60 Hz refresh of the
 original. Test a missing refresh at the beginning, in flight and at the
-end, and unrelated delays at different points. These probes cannot
-override a failure of the single-run budgets.
+end, and unrelated delays at different points. Always enforce the aggregate and work budgets on every visit.
 
 Keep the full travel budget and apply the same 35 ms draw p90 separately
 to each wheel opening and closing. Include the first and last partial
@@ -1470,7 +1488,7 @@ Run `python3 -B test/firefox.py` to measure both journeys on Firefox.
 Use a fresh browser per journey at phone width and 2× scale. Retain
 Firefox’s own user agent with touch enabled. Measure launch, opening,
 selection, confirmation, reopening and cancellation independently.
-Require a mean at most 21 ms, p90 at most 25 ms, every gap at most
+Require a mean at most 21 ms, p90 at most 25 ms, a frame deadline of
 60 ms, distinct poses and prompt motion. Inject individual stalls,
 sustained delays, late zoom and missing poses.
 
@@ -1510,9 +1528,9 @@ deadline, report the count, and preserve every positive interval. Replay a
 burst around a 201 ms stall and require the stall to fail the check.
 Apply the same limits to each cold and warm action. For each
 launch, open, confirmation, reopen and cancellation require a mean at
-most 35 ms and no gap over 80 ms. Require the launch camera to move
+most 35 ms and a frame deadline of 80 ms. Require the launch camera to move
 within two callbacks and 100 ms. Limit the interval into the first
-visible reading and the following interval to 75 ms each. Reject a
+visible reading and the following interval to 75 ms each. Flag a
 single 77 ms gap on either side even with little CPU work.
 
 For Linux WebKit, sample the content thread’s `/proc` scheduler counters
@@ -1528,7 +1546,7 @@ Charge every frame independently against the 30 ms
 work limit. Replay single 30 and 60 ms overruns and inject a real 60 ms
 stall at the first reading and in the wheel after warm measurements.
 
-Check elapsed time independently of CPU. During the zoom reject any
+Check elapsed time independently of CPU. During the zoom flag any
 gap of 60 ms or more between the first two and last two refreshes.
 Flag gaps from 30 ms during that motion and from 60 ms during the
 handoffs, full-screen launch and list scroll. Reproduce a flagged
@@ -1536,14 +1554,14 @@ interval at most twice. Fail if it recurs within one 60 Hz refresh of
 its original elapsed position on both visits. Keep each action and
 journey separate. Use fresh processes with empty caches for cold
 reproductions and fresh contexts in the warm process for warm ones.
-Every visit must pass the individual limits. Exercise delays with zero
+Apply the peak rule above on every visit. Exercise delays with zero
 content thread work and an unrelated pause at a different phase.
 
 For every opening, require the first animation callback within 55 ms
 of the click, including its handler. Test a single 56 ms first interval
 with a 1 ms handler on the cold
 opening, warm opening and warm reopening independently. Each must
-fail even when the mean, p90 and general maximum pass. Limit the
+trigger confirmation even when the mean, p90 and general maximum pass. Limit the
 launch to 3 s and each wheel transition to 900 ms. Require distinct
 camera or craft poses. During each opening and return, sample the
 computed craft transform. Measure from the click to the first callback

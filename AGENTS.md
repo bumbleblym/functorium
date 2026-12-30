@@ -7,6 +7,14 @@ available. Include a regression control in each change. Keep unrelated
 work separate. Integrate the commits in dependency order on a linear
 history. Resolve overlaps and review the integrated diff before release.
 
+Plan for a 20–30 minute iteration from inspection through deployment.
+Start independent work and focused controls immediately. Leave most of
+the window for one overlapping local and hosted verification of the
+settled candidate, then promotion and a live check. If a gate fails,
+diagnose from its logs before doing more work. Never spin the matrix
+for a faster runner. Report any overrun and its cause. The time target
+does not override a check.
+
 During development, run targeted checks as soon as their inputs are
 ready. Demonstrate the failure with a control, then check the fix.
 For UI changes include the affected browser groups and count walk.
