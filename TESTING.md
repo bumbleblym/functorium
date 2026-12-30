@@ -1315,8 +1315,10 @@ origin per 390 × 844 frame. Charge every compressed body to the same
 starts so expected paints are at least 600 ms apart. Retire each frame
 after measurement. Measure navigation through two consecutive refreshes with
 populated content visible. Reject a missing catalogue transfer or
-implausibly short network time. Allow 500 ms above the faster local or
-hosted cold load at `dbec810` for each engine and view. Limit navigation
+implausibly short network time. Allow 500 ms over the grouped cold costs in the [load probe](test/load.py)
+both from navigation and separately from receipt of the catalogue.
+Use the current bootstrap’s hosted traces and group similar transfer
+and rendering costs. The same second refresh ends both measurements. Limit navigation
 to the first byte of `views.json` to 700 ms. Overlapping transfers can
 hide a late response even when the content is on time. Report time to
 first byte, transfer time, time from receipt to visible content and the

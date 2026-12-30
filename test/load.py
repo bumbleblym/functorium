@@ -36,24 +36,32 @@ LATENCY = .060
 BLOCK = 8192
 LIMIT_BYTES = 615_000
 
-# Faster of the hosted and local cold loads at dbec810, in ms. A check
-# must catch a regression on the faster runner too. Never recalibrate
-# from the build under test.
-BASELINE_MS = {
-    "chromium": dict(Atlas=2465, Table=2424, Orion=2445, Gemini=2445,
-                     Mondrian=3023, Bifrost=3016, Errata=2959),
-    "chrome": dict(Atlas=2707, Table=2475, Orion=2491, Gemini=2502,
-                   Mondrian=3239, Bifrost=3108, Errata=3006),
-    "firefox": dict(Atlas=2498, Table=2450, Orion=2468, Gemini=2467,
-                    Mondrian=2922, Bifrost=2926, Errata=2866),
-    "webkit": dict(Atlas=2942, Table=2698, Orion=2743, Gemini=2620,
-                   Mondrian=3531, Bifrost=3637, Errata=3200),
-}
+# Cold profiles from the six hosted runs with the document import
+# (39c9d9a through 2e3c3fc). Group similar costs in 50–100 ms steps
+# near the faster observations. Never fit a limit to the run under test.
+# WebKit's initial software paints differ substantially between views.
+WEBKIT_POST_MS = dict(Atlas=700, Table=150, Orion=250, Gemini=200,
+                       Mondrian=1000, Bifrost=750, Errata=450)
 MARGIN_MS = 500
 # Other transfers can fill the link while views.json waits. Its first
 # byte costs at least two latencies (document and data) even on an idle
 # phone. Bound it separately from time to visible content.
 SHARED_MS = 700
+
+
+def frontier(route):
+    return route.startswith('#frontier=')
+
+
+def profile(engine, name):
+    # Navigation through receipt of views.json, then populated content
+    # through its next refresh. The latter includes any remaining
+    # Frontier transfers sharing the link.
+    if frontier(VIEWS[name][0]):
+        download, after = (2600, 150) if engine == 'firefox' else (2450, 400)
+    else:
+        download, after = 2200, 100
+    return download, WEBKIT_POST_MS[name] if engine == 'webkit' else after
 
 
 class Link:
@@ -163,8 +171,7 @@ class Phone(BaseHTTPRequestHandler):
 
 
 def projection(route, delivered):
-    frontier = route.startswith('#frontier=')
-    assert ('frontier.json' in delivered) == frontier, (route, delivered)
+    assert ('frontier.json' in delivered) == frontier(route), (route, delivered)
     assert 'catalogue.json' not in delivered, 'Loaded full publication'
     return 'views.json' in delivered
 
@@ -177,17 +184,27 @@ def check(engine, name, elapsed, shared, size, delivered):
     assert elapsed >= size/RATE*1000 - 2, ("missing network time", elapsed, size)
     assert isfinite(elapsed) and isfinite(shared) and shared > 0, (name, elapsed, shared)
     require(shared <= SHARED_MS, (name, "navigation to views.json first byte (ms)", shared, SHARED_MS))
-    limit = BASELINE_MS[engine][name] + MARGIN_MS
+    limit = sum(profile(engine, name)) + MARGIN_MS
     require(elapsed <= limit, (name, "navigation to content (ms)", elapsed, limit))
 
 
-def schedule(views):
+def check_report(engine, name, report, size, delivered):
+    elapsed = report["elapsed"]
+    check(engine, name, elapsed, report["shared"], size, delivered)
+    # A quick transfer can hide a slow render inside the total budget.
+    after = elapsed - report["download"]
+    _, expected = profile(engine, name)
+    limit = expected + MARGIN_MS
+    require(after <= limit, (name, "views.json receipt to content (ms)", after, limit))
+
+
+def schedule(engine):
     # Keep the independent links busy, but stagger both navigation and
     # expected first paint. At fixed half-second starts, WebKit finished
     # Bifrost and Errata only 63 ms apart, competing for raster threads.
     start, finish = 0, 0
     for name in VIEWS:
-        duration = views[name] / 1000
+        duration = sum(profile(engine, name)) / 1000
         start = max(start, finish + .6 - duration)
         yield name, start
         finish = start + duration
@@ -199,6 +216,33 @@ def timings(report):
     assert 0 < first <= last <= visible <= end, ("inconsistent load trace", report)
     return (f"views.json first byte {first:.0f} ms, transfer {last-first:.0f} ms, "
             f"then visible in {visible-last:.0f} ms, next refresh {end-visible:.0f} ms")
+
+
+def check_delays(engine, name, first_byte):
+    download, after = profile(engine, name)
+
+    def sample(transfer=0, render=0, first=0, failure=None):
+        end = download + transfer + after + render
+        trace = dict(shared=first_byte + first, download=download + transfer,
+                     visible=end - 16, elapsed=end)
+        timings(trace)
+        try:
+            check_report(engine, name, trace, 360_000, True)
+        except AssertionError as error:
+            if failure and failure in str(error):
+                return
+            raise
+        assert failure is None, ("accepted delay", engine, name, trace, failure)
+
+    sample()
+    sample(render=MARGIN_MS)
+    sample(transfer=MARGIN_MS + 1, failure="navigation to content")
+    sample(transfer=-200, render=MARGIN_MS + 1, failure="receipt to content")
+    # A late first byte hidden by other requests, a slow transfer,
+    # or delayed rendering hidden by a faster transfer.
+    sample(first=600, failure="first byte")
+    sample(transfer=600, failure="navigation to content")
+    sample(transfer=-200, render=600, failure="receipt to content")
 
 
 def controls():
@@ -233,23 +277,15 @@ def controls():
             return
         raise AssertionError(("accepted load regression", sample))
 
-    assert BASELINE_MS.keys() == BUDGETS.keys()
+    assert WEBKIT_POST_MS.keys() == VIEWS.keys()
     first_byte = 2 * LATENCY * 1000
-    for engine, views in BASELINE_MS.items():
-        assert views.keys() == VIEWS.keys()
-        starts = dict(schedule(views))
+    for engine in BUDGETS:
+        starts = dict(schedule(engine))
         assert list(starts) == list(VIEWS) and min(starts.values()) == 0
-        finishes = [round(t*1000) + views[name] for name,t in starts.items()]
+        finishes = [round(t*1000) + sum(profile(engine, name)) for name, t in starts.items()]
         assert all(b-a >= 600 for a,b in zip(finishes,finishes[1:])), finishes
-        for name, baseline in views.items():
-            limit = baseline + MARGIN_MS
-            check(engine, name, baseline, first_byte, 400_000, True)
-            check(engine, name, limit, first_byte, 400_000, True)
-            reject(engine, name, limit + 1, first_byte, 400_000, True)
-            # A 600 ms delay on the critical path, or completely
-            # overlapped by other transfers. Neither may pass.
-            reject(engine, name, baseline + 600, first_byte, 400_000, True)
-            reject(engine, name, baseline, first_byte + 600, 400_000, True)
+        for name in VIEWS:
+            check_delays(engine, name, first_byte)
     check("webkit", "Mondrian", 3600, first_byte, 600_000, True)
     reject("webkit", "Mondrian", 3600, first_byte, LIMIT_BYTES + 1, True)
     reject("webkit", "Mondrian", 100, first_byte, 600_000, True)
@@ -264,7 +300,7 @@ def check_load(engine, chrome=None):
     ready = Event()
     with ExitStack() as stack:
         urls, phones = [], {}
-        for name, delay in schedule(BASELINE_MS[engine]):
+        for name, delay in schedule(engine):
             target = VIEWS[name]
             phone = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Phone))
             phone.link, phone.report = Link(), Queue()
@@ -294,10 +330,10 @@ def check_load(engine, chrome=None):
             phone = phones[name]
             report, size, delivered = phone.report.get(timeout=max(0, deadline-monotonic()))
             assert "error" not in report, (name, report)
-            elapsed, shared = report["elapsed"], report["shared"]
+            elapsed = report["elapsed"]
             print(f"{engine} {name} mobile load {elapsed:.0f} ms, {size} compressed bytes, "
                   f"{timings(report)}", flush=True)
-            check(engine, name, elapsed, shared, size, projection(VIEWS[name][0], delivered))
+            check_report(engine, name, report, size, projection(VIEWS[name][0], delivered))
 
         with measurements():
             run_all(phones, result)
