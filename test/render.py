@@ -4498,6 +4498,16 @@ def check_stop_wheel(page):
               }finally{performance.now=now;delete m.scrollTop}
             }"""), 'Picking a row forced a scroll read after selection or escaped containment'
             assert target.get_attribute('aria-selected')=='true'
+            # Both rims of a short roll need their textures before it
+            # starts. Keep the rest of a long list off the compositor.
+            assert menu.evaluate("""m=>{
+              const rows=[...m.querySelectorAll('button:enabled')]
+              const source=rows.findIndex(b=>b.getAttribute('aria-current')==='true')
+              const target=rows.findIndex(b=>b.getAttribute('aria-selected')==='true')
+              const reach=Math.ceil(m.clientHeight/(2*rows[source].offsetHeight))
+              return rows.every((b,i)=>getComputedStyle(b).willChange.includes('transform')===
+                (Math.min(Math.abs(i-source),Math.abs(i-target))<=reach))
+            }"""), 'The rolling wheel would allocate a rim partway through the gesture'
             step(400)
             assert current.get_attribute('data-stop')==str(origin)
             assert root.evaluate("e=>e.scrollTop")==before

@@ -178,10 +178,10 @@ export function prepareWheel(panel,menu,picker,walk){
   // Preserve all native snap targets. Fold only rows that reach
   // the open wheel. Rows beyond the rim would fade in from zero
   // and back out, first needing a texture mid-zoom on return.
-  function rows(at,visit){
+  function retain(at,to=at){
     const {reach}=geometry
-    const left=Math.max(0,Math.ceil(at-reach))
-    const right=Math.min(options.length-1,Math.floor(at+reach))
+    const left=Math.max(0,Math.ceil(Math.min(at,to)-reach))
+    const right=Math.min(options.length-1,Math.floor(Math.max(at,to)+reach))
     for(let i=first;i<=last;i++){
       if(i<left||i>right){
         options[i].classList.remove('inReach')
@@ -191,13 +191,23 @@ export function prepareWheel(panel,menu,picker,walk){
     }
     for(let i=left;i<=right;i++){
       if(i<first||i>last)options[i].classList.add('inReach')
-      visit(options[i],i-at)
     }
     first=left
     last=right
   }
-  function roll(at){
+  function rows(at,visit){
+    for(let i=first;i<=last;i++)visit(options[i],i-at)
+  }
+  // Reserve both rims once for a short roll. For a keyboard jump
+  // beyond the next window keep the sliding range bounded as usual.
+  function reserve(at,to){
+    if(Math.abs(to-at)>2*geometry.reach)return false
+    retain(at,to)
+    return true
+  }
+  function roll(at,reserved=false){
     bearing(at)
+    if(!reserved)retain(at)
     rows(at,(b,d)=>Object.assign(b.style,row(d,1,geometry)))
   }
   // The row curves depend on pitch and distance from the parked
@@ -235,6 +245,7 @@ export function prepareWheel(panel,menu,picker,walk){
     // Cancelling leaves the selection and all its row paths unchanged.
     const changed=prepared!==selected||curvesAtRest!==geometry.folds
     if(changed)parked.clear()
+    retain(selected)
     rows(selected,(b,d)=>{
       apply(b,row(d,0,geometry))
       if(changed&&d)for(const path of curves(d))
@@ -296,6 +307,7 @@ export function prepareWheel(panel,menu,picker,walk){
       [track,[{transform:`translate(${dx}px,${dy}px) scale(${scale})`},{transform:'translate(0px,0px) scale(1)'}]],
       ...fades,...labelFades()
     ]
+    retain(selected)
     rows(selected,(b,d)=>{
       if(d===0)apply(b,row(0,1,geometry))
       else for(const frames of curves(d)){
@@ -305,7 +317,7 @@ export function prepareWheel(panel,menu,picker,walk){
     })
     return paths
   }
-  return {geometry,measure,current,park,project,layout,select,roll,bearing,options,jets,firstPaint}
+  return {geometry,measure,current,park,project,layout,select,reserve,roll,bearing,options,jets,firstPaint}
 }
 
 // Keep the reading painted while the picker is modal. Making the whole
@@ -395,15 +407,17 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     interrupt()
     select(i)
     if(document.activeElement!==menu)menu.focus({preventScroll:true})
+    const moving=distance!==0&&!reduced()
+    const reserved=moving&&itinerary.reserve(from/pitch,i)
     function tick(now){
       const t=clamp((now-start)/205)
       const top=from+distance*ramp(t)
       menu.scrollTop=top
       if(t<1)tap=requestAnimationFrame(tick)
       else interrupt()
-      roll(top/pitch)
+      roll(top/pitch,reserved&&t<1)
     }
-    if(distance&&!reduced()){
+    if(moving){
       menu.classList.add('turning')
       tap=requestAnimationFrame(tick)
     }else menu.scrollTop=i*pitch
