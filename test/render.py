@@ -4456,7 +4456,9 @@ def check_stop_wheel(page):
           const layer=getComputedStyle(q('.stations')).zIndex
           if(!row.matches('[aria-selected=true]'))return false
           const writes=new MutationObserver(()=>{})
-          writes.observe(menu,{attributes:true,subtree:true,attributeFilter:['aria-selected']})
+          writes.observe(menu,{attributes:true,subtree:true,attributeFilter:['aria-selected','style']})
+          for(const parked of document.querySelectorAll('.wheelSky,.wheelNeedle,.wheelActions'))
+            writes.observe(parked,{attributes:true,attributeFilter:['style']})
           const anchors=[[picker,'getBoundingClientRect'],[q('.stations'),'getBoundingClientRect'],
             [q('.cab,.ship'),'getScreenCTM']]
           let reads=0
@@ -4490,7 +4492,7 @@ def check_stop_wheel(page):
             writes.disconnect()
             for(const [el,key] of anchors)delete el[key]
           }
-        }"""), 'Opening remeasured the parked wheel, reset the selection or lost a native animation'
+        }"""), 'Opening remeasured or restyled the parked wheel, reset the selection or lost a native animation'
         step(0)
         assert page.locator('.wheelCraft').evaluate("""craft=>{
           const jets=craft.querySelector('.nozzles')

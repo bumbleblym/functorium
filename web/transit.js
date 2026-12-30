@@ -263,7 +263,9 @@ export function prepareWheel(panel,menu,picker,walk){
   let prepared,curvesAtRest
   function park(){
     select(current())
-    labelFades()
+    // These ink levels belong to the folded pose. Apply them with
+    // the rows so the first tap only positions the two moving objects.
+    for(const [el,frames] of [...fades,...labelFades()])apply(el,frames[0])
     menu.scrollTop=selected*geometry.pitch
     bearing(selected)
     // Cancelling leaves the selection and all its row paths unchanged.
@@ -311,7 +313,7 @@ export function prepareWheel(panel,menu,picker,walk){
     outer=craft
     reveal=visible
   }
-  function layout(){
+  function layout(opening=false){
     const {width,axis,hub,size,pitch,dx,button}=geometry
     const height=button.height*(walk?1:reveal)
     const dy=button.y-height/2-hub
@@ -324,12 +326,16 @@ export function prepareWheel(panel,menu,picker,walk){
     const paths=[
       [hull,[vehicle(outer.x,outer.y,outer.angle,outer.size/size,atStars?0:1),vehicle(axis,hub,0,1,1)]],
       [track,[{transform:`translate(${dx}px,${dy}px) scale(${scale})`},{transform:'translate(0px,0px) scale(1)'}]],
-      ...fades,...labelFades()
     ]
-    retain(selected)
+    if(opening)for(const [el,frames] of paths)apply(el,frames[0])
+    paths.push(...fades,...labelFades())
+    if(!opening)retain(selected)
     rows(selected,(b,d)=>{
-      if(d===0)apply(b,row(0,1,geometry))
-      else for(const frames of curves(d)){
+      if(d===0){
+        if(!opening)apply(b,row(0,1,geometry))
+        return
+      }
+      for(const frames of curves(d)){
         const ready=parked.get(frames)
         paths.push([b,frames,ready?.target===b?ready:undefined])
       }
@@ -519,8 +525,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     e.preventDefault()
     e.stopPropagation()
   }
-  const paths=layout()
-  for(const [el,frames] of paths)apply(el,frames[0])
+  const paths=layout(true)
   picker.setAttribute('aria-expanded','true')
   panel.classList.add('moving','choosing')
   wheel.classList.add('stopWheel')
