@@ -23,8 +23,9 @@ from render import site, sync_playwright
 # inline style. Sample the actual camera for the whole launch.
 TRACE = """async selector=>{
   const q=s=>document.querySelector(s), panel=q('.stations'), menu=q('#destinations')
-  const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now())))
-  const gaps=[], poses=new Set(), turning=()=>menu.classList.contains('turning')
+  let tick
+  const frame=()=>new Promise(resolve=>requestAnimationFrame(t=>{tick=t;resolve(performance.now())}))
+  const gaps=[], poses=[], turning=()=>menu.classList.contains('turning')
   const moving=()=>panel.classList.contains('moving')
   const subject=q(selector==='.begin'?'.launchScene':
     selector?.startsWith('#destinations')?'.wheelSky svg':'.wheelVessel')
@@ -34,7 +35,7 @@ TRACE = """async selector=>{
   const pose=()=>zoom||dock?getComputedStyle(subject).transform:subject.style.transform
   const landing=dock && q('.findingStream .landing')
   const camera=dock && new DOMMatrixReadOnly(pose())
-  const start=await frame(), epoch=Date.now()
+  const start=await frame(), epoch=Date.now(), ticks=[tick]
   // Opening writes the camera's current pose before playback. Returning
   // starts at the selected close-up. Neither needs a synchronous reflow.
   const from=zoom && subject.style.transform
@@ -64,7 +65,10 @@ TRACE = """async selector=>{
       if(!dock.inert)phases.controls??=now-start
     }
     const transform=pose()
-    if(advanced)poses.add(transform)
+    if(advanced){
+      ticks.push(tick)
+      poses.push(transform)
+    }
     if(dock && motion===null && Math.abs(new DOMMatrixReadOnly(transform).a-camera.a)>.000001){
       firstChange=callbacks
       motion=now-start
@@ -79,7 +83,13 @@ TRACE = """async selector=>{
   let end
   do{end=await frame();callbacks++}while(end===previous)
   gaps.push(end-previous)
-  return {start:epoch,gaps,handler,motion,firstChange,phases,poses:poses.size,coincident:callbacks-gaps.length}
+  ticks.push(tick)
+  // Decode the existing reads after the final callback, without any
+  // additional style flushes. The last refresh has no sampled transform.
+  const point=m=>[Math.hypot(m.a,m.b),m.e,m.f]
+  const path=zoom||dock?[point(origin||camera),...poses.map(t=>point(new DOMMatrixReadOnly(t)))]:null
+  return {start:epoch,gaps,handler,motion,firstChange,phases,ticks,path,
+          poses:new Set(poses).size,coincident:callbacks-gaps.length}
 }"""
 
 
@@ -549,6 +559,19 @@ def controls():
             return
         raise AssertionError(("accepted timing regression", args))
 
+    # The same wall gaps may hide different motion. Distinguish a
+    # stalled pose followed by a jump from a late callback after a jump.
+    sample = dict(gaps=[23,31,43,1,17], ticks=[0,17,34,84,101,118],
+                  path=[(x,0,0) for x in (1,2,3,3,4)],
+                  cpu=[2]*5, wait=[1]*5, work=[80]*5)
+    held = list(motion_trace(sample))
+    assert [r[0] for r in held]==[0,1,2,3]
+    assert held[2][1:4]==(43,50,(3,0,0)) and held[3][1:4]==(1,17,(4,0,0))
+    sample["path"][3] = (4,0,0)
+    jumped = list(motion_trace(sample))
+    assert jumped[2]!=held[2] and jumped[3]==held[3]
+    reject(list, motion_trace(dict(sample, ticks=sample["ticks"][:-1])))
+
     poses = [dict(hull=80-i, planet=80-i, camera=1+i/100, landing=30+i, sky=i) for i in range(12)]
     independent(poses)
     for key in poses[0]:
@@ -770,13 +793,17 @@ def clock_control(page):
     result = page.evaluate("""async gaps=>{
       const request=window.requestAnimationFrame
       const now=performance.now
-      let tick=0
-      window.requestAnimationFrame=f=>{tick+=gaps.shift()??16;f(tick)}
+      let tick=0, timeline=0
+      window.requestAnimationFrame=f=>{tick+=gaps.shift()??16;f(timeline+=17)}
       performance.now=()=>tick
       try{return await (""" + TRACE + """)(null)}
       finally{window.requestAnimationFrame=request;performance.now=now}
     }""", [0,*replay])
     assert result["coincident"]==2 and result["gaps"]==[g for g in replay if g][:25], result
+    # Keep the browser clock separate from callback arrival. A skipped
+    # zero interval joins two timeline steps, even beside a real stall.
+    ticks = result["ticks"]
+    assert len(ticks)==26 and ticks[4]-ticks[3]==34 and ticks[7]-ticks[6]==17, ticks
     try:
         budget("reopen", result)
     except AssertionError as error:
@@ -815,6 +842,28 @@ def stall_control(page, thread, action, selector):
         raise AssertionError(("missed live 60 ms stall", action, slow))
 
 
+def motion_trace(data):
+    # A long gap can be followed by a compressed callback. Pair wall
+    # arrival with the rAF timestamp and the actual computed transform.
+    # Neither clock counts displayed frames. WPE's screencast would add
+    # image capture and acknowledgement work to each measured frame.
+    gaps, ticks, path = data["gaps"], data["ticks"], data["path"]
+    assert len(ticks) == len(gaps) + 1 and len(path) == len(gaps), "Incomplete motion trace"
+    # Show the tap, each slow interval and the next callback. Include
+    # the page thread and whole process for the very same intervals.
+    for i, gap in enumerate(gaps):
+        if i >= 3 and max(gap, gaps[i-1]) < 30:
+            continue
+        pose = path[i+1] if i+1 < len(path) else None
+        yield (i, gap, ticks[i+1]-ticks[i], pose, data["cpu"][i], data["wait"][i], data["work"][i])
+
+
+def motion_report(data):
+    for i, gap, step, pose, cpu, wait, work in motion_trace(data):
+        point = "handoff" if pose is None else "{:.5f}@({:.2f},{:.2f})".format(*pose)
+        yield f"{i} {gap:.1f}/{step:.1f} {point} {cpu:.1f}/{wait:.1f}/~{work:.0f}"
+
+
 def visit(page, url, mode, stage, repeat=False, scale=3):
     cold = stage == "cold"
     if repeat:
@@ -851,7 +900,10 @@ def visit(page, url, mode, stage, repeat=False, scale=3):
               f"machine steal ~{trace['steal'][peak]:.0f} CPU ms", flush=True)
         print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
               f"coincident={trace['coincident']} handler={trace['handler']}ms first={gaps[0]}ms {motion}mean={mean(gaps):.1f}ms "
-              f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)
+              f"p90={p90}ms peak={max(gaps)}ms gaps={gaps} epochMs={trace['start']}", flush=True)
+        if name not in ("idle", "pick"):
+            print(f"{stage} {mode} {name} callback wall/rAF ms scale@(x,y) CPU/wait/process ms",
+                  " | ".join(motion_report(trace)), flush=True)
         return trace
 
     observations = Outliers()
