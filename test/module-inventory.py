@@ -52,20 +52,52 @@ def inventory(output):
     return result
 
 
-if __name__ == "__main__":
-    record = json.loads(Path("src/laws/readings.json").read_text())
-    rows = [(r["package"], r["module"]) for r in record["readings"] if "module" in r]
-    modules = {m["name"]: m for _, m in rows}
-    catalogue = {c["name"].split(".")[-1] for m in modules.values() for c in m["classes"]}
-    expected = exports({m["name"]: p for p, m in rows})
-    for name, module in modules.items():
+def verify(rows, expected):
+    names = [m["name"] for _,m in rows]
+    if sorted(names) != sorted(expected):
+        raise ValueError(f"Missing or repeated module reading: {names}")
+    catalogue = {c["name"].split(".")[-1] for _, m in rows for c in m["classes"]}
+    for _, module in rows:
+        name = module["name"]
         functions, classes = expected[name]
         recorded = [key for key, _ in module["functions"]]
         if sorted(recorded) != sorted(functions):
-            raise SystemExit(f"{name} function inventory changed {set(recorded) ^ functions}")
+            raise ValueError(f"{name} function inventory changed: {recorded} != {sorted(functions)}")
         # Re-exported hierarchy classes have one reading at their public owner.
-        extra = {k: sorted(v) for k, v in classes.items() if k not in catalogue}
-        slots = {k: sorted(n for n, _ in ms) for k, _, ms in module["additional"]}
+        # Compare rows, not dicts. A repeated class must not mask an omission.
+        extra = sorted((k, sorted(v)) for k, v in classes.items() if k not in catalogue)
+        slots = sorted((k, sorted(n for n, _ in ms)) for k, _, ms in module["additional"])
         if slots != extra:
-            raise SystemExit(f"{name} class inventory changed {slots} != {extra}")
+            raise ValueError(f"{name} class inventory changed: {slots} != {extra}")
+
+
+def controls():
+    expected = inventory("""@Example
+class Public.C t => Other t where
+  op :: t -> t
+class Public.C t where
+  meth :: t -> t
+newtype Box a = B {field :: a}
+Data.Example.fun :: Int
+""")
+    module = dict(name="Example", classes=[dict(name="Public.C")],
+                  functions=[("fun", []), ("field", [])], additional=[("Other", [], [("op", [])])])
+    rows = [("example", module)]
+    verify(rows, expected)
+    changes = [dict(functions=module["functions"][:1]), dict(functions=module["functions"]*2),
+               dict(additional=module["additional"]*2), dict(additional=[("Other", [], [])]),
+               dict(additional=[("Other", [], [("meth", [])])]), dict(classes=[])]
+    for bad in [[], rows*2] + [[("example", {**module, **change})] for change in changes]:
+        try:
+            verify(bad, expected)
+        except ValueError:
+            continue
+        raise AssertionError(("accepted incomplete or duplicated readings", bad))
+
+
+if __name__ == "__main__":
+    controls()
+    record = json.loads(Path("src/laws/readings.json").read_text())
+    rows = [(r["package"], r["module"]) for r in record["readings"] if "module" in r]
+    verify(rows, exports({m["name"]: p for p, m in rows}))
     print("Verified exported function and class slots against GHC")
