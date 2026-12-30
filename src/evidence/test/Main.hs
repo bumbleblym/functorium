@@ -12,8 +12,16 @@ import qualified Functorium.Slots as S
 
 main :: IO ()
 main = do
-  unless (E.validate E.trials && not (E.validate [E.Experiment k d n f (not ok) | E.Experiment k d n f ok <- E.trials]))
+  unless (E.validate E.trials && not (E.validate []))
     (fail ("Unexpected research observations " ++ show [t | t@(E.Experiment _ _ _ v b) <- E.trials, b /= (v==Nothing)]))
+  -- Preserve every other result. Flipping the entire table together
+  -- would let a validator that only inspects its first row pass.
+  forM_ E.trials $ \row@(E.Experiment k d n failure expected) -> do
+    let substitute replacement = [if t == row then replacement else t | t <- E.trials]
+    unless (all (not . E.validate)
+      [row:E.trials, substitute (E.Experiment k d 0 failure expected),
+       substitute (E.Experiment k d n failure (not expected))])
+      (fail ("Ignored experiment " ++ show k))
   -- A walk that samples one action ignores both the keys and their values.
   unless (not (E.validate (E.keyedTrials (\f x -> x <$ f False))))
     (fail "An invalid outer walk passed before composition")
@@ -38,9 +46,11 @@ main = do
     (fail "A Boolean alone cannot witness a pair or sum comparison")
   let collect a = Const [a]
       bits = [True,False,False]
-  unless (getConst (C.to fst collect (True,False)) == [True] &&
-          getConst (C.folded collect bits) == bits &&
-          null (getConst (C.folded collect ([] :: [Bool]))))
+  let focus project = getConst (C.to project collect (True,False)) == [True]
+      visits run = run bits == bits && null (run [])
+      folded = getConst . C.folded collect
+  unless (focus fst && not (focus snd) && visits folded &&
+          all (not . visits) [reverse . folded, take 1 . folded, const bits])
     (fail "Getter must visit its focus and Fold must collect zero or more in order")
   let pairs = [(s,a) | s <- [False,True],a <- [False,True]]
       shapes = map Left [False,True] ++ map Right pairs
@@ -49,21 +59,29 @@ main = do
       g a = [a,not a]
       natural = maybe [] (:[])
       affine = C.affineTraverse point
-  forM_ pairs $ \x@(s,a) -> do
-    unless (C.duplicateSingleton x == (s,x) &&
-            C.singletonTraverse Identity x == Identity x &&
-            C.singletonTraverse (Compose . fmap g . f) x ==
-              Compose (fmap (C.singletonTraverse g) (C.singletonTraverse f x)) &&
-            natural (C.singletonTraverse f x) == C.singletonTraverse (natural . f) x &&
-            C.fromReader (C.toReader id) x == x && C.toReader (C.fromReader (,)) a s == (a,s))
-      (fail "Singleton traversal, duplication or adjunction")
-  forM_ shapes $ \x ->
-    unless (C.affineTraverse Identity Identity x == Identity x &&
-            C.affineTraverse (Compose . Just . (:[])) (Compose . fmap g . f) x ==
-              Compose (fmap (C.affineTraverse (:[]) g) (affine f x)) &&
-            natural (affine f x) == C.affineTraverse (:[]) (natural . f) x &&
-            affine f x == traverse (C.singletonTraverse f) x)
-      (fail "Affine traversal must preserve the empty shape and visit every occupied position")
+  let singletonLaw duplicate walk x@(s,a) =
+        duplicate x == (s,x) &&
+        C.singletonTraverse Identity x == Identity x &&
+        C.singletonTraverse (Compose . fmap g . f) x ==
+          Compose (fmap (C.singletonTraverse g) (walk x)) &&
+        natural (walk x) == C.singletonTraverse (natural . f) x &&
+        C.fromReader (C.toReader id) x == x && C.toReader (C.fromReader (,)) a s == (a,s)
+      affineLaw walk x =
+        C.affineTraverse Identity Identity x == Identity x &&
+        C.affineTraverse (Compose . Just . (:[])) (Compose . fmap g . f) x ==
+          Compose (fmap (C.affineTraverse (:[]) g) (walk x)) &&
+        natural (walk x) == C.affineTraverse (:[]) (natural . f) x &&
+        walk x == traverse (C.singletonTraverse f) x
+      singletonHolds duplicate walk = all (singletonLaw duplicate walk) pairs
+      affineHolds walk = all (affineLaw walk) shapes
+      realWalk = C.singletonTraverse f
+  unless (singletonHolds C.duplicateSingleton realWalk &&
+          not (singletonHolds (\x -> (snd x,x)) realWalk) &&
+          not (singletonHolds C.duplicateSingleton Just))
+    (fail "Singleton traversal, duplication or adjunction")
+  unless (affineHolds (affine f) && not (affineHolds Just) &&
+          not (affineHolds (either (const Nothing) (affine f . Right))))
+    (fail "Affine traversal must preserve the empty shape and visit every occupied position")
   -- Audit each declaration here. The catalogue suite independently
   -- checks how GHC declarations project to public classes and edges.
   let unique xs = nub xs == xs
