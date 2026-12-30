@@ -1,4 +1,4 @@
-"""Correlate Linux WebKit callback gaps with the page thread's CPU clock."""
+"""Correlate Linux browser callback gaps with the page thread's CPU clock."""
 from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -7,13 +7,13 @@ from threading import Event
 from time import time_ns, sleep
 
 
-def page_thread():
-    # This budget owns one Playwright driver, one WPE browser and one
+def page_thread(process="WPEWebProcess"):
+    # This budget owns one Playwright driver, one browser and one
     # page. Only this page thread contributes to its CPU budget.
     pages = []
     for path in Path("/proc").glob("[0-9]*"):
         try:
-            if (path / "comm").read_text().strip() == "WPEWebProcess":
+            if (path / "comm").read_text().strip() == process:
                 parent = path
                 while parent.name not in ("0", "1"):
                     pid = parent.joinpath("stat").read_text().rsplit(") ", 1)[1].split()[1]
@@ -23,7 +23,7 @@ def page_thread():
                     parent = Path("/proc") / pid
         except (FileNotFoundError, ProcessLookupError, PermissionError):
             continue
-    assert len(pages) == 1, ("expected one Linux WebKit content process", pages)
+    assert len(pages) == 1, ("expected one Linux browser content process", process, pages)
     return pages[0] / "schedstat"
 
 
@@ -86,7 +86,7 @@ def measure(path, action):
                     if samples[-1][0] >= end:
                         break
                     # Date.now and performance.now round independently.
-                    assert end-samples[-1][0] < 4, "WebKit and host clocks diverged"
+                    assert end-samples[-1][0] < 4, "Page and host clocks diverged"
                     sleep(.001)
                 else:
                     done.wait(.001)
