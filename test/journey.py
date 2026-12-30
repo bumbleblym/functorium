@@ -9,12 +9,30 @@ JOURNEY = """window.journeyProbe=()=>{
   const vehicle=q('.cab,.ship'), planet=q('.planet'), reading=stream.querySelector('.landing')
   function visible(){
     if(!stream.isConnected || !stream.getClientRects().length)return false
+    // The wheel can intercept hit tests. The column beneath it should
+    // still span the entire sky, within the viewport and scroll clips.
+    const column=stream.getBoundingClientRect(), sky=panel.getBoundingClientRect()
+    let left=0, top=0, right=innerWidth, bottom=innerHeight
     for(let el=stream;el;el=el.parentElement){
       const s=getComputedStyle(el)
       if(s.display==='none'||s.visibility!=='visible'||s.contentVisibility==='hidden'||
-          +s.opacity!==1||s.filter!=='none')return false
+          +s.opacity!==1||s.filter!=='none'||s.maskImage!=='none'||
+          s.clipPath!=='none'||s.clip!=='auto')return false
+      if(s.overflowX==='visible'&&s.overflowY==='visible')continue
+      const box=el.getBoundingClientRect()
+      if(s.overflowX!=='visible'){
+        left=Math.max(left,box.left+el.clientLeft)
+        right=Math.min(right,box.left+el.clientLeft+el.clientWidth)
+      }
+      if(s.overflowY!=='visible'){
+        top=Math.max(top,box.top+el.clientTop)
+        bottom=Math.min(bottom,box.top+el.clientTop+el.clientHeight)
+      }
     }
-    return true
+    // A fractional scroll offset can round to either side of an edge.
+    return column.width>1 && sky.height>1 &&
+      column.left>=left-1 && column.right<=right+1 &&
+      Math.max(top,column.top)<=sky.top+1 && Math.min(bottom,column.bottom)>=sky.bottom-1
   }
   function requireStream(){
     if(!visible())throw Error('Hidden reading stream during travel')
@@ -57,7 +75,10 @@ JOURNEY = """window.journeyProbe=()=>{
       throw Error('Missed '+reason)
     }
     const still=pose()
-    reject('Hidden reading stream',()=>change(stream,'opacity','0',pose))
+    for(const [el,key,value] of [[stream,'opacity','0'],[stream,'translate','120vw 0'],
+      [stream,'translate','0 110%'],[stream,'clip-path','inset(100%)'],
+      [stream.parentElement,'clip-path','inset(100%)']])
+      reject('Hidden reading stream',()=>change(el,key,value,pose))
     for(const [key,el] of [['vehicle',vehicle],['planet',q('.planetCamera')],['reading',stream]]){
       const shifted=change(el,'translate','0 12px',pose)
       reject(key+' position jump',()=>check('control',[still,shifted,pose()]))
