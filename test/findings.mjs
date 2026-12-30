@@ -381,7 +381,7 @@ function auditRoad(plan,reviewedStops=road){
     const [x,y]=stops.at(-1),shift=t<1?0:-y
     assert(props['.wanderertransform'].startsWith(`translate(${x}px,${y+shift}px)`))
     assert.equal(props['.chartStarstransform'],`translate(0 ${shift})`)
-    const cut=props['.trailWindow--trailCut'], road=props['.trailWindow--trailShift']
+    const cut=props['#travelled rect--trailCut'], road=props['.trailWindow--trailShift']
     assert.equal(cut,(y+shift)+'px')
     assert.equal(road,shift+'px')
     assert.equal(parseFloat(road)-parseFloat(cut),-y||0,'Trail behind the moving aperture')

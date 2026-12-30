@@ -4875,6 +4875,8 @@ def check_launch_motion(page):
             return Math.max(texture.width/parseFloat(style.width),
               texture.height/parseFloat(style.height))<1.49
           }
+          const trail=map?.querySelector('.trail')
+          const clip=map?.querySelector('#travelled rect')
           function sample(time){
             for(const a of effects)a.currentTime=time
             frames.push(monitor.pose())
@@ -4887,6 +4889,16 @@ def check_launch_motion(page):
             const box=craft.getBoundingClientRect()
             const lens=camera.getBoundingClientRect()
             if(map&&!withinBudget(map))throw Error('Trail needs new tiles at '+time+'ms')
+            if(trail){
+              // Moving the road and undoing its movement inside the
+              // aperture gives the right endpoint but repaints the path.
+              const matrix=e=>new DOMMatrixReadOnly(getComputedStyle(e).transform)
+              const edge=matrix(clip).f
+              const road=trail.getScreenCTM()
+              if(!matrix(trail).isIdentity||!matrix(trail.parentElement).isIdentity||
+                 Math.abs(road.f+edge*road.d-m.f)>1)
+                throw Error('Moving path or detached clip at '+time+'ms')
+            }
             for(const drawing of drawings)if(!withinBudget(drawing))
               throw Error(drawing.classList+' needs new tiles at '+time+'ms')
             path.push({time, scale:Math.hypot(m.a,m.b),
@@ -6039,7 +6051,8 @@ def findings_journey(browser, url, w, h):
               const aperture=trail.parentElement
               if(!getComputedStyle(aperture).clipPath.includes('#travelled'))
                 throw Error('Untravelled road exposed')
-              const edge=document.querySelector('#travelled rect').getBBox().y
+              const clip=document.querySelector('#travelled rect')
+              const edge=new DOMMatrixReadOnly(getComputedStyle(clip).transform).f
               const world=trail.getScreenCTM()
               const cut=new DOMPoint(0,edge).matrixTransform(aperture.getScreenCTM())
                 .matrixTransform(world.inverse()).y

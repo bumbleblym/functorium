@@ -190,9 +190,9 @@
 .wheelCraft .thrusters{transform:translateY(var(--nozzle)) scaleY(calc((1 + var(--thrust)) / 2))}
 /* Keep the path and its aperture in the bounded map paint. Animating
    the SVG path's transform directly allocates a layer many skies tall. */
-@property --trailCut{syntax:"<length>";inherits:true;initial-value:0px}
-.trailWindow{transform:translateY(var(--trailCut))}
-.trail{transform:translateY(calc(var(--trailShift) - var(--trailCut)))}
+@property --trailCut{syntax:"<length>";inherits:false;initial-value:0px}
+#travelled rect{transform:translateY(var(--trailCut))}
+.trail{transform:translateY(var(--trailShift))}
 .starMap.wide .trailWindow{clip-path:none}
 /* Keep the map layer bounded by the rail. The course extends many
    screens above the ship and only opens out at the final pullback. */

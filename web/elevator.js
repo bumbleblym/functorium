@@ -589,7 +589,7 @@ export function showFrontier(root,{mode,finding}){
         [map.querySelector('.wanderer'),'transform',p=>`translate(${p.x}px,${p.y}px) scale(${p.size})`,
           [p=>p.x,p=>p.y,p=>p.size*36]],
         [map.querySelector('.bank'),'transform',p=>'rotate('+p.angle+'rad)',[p=>p.angle*72]],
-        [map.querySelector('.trailWindow'),'--trailCut',p=>p.y+'px',[p=>p.y]])
+        [map.querySelector('#travelled rect'),'--trailCut',p=>p.y+'px',[p=>p.y]])
       else scene.push(
         [carriage,'transform',carriageAt,[p=>p.centre,p=>p.size*lens.foot]],
         [surface,'translate',p=>'0px '+(p.centre+lens.foot*p.size)+'px',[p=>p.centre+lens.foot*p.size]],

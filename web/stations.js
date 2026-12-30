@@ -386,10 +386,10 @@ export function navigate(svg,points,progress,projection){
   if(chart.getAttribute('transform')!==translation)chart.setAttribute('transform',translation)
   // Every leg rises monotonically. The lower half-plane at the ship
   // therefore shows exactly the travelled prefix, including the bank.
-  // Move the whole path beneath this fixed aperture without rebuilding it.
-  const window=svg.querySelector('.trailWindow')
-  window.style.setProperty('--trailCut',y+shift+'px')
-  window.style.setProperty('--trailShift',shift+'px')
+  // During lift-off only the top edge of the clip moves. Translate
+  // the road with the chart once the ship has reached the first stop.
+  svg.querySelector('#travelled rect').style.setProperty('--trailCut',y+shift+'px')
+  svg.querySelector('.trailWindow').style.setProperty('--trailShift',shift+'px')
   const [tipX,tipY]=project(points.length-1,x,y)
   svg.querySelector('.wanderer').style.setProperty('transform',
     `translate(${tipX}px,${tipY+shift}px) scale(${size})`)
