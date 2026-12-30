@@ -8,7 +8,8 @@ from statistics import mean
 from tempfile import TemporaryDirectory
 
 from browser import run_all
-from mobile import TRACE, trip
+from mobile import TRACE, motion_samples, trip
+from timing import measurements
 from outliers import Outliers, verify
 from performance import enforce
 from render import site, sync_playwright
@@ -22,7 +23,7 @@ def budget(name, trace, observations=None):
         observations.frame(name, gaps, i, 60)
     enforce(name + ' p90', gaps, 25)
     enforce(name + ' mean', [mean(gaps)], 21)
-    assert trace['poses'] >= {'launch': 60, 'pick': 5}.get(name, 14), (name, trace)
+    motion_samples(name, trace, {'launch': 60, 'pick': 5}.get(name, 14))
     if name != 'pick':
         motion = trace['motion']
         assert trace['firstChange'] in (1, 2) and motion is not None and motion > 0, (name, trace)
@@ -112,7 +113,7 @@ def visit(browser, url, mode):
 
 if __name__ == '__main__':
     controls()
-    with site() as url, sync_playwright() as pw:
+    with site() as url, sync_playwright() as pw, measurements():
         run_all(('mondrian', 'bifrost'), lambda mode:
                 journey(pw.firefox.launch, mode, lambda browser: visit(browser, url, mode)))
-    print('Firefox motion budgets passed', flush=True)
+    print('Firefox motion budgets complete', flush=True)

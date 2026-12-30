@@ -1,6 +1,8 @@
 """Bound isolated wall-clock misses, independently for each measured action."""
 from math import isfinite
 
+from timing import require
+
 # A visible freeze, even once. Never apply the exception to CPU work,
 # navigation, aggregate budgets, missing measurements or motion itself.
 SEVERE_MS = 120
@@ -9,6 +11,7 @@ SEVERE_MS = 120
 class Outliers:
     def __init__(self, *, strict=False):
         self.strict = strict
+        self.failed = False
         self.measured = set()
         self.misses = {}
         self.warnings = {}
@@ -27,14 +30,20 @@ class Outliers:
         if value <= limit:
             return
         detail = f'{name} {metric} {value:.1f} ms exceeds {limit} ms'
-        if self.strict or value >= SEVERE_MS:
+        if self.strict:
             raise AssertionError(detail)
+        if value >= SEVERE_MS:
+            self.failed = True
+            require(False, detail)
+            return
         # One interval may cross both the general and the transition
         # limit. Count the interval once, retaining both diagnostics.
         key = i if i is not None else metric
         events = self.misses.setdefault(name, {})
         events.setdefault(key, []).append(detail)
-        assert len(events) == 1, (name, 'multiple wall stalls', events)
+        if len(events) > 1:
+            self.failed = True
+            require(False, (name, 'multiple wall stalls', events))
 
 
 def recurring(first, other):
@@ -53,12 +62,18 @@ def verify(label, sample, *, report=print):
             expected = trace.measured
         else:
             assert trace.measured == expected, (label, 'unmatched actions', expected, trace.measured)
+        # A conclusive timing failure needs no more visits. In diagnostic
+        # mode the sample still ran every structural check before returning.
+        if trace.failed:
+            return
         if trace.misses:
             report(label, 'wall misses on visit', visit + 1, trace.misses, flush=True)
         # Include new misses on confirmation visits. The same action
         # missing twice fails even if the slow interval moved in time.
         repeated = seen.intersection(trace.misses)
-        assert not repeated, (label, 'recurring wall miss', sorted(repeated))
+        if repeated:
+            require(False, (label, 'recurring wall miss', sorted(repeated)))
+            return
         seen.update(trace.misses)
         if visit == 0:
             late = trace.warnings
@@ -68,7 +83,7 @@ def verify(label, sample, *, report=print):
             return
         if visit < 2:
             report(label, 'checking wall timing again', sorted(seen), late, flush=True)
-    assert not any(late.values()), (label, 'recurring wall stall (ms)', late)
+    require(not any(late.values()), (label, 'recurring wall stall (ms)', late))
 
 
 def controls():

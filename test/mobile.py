@@ -12,6 +12,7 @@ from PIL import Image, ImageChops
 from browser import run_all
 from outliers import Outliers, verify, controls as outlier_controls
 from performance import enforce, frame_work
+from timing import measurements, require
 from webprocess import accounting, costs, measure, page_thread
 from render import site, sync_playwright
 
@@ -223,6 +224,16 @@ def wall(label, gaps, observations):
         elapsed += gap
 
 
+def motion_samples(label, data, minimum):
+    # TRACE appends a final refresh without sampling another pose. A slow
+    # clock can leave too few samples, but repeated or missing motion still
+    # fails at the available resolution, even on a diagnostic run.
+    available = len(data["gaps"]) - 1
+    poses = data["poses"]
+    assert type(poses) is int and max(2, min(minimum, available)) <= poses <= available, (label, "missing motion", data)
+    require(poses >= minimum, (label, "too few measured poses", poses, minimum))
+
+
 def budget(label, data, observations=None):
     # WPE callbacks at 3x include software compositing. Bound each tap
     # separately, so a warm reopen cannot rescue an unresponsive first tap.
@@ -232,8 +243,8 @@ def budget(label, data, observations=None):
     # for the minimum pose count. Report its original cause first.
     observations = observations or Outliers(strict=True)
     wall(label, gaps, observations)
-    if len(gaps) < frames or data["poses"] < poses:
-        raise AssertionError((label, "missing motion", data))
+    motion_samples(label, data, poses)
+    require(len(gaps) >= frames, (label, "too few measured frames", len(gaps), frames))
     if label in ("launch", "open", "reopen", "confirm", "cancel"):
         assert data["motion"] is not None, (label, "stationary craft", data)
         enforce(label + " first movement", [data["motion"]], 100 if label == "launch" else 130)
@@ -355,7 +366,7 @@ def isolation_control():
                 # Exceed the maximum but stay within the mean, elapsed
                 # time, frame and pose counts and p90 budgets.
                 gaps[len(gaps)//2 if name == "launch" else 0] = 201
-            return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), poses=len(gaps), firstChange=1, motion=34)
+            return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), poses=len(gaps)-1, firstChange=1, motion=34)
 
         if stage != "keyframes":
             obs = Outliers()
@@ -401,7 +412,7 @@ def opening_control(cold, delayed):
         gaps = [17] * (120 if name == "launch" else 29)
         if name == delayed:
             gaps[0] = 56
-        return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), handler=1, poses=len(gaps), firstChange=1, motion=gaps[0]+17)
+        return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), handler=1, poses=len(gaps)-1, firstChange=1, motion=gaps[0]+17)
 
     try:
         check_trip(sample, cold)
@@ -497,7 +508,7 @@ def controls():
         n=120 if action=="launch" else 29
         for i in (0,n//2,n-1):
             gaps=[17]*n
-            fast=dict(good, gaps=gaps, poses=n, cpu=[3]*n, phases=dict(reading=80))
+            fast=dict(good, gaps=gaps, poses=n-1, cpu=[3]*n, phases=dict(reading=80))
             budget(action, fast)
             delayed=gaps.copy()
             delayed[i]=81
@@ -523,7 +534,7 @@ def controls():
             reject(recurrence, late, lambda:late)
             recurrence(late, lambda:{action:[late[action][0]+40]})
         reject(budget, action, dict(good, cpu=[0]*29, gaps=[17]*14+[60]+[17]*14))
-    launch=dict(good, gaps=[17]*120, cpu=[2]*120, poses=120, phases=dict(reading=80))
+    launch=dict(good, gaps=[17]*120, cpu=[2]*120, poses=119, phases=dict(reading=80))
     budget("launch", launch)
     for i in (80,81):
         gaps=launch["gaps"].copy()
@@ -533,8 +544,12 @@ def controls():
         reject(budget, "launch", dict(launch, **late))
     cadence("opening", [good, good])
     reject(budget, "open", dict(good, poses=1))
+    reject(budget, "open", dict(good, poses=len(good["gaps"])))
+    # A short trace with motion can still fail the hosted sampling floor.
+    reject(budget, "open", dict(good, gaps=[17]*7, poses=6, cpu=[2]*7))
+    reject(budget, "open", dict(good, gaps=[17]*10, poses=9, cpu=[2]*10))
     reject(budget, "launch", good)
-    reject(budget, "open", dict(good, gaps=[37]*13, cpu=[2]*13))
+    reject(budget, "open", dict(good, gaps=[37]*13, cpu=[2]*13, poses=12))
     reject(budget, "close", dict(good, gaps=[18]*51, cpu=[2]*51))
     reject(budget, "cancel", dict(good, gaps=[17]*28+[121]))
     reject(budget, "cancel", dict(good, cpu=[1]*28))
@@ -691,6 +706,13 @@ def visit(page, url, mode, stage, repeat=False):
         assert not errors, errors
         return observations
 
+    with measurements(enabled=False):
+        live_controls(page, thread)
+    assert not errors, errors
+    return observations
+
+
+def live_controls(page, thread):
     # Prove the real sampler includes a synchronous stall *before* the
     # first requestAnimationFrame. Keep this out of the measured visits.
     page.evaluate("""() => document.querySelector('.position').addEventListener('click', ()=>{
@@ -716,8 +738,6 @@ def visit(page, url, mode, stage, repeat=False):
     clock_control(page)
     stall_control(page, thread, "launch", ".begin")
     stall_control(page, thread, "open", ".position")
-    assert not errors, errors
-    return observations
 
 
 if __name__ == "__main__":
@@ -735,5 +755,6 @@ if __name__ == "__main__":
             finally:
                 page.close()
 
-        run_visits(pw.webkit.launch, check)
-    print("Mobile WebKit budgets passed", flush=True)
+        with measurements():
+            run_visits(pw.webkit.launch, check)
+    print("Mobile WebKit budgets complete", flush=True)
