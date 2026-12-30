@@ -1,5 +1,5 @@
 """Real-clock mobile WebKit frame budgets on the packaged site."""
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from io import BytesIO
 from math import ceil
 import os
@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image, ImageChops
 
 from browser import run_all
-from performance import enforce, frame_work
+from performance import enforce, frame_work, recurring
 from webprocess import costs, measure, page_thread
 from render import site, sync_playwright
 
@@ -202,6 +202,43 @@ def feedback(data):
     enforce("pressed feedback callback", [data["callback"]], 50)
 
 
+def wall(label, gaps):
+    # These are elapsed intervals. Neither a sleeping web process nor
+    # time spent runnable earns any credit against the screen deadline.
+    opening = label in ("open", "reopen")
+    # At 3x the Linux software compositor often needs two refreshes to
+    # present a full sky. Bound presentation even on those frames.
+    enforce(label + " worst gap", gaps, 80, fraction=1)
+    if opening:
+        enforce(label + " tap to first callback", [gaps[0]], 55)
+    late = []
+    elapsed = 0
+    for i, gap in enumerate(gaps):
+        # The launch pans a full viewport. Picking repaints the native
+        # list. On a zoom, allocate and release at the two ends, with
+        # only transform and opacity changes between those handoffs.
+        zoom = opening or label in ("confirm", "cancel")
+        cruising = zoom and 2 <= i < len(gaps)-2
+        if cruising:
+            enforce(label + " moving gap", [gap], 59)
+        if gap >= (30 if cruising else 60):
+            late.append(elapsed + gap/2)
+        elapsed += gap
+    return late
+
+
+def check_recurrence(label, late, repeat, *, report=print):
+    # Match to the original elapsed position, never to an averaged trip
+    # or a frame index shifted by the delay. Stop as soon as no interval
+    # is common. All individual limits still apply to every visit.
+    for _ in range(2):
+        if not any(late.values()):
+            return
+        report(label, "checking late wall frames (ms)", late, flush=True)
+        late = recurring(late, repeat())
+    assert not any(late.values()), (label, "recurring wall stall (ms)", late)
+
+
 def budget(label, data):
     # WPE callbacks at 3x include software compositing. Bound each tap
     # separately, so a warm reopen cannot rescue an unresponsive first tap.
@@ -209,13 +246,9 @@ def budget(label, data):
     frames, poses, deadline = {"launch": (48, 24, 3000), "pick": (4, 3, 600)}.get(label, (12, 8, 900))
     # A blocked click can also leave too little of the shared timeline
     # for the minimum pose count. Report its original cause first.
-    enforce(label + " worst gap", gaps, 120, fraction=1)
+    late = wall(label, gaps)
     if len(gaps) < frames or data["poses"] < poses:
         raise AssertionError((label, "missing motion", data))
-    if label in ("open", "reopen"):
-        # The first callback includes both the handler and WebKit's wait
-        # for the opening frame. A single stall can pass the mean and p90.
-        enforce(label + " tap to first callback", [gaps[0]], 100)
     if label in ("launch", "open", "reopen", "confirm", "cancel"):
         assert data["motion"] is not None, (label, "stationary craft", data)
         enforce(label + " first movement", [data["motion"]], 100 if label == "launch" else 130)
@@ -231,6 +264,7 @@ def budget(label, data):
         enforce("reading reveal", gaps[index:index+2], 75, fraction=1)
     enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
     enforce(label + " elapsed", [sum(gaps)], deadline)
+    return late
 
 
 def cadence(direction, traces):
@@ -263,23 +297,48 @@ def check_trip(sample, cold):
         ascent=[actions["launch"]],
         opening=[actions["open"], actions["reopen"]],
         closing=[actions["confirm"], actions["cancel"]])
-    run_all([*actions, *directions], lambda name:
-            budget(name, actions[name]) if name in actions else cadence(name, directions[name]))
+    late = {}
+
+    def check(name):
+        if name in actions:
+            late[name] = budget(name, actions[name])
+        else:
+            cadence(name, directions[name])
+
+    run_all([*actions, *directions], check)
+    return late
 
 
-def run_visits(launch, check):
+def run_visits(launch, check, *, report=print):
     journeys = ("mondrian", "bifrost")
     cold = [[("cold", mode)] for mode in journeys]
     warm = [(stage, mode) for stage in ("keyframes", "warm") for mode in journeys]
 
-    def process(visits):
+    @contextmanager
+    def fresh():
         # A new context alone doesn't isolate GPU resources or disk shaders.
         # Fix software raster concurrency across the Linux runners.
         # The default depends on affinity, even on the same machine.
         with (TemporaryDirectory() as mesa, TemporaryDirectory() as xdg,
               launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": mesa, "XDG_CACHE_HOME": xdg,
                           "LP_NUM_THREADS": "4"}) as browser):
-            run_all(visits, lambda pair: check(browser, *pair))
+            yield browser
+
+    def process(visits):
+        with fresh() as browser:
+            def verify(pair):
+                stage, mode = pair
+                late = check(browser, stage, mode)
+                if late is None:
+                    return
+
+                def replay():
+                    # A fresh context in the warm process preserves its
+                    # caches. Every cold reproduction gets a new process.
+                    with (fresh() if stage == "cold" else nullcontext(browser)) as other:
+                        return check(other, stage, mode, repeat=True)
+                check_recurrence(stage + " " + mode, late, replay, report=report)
+            run_all(visits, verify)
 
     run_all([*cold, warm], process)
 
@@ -322,6 +381,23 @@ def isolation_control():
                       (3, "keyframes", "mondrian"), (3, "keyframes", "bifrost"),
                       (3, "warm", "mondrian"), (3, "warm", "bifrost")], visits
 
+    caches.clear()
+    visits.clear()
+
+    def missed(process, stage, mode, repeat=False):
+        visits.append((process, stage, mode))
+        if stage != "keyframes":
+            return dict(open=[] if repeat else [160])
+
+    run_visits(launch, missed, report=lambda *a, **kw: None)
+    # Reproduce a cold miss without reusing caches, and a warm miss
+    # without restarting the process that painted the keyframes.
+    assert visits == [(1, "cold", "mondrian"), (2, "cold", "mondrian"),
+                      (3, "cold", "bifrost"), (4, "cold", "bifrost"),
+                      (5, "keyframes", "mondrian"), (5, "keyframes", "bifrost"),
+                      (5, "warm", "mondrian"), (5, "warm", "mondrian"),
+                      (5, "warm", "bifrost"), (5, "warm", "bifrost")], visits
+
 
 def opening_control(cold, delayed):
     # Keep the handler fast and delay only the first callback of one
@@ -329,7 +405,7 @@ def opening_control(cold, delayed):
     def sample(name, selector):
         gaps = [17] * (120 if name == "launch" else 29)
         if name == delayed:
-            gaps[0] = 101
+            gaps[0] = 56
         return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=80), handler=1, poses=len(gaps), firstChange=1, motion=gaps[0]+17)
 
     try:
@@ -386,7 +462,7 @@ def controls():
     good = dict(gaps=[17]*29, cpu=[2]*29, poses=26, firstChange=1, motion=34)
     budget("open", good)
     for label in ("open", "reopen"):
-        budget(label, dict(good, gaps=[100, *good["gaps"][1:]], motion=117))
+        budget(label, dict(good, gaps=[55, *good["gaps"][1:]], motion=72))
     # A responsive handler and many frames do not prove prompt motion.
     for label in ("open", "reopen", "confirm", "cancel"):
         reject(budget, label, dict(good, firstChange=3))
@@ -400,13 +476,27 @@ def controls():
         n=120 if action=="launch" else 29
         for i in (0,n//2,n-1):
             gaps=[17]*n
-            gaps[i]=77
             fast=dict(good, gaps=gaps, poses=n, cpu=[3]*n, phases=dict(reading=80))
             budget(action, fast)
+            delayed=gaps.copy()
+            delayed[i]=81
+            reject(budget, action, dict(fast, gaps=delayed))
             for stall in (30,60):
                 cpu=fast["cpu"].copy()
                 cpu[i]=stall
                 reject(budget, action, dict(fast, cpu=cpu))
+    # Give the page no CPU cost at all. A single missed refresh
+    # mid-zoom must be detected, including on an otherwise fast trip.
+    def recurrence(late, repeat):
+        check_recurrence("control", late, repeat, report=lambda *a, **kw: None)
+
+    for action in ("open", "confirm", "reopen", "cancel"):
+        for stall in (30, 45, 59):
+            late = {action: budget(action, dict(good, cpu=[0]*29, gaps=[17]*14+[stall]+[17]*14))}
+            assert late[action] == [14*17+stall/2]
+            reject(recurrence, late, lambda:late)
+            recurrence(late, lambda:{action:[late[action][0]+40]})
+        reject(budget, action, dict(good, cpu=[0]*29, gaps=[17]*14+[60]+[17]*14))
     launch=dict(good, gaps=[17]*120, cpu=[2]*120, poses=120, phases=dict(reading=80))
     budget("launch", launch)
     for i in (80,81):
@@ -526,8 +616,10 @@ def stall_control(page, thread, action, selector):
         raise AssertionError(("missed live 60 ms stall", action, slow))
 
 
-def visit(page, url, mode, stage):
+def visit(page, url, mode, stage, repeat=False):
     cold = stage == "cold"
+    if repeat:
+        stage = "replay " + stage
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url + "#frontier=" + mode)
@@ -560,15 +652,15 @@ def visit(page, url, mode, stage):
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps}", flush=True)
         return trace
 
-    check_trip(sample, cold)
+    late = check_trip(sample, cold)
     assert page.locator('#destinations [aria-current=true]').get_attribute("data-stop") == "2"
     assert page.locator(".position").get_attribute("aria-expanded") == "false"
     press = page.evaluate(PRESS)
     print(f"{stage} {mode} press {press}", flush=True)
     feedback(press)
-    if cold:
+    if cold or repeat:
         assert not errors, errors
-        return
+        return late
 
     # Prove the real sampler includes a synchronous stall *before* the
     # first requestAnimationFrame. Keep this out of the measured visits.
@@ -596,6 +688,7 @@ def visit(page, url, mode, stage):
     stall_control(page, thread, "launch", ".begin")
     stall_control(page, thread, "open", ".position")
     assert not errors, errors
+    return late
 
 
 if __name__ == "__main__":
@@ -603,13 +696,13 @@ if __name__ == "__main__":
     with site() as url, sync_playwright() as pw:
         profile = pw.devices["iPhone 13"]
 
-        def check(browser, stage, mode):
+        def check(browser, stage, mode, repeat=False):
             if stage == "keyframes":
                 keyframes(browser, profile, url, mode)
                 return
             page = browser.new_page(**profile, reduced_motion="no-preference")
             try:
-                visit(page, url, mode, stage)
+                return visit(page, url, mode, stage, repeat)
             finally:
                 page.close()
 
