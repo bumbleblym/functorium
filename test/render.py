@@ -4619,7 +4619,17 @@ def check_stop_wheel(page):
             for i in range(5):
                 step(80 if i else 64)
                 trajectory.append(pose(True))
+            menu.evaluate('''m=>{
+              const native=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
+              m.redundantWrites=0
+              Object.defineProperty(m,'scrollTop',{configurable:true,get:native.get,
+                set(x){
+                  if(x===native.get.call(this))m.redundantWrites++
+                  native.set.call(this,x)
+                }})
+            }''')
             step(434)
+            assert menu.evaluate('m=>{delete m.scrollTop; return !m.redundantWrites}'), 'Centred list scrolled again on opening'
             opened=pose(True)
             assert menu.evaluate("""m=>{
               const rows=[...m.querySelectorAll('button:enabled')]

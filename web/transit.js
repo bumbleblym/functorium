@@ -408,14 +408,22 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     stopMotion()
     const ms=reduced()?0:zoomMs
     function finish(){
-      for(const [el,frames] of paths)apply(el,frames.at(closing?0:-1))
+      // Snap a gesture during opening before any style changes. A scroll
+      // write after restoring snap forces layout even at the same offset.
+      const settling=!closing&&!tap
+      if(settling && menu.scrollTop!==selected*geometry.pitch)
+        menu.scrollTop=selected*geometry.pitch
+      // roll writes the open pose once, including both rim neighbours.
+      for(const [el,frames] of paths){
+        if(settling && el.parentElement===menu)continue
+        apply(el,frames.at(closing?0:-1))
+      }
       stopMotion()
       // Restore even the unanimated rim neighbour before turning
       // snap back on. A folded target can steal the centre.
-      if(!closing&&!tap)roll(selected)
+      if(settling)roll(selected)
       panel.classList.remove('moving')
       if(closing)remove(true)
-      else if(!tap)menu.scrollTop=selected*geometry.pitch
     }
     if(ms<=elapsed){finish();return}
     panel.classList.add('moving')
