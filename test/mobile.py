@@ -593,7 +593,16 @@ def opening_control(cold, delayed):
         raise AssertionError(("accepted late first callback", cold, delayed))
 
 
+def processors(cpuinfo):
+    # The same hosted image can use different CPU generations. Never use
+    # the model to choose limits or decide which samples to keep.
+    return sorted({v.strip() for line in cpuinfo.splitlines()
+                   for k, _, v in [line.partition(':')] if k.strip() == 'model name' and v.strip()})
+
+
 def controls():
+    assert processors("processor : 1\nmodel name : A\nmodel name : B\nmodel name : A") == ["A", "B"]
+    assert processors("model : 23") == []
     display.controls()
     outlier_controls()
     isolation_control()
@@ -1046,6 +1055,8 @@ def live_controls(page, thread):
 
 if __name__ == "__main__":
     controls()
+    print("WebKit host", processors(Path("/proc/cpuinfo").read_text()) or os.uname().machine,
+          len(os.sched_getaffinity(0)), "available CPUs", flush=True)
     with site() as url, sync_playwright() as pw:
         profile = pw.devices["iPhone 13"]
 

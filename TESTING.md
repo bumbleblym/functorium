@@ -1576,6 +1576,8 @@ of machine affinity. Use 768 × 768 backing tiles. This covers a
 but cost more on first upload. Keep all the pixels on each
 density run. Report whole-process CPU per buffer alongside the timing
 of individual gaps to distinguish changes in steady raster cost.
+Compare the host CPU models and available CPUs in both logs. The same
+image can run on different hardware. Neither value changes the gate.
 Clear `GALLIVM_PERF` so cold and warm visits both use Mesa’s normal
 optimising compiler. The quick JIT saved time on first use but cost
 more on every subsequent draw. Pay the full cost of shader compilation
