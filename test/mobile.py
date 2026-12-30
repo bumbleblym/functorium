@@ -197,10 +197,10 @@ PRESS = """async ()=>{
 }"""
 
 
-# Check gaps approaching three refreshes against the same CSS
-# viewport with a ninth of the raster area. Longer gaps stand alone.
+# A gap approaching three refreshes at phone density is visible
+# even when a smaller backing store makes it disappear.
 def watch(observations, action, midpoint, gap, *, cruising=False):
-    observations.watch(action, midpoint, gap, trigger=4*REFRESH_MS,
+    observations.watch(action, midpoint, gap, trigger=45,
                        confirm=30 if cruising else 45)
 
 
@@ -228,10 +228,11 @@ def wall(label, gaps, observations):
         if cruising:
             observations.frame(label, gaps, i, 59, "moving gap")
         watch(observations, label, elapsed + gap/2, gap, cruising=cruising)
-        # A train of slow refreshes has one onset. Do not count a
-        # continuation of a slow tap as a new hitch in the cruise.
-        # Still check the whole train at lower raster cost, and keep
-        # long gaps independently significant anywhere in the train.
+        # Track every adjacent pair in a slow zoom, including the tap
+        # and handoff. Match the time between them on independent visits.
+        # A single slow callback is not itself a train.
+        if zoom and i:
+            observations.watch(label + ' consecutive gaps', elapsed, min(gaps[i-1], gap))
         onset = cruising and gaps[i-1] < 30 <= gap
         if onset or gap >= (45 if cruising else 60):
             observations.warn(label, elapsed + gap/2)
@@ -372,9 +373,9 @@ def run_visits(launch, check, *, report=print):
                     return obs
 
                 verify(stage + " " + mode, sample, report=report)
-                # A 3x software paint can occupy several refreshes even
-                # when the page thread is idle. Only pay for a lower-density
-                # visit on recurrence. It cannot rescue a failed 3x budget.
+                # Smaller isolated cruise gaps can also recur on a
+                # smaller surface. Only this additional check needs 1×.
+                # No comparison can overrule a phone-density failure.
                 if repeated:
                     with (fresh() if stage == "cold" else nullcontext(browser)) as other:
                         probe = check(other, stage, mode, repeat=True, scale=1)
@@ -455,7 +456,7 @@ def isolation_control():
 
     # Three refresh clocks. The second visit agrees independently
     # with both neighbours, even though the endpoints do not match.
-    def drift(order):
+    def drift(order, *, fails=True):
         clocks = iter(order)
         def shifted(process, stage, mode, repeat=False, scale=3):
             if stage == 'keyframes':
@@ -471,16 +472,17 @@ def isolation_control():
         try:
             run_visits(launch, shifted, report=lambda *a, **kw: None)
         except* AssertionError as errors:
-            assert errors.subgroup(lambda e: 'cross-density stall' in str(e)), errors
+            assert fails and errors.subgroup(lambda e: 'cross-density stall' in str(e)), errors
         else:
-            raise AssertionError(('lost a matching visit', order))
+            assert not fails, ('lost a matching visit', order)
         assert not list(clocks)
     drift([4, 6, None, 8])
     drift([6, 4, None, 8])
+    drift([4, 6, None, 10], fails=False)
 
-    # Stall with an idle page thread, including before the first callback,
-    # at the reading and on the final handoff. Move it two ticks on replay.
-    def contrast(action, at, stall, low, *, fails=False, train=False):
+    # Recurring pauses count at phone density even with an idle
+    # page thread and a flawless low-resolution comparison.
+    def contrast(action, at, stall, low=17):
         caches.clear()
         visits.clear()
 
@@ -496,8 +498,6 @@ def isolation_control():
                 i = at + (2 if repeat and action == 'launch' else 0)
                 gaps = [17]*(LAUNCH_FRAMES if action == 'launch' else 29)
                 gaps[i] = gap
-                if train and gap >= 30:
-                    gaps[i-2:i] = [34,38]
                 budget(action, dict(gaps=gaps, poses=len(gaps)-1, cpu=[0]*len(gaps),
                                     oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), motion=34, firstChange=1), obs)
             return obs
@@ -505,21 +505,16 @@ def isolation_control():
         try:
             run_visits(launch, sample, report=lambda *a, **kw: None)
         except* AssertionError as errors:
-            assert fails and errors.subgroup(lambda e: 'cross-density stall' in str(e)), errors
+            assert errors.subgroup(lambda e: 'recurring wall stall' in str(e)), errors
         else:
-            assert not fails, ('accepted a stall at both pixel densities', action, stall)
+            raise AssertionError(('excused a recurring 3× stall', action, stall))
         cold = [p for p,s,m,d in visits if s=='cold' and m=='mondrian']
-        assert len(set(cold)) == len(cold) == 3, visits
-        assert [v[1:] for v in visits if v[3]==1] == [('cold','mondrian',1)], visits
+        assert len(set(cold)) == len(cold) == 2, visits
+        assert all(d==3 for p,s,m,d in visits), visits
 
     for name, at in [('launch', 0), ('launch', 50), ('open', 1), ('confirm', 28), ('press', 0)]:
-        contrast(name, at, 45, 45, fails=True)
-    contrast('open', 1, 59, 45, fails=True)
-    contrast('open', 1, 45, 17)
-    # The software renderer delivered 34, 38, 37 on opening. Check
-    # whether the slow cadence survives the change of raster area.
-    contrast('open', 2, 37, 17, train=True)
-    contrast('open', 2, 37, 32, train=True, fails=True)
+        contrast(name, at, 45)
+    contrast('open', 1, 59, 45)
 
 
 def opening_control(cold, delayed):
@@ -588,6 +583,18 @@ def controls():
 
     fast = dict(gaps=[17]*29, cpu=[2]*29, poses=26, firstChange=1, motion=34)
     delayed = dict(fast, gaps=[93, *fast["gaps"][1:]])
+    # The reported warm opening and its shorter second visit. A
+    # recurrence at the tap or during cruise costs two lost refreshes
+    # even though neither single interval crosses the peak limit.
+    def train(*gaps):
+        return dict(fast, gaps=[*gaps,*fast["gaps"][len(gaps):]])
+    reject(opening, train(35,41,40), train(34,40,19))
+    reject(opening, train(34,38,37), train(32,40,38))
+    for i in (0, 8, 27):
+        delayed_pair = train(*([17]*i), 30, 30)
+        reject(opening, delayed_pair, fast, delayed_pair)
+        opening(delayed_pair, fast, fast)
+    opening(train(35,41,40), fast, fast)
     opening(delayed, fast, fast)
     reject(opening, delayed, fast, delayed)
     reject(opening, delayed, dict(fast, cpu=[30]+[2]*28))
@@ -811,6 +818,7 @@ def visit(page, url, mode, stage, repeat=False, scale=3):
     assert page.evaluate("devicePixelRatio") == scale, scale
     print(f"WebKit {stage} {mode} {page.viewport_size} DPR {scale}", flush=True)
 
+    expected = one_screen(page)
     thread = page_thread()
 
     def sample(name, selector):
@@ -820,7 +828,7 @@ def visit(page, url, mode, stage, repeat=False, scale=3):
         motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms zoomTick={trace['firstChange']} "
         if name == "launch":
             peak = gaps.index(max(gaps))
-            trace["oneScreen"] = one_screen(page)
+            trace["oneScreen"] = expected
             phases = trace["phases"].copy()
             if "reading" in phases:
                 phases["reading"] = sum(gaps[:phases["reading"]+1])
