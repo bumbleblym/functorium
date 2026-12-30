@@ -4900,6 +4900,10 @@ def check_launch_motion(page):
             for(const a of effects)a.currentTime=time
             frames.push(monitor.pose())
             if(root.scrollTop!==base)throw Error('Native scroll competed with the camera')
+            const far=+getComputedStyle(panel.querySelector('.starlight svg:last-child')).opacity
+            const heading=+getComputedStyle(title).opacity
+            if((time===0&&far<=0)||(heading===0&&far>0)||(heading>0.2&&heading<0.8&&!(far>0&&far<heading)))
+              throw Error('Stars cover the reading column or lost the title fade')
             const ink=+getComputedStyle(dock.querySelector('.findSearch')).opacity
             const backing=+getComputedStyle(dock.querySelector('.stops'),'::before').opacity
             if(ink!==backing||time===0&&ink!==0||time===duration&&ink!==1)

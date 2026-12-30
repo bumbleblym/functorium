@@ -539,11 +539,14 @@ export function showFrontier(root,{mode,finding}){
       const progress=walk?bearing([-altitude,...stages.map(s=>s.at-altitude)]):0
       return {focus,i,fraction,progress}
     }
-    function field(ascent,{i,fraction,progress},finish){
+    function field({ascent,title},{i,fraction,progress},finish){
       const high=Math.min(1,(i+fraction)/(floors.length-1))
       const depth=walk?1:Math.max(0,high*2.5-1.5)
-      const light=.54*(1-ascent)+depth*ascent*.56
-      return {light,far:light*(1-ascent*(1-finish)),
+      // Clear the reading column with the title. It has no stars of
+      // its own until the final pullback. Keep the road lit throughout.
+      const launchLight=.54*title
+      const light=(walk ? .54*(1-ascent):launchLight)+depth*ascent*.56
+      return {light,far:launchLight+light*finish,
         drift:ascent*85+(walk?progress/stops.length:high)*200}
     }
     function lift({flight,ascent,zoom},{i,fraction}){
@@ -557,7 +560,7 @@ export function showFrontier(root,{mode,finding}){
     function sample(t){
       const altitude=t*h, here=location(altitude), p=lens.at(t)
       const craft=walk?vessel(points,p.flight):lift(p,here)
-      return {...p,...field(p.ascent,here,0),...craft,altitude}
+      return {...p,...field(p,here,0),...craft,altitude}
     }
     // These channels hold their final values throughout later stages.
     // They also paint directly on browsers without scroll timelines.
@@ -711,7 +714,7 @@ export function showFrontier(root,{mode,finding}){
       const here=location(altitude)
       const {focus,i,progress}=here
       if(direct){
-        const {light,far,drift}=field(ascent,here,finish)
+        const {light,far,drift}=field(pose,here,finish)
         stars.firstElementChild.style.opacity=light
         stars.lastElementChild.style.opacity=far
         stars.style.transform=shiftY(drift)
