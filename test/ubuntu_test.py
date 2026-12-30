@@ -38,7 +38,7 @@ class Provisioning(unittest.TestCase):
                 self.sources.append(Path(args[args.index("-c") + 1]).read_text())
             if fail in args:
                 raise CalledProcessError(100, args)
-            if timeout in args and ("45" in args or fail == "both mirrors"):
+            if timeout in args and (len(self.sources) == 1 or fail == "both mirrors"):
                 raise CalledProcessError(124, args)
             if "--dry-run" in args:
                 self.assertEqual(args[-3:], ["install-deps", "--dry-run", "webkit"])

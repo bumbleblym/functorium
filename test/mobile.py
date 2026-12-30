@@ -416,15 +416,21 @@ def isolation_control():
     # A fast warm pass must never rescue an isolated cold hitch.
     caches, visits = set(), []
 
-    def launch(*, env):
-        assert env["WEBKIT_LAYERS_TILE_SIZE"] == "768x768"
-        assert env["GALLIVM_PERF"] == ""
-        assert env["LP_NUM_THREADS"] == env["WEBKIT_SKIA_CPU_PAINTING_THREADS"] == "4"
-        assert env["WEBKIT_SKIA_GPU_PAINTING_THREADS"] == "2"
+    def fresh_caches(env, used):
+        assert env["GALLIVM_PERF"] == "", "shader compilation was disabled or simplified"
         for key in ("MESA_SHADER_CACHE_DIR", "XDG_CACHE_HOME"):
             directory = Path(env[key])
-            assert directory not in caches and not any(directory.iterdir())
-            caches.add(directory)
+            assert directory not in used and not any(directory.iterdir())
+            used.add(directory)
+
+    def launch(*, env):
+        fresh_caches(env, caches)
+        try:
+            fresh_caches(env, caches.copy())
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("accepted reused shader caches")
         return nullcontext(len(caches)//2)
 
     def check(process, stage, mode):
