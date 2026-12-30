@@ -5257,6 +5257,9 @@ def findings_journey(browser, url, w, h):
           }
           for(const f of figures){
             const fades=e=>getComputedStyle(e).transitionProperty.split(', ').includes('opacity')
+            const band=f.closest('.skyBand')
+            if(!band.offsetHeight || band.offsetHeight!==f.offsetHeight)
+              throw Error('Moving layer should be one silhouette high')
             if(fades(f.closest('.skyPlane')) || !fades(f.querySelector('svg')))
               throw Error('Expected only the silhouette to fade')
           }

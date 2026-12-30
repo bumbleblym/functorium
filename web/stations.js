@@ -153,8 +153,8 @@ const stars=[field(96),field(258)].map(dots=>`<svg fill="currentColor">${dots}</
 const scenery=Object.keys(icons).map((kind,i)=>
   `<div class="scenery" hidden aria-hidden="true" data-sky="${i}">${range(2,j=>
     `<div class="skyPlane${j?' near':''}">${range(2,band=>
-      `<div class="skyBand"><div class="flypast ${kind}${(i+j+band)%2?' reverse':''}"
-        style="--height:${j?69-i*4:21+i*3}%;--delay:-${(j?2:6)+band*5}s">
+      `<div class="skyBand" style="--height:${j?69-i*4:21+i*3}%"><div class="flypast ${kind}${(i+j+band)%2?' reverse':''}"
+        style="--delay:-${(j?2:6)+band*5}s">
         <svg viewBox="0 0 36 32"><use href="#sky-${kind}"/></svg></div></div>`)}</div>`)}</div>`).join('')
 // Both journeys use the same horizon. The atmosphere ends at −43
 // and only the upper part of the globe reaches the viewport.

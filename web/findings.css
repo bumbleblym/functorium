@@ -239,7 +239,9 @@
 .flying .scenery.present .flypast svg{opacity:1}
 /* A wheel jump may open a level before it comes within scrolling range. */
 @starting-style{.flying .scenery.present .flypast svg{opacity:0}}
-.skyBand{position:absolute;inset:0}
+/* Only the plane clips the sky. Give each translating band the
+   height of its silhouette, including on a direct wheel landing. */
+.skyBand{position:absolute;inset:var(--height) 0 auto}
 /* Keep only the active level’s two pairs of moving bands on layers.
    Earlier levels keep their paused pose without reserving textures. */
 @media(prefers-reduced-motion:no-preference){
@@ -247,8 +249,8 @@
 }
 /* Put both ends of each flight outside the rail. The return to its
    starting point is invisible even with the widest tilted wings. */
-.flypast{--direction:1;--reach:calc(50cqw + 85%);position:absolute;width:clamp(21px,3vw,32px);
- color:var(--text);opacity:.36;top:var(--height);left:50%;
+.flypast{--direction:1;--reach:calc(50cqw + 85%);position:relative;width:clamp(21px,3vw,32px);
+ color:var(--text);opacity:.36;left:50%;
  translate:-50% 0;animation:pass 16s var(--delay) linear infinite}
 .near .flypast{width:clamp(21px,3vw,38px);opacity:.4}
 .flypast svg{animation-play-state:inherit;display:block;width:100%;transform:scaleX(var(--direction))}
@@ -281,7 +283,7 @@
 }
 /* The star is drawn facing right. Use the same quadratic arc for
    position and heading, including on a right-to-left descent. */
-.flypast.meteor{--start:-40px;--end:calc(100% + 40px);--drop:32cqh;--y:calc(var(--height) - 12cqh);
+.flypast.meteor{--start:-40px;--end:calc(100% + 40px);--drop:32cqh;--y:-12cqh;
  top:0;left:0;translate:none;color:var(--accent);animation:fall 16s var(--delay) linear infinite;
  offset-anchor:80% 50%;offset-rotate:auto;
  offset-path:shape(from var(--start) var(--y),curve to var(--end) calc(var(--y) + var(--drop)) with 50% var(--y))}
