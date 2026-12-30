@@ -11,7 +11,7 @@ from PIL import Image, ImageChops
 
 from browser import run_all
 from outliers import REFRESH_MS, Outliers, recurring, verify, controls as outlier_controls
-from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, enforce, frame_work
+from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, complete_launch, enforce, frame_work, one_screen
 from timing import measurements, require
 from webprocess import accounting, costs, measure, page_thread
 from render import site, sync_playwright
@@ -264,7 +264,7 @@ def budget(label, data, observations=None):
     observations = observations or Outliers(strict=True)
     wall(label, gaps, observations)
     if label == "launch":
-        require(elapsed >= 1200, ("incomplete launch (ms)", elapsed))
+        complete_launch(elapsed, data["oneScreen"])
     motion_samples(label, data, poses)
     require(len(gaps) >= frames, (label, "too few measured frames", len(gaps), frames))
     if label in ("launch", "open", "reopen", "confirm", "cancel"):
@@ -410,7 +410,7 @@ def isolation_control():
                 # Exceed the maximum but stay within the mean, elapsed
                 # time, frame and pose counts and p90 budgets.
                 gaps[len(gaps)//2 if name == "launch" else 0] = 201
-            return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=50), poses=len(gaps)-1, firstChange=1, motion=34)
+            return dict(gaps=gaps, cpu=[2]*len(gaps), oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), poses=len(gaps)-1, firstChange=1, motion=34)
 
         if stage != "keyframes":
             obs = Outliers()
@@ -469,7 +469,7 @@ def isolation_control():
                 if train and gap >= 30:
                     gaps[i-2:i] = [34,38]
                 budget(action, dict(gaps=gaps, poses=len(gaps)-1, cpu=[0]*len(gaps),
-                                    phases=dict(reading=50), motion=34, firstChange=1), obs)
+                                    oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), motion=34, firstChange=1), obs)
             return obs
 
         try:
@@ -499,7 +499,7 @@ def opening_control(cold, delayed):
         gaps = [17] * (LAUNCH_FRAMES if name == "launch" else 29)
         if name == delayed:
             gaps[0] = 56
-        return dict(gaps=gaps, cpu=[2]*len(gaps), phases=dict(reading=50), handler=1, poses=len(gaps)-1, firstChange=1, motion=gaps[0]+17)
+        return dict(gaps=gaps, cpu=[2]*len(gaps), oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), handler=1, poses=len(gaps)-1, firstChange=1, motion=gaps[0]+17)
 
     try:
         check_trip(sample, cold)
@@ -595,7 +595,7 @@ def controls():
         n=LAUNCH_FRAMES if action=="launch" else 29
         for i in (0,n//2,n-1):
             gaps=[17]*n
-            fast=dict(good, gaps=gaps, poses=n-1, cpu=[3]*n, phases=dict(reading=50))
+            fast=dict(good, gaps=gaps, poses=n-1, cpu=[3]*n, oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50))
             budget(action, fast)
             delayed=gaps.copy()
             delayed[i]=81
@@ -621,13 +621,15 @@ def controls():
             reject(recurrence, late, lambda:late)
             recurrence(late, lambda:{action:[late[action][0]+80]})
         reject(budget, action, dict(good, cpu=[0]*29, gaps=[17]*14+[60]+[17]*14))
-    launch=dict(good, gaps=[17]*LAUNCH_FRAMES, cpu=[2]*LAUNCH_FRAMES, poses=LAUNCH_FRAMES-1, phases=dict(reading=50))
+    launch=dict(good, gaps=[17]*LAUNCH_FRAMES, cpu=[2]*LAUNCH_FRAMES, poses=LAUNCH_FRAMES-1, oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50))
     budget("launch", launch)
     # A complete shortened launch at two refreshes per callback is
     # legitimate. A clipped trace with as many samples is not.
     def flight(n, gap):
         return dict(launch, gaps=[gap]*n, cpu=[2]*n, poses=n-1, phases=dict(reading=n*2//3))
     budget("launch", flight(46, 29))
+    budget("launch", dict(flight(65, 17), oneScreen=1100))
+    reject(budget, "launch", dict(flight(76, 17), oneScreen=1500))
     reject(budget, "launch", flight(48, 17))
     reject(budget, "launch", flight(39, 34))
     # A full-speed animation can still spend an extra 800 ms in transit.
@@ -657,7 +659,7 @@ def controls():
     # A short trace with motion can still fail the hosted sampling floor.
     reject(budget, "open", dict(good, gaps=[17]*7, poses=6, cpu=[2]*7))
     reject(budget, "open", dict(good, gaps=[17]*10, poses=9, cpu=[2]*10))
-    reject(budget, "launch", good)
+    reject(budget, "launch", dict(good, oneScreen=LAUNCH_FRAMES*REFRESH_MS))
     reject(budget, "open", dict(good, gaps=[37]*13, cpu=[2]*13, poses=12))
     reject(budget, "close", dict(good, gaps=[18]*51, cpu=[2]*51))
     reject(budget, "cancel", dict(good, gaps=[17]*28+[121]))
@@ -788,6 +790,7 @@ def visit(page, url, mode, stage, repeat=False, scale=3):
         motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms zoomTick={trace['firstChange']} "
         if name == "launch":
             peak = gaps.index(max(gaps))
+            trace["oneScreen"] = one_screen(page)
             phases = trace["phases"].copy()
             if "reading" in phases:
                 phases["reading"] = sum(gaps[:phases["reading"]+1])

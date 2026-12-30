@@ -18,6 +18,7 @@ import sys
 from browser import performance, worker_barrier, run_all, run_batches, timed, viewport, worker_option
 from browsers import BUDGETS
 from journey import JOURNEY, departure, departure_controls
+from performance import one_screen, scheduled_launch
 
 from PIL import Image, ImageChops
 from press import check_press
@@ -4823,13 +4824,9 @@ def check_launch_motion(page):
           const controls=[title,document.querySelector('.begin')]
           const layers=controls.map(e=>getComputedStyle(e).transform)
           const path=[]
-          const height=panel.clientHeight
-          const oneScreen=(await import('./stations.js')).duration(height,height)
           controls[1].click()
           const effects=document.getAnimations().filter(a=>a.id==='departure')
           const duration=effects[0]?.effect.getTiming().duration
-          if(Math.abs(duration-oneScreen)>1000/60 || Math.abs(duration-1300)>100)
-            throw Error('Launch should take one screen of travel, about 1.3 seconds: '+duration)
           if(!effects.length || !Number.isFinite(duration) || !effects.every(a=>
             a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
             a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
@@ -4903,6 +4900,7 @@ def check_launch_motion(page):
           monitor.trip()
           return path
         }""")
+        scheduled_launch(path[-1]['time'], one_screen(page))
         assert all(0 < b['time']-a['time'] <= 8 for a,b in zip(path,path[1:]))
         assert abs(path[-1]['scroll'])<1 and path[-1]['reading']==1
         # Rounding the camera with scrollTop used to leave the last

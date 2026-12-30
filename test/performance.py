@@ -3,13 +3,30 @@ import os
 from bisect import bisect_left, bisect_right
 from math import ceil, isfinite
 
-from outliers import Outliers, SEVERE_MS, recurring, verify
+from outliers import Outliers, REFRESH_MS, SEVERE_MS, recurring, verify
 from timing import measurements, require
 
 
-# One screen takes about 1.3 s. Include the tap and handoff, with
-# room for the final presentation even on a software renderer.
+# Responsiveness includes the tap, handoff and final presentation.
 LAUNCH_DEADLINE_MS = 1600
+
+
+def one_screen(page):
+    return page.evaluate("""async()=>{
+      const height=document.querySelector('.stations').clientHeight
+      return (await import('./stations.js')).duration(height,height)
+    }""")
+
+
+def scheduled_launch(duration, expected):
+    assert abs(duration-expected) <= REFRESH_MS, ('Launch differs from one screen', duration, expected)
+
+
+def complete_launch(elapsed, expected):
+    # Real callbacks can straddle the start and end of the animation.
+    # Allow one refresh of clock alignment, and charge any extra time
+    # to the separate responsiveness budget.
+    assert elapsed >= expected-REFRESH_MS, ('Incomplete launch (ms)', elapsed, expected)
 
 
 def enforce(label, samples, limit, fraction=.90):
@@ -468,7 +485,7 @@ def check_journeys(browser, url):
                 if(t>.10 && t<.21 && p<t*.72)takeoff=true
                 if(t>.79 && t<.90 && 1-p<(1-t)*.72)approach=true
               }
-              if(total<1200 || !takeoff || !approach)
+              if(!takeoff || !approach)
                 throw Error('Abrupt departure or arrival '+JSON.stringify({total,distance,takeoff,approach,times,ramp}))
             }
             if(positions.size<32)throw Error('No sustained motion')
@@ -498,6 +515,7 @@ def check_journeys(browser, url):
                 guard = layer_guard(page, mode)
                 page.evaluate("check=>check('docked',true)", guard)
                 traces, observations = compositor(page, mode, journey, guard)
+                complete_launch(sum(traces["launch"]), one_screen(page))
                 for phase in ("lift","scenery","parallax"):
                     assert (phase in traces) == (mode == "mondrian")
                 check_ending(page, guard)
@@ -544,6 +562,20 @@ def transition_controls():
 
 def budget_controls():
     transition_controls()
+    # Both faster and slower travel are valid. A launch-only delay
+    # or a trace cut short at the old pace must still fail.
+    for pace in (1100, 1500):
+        scheduled_launch(pace, pace)
+        complete_launch(pace, pace)
+    for check, actual, expected in [(scheduled_launch, 1300, 1100),
+                                    (scheduled_launch, 1300, 1500),
+                                    (complete_launch, 1300, 1500)]:
+        try:
+            check(actual, expected)
+        except AssertionError:
+            continue
+        raise AssertionError(('Ignored one-screen travel time', actual, expected))
+
     # A smooth launch can still take an extra 800 ms. Keep independent
     # elapsed budgets for the launch and the selector trip.
     for phase, good, late in [('launch', 64, 104), ('travel', 150, 151)]:
