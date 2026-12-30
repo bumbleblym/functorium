@@ -206,7 +206,7 @@ def schedule(engine):
     start = finish = 0
     for name in VIEWS:
         download, after = profile(engine, name)
-        start = max(start, finish + 600 - download - after)
+        start = max(start, finish + max(MARGIN_MS, 600 - after) - download)
         # Keep the entire first-byte window clear of prior paints.
         # Ends are increasing, so a single pass handles overlaps.
         for paint, release in paints:
@@ -294,6 +294,10 @@ def controls():
         finishes = [t + sum(profile(engine, name)) for t, name in zip(times, starts)]
         assert all(b-a >= 500 for a, b in zip(times, times[1:])), times
         assert all(b-a >= 600 for a, b in zip(finishes, finishes[1:])), finishes
+        # Separating the predicted ends alone can still put a short
+        # render inside the previous phone's permitted paint interval.
+        for end, paint in zip(finishes, paints[1:]):
+            assert paint >= end + MARGIN_MS, (engine, "overlapping paints", end, paint)
         assert any(t < paint for t, paint in zip(times[1:], paints)), "serial downloads"
         for t in times:
             for paint, end in zip(paints, finishes):
