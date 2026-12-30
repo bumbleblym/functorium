@@ -16,20 +16,13 @@ export function orderOf(count,random=Math.random){
   return order
 }
 
-function constellation(count){
-  const points=Array.from({length:count},(_,i)=>[10+18*i,i%2?9:15])
-  return `<svg class="questionPath" aria-hidden="true" viewBox="0 0 ${18*count+20} 24">
-    <polyline points="${points.join(' ')}"/>
-    ${points.map(([x,y])=>`<g transform="translate(${x} ${y})"><circle r="2.5"/><path d="M0 -8 Q1 -1 7 0 Q1 1 0 8 Q-1 1 -7 0 Q-1 -1 0 -8"/></g>`).join('')}
-    ${count<2?'':`<defs><radialGradient id="questionGlow">
-      <stop offset=".14" stop-color="white"/>
-      <stop offset=".28" stop-color="var(--accent)"/>
-      <stop offset=".42" stop-color="var(--accent)" stop-opacity=".65"/>
-      <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
-    </radialGradient></defs>
-    <circle class="questionLight" r="8.5" fill="url(#questionGlow)"
-      style="offset-path:path('M${points.join(' L')}');--sweep:${(count-1)*680}ms"/>`}
-    <path transform="translate(${18*count+7} 12)" d="M-2 -4 L2 0 -2 4" stroke-width="1.5"/>
+function constellation(points){
+  const width=18*points.length+20
+  return `<svg class="questionPath" aria-hidden="true" viewBox="0 0 ${width} 24">
+    <polyline points="${points.join(' ')}" opacity=".46"/>
+    ${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.5"/>`).join('')}
+    <path class="questionStar" d="M0 -8 Q1 -1 7 0 Q1 1 0 8 Q-1 1 -7 0 Q-1 -1 0 -8"/>
+    <polyline transform="translate(${width-13} 12)" points="-2,-4 2,0 -2,4" stroke-width="1.5"/>
   </svg>`
 }
 
@@ -78,12 +71,13 @@ const smooth=t=>t*t*(3-2*t)
 export function questions(panel){
   const titles=openQuestions(findings.notes)
   if(!titles.length)return ()=>{}
+  const points=titles.map((_,i)=>[10+18*i,i%2?9:15])
   const button=document.createElement('button')
   button.className='starQuestion'
   button.inert=true
   button.style.visibility='hidden'
-  button.innerHTML='<canvas aria-hidden="true"></canvas><span class="questionTitle" aria-live="polite"></span>'+constellation(titles.length)
-  const markers=button.querySelectorAll('.questionPath g')
+  button.innerHTML='<canvas aria-hidden="true"></canvas><span class="questionTitle" aria-live="polite"></span>'+constellation(points)
+  const marker=button.querySelector('.questionStar')
   const title=button.querySelector('.questionTitle')
   const canvas=button.querySelector('canvas')
   const ctx=canvas.getContext('2d')
@@ -91,10 +85,15 @@ export function questions(panel){
   let w,h,index,order,letters,stars,amount=0,frame
   panel.append(button)
 
+  // Follow the same segments back to the first point on wraparound.
+  function position(at){
+    const i=Math.floor(at),[x,y]=points[i],[u,v]=points[Math.ceil(at)]
+    marker.setAttribute('transform',`translate(${x+(u-x)*(at-i)} ${y+(v-y)*(at-i)})`)
+  }
+
   function show(i){
     index=i
     title.textContent=titles[order[i]]
-    markers.forEach((marker,j)=>marker.classList.toggle('current',i===j))
     button.setAttribute('aria-label',`${title.textContent} ${prose.count(titles.length,'question','',i+1)}. Show next question`)
   }
 
@@ -140,11 +139,12 @@ export function questions(panel){
 
   button.onclick=()=>{
     if(frame)return
-    const start=performance.now(),next=(index+1)%titles.length
+    const start=performance.now(),from=index,next=(index+1)%titles.length
     function scatter(now){
       frame=null
       if(!button.isConnected)return
       const t=reduced.matches?1:Math.max(0,Math.min(1,(now-start)/1050))
+      position(from+(next-from)*smooth(t))
       if(t>=.5 && index!==next)show(next)
       draw(amount*Math.abs(2*t-1))
       if(t<1)frame=requestAnimationFrame(scatter)
@@ -172,6 +172,7 @@ export function questions(panel){
     if(finish===amount)return
     if(!amount){
       order=orderOf(titles.length)
+      position(0)
       show(0)
       button.style.visibility='visible'
     }

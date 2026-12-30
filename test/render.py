@@ -5779,46 +5779,44 @@ def findings_journey(browser, url, w, h):
                 return n
             }""")
         title=question.locator(".questionTitle")
+        path=question.locator(".questionPath")
+        def progress(i, moving=False):
+            # The single bright marker rests on the current point. When the
+            # words have dispersed, it must be between the two inscriptions.
+            assert path.evaluate("""(path,[index,count,moving])=>{
+              const points=path.querySelectorAll('circle')
+              const stars=path.querySelectorAll('.questionStar')
+              if(points.length!==count || stars.length!==1)return false
+              const star=stars[0].getBoundingClientRect()
+              if(!star.width || !star.height || +getComputedStyle(stars[0]).opacity===0)return false
+              const centre=e=>{
+                const r=e.getBoundingClientRect()
+                return [r.x+r.width/2,r.y+r.height/2]
+              }
+              const [x,y]=centre(stars[0]),[a,b]=centre(points[index])
+              if(!moving)return Math.hypot(x-a,y-b)<1
+              const [c,d]=centre(points[index+1]),t=(x-a)/(c-a)
+              return t>0 && t<1 && Math.abs(y-(b+t*(d-b)))<1
+            }""",[i,len(names),moving]), (w,i,moving,'question marker off its path')
         def inscription(i):
             assert bright()>100
-            assert question.locator(".questionPath g").count()==len(names)
-            assert question.locator(".questionPath .current").evaluate("e=>[...e.parentNode.querySelectorAll('g')].indexOf(e)")==i
+            progress(i)
             assert question.get_attribute("aria-label")==f"{title.text_content()} {i+1} of {len(names)} questions. Show next question"
             return title.text_content()
-        seen=[inscription(0)]
-        light=question.locator(".questionLight")
         page.emulate_media(reduced_motion="no-preference")
-        # Pause the actual sweep at each star and each connecting segment.
-        # A pulsing marker or a horizontal sweep misses these waypoints.
-        assert light.evaluate("""light=>{
-          const stars=[...light.closest('svg').querySelectorAll('g')]
-          const [sweep]=light.getAnimations()
-          if(!sweep)return false
-          const duration=sweep.effect.getTiming().duration
-          const point=e=>new DOMPoint(0,0).matrixTransform(e.getScreenCTM())
-          const legs=stars.length-1
-          sweep.pause()
-          for(let i=0;i<=2*legs;i++){
-            sweep.currentTime=duration*(.1+.7*i/(2*legs))
-            const a=point(stars[Math.floor(i/2)]),b=point(stars[Math.ceil(i/2)])
-            const p=point(light)
-            if(Math.hypot(p.x-(a.x+b.x)/2,p.y-(a.y+b.y)/2)>1 ||
-               +getComputedStyle(light).opacity<.99)return false
-          }
-          sweep.play()
-          return true
-        }"""), (w,'constellation light missed a star')
+        assert path.evaluate("p=>!p.getAnimations({subtree:true}).length"), 'constellation animating while idle'
+        seen=[inscription(0)]
         page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
         try:
             question.click()
             page.clock.fast_forward(525)
             assert bright()<100
+            progress(0,moving=True)
             page.clock.fast_forward(600)
             seen.append(inscription(1))
         finally:
             page.clock.resume()
             page.emulate_media(reduced_motion="reduce")
-        assert light.evaluate("e=>!e.getAnimations().length && +getComputedStyle(e).opacity===0")
         # With reduced motion, keyboard activation switches instantly.
         # Check every remaining inscription and the wrap. An extra title
         # appended by the view cannot hide after the catalogue's last one.

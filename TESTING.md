@@ -1429,8 +1429,8 @@ ancestors. From each selector, visit the stars and return to a reading.
 At the top, keep the terminal module clear of the floating buttons.
 Check a phone in portrait can still use the full width for questions.
 In landscape, tap the stars and check the camera stays at the top.
-Sample the light at each star and halfway between stars. Check that
-reduced motion leaves the current marker in place without the sweep.
+Check the question marker at rest, in transit along the segment, and
+at each destination. With reduced motion it moves immediately.
 Check every three-question shuffle in Node. Require every Question
 headline to ask a question and reject a topic heading. Check the progress stars,
 every question and wraparound against the catalogue in each browser, and the constellation
