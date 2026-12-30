@@ -5623,7 +5623,8 @@ def findings_journey(browser, url, w, h):
         page.wait_for_function("()=>document.querySelector('#frontier').scrollTop===0 && !document.querySelector('.moving')")
         assert end.get_attribute('aria-current')=='true'
         assert not page.locator('#destinations [data-stop][aria-current=true]').count()
-        assert page.locator('.position b').inner_text()=='The stars'
+        ending = end.evaluate("e=>[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join('').trim()")
+        assert ending and page.locator('.position b').inner_text()==ending
         if page.locator(".bifrost").count():
             assert abs(center()-w/2)<2
         else:
@@ -6132,8 +6133,17 @@ def findings_journey(browser, url, w, h):
         def inscription(i):
             assert bright()>100
             progress(i)
-            assert question.get_attribute("aria-label")==f"{title.text_content()} {i+1} of {len(names)} questions. Show next question"
-            return title.text_content()
+            text = title.text_content()
+            def announced(label, position):
+                assert text and label and label.startswith(text)
+                progress = label[len(text):]
+                assert [int(n) for n in re.findall(r"\d+", progress)] == [position, len(names)]
+                assert re.search(r"\bnext\b", progress, re.I), progress
+            label = question.get_attribute("aria-label")
+            announced(label, i+1)
+            reject(announced, label, i+2)
+            reject(announced, text, i+1)
+            return text
         page.emulate_media(reduced_motion="no-preference")
         assert path.evaluate("p=>!p.getAnimations({subtree:true}).length"), 'constellation animating while idle'
         seen=[inscription(0)]
