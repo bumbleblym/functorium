@@ -320,7 +320,7 @@ export function road(stops,points){
     <span class="pilot"><span class="wanderer">
     <svg class="bank" viewBox="-18 -26 36 52" ${trace} aria-hidden="true">
       <g class="ship" fill="var(--bg)" stroke-width="2.8">
-        <path class="exhaust" d="M-3 13L0 23L3 13"/>
+        <path class="exhaust" fill="none" d="M-3 13L0 23L3 13"/>
         <path class="fins" fill="currentColor" d="M-6 0Q-14 3-14 14L-6 9H6L14 14Q14 3 6 0Z"/>
         <path d="M0-22Q-12-10-6 10H6Q12-10 0-22Z"/>
         <circle cy="-5" r="3.6" fill="currentColor" stroke="none"/>

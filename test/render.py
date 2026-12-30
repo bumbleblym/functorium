@@ -4900,6 +4900,10 @@ def check_launch_motion(page):
           // An opacity effect of its own makes the invisible flame request
           // its first raster while the ship is already changing bearing.
           const flame=document.querySelector('.exhaust')
+          // A combined fill and stroke would require a temporary
+          // transparency group as the first exhaust appears.
+          if(flame && (getComputedStyle(flame).fill!=='none' || getComputedStyle(flame).stroke==='none'))
+            throw Error('Exhaust must fade as one stroke')
           if(flame && effects.some(a=>a.effect.target===flame &&
               a.effect.getKeyframes().some(frame=>'opacity' in frame)))
             throw Error('Independent exhaust raster at lift-off')
