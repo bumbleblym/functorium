@@ -584,7 +584,7 @@ export function showFrontier(root,{mode,finding}){
       // blends another camera-sized surface while the road is moving.
       [surface,'opacity',p=>p.surface],
       [frame,'visibility',p=>p.surface?'visible':'hidden'],
-      [planets,'opacity',p=>Math.max(0,6*p.ascent-5)],
+      [planets,'--arrival',p=>Math.max(0,6*p.ascent-5)],
       [exhaust,'--thrust',p=>Math.min(1,p.flight*12)])
     else fixed.push([cable,'opacity',p=>1-p.ascent*.58])
 

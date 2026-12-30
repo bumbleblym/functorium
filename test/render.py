@@ -4920,6 +4920,7 @@ def check_launch_motion(page):
           }
           const trail=map?.querySelector('.trail')
           const clip=map?.querySelector('#travelled rect')
+          const planets=map?.querySelector('.waypoints'), levels=new Set()
           function sample(time){
             for(const a of effects)a.currentTime=time
             frames.push(monitor.pose())
@@ -4937,6 +4938,10 @@ def check_launch_motion(page):
             const lens=camera.getBoundingClientRect()
             if(map&&!withinBudget(map))throw Error('Trail needs new tiles at '+time+'ms')
             if(trail){
+              const group=getComputedStyle(planets)
+              if(+group.opacity!==1 || group.fillOpacity!==group.strokeOpacity)
+                throw Error('Waypoints require a common fill and stroke fade')
+              levels.add(group.fillOpacity)
               // Moving the road and undoing its movement inside the
               // aperture gives the right endpoint but repaints the path.
               const matrix=e=>new DOMMatrixReadOnly(getComputedStyle(e).transform)
@@ -4964,6 +4969,7 @@ def check_launch_motion(page):
           }
           for(let t=0;t<duration;t+=8)sample(t)
           sample(duration)
+          if(map && levels.size<3)throw Error('Missing gradual planet reveal')
           // Return to the full zoom before the craft lifts off.
           const peak=Math.max(...path.map(p=>p.zoom))
           const time=path.find(p=>p.zoom>=peak*.999).time
@@ -6170,8 +6176,13 @@ def findings_journey(browser, url, w, h):
         def waypoint_opacity(expected):
             assert page.locator('.waypoints').evaluate('''(group,expected)=>{
               const stops=document.querySelectorAll('[data-star]')
-              return stops.length>0 && +getComputedStyle(group).opacity===expected &&
-                [...stops].every(s=>s.parentElement===group && +getComputedStyle(s).opacity===1)
+              const painted=el=>{
+                const s=getComputedStyle(el)
+                return +s.fillOpacity===expected && +s.strokeOpacity===expected
+              }
+              return stops.length>0 && +getComputedStyle(group).opacity===1 && painted(group) &&
+                [...stops].every(s=>s.parentElement===group && +getComputedStyle(s).opacity===1) &&
+                [...group.querySelectorAll('circle,ellipse,path,polygon')].every(painted)
             }''', expected)
         waypoint_opacity(0)
         # Manual departure unlocks the same picker. Scrolling back to the

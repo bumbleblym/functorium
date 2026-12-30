@@ -161,8 +161,11 @@
  .findSearch input{transition:opacity 110ms ease-in}
  .findSearch input:focus{transition:opacity 150ms ease-out 120ms}
 }
-/* Fade the planets together. Keep the final caption out of SVG text
-   layout during the zoom, even while its parent is transparent. */
+/* Give the outlines and fills one inherited ink level. Group opacity
+   would allocate a temporary image of the chart on the first reveal. */
+@property --arrival{syntax:"<number>";inherits:false;initial-value:0}
+.waypoints{fill-opacity:var(--arrival);stroke-opacity:var(--arrival)}
+/* Keep the final caption out of SVG text layout during the zoom. */
 .chartStars .world{--discovery:0}
 .starMap:not(.wide) :is(.beacon text,.starlit){display:none}
 /* A separate, hull-sized surface lets the ship bank without painting
