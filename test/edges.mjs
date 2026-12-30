@@ -82,6 +82,29 @@ console.log(pairs.size,'pairs, references and independent binary/unit identities
 
 import { readRoute, writeRoute } from '../dist/model.js'
 import { difference, describe } from '../dist/edges.js'
+function checkComparison(pair,html){
+  const endpoints=[pair.a,pair.b]
+  const signatures=[...html.matchAll(/<pre><b>(.*?)<\/b> ::\n(.*?)<\/pre>/gs)]
+    .map(([,name,sig])=>[name,sig.replaceAll(/<\/?mark>/g,'').replaceAll('&gt;','>')])
+  assert.deepEqual(signatures,[
+    ...endpoints.map(op=>[op.operationName,op.signature]),
+    ...endpoints.map(op=>[op.unitName,op.unitSignature])
+  ],'mislabelled comparison')
+  const trip=html.includes('<table><thead><tr><th>g . f = id')
+  assert.equal(trip,pair.reversed,'misplaced round trip')
+  const sources=[...html.matchAll(/<div class="studyRefs">(.*?)<\/div>/gs)].at(-1)[1]
+  const urls=[...sources.matchAll(/href="([^"]*)"/g)].map(m=>m[1])
+  assert(urls.every(url=>Object.values(guide.references).some(r=>r.url===url)),'unrelated source')
+  for(const [direction,ref] of [['Lax','Monoidal'],['Oplax','OplaxArticle']])
+    assert.equal(urls.includes(guide.references[ref].url),endpoints.some(op=>op.direction===direction),'wrong source')
+}
+{
+  const pair=[...pairs.values()].find(p=>p.reversed)
+  const html=describe(pair,'operational')
+  assert.throws(()=>checkComparison(pair,html.replace(/<pre>.*?<\/pre>/s,'')),/mislabelled comparison/)
+  assert.throws(()=>checkComparison({...pair,reversed:false},html),/misplaced round trip/)
+  assert.throws(()=>checkComparison(pair,html.replaceAll(guide.references.Monoidal.url,'#none')),/unrelated source/)
+}
 const parse = (hash) => readRoute(hash, () => 'Monad')
 assert.equal(parse('#operations&edge=invalid').edge, null)
 for (const pair of pairs.values()) {
@@ -94,14 +117,7 @@ for (const pair of pairs.values()) {
     assert.equal(next.system, system)
     const html = describe(pair, system)
     assert(html.includes(pair.a.className) && html.includes(pair.b.className) && !html.includes('undefined'))
-    const unit = pair.a.direction !== pair.b.direction ? 'Unit and counit'
-      : pair.a.direction === 'Lax' ? 'Unit' : 'Counit'
-    assert(html.includes('<h4>' + unit + '</h4>'))
-    assert.equal(html.includes('Reversed signatures'), pair.reversed)
-    const sources = html.split('<summary>References</summary>')[1].split('</details>')[0]
-    assert(!sources.includes('Haddock') && !sources.includes('Applicative.pdf'))
-    for(const [direction,ref] of [['Lax','Monoidal'],['Oplax','OplaxArticle']])
-      assert.equal(sources.includes(guide.references[ref].url), [pair.a,pair.b].some(op=>op.direction===direction))
+    checkComparison(pair,html)
   }
 }
 assert.deepEqual(difference('f a', 'f a'), ['f a', 'f a'])
