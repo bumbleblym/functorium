@@ -211,7 +211,10 @@ export function prepareWheel(panel,menu,picker,walk){
   function dissolve(el,frames=[{opacity:0},{opacity:1}]){
     return [el,frames,prepare(el,frames)]
   }
-  const fades=[dissolve(backdrop,fade(0,.5)),dissolve(actions,fade(.4,1)),dissolve(needle)]
+  // Stay translucent throughout the zoom. A fully opaque second half
+  // makes the compositor uncover the entire reading midway back.
+  const skyFade=[{opacity:0,easing:cubic(.85,.9)},{opacity:1}]
+  const fades=[dissolve(backdrop,skyFade),dissolve(actions,fade(.4,1)),dissolve(needle)]
   const labels=new Map()
   function labelFades(){
     if(!labels.has(selected))labels.set(selected,Array.from(details[selected],el=>dissolve(el)))

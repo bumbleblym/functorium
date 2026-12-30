@@ -4363,6 +4363,10 @@ def check_stop_wheel(page):
         at144=[x+(y-x)*2*.3**2*(3-2*.3) for x,y in zip(start,pose(True))]
         assert math.dist(delayed,at144)<2, (delayed,at144)
         assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
+        # An early plateau at full opacity delays the underlying paint
+        # until the middle of the return, even with smooth hull motion.
+        alpha=page.locator('.wheelSky').evaluate("e=>+getComputedStyle(e).opacity")
+        assert .65 < alpha < .95, ('Sky stopped fading by half zoom',alpha)
         midway=pose(True)
         fold=sibling.evaluate_handle("b=>b.getAnimations().find(a=>a.effect.getKeyframes().some(f=>f.transform)).effect")
         page.keyboard.press("Escape")
