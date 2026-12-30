@@ -4860,6 +4860,12 @@ def check_launch_motion(page):
           if(!effects.length || !Number.isFinite(duration) || !effects.every(a=>
             a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
             a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
+          const fade=effects.find(a=>a.effect.target.closest('.landing')&&
+            a.effect.getKeyframes().some(f=>'opacity' in f))?.effect.target
+          if(!fade?.contains(landing.querySelector('header'))||
+              ![...landing.querySelectorAll('button')].every(b=>fade.contains(b))||
+              Math.abs(fade.getBoundingClientRect().bottom-fade.lastElementChild.getBoundingClientRect().bottom)>1)
+            throw Error('Reading fade includes empty space or misses content')
           for(const star of panel.querySelectorAll('.starlight circle')){
             const ink=getComputedStyle(star)
             if(+ink.opacity!==1||+ink.fillOpacity<=0)
@@ -4918,7 +4924,7 @@ def check_launch_motion(page):
               }),
               pan:parseFloat(getComputedStyle(vehicle).translate),
               scroll:panel.getBoundingClientRect().bottom-landing.getBoundingClientRect().bottom,
-              reading:+getComputedStyle(landing).opacity,
+              reading:+getComputedStyle(landing.querySelector('.arrival')).opacity,
               height:box.height, width:box.width, x:m.e,
               top:lens.top, centre:lens.left+lens.width/2, zoom:lens.width,
               hidden:getComputedStyle(title).visibility==='hidden'})
@@ -5023,7 +5029,7 @@ def check_launch_motion(page):
           const pose=()=>{
             const m=craft.getScreenCTM(), card=landing.getBoundingClientRect()
             return {x:m.e,y:m.f,width:craft.getBoundingClientRect().width,
-              scroll:root.scrollTop,reading:+getComputedStyle(landing).opacity,top:card.top,
+              scroll:root.scrollTop,reading:+getComputedStyle(landing.querySelector('.arrival')).opacity,top:card.top,
               altitude:card.bottom-origin}
           }
           const edits=[]
@@ -5260,7 +5266,7 @@ def findings_journey(browser, url, w, h):
               if(!getComputedStyle(c).willChange.includes('opacity'))
                 throw Error('Unprepared control surface '+c.className)
             }
-            const visible=alpha(landing)
+            const visible=alpha(landing.querySelector('.arrival'))
             if(dock.inert){
               const targets=[...dock.querySelectorAll('.findSearch,.position,.openKey')]
               const backing=getComputedStyle(dock.querySelector('.stops'),'::before')
@@ -5824,7 +5830,7 @@ def findings_journey(browser, url, w, h):
           const style=getComputedStyle(e)
           return e.matches(':hover') && +style.opacity>0 && style.color!==style.backgroundColor
         }""")
-        assert page.locator(".findingStream .landing").first.evaluate("e=>+getComputedStyle(e).opacity===0")
+        assert page.locator(".findingStream .arrival").evaluate("e=>+getComputedStyle(e).opacity===0")
         page.locator("#frontier").evaluate("e=>e.scrollTop=e.scrollHeight")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
         page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
@@ -6355,7 +6361,7 @@ def leave_gantry(page):
       const landing=p.parentElement.querySelector('.landing')
       return Math.hypot(a.x-b.x,a.y-b.y)<1 && Math.abs(a.x-sky.x-p.querySelector('.vehicle').offsetWidth/2)<1 &&
         p.querySelector('.gantry').getBoundingClientRect().bottom<=document.querySelector('.stops').getBoundingClientRect().top &&
-        +getComputedStyle(landing).opacity===1 && cab.right<=landing.getBoundingClientRect().left &&
+        +getComputedStyle(landing.querySelector('.arrival')).opacity===1 && cab.right<=landing.getBoundingClientRect().left &&
         new DOMMatrixReadOnly(getComputedStyle(p.querySelector('.launchScene')).transform).a===1.5 &&
         getComputedStyle(p.querySelector('.cab')).transform==='none' &&
         !getComputedStyle(p.querySelector('.cab')).getPropertyValue('--zoom') &&

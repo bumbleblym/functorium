@@ -59,7 +59,7 @@ TRACE = """async selector=>{
     if(dock){
       if(getComputedStyle(button).visibility==='hidden')phases.departed??=now-start
       if(panel.classList.contains('flying'))phases.flights??=now-start
-      if(phases.reading===undefined && +getComputedStyle(landing).opacity>0)
+      if(phases.reading===undefined && +getComputedStyle(landing.querySelector('.arrival')).opacity>0)
         phases.reading=Math.max(0,gaps.length-1)
       if(!dock.inert)phases.controls??=now-start
     }
@@ -109,7 +109,7 @@ INDEPENDENT = """async ()=>{
     }
     while(q('.stations').classList.contains('moving')){
       if((await frame())-start>3000)throw Error('Launch requires application callbacks')
-      const ink=+getComputedStyle(q('.landing')).opacity
+      const ink=+getComputedStyle(q('.arrival')).opacity
       if(ink>0 && ink<1)reveal.push({...pose(),ink})
     }
   }finally{
@@ -158,7 +158,7 @@ RETURN = """async ()=>{
         ground:q('.planet').getScreenCTM().e,
         sky:q('.starlight').getBoundingClientRect().top,
         reading:q('.landing').getBoundingClientRect().bottom,
-        ink:+getComputedStyle(q('.landing')).opacity
+        ink:+getComputedStyle(q('.arrival')).opacity
       })
     }
   }finally{root.removeEventListener('scroll',block,true)}
@@ -793,7 +793,7 @@ def stall_control(page, thread, action, selector):
       const begin=performance.now()
       let fired=false
       function stall(){
-        const ready=selector==='.begin'?+getComputedStyle(document.querySelector('.landing')).opacity>0:
+        const ready=selector==='.begin'?+getComputedStyle(document.querySelector('.arrival')).opacity>0:
           performance.now()-begin>190
         if(!ready)return requestAnimationFrame(stall)
         const until=performance.now()+60

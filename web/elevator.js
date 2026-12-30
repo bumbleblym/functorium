@@ -418,6 +418,14 @@ export function showFrontier(root,{mode,finding}){
     const planets=panel.querySelector('.waypoints')
     const surface=globe.querySelector('.planet')
     const firstLanding=sections[0]?.querySelector('.landing')
+    // The layout slot fills a screen. Only the ink inside it needs
+    // a texture when the first stop fades into view.
+    const reading=document.createElement('div')
+    reading.className='arrival'
+    if(firstLanding){
+      reading.append(...firstLanding.children)
+      firstLanding.replaceChildren(reading)
+    }
     const cab=panel.querySelector('.cab')
     const carriage=panel.querySelector('.carriage')
     const gantry=panel.querySelector('.gantry')
@@ -561,7 +569,7 @@ export function showFrontier(root,{mode,finding}){
       [title,'visibility',p=>p.title?'visible':'hidden'],
       [start,'visibility',p=>p.title?'visible':'hidden']
     ]
-    if(firstLanding)fixed.push([firstLanding,'opacity',p=>p.reading])
+    fixed.push([reading,'opacity',p=>p.reading])
     if(walk)fixed.push(
       // Translate in panel pixels outside the common map and mask scale.
       [map,'translate',p=>'0px '+p.mapY+'px',[p=>p.mapY]],

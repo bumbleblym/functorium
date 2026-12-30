@@ -437,7 +437,7 @@ def check_journeys(browser, url):
                   selector=true
                   performance.mark('flight-selector')
                 }
-                if(!reading&&+getComputedStyle(first).opacity>0){
+                if(!reading&&+getComputedStyle(first.querySelector('.arrival')).opacity>0){
                   reading=true
                   performance.mark('flight-reading')
                 }

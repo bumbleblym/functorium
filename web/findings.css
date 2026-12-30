@@ -215,7 +215,8 @@
 /* The first landing is at least a screen tall. Only it can enter
    during launch. Keep the rest of the reading in its normal layers:
    changing group opacity rebuilds the whole stream mid-pan in WebKit. */
-:is(.mondrian,.bifrost) .findingStream section:first-of-type .landing{will-change:transform,opacity}
+:is(.mondrian,.bifrost) .findingStream section:first-of-type .landing{will-change:transform}
+.landing .arrival{display:flex;flex-direction:column;align-items:flex-start;width:100%;will-change:opacity}
 :is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
 
 :is(.mondrian,.bifrost) .findingCards{display:flex;flex-direction:column-reverse}
