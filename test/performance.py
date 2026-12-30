@@ -219,7 +219,10 @@ def compositor(page, mode, journey, guard):
 
     def check(phases, marks):
         observations = Outliers()
-        for phase in ('launch', 'wheel-open', 'wheel-close'):
+        native = ['launch', 'wheel-open', 'wheel-close']
+        if 'scenery' in phases:
+            native.append('scenery')
+        for phase in native:
             start, end = (marks['flight-'+phase+s] for s in ('-start', '-end'))
             cpu = rendering(events, start, end, (mode, phase))
             print(mode, phase, 'render CPU peak', round(max(cpu), 1), 'ms', flush=True)
@@ -236,8 +239,9 @@ def compositor(page, mode, journey, guard):
             dropped = losses(a,b)
             draw_count((mode,phase), draws, dropped, 25)
             whole = [(draws[0]-a)/1000, *gaps, (b-draws[-1])/1000]
-            check_screen_intervals((mode, phase, 'draw'), whole)
-            check_screen_intervals((mode, phase, 'callback'), phases[phase])
+            delivery(mode, phase, whole, observations)
+            if phase == 'launch':
+                complete_launch((b-a)/1000, one_screen(page))
             print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
                   'dropped', dropped, flush=True)
             if phase=='travel':
@@ -252,10 +256,6 @@ def compositor(page, mode, journey, guard):
                     cost = wheel_budget(label,start,inside,end,observations,dropped=losses(start,end))
                     print(label,'draw p90',cost,'ms',flush=True)
             if phase=='launch':
-                # Include the lead-in and the tail, even if the first
-                # or last draw was itself missed.
-                for channel, intervals in [('draw', whole), ('callback', phases[phase])]:
-                    launch_hitches(mode+' '+channel, intervals, observations)
                 previous = a
                 for event in ('departure','reading','controls','selector'):
                     if event=='selector' and mode=='bifrost':
@@ -292,7 +292,13 @@ def compositor(page, mode, journey, guard):
         except Exception as diagnostic:
             failure.add_note(f'Collecting compositor trace failed: {diagnostic}')
         raise
-    return phases, check(phases, finish())
+    marks = finish()
+    # The preview scroll is driven by the page. Charge its own callbacks
+    # separately from the two native zooms on either side of it.
+    preview = phases.pop('preview')
+    observations = check(phases, marks)
+    callback_budget(mode, 'preview', preview)
+    return phases, observations
 
 
 def layer_guard(page, mode):
@@ -374,13 +380,28 @@ def check_ending(page, guard):
     }""",guard)
 
 
-def callback_budget(mode, phase, samples):
-    label = mode+' '+phase
+def delivery(mode, phase, intervals, observations):
+    # The complete draw trace includes the partial intervals before
+    # the first draw and after the last one, up to the CDP phase marks.
+    check_screen_intervals((mode, phase, 'draw'), intervals)
     if phase == 'launch':
-        enforce(label+' elapsed', [sum(samples)], LAUNCH_DEADLINE_MS)
+        enforce(mode+' launch elapsed', [sum(intervals)], LAUNCH_DEADLINE_MS)
+        launch_hitches(mode+' draw', intervals, observations)
     if phase == 'travel':
-        enforce(label+' selector elapsed', [sum(samples)], 3000)
-    return enforce(label, samples, 35)
+        enforce(mode+' selector elapsed', [sum(intervals)], 3000)
+
+
+def callback_budget(mode, phase, samples):
+    label = mode+' '+phase+' callback'
+    assert samples and all(isfinite(t) and t > 0 for t in samples), (label, samples)
+    # Native camera, wheel and scenery motion continues between callbacks.
+    # Only the scripted lift, parallax and preview depend on these ticks.
+    if phase in ('launch', 'travel', 'scenery'):
+        p90 = sorted(samples)[ceil(.9*len(samples))-1]
+        print(label, 'diagnostic p90', round(p90, 1), 'ms, peak', round(max(samples), 1), 'ms', flush=True)
+    else:
+        check_screen_intervals(label, samples)
+        print(label, 'p90', enforce(label, samples, 35), 'ms', flush=True)
 
 
 def check_journeys(browser, url):
@@ -403,6 +424,7 @@ def check_journeys(browser, url):
           const first=stages[0].querySelector('.landing'), dock=find('.findDock'), title=find('.launchTitle')
           const pad=first.getBoundingClientRect().bottom, stop=panel.getBoundingClientRect().bottom
           const destination=stages.at(-1).dataset.stage
+          const preview=[]
           async function sample(button,phase){
             const choosing=phase==='travel'
             let picked=false,confirmed=false
@@ -420,6 +442,7 @@ def check_journeys(browser, url):
               if(phase==='lift')root.scrollTop=start-panel.clientHeight*(times.length+1)/96
               if(step)root.scrollTop-=step
               const now=await next()
+              if(picked&&!confirmed)preview.push(now-then)
               times.push(now-then)
               then=now
               check(phase)
@@ -499,12 +522,12 @@ def check_journeys(browser, url):
           const travel=await sample(find('.position'),'travel')
           if(destination!==find('#destinations [aria-current=true]').dataset.stop)
             throw Error('Did not reach the last stop')
-          if(!find('.scenery'))return {launch,travel}
+          if(!find('.scenery'))return {launch,travel,preview}
           const layer=find('.present')
           if(!layer.querySelector('.meteor')||getComputedStyle(layer).maskImage!=='none')
             throw Error('Expected shooting stars without a full-screen mask')
           const scenery=await sample(null,'scenery')
-          return {launch,lift,travel,scenery,parallax:await sample(null,'parallax')}
+          return {launch,lift,travel,preview,scenery,parallax:await sample(null,'parallax')}
         }"""
         def sample():
             # A confirmation must include both wheel directions as well
@@ -515,12 +538,11 @@ def check_journeys(browser, url):
                 guard = layer_guard(page, mode)
                 page.evaluate("check=>check('docked',true)", guard)
                 traces, observations = compositor(page, mode, journey, guard)
-                complete_launch(sum(traces["launch"]), one_screen(page))
                 for phase in ("lift","scenery","parallax"):
                     assert (phase in traces) == (mode == "mondrian")
                 check_ending(page, guard)
                 for phase, samples in traces.items():
-                    print(mode, phase, 'frame p90', callback_budget(mode, phase, samples), 'ms', flush=True)
+                    callback_budget(mode, phase, samples)
                 return observations
 
         verify(mode+' journey', sample)
@@ -579,13 +601,39 @@ def budget_controls():
     # A smooth launch can still take an extra 800 ms. Keep independent
     # elapsed budgets for the launch and the selector trip.
     for phase, good, late in [('launch', 64, 104), ('travel', 150, 151)]:
-        callback_budget('control', phase, [20]*good)
+        delivery('control', phase, [20]*good, Outliers())
         try:
-            callback_budget('control', phase, [20]*late)
+            delivery('control', phase, [20]*late, Outliers())
         except AssertionError:
             pass
         else:
             raise AssertionError(('Accepted overlong trip', phase))
+    # A delayed observer should neither reject native motion nor cause
+    # another visit. The same wall gaps on the draw clock or during a
+    # script-driven scroll still fail. Malformed clocks always fail.
+    delayed = [121, 43, 44] + [17]*12
+    for phase in ('launch', 'travel', 'scenery'):
+        callback_budget('control', phase, delayed)
+        try:
+            delivery('control', phase, delayed, Outliers())
+        except AssertionError as error:
+            assert 'severe wall stall' in str(error)
+        else:
+            raise AssertionError(('accepted a severe native stall', phase))
+    for phase in ('lift', 'parallax', 'preview'):
+        for gaps in (delayed, [40]*12):
+            try:
+                callback_budget('control', phase, gaps)
+            except AssertionError:
+                continue
+            raise AssertionError(('accepted a delayed scroll', phase))
+    for samples in ([], [0], [float('nan')]):
+        try:
+            callback_budget('control', 'launch', samples)
+        except AssertionError:
+            continue
+        raise AssertionError(('accepted an invalid callback trace', samples))
+
     # A callback may start before a click mark or finish after the
     # final mark. Charge nested work once and keep both endpoints.
     def tick(ts, name="BeginMainThreadFrame", cost=0):
