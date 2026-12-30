@@ -1,0 +1,37 @@
+name: WebKit probe
+
+on:
+  push:
+    branches: ['probe/*']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check the probe revision
+        run: test "$GITHUB_REF_NAME" = "probe/$GITHUB_SHA"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.35.2/install
+          install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
+      - name: Prepare the packaged site and browser together
+        run: |
+          set -euo pipefail
+          nix build --no-update-lock-file -L .#web &
+          build=$!
+          envdir="$RUNNER_TEMP/browsers"
+          python3.12 -m venv --without-pip "$envdir"
+          python3 test/ubuntu.py webkit "$envdir"
+          wait "$build"
+          cp -rL result/share/functorium dist
+          test "$(cat dist/revision.txt)" = "$GITHUB_SHA"
+      - name: Measure WebKit motion and load
+        run: exec "$RUNNER_TEMP/browsers/bin/python" -B test/probe.py

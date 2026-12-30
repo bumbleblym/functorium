@@ -205,6 +205,14 @@ for contents, revision in [(data + b'changed', sha), (data, 'f'*40)]:
         continue
     raise AssertionError('Reused a different archive or revision')
 
+# A green timing probe at the exact revision cannot even reach job
+# lookup. Check branch and workflow independently of the partial matrix.
+for change in [dict(head_branch='probe/' + sha), dict(path='.github/workflows/probe.yml')]:
+    runs = json.dumps(dict(workflow_runs=[dict(run, **change)]))
+    with patch('subprocess.check_output', side_effect=[runs]) as api:
+        promote(repo, sha)
+        assert api.call_count == 1
+
 # A single green engine must never reach artifact selection.
 one_engine = [j for j in jobs if j not in browsers[1:]]
 with patch('subprocess.check_output', side_effect=[json.dumps(dict(workflow_runs=[run])),

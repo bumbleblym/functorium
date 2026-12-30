@@ -224,6 +224,19 @@ with Path(__file__).with_name('events').open('a') as log:
 raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' else 'BUDGET_EXIT']))
 """)
 
+        # The hosted development probe uses the full WebKit budgets
+        # in isolation. An early failure must still produce load data.
+        tests = Path(__file__).resolve().parent
+        probe = Path(tmp) / 'probe.py'
+        probe.write_bytes((tests / probe.name).read_bytes())
+        for motion, loading in [(0, 0), (1, 0), (0, 1)]:
+            events.write_text('')
+            result = subprocess.run([sys.executable, '-B', probe], capture_output=True,
+                env=dict(os.environ, PYTHONPATH=str(tests), BUDGET_EXIT=str(motion), LOAD_EXIT=str(loading)))
+            assert bool(result.returncode) == bool(motion or loading), result
+            rows = [line.split() for line in events.read_text().splitlines()]
+            assert [(r[1], *r[3:]) for r in rows] == [('mobile.py',), ('load.py', 'webkit')]
+
         def run(*args, budget=0, load=0, worker_error=False):
             events.write_text('')
             log = StringIO()

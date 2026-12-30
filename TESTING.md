@@ -1179,6 +1179,21 @@ on the integrated site while other work continues. Repeat the affected
 checks after a late markup or style change. A focused run can catch
 bad input early, but does not certify a candidate.
 
+For WebKit timing changes use the [hosted probe](.github/workflows/probe.yml)
+during development. Push a clean revision on its own temporary branch.
+
+```sh
+rev=$(git rev-parse HEAD)
+git push origin "$rev:refs/heads/probe/$rev"
+```
+
+It builds the same locked web package and installs the release browser
+in parallel on one Linux x64 runner. After both finish it checks the
+revision and runs the same motion and load budgets, cold motion first.
+Inspect both reports, including when motion fails. The probe runs no
+functional workers and publishes no artifact. Its result cannot promote
+any revision. Delete the temporary branch after reviewing its log.
+
 GitHub Actions decides whether measured browser timings meet the release
 budgets. Always run the local probes and report their diagnostics. A local
 timing miss alone needs no retry and does not prevent promotion. Every

@@ -18,6 +18,8 @@ does not override a check.
 During development, run targeted checks as soon as their inputs are
 ready. Demonstrate the failure with a control, then check the fix.
 For UI changes include the affected browser groups and count walk.
+For WebKit timing changes use the [hosted probe](TESTING.md#release-workflow)
+during development. A probe never qualifies a release.
 Isolate timing probes from CPU-heavy work. Separate wall intervals,
 measured rendering work and scheduler delay in the report.
 
