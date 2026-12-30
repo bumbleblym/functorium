@@ -758,7 +758,8 @@ layers so advancing one element never requires repainting the entire sky.
 The selector names the current stop. Its native list stays in layout
 between visits, on a plane above the readings. Opening it leaves the
 journey's stacking order intact. Prepare the row folds and fades before
-the tap. Reserve Bifrost’s small ship surface before its first zoom.
+the tap. Before the first zoom reserve one surface per itinerary,
+Bifrost’s small ship or Mondrian’s backdrop including its shaft.
 Keep the fading sky composited through the open list and release
 both hints on return. Only the hull and track depend on the live scroll pose.
 Run all effects on the same document timeline so reversal and resize

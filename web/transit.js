@@ -136,10 +136,11 @@ export function prepareWheel(panel,menu,picker,walk){
   const craft=panel.querySelector(walk?'.ship':'.cab')
   const body=craft.cloneNode(true)
   body.removeAttribute('transform')
-  if(walk){
-    hull.classList.add('prepared')
-    hull.style.color='var(--accent)'
-  }
+  // Reserve one surface for the first opening. The ship needs its
+  // curves at full size, the lift needs its rails and halo together.
+  const firstPaint=walk?hull:backdrop
+  firstPaint.classList.add('prepared')
+  if(walk)hull.style.color='var(--accent)'
   for(const part of [body,...body.querySelectorAll('[class]')])part.removeAttribute('class')
   hull.append(...(walk?[body]:body.children))
 
@@ -296,7 +297,7 @@ export function prepareWheel(panel,menu,picker,walk){
     })
     return paths
   }
-  return {geometry,measure,current,park,project,layout,select,roll,bearing,options,jets}
+  return {geometry,measure,current,park,project,layout,select,roll,bearing,options,jets,firstPaint}
 }
 
 // Keep the reading painted while the picker is modal. Making the whole
@@ -422,7 +423,8 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     panel.classList.remove('moving')
     wheel.classList.remove('stopWheel')
     panel.classList.remove('choosing')
-    hull.classList.remove('wheelCraft','prepared')
+    hull.classList.remove('wheelCraft')
+    itinerary.firstPaint.classList.remove('prepared')
     jets[0].classList.remove('thrusters')
     wheel.onclick=wheel.onkeydown=null
     menu.onscroll=menu.onwheel=menu.ontouchstart=menu.onpointerdown=null

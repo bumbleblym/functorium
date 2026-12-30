@@ -516,7 +516,7 @@
 /* Keep the faded sky on the same surface while the list is open.
    Rebuilding it at full opacity blocks both the last opening frame
    and the first return frame. */
-.stopWheel .wheelSky{will-change:opacity}
+.wheelSky.prepared,.stopWheel .wheelSky{will-change:opacity}
 /* Leave the native scroller and its gutters alone. Cover both edges
    with the sky and keep the stars in the original reading column. */
 .wheelSky{background:var(--bg);inset-inline:calc(-1 * var(--edge));overflow:clip}

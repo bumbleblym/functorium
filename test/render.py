@@ -5556,6 +5556,13 @@ def findings_journey(browser, url, w, h):
         leave_gantry(page)
         assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()=="Carriers"
+        # The rails and their glow share one backing, bounded by the sky.
+        assert page.locator('.wheelFrame').evaluate("""wheel=>{
+          const hinted=[...wheel.querySelectorAll('*')].filter(e=>getComputedStyle(e).willChange!=='auto')
+          const sky=wheel.querySelector('.wheelSky')
+          return hinted.length===1 && hinted[0]===sky && getComputedStyle(sky).willChange==='opacity' &&
+            sky.clientWidth<=innerWidth+1 && sky.clientHeight<=innerHeight
+        }""")
         page.locator(".position").click()
         check_picker(page)
         page.keyboard.press("Escape")
