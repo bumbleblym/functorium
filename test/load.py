@@ -98,7 +98,11 @@ async function run(){
       if(w.innerWidth!==390)throw Error('Expected phone width, got '+w.innerWidth)
       const elapsed=w.performance.now()
       const [shared]=w.performance.getEntriesByName(w.location.origin+'/views.json', 'resource')
-      return report({elapsed,shared:shared.responseStart})
+      // Retire the measured page, including any running sky or cube.
+      // Only one phone at a time should be painting its main content.
+      const firstByte=shared.responseStart
+      frame.remove()
+      return report({elapsed,shared:firstByte})
     }
     seen=ready
   }
@@ -174,6 +178,19 @@ def check(engine, name, elapsed, shared, size, delivered):
     assert elapsed <= limit, ("navigation to content (ms)", elapsed, limit)
 
 
+def schedule(views):
+    # Keep the independent links busy, but stagger both navigation and
+    # expected first paint. At fixed half-second starts, WebKit finished
+    # Bifrost and Errata only 63 ms apart, competing for raster threads.
+    start, finish = 0, 0
+    for name in VIEWS:
+        duration = views[name] / 1000
+        start = max(start, finish + .6 - duration)
+        yield name, start
+        finish = start + duration
+        start += .5
+
+
 def controls():
     link = Link()
     first = link.reserve(0, BLOCK)
@@ -201,6 +218,10 @@ def controls():
     first_byte = 2 * LATENCY * 1000
     for engine, views in BASELINE_MS.items():
         assert views.keys() == VIEWS.keys()
+        starts = dict(schedule(views))
+        assert list(starts) == list(VIEWS) and min(starts.values()) == 0
+        finishes = [round(t*1000) + views[name] for name,t in starts.items()]
+        assert all(b-a >= 600 for a,b in zip(finishes,finishes[1:])), finishes
         for name, baseline in views.items():
             limit = baseline + MARGIN_MS
             check(engine, name, baseline, first_byte, 400_000, True)
@@ -224,13 +245,14 @@ def check_load(engine, chrome=None):
     ready = Event()
     with ExitStack() as stack:
         urls, phones = [], {}
-        for i, (name, target) in enumerate(VIEWS.items()):
+        for name, delay in schedule(BASELINE_MS[engine]):
+            target = VIEWS[name]
             phone = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Phone))
             phone.link, phone.report = Link(), Queue()
             phone.driver = DRIVER.replace("VIEW", json.dumps(target)).encode()
             # Overlap downloads. Stagger parse and rendering to avoid
             # benchmarking competing views of the site on a single CPU.
-            phone.files, phone.ready, phone.delay = files, ready, i*.5
+            phone.files, phone.ready, phone.delay = files, ready, delay
             Thread(target=phone.serve_forever, args=(.05,), daemon=True).start()
             stack.callback(phone.shutdown)
             phones[name] = phone
