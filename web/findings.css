@@ -533,7 +533,7 @@
 /* Leave the native scroller and its gutters alone. Cover both edges
    with the sky and keep the stars in the original reading column. */
 .wheelSky{background:var(--bg);inset-inline:calc(-1 * var(--edge));overflow:clip}
-.wheelSky svg{position:absolute;left:var(--edge);top:-80px;width:calc(100% - 2 * var(--edge));height:calc(100% + 160px);fill-opacity:.26}
+.wheelSky svg{position:absolute;left:var(--edge);top:-80px;width:calc(100% - 2 * var(--edge));height:calc(100% + 160px)}
 /* Keep the static halo separate from the moving stars through both
    zooms. Neither scrolling nor closing needs to repaint its contours. */
 .wheelGlow{position:absolute;left:calc(-1 * var(--edge));top:var(--hub);transform:translateY(-50%);

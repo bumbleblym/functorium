@@ -4340,11 +4340,18 @@ def check_stop_wheel(page):
           const sky=document.querySelector('.wheelSky')
           const glow=getComputedStyle(sky.nextElementSibling)
           const rail=sky.querySelector('.wheelRails')
-          const stars=getComputedStyle(sky.querySelector('svg'))
+          const stars=sky.querySelector('svg')
+          const source=document.querySelector('.starlight svg').children
+          const points=[...stars.children]
           const bounds=sky.getBoundingClientRect()
           return bounds.left<=1 && bounds.right>=innerWidth-1 &&
             m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
-            +stars.opacity===1 && +stars.fillOpacity>0 && +stars.fillOpacity<1 &&
+            +getComputedStyle(stars).opacity===1 && points.length>0 && points.length===source.length &&
+            points.every((point,i)=>{
+              const paint=getComputedStyle(point)
+              const alpha=.26*source[i].getAttribute('opacity')
+              return alpha>0 && +paint.opacity===1 && Math.abs(+paint.fillOpacity-alpha)<1e-5
+            }) &&
             getComputedStyle(sky).willChange==='opacity' &&
             !!rail===!!document.querySelector('.mondrian') &&
             (!rail||(!rail.childElementCount && getComputedStyle(rail).maskImage==='none' &&
