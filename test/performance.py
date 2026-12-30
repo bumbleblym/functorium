@@ -596,8 +596,8 @@ def budget_controls():
         obs = Outliers()
         wheel_budget('open', 0, draws, sum(gaps)*1000, obs)
         return obs
-    for i in (0, 14, 27):
-        visits = iter([wheel_visit(i), wheel_visit(None), wheel_visit(i)])
+    for i, j in ((0, 0), (0, 2), (14, 14), (14, 16), (27, 27)):
+        visits = iter([wheel_visit(i), wheel_visit(None), wheel_visit(j)])
         try:
             verify('control', visits.__next__, report=lambda *a, **kw: None)
         except AssertionError as error:

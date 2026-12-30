@@ -58,9 +58,9 @@ class Outliers:
 
 
 def recurring(first, other):
-    # The slow work can land one callback later and quantisation of
-    # either endpoint moves the midpoint too. Allow two 60 Hz periods.
-    return {key: [x for x in times if any(abs(x-y) <= 2*REFRESH_MS for y in other.get(key, []))]
+    # Allow two lost refreshes of drift plus one for the midpoint.
+    # Even two 17 ms callbacks exceed two ideal 60 Hz periods.
+    return {key: [x for x in times if any(abs(x-y) <= 3*REFRESH_MS for y in other.get(key, []))]
             for key, times in first.items()}
 
 
@@ -164,6 +164,8 @@ def controls():
     first = {'open':[80]}
     shifted = {'open':[103]}
     delays(first, shifted, fails=True)
+    delays(first, {'open':[114]}, fails=True)
+    delays(first, {'open':[124]}, fails=True)
     delays(first, {}, shifted, fails=True)
     delays(first, {'open':[160]}, {'open':[179]}, fails=True)
     delays(first, {'close':[80]}, {'open':[160]})

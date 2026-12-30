@@ -86,6 +86,7 @@ def controls():
         return dict(good, gaps=[17]*i+[45]+[17]*(28-i))
     check([paused(4), good, good])
     check([paused(4), paused(5)], fails=True)
+    check([paused(4), paused(6)], fails=True)
     check([late, good, good])
     check([late, good, late], fails=True)
     check([dict(good, gaps=[61]*2+[17]*27)], fails=True)

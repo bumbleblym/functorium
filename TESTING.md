@@ -1457,9 +1457,9 @@ position, a changed set of actions, or any peak of 120 ms or more.
 Check new misses during confirmation too. Never pool journeys or cold
 and warm visits. Each cold confirmation starts a new process with empty
 caches. Compare smaller delays by the midpoint of each interval from
-the start of its action. Allow two 60 Hz periods of displacement. A lost
-refresh can shift the next frame, and a change in duration can shift its
-midpoint again. Compare distinct visits only, including the two
+the start of its action. Allow three 60 Hz periods of displacement. Two
+lost refreshes can move the same work, and a different duration or
+timestamp rounding can move its midpoint by another refresh. Compare distinct visits only, including the two
 confirmations with each other. Stop on conclusive evidence.
 The exception never covers CPU work, averages, percentiles, load or
 action durations, missing motion or pixels. Inject a severe peak, two
