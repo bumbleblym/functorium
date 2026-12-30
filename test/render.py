@@ -5286,6 +5286,10 @@ def findings_journey(browser, url, w, h):
               if(getComputedStyle(camera).filter!=='none'||surface.filter!=='none'||
                  !surface.willChange.includes('opacity')||!surface.willChange.includes('transform'))
                 throw Error('Fade the prepared planet surface without filtering the camera')
+              if(i===10 && +surface.opacity<.99)
+                throw Error('Planet faded before the lens settled')
+              if(i===12 && !(+surface.opacity>.8 && +surface.opacity<.97))
+                throw Error('Expected an active surface fade before first thrust')
               if(i===15 && Math.abs(+surface.opacity-.5)>.02)
                 throw Error('Planet did not reach half ink midway through lift-off')
             }

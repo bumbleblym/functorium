@@ -167,7 +167,9 @@ function journeyCamera(width,height,rail,home,walk){
     const offset=target-zoom*launchY*(1-flight)-lift
     return {ascent,flight,zoom,pan,offset,
       title:1-smoothStep(Math.min(1,t/fadeEnd)),
-      surface:1-smoothStep(Math.max(0,Math.min(1,(t-takeoff)/.3))),
+      // Start the long surface fade when the lens settles. The ship
+      // can then light its engine without also starting a new blend.
+      surface:1-reveal(t,limit),
       reading:reveal(t,.66),controls:reveal(t,controlsAt),
       mapY:(launchY-pad*unit)*(1-flight),mapScale:1+flight*(1/zoom-1)}
   }
