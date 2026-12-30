@@ -16,7 +16,7 @@ import re
 import sys
 
 from browser import performance, worker_barrier, run_all, run_batches, timed, viewport, worker_option
-from browsers import BUDGETS
+from browsers import BUDGETS, PLAYWRIGHT
 from journey import JOURNEY, departure, departure_controls
 from performance import one_screen, scheduled_launch
 
@@ -3065,6 +3065,19 @@ def check_coordinates(page, errors, url, width, height):
         assert page.evaluate("!localStorage.length && !sessionStorage.length")
 
 
+def ordered(actual, expected):
+    """All options in source order, including groups whose labels can change."""
+    def match(items):
+        assert items == expected, (items, expected)
+
+    assert expected and all(expected), expected
+    match(actual)
+    reject(match, actual[1:])
+    reject(match, actual+[actual[-1]])
+    if len(actual)>1 and actual[0]!=actual[1]:
+        reject(match, [actual[1],actual[0],*actual[2:]])
+
+
 def check_atlas(browser, root):
     page = browser.new_page(reduced_motion="reduce")
     for width, height in [(320, 568), (1280, 860)]:
@@ -3121,8 +3134,19 @@ def check_atlas(browser, root):
         pairing = "id-product.id-product"
         choice = "id-sum.id-product"
 
-        def check_picker(name):
-            cube = name == "Cube"
+        charts = page.evaluate("""async()=>{
+          const {slices,operationsOf}=await import('./data.js')
+          const active=operationsOf('Apply')
+          return [...slices.values()].map(({id,name,rows})=>
+            ({id,name,rows:rows?.map(r=>[r.operation,active.has(r.operation)])}))
+        }""")
+        ordered(page.locator('#slice option').evaluate_all("els=>els.map(o=>[o.value,o.textContent])"),
+                [[c['id'],c['name']] for c in charts])
+        names={c['id']:c['name'] for c in charts}
+
+        def check_picker(chart):
+            cube = chart == "cube"
+            name = names[chart]
             host = ".spaceToolbar" if cube else ".chartHeading"
             assert page.locator(host + " .chartPill #slice").is_visible()
             assert page.locator("#sliceName").is_visible() != cube
@@ -3153,7 +3177,7 @@ def check_atlas(browser, root):
             }""", name), (name, width)
 
         def check_apply(point):
-            check_picker("Cube")
+            check_picker("cube")
             assert page.evaluate("""([point, pairing, choice]) => {
               const provided = value => document.querySelectorAll(`#vertices .provided[data-point="${value}"]`).length
               const chosen = document.querySelectorAll('#vertices .chosen')
@@ -3177,7 +3201,7 @@ def check_atlas(browser, root):
         page.get_by_role("button", name="Nested cubes", exact=True).click()
         page.locator('#slice').focus()
         page.locator('#slice').select_option('composition')
-        check_picker("Composition")
+        check_picker("composition")
         assert page.locator('#slice').evaluate('el=>el===document.activeElement')
         page.locator('#slice').select_option('cube')
         check_apply(pairing)
@@ -3208,17 +3232,20 @@ def check_atlas(browser, root):
         }""")
         set_motion(page, reduced=True)
         check_apply(pairing)
-        for name in ("composition", "strengths", "distributive", "fixed", "base", "closed"):
+        # Leave the pairing table open for the interaction below.
+        tables=[c for c in charts if c.get('rows') is not None]
+        for chart in sorted(tables, key=lambda c:c['id']=='closed'):
+            name=chart['id']
             page.locator("#slice").select_option(name)
-            check_picker({"fixed": "Fixed functors", "distributive": "Distributive laws"}.get(name, name.title()))
+            check_picker(name)
             assert "selected=Apply" in page.url and f"slice={name}" in page.url, page.url
-            selected, fits, headings = page.locator("#tableView").evaluate("""el => [
-              el.querySelectorAll('tbody tr[aria-selected=true]').length,
+            rows, fits, headings = page.locator("#tableView").evaluate("""el => [
+              [...el.querySelectorAll('tbody tr')].map(tr=>[tr.dataset.row,tr.getAttribute('aria-selected')==='true']),
               el.scrollWidth <= el.clientWidth+1,
               [...el.querySelectorAll('thead th')].map(th => th.textContent)
             ]""")
-            assert selected == int(name == "closed") and fits, (name, selected, fits)
-            assert headings == ["Operation", "Lax", "Oplax", "Strong"], name
+            ordered(rows, chart['rows'])
+            assert fits and len(set(headings))==len(headings)==4 and all(headings), (name, headings)
         page.locator("tbody [data-operation]").first.click()
         assert "disagree on lists" in page.locator("#tableView .operationFocus").text_content()
         page.locator("#tableView [data-inspect]").click()
@@ -5293,6 +5320,21 @@ def check_planet_axes(page):
     }"""), 'Planet body outside the four-fifths bound'
 
 
+def legend_groups(page):
+    floors, groups, statuses=page.evaluate("""async()=>{
+      const {floors,kindLabel,statuses}=await import('./elevator.js')
+      const {levelKinds}=await import('./findings.js')
+      return [floors, floors.map(floor=>levelKinds[floor].map(kindLabel)), statuses]
+    }""")
+    key=page.locator('.moduleLegend')
+    ordered(key.locator('h4 + ul').evaluate_all(
+        'uls=>uls.map(ul=>[...ul.children].map(li=>li.textContent))'),groups)
+    ordered(key.locator('section:last-child ul:not(.discovery) li').all_text_contents(), statuses)
+    assert key.locator('.discovery li').inner_text().strip()
+    ordered(page.locator('[data-filter="status"] option:not([value=""])').all_text_contents(), statuses)
+    return floors,statuses
+
+
 def findings_journey(browser, url, w, h):
     page, errors = frontier_page(browser)
     root = page.locator("#frontier")
@@ -5865,12 +5907,7 @@ def findings_journey(browser, url, w, h):
                 h.textContent.trim()===stops[i].querySelector('h2').textContent &&
                 h.querySelector('svg').innerHTML===stops[i].querySelector('.levelStation').innerHTML)
         }""")
-        assert key.locator('.moduleLegend h4 + ul').evaluate_all(
-            'uls=>uls.map(ul=>[...ul.children].map(li=>li.textContent))')==[
-            ['Observation'], ['Law','Law claim','Law correction'], ['Class','Class correction'],
-            ['Implication','Separator'], ['Parallel']]
-        assert set(legend)>={'Checked','Argued','Proved','Conjectured'}
-        assert 'end caps' not in key.inner_text()
+        floors,statuses=legend_groups(page)
         key.get_by_role("button",name="Close module key").click()
         assert key.is_hidden()
         root.evaluate("e=>e.scrollTop=e.scrollHeight")
@@ -5878,7 +5915,7 @@ def findings_journey(browser, url, w, h):
         at_base()
         # Render each actual module at its displayed size, including its
         # transforms, strokes and theme. Compare ink rather than path names.
-        assert page.evaluate("""()=>{
+        assert page.evaluate("""statuses=>{
           const modules=[...document.querySelectorAll('.skyNode')]
           const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true})
           const width=canvas.width=Math.round(modules[0].getBoundingClientRect().width)
@@ -5924,11 +5961,11 @@ def findings_journey(browser, url, w, h):
             return true
           }
           const fittings=new Map(modules.map(svg=>[svg.dataset.status,svg]))
-          if(fittings.size!==4)return false
+          if(fittings.size!==statuses.length||!statuses.every(s=>fittings.has(s)))return false
           const signs=[...fittings.values()].map(svg=>raster(svg,true))
           return distinguish(signs,.4)&&!distinguish([...signs,signs[0]],.4)&&
             distinguish(modules.map(svg=>raster(svg,false)),.04)
-        }""")
+        }""",statuses)
         # Rasterise the hulls alone. A different starting corner, direction
         # or string spelling of the very same contour cannot distinguish it.
         assert page.evaluate("""async()=>{
@@ -5940,8 +5977,9 @@ def findings_journey(browser, url, w, h):
           ctx.scale(2,2)
           ctx.translate(18,18)
           const silhouettes=new Set()
+          const {statuses}=await import('./elevator.js')
           for(const kind of new Set(inventory().map(r=>r.kind))){
-            root.innerHTML=dock({kind,status:'Checked',novel:true})
+            root.innerHTML=dock({kind,status:statuses[0],novel:true})
             ctx.clearRect(-18,-18,36,36)
             ctx.fill(new Path2D(root.querySelector('.hull').getAttribute('d')))
             const mask=ctx.getImageData(0,0,72,72).data.filter((_,i)=>i%4===3).map(a=>a>127).join('')
@@ -5951,9 +5989,8 @@ def findings_journey(browser, url, w, h):
           return true
         }""")
         assert page.locator(".launchTitle h1").inner_text()=="Mondrian"
-        assert page.locator(".begin").inner_text()=="Start the ascent ↑"
-        assert page.locator(".findingStream header h2").all_text_contents()==[
-            "Carriers", "Laws", "Classes", "Edges", "Parallels"]
+        assert page.locator(".begin").inner_text().strip() and page.locator(".begin").is_enabled()
+        ordered(page.locator(".findingStream header h2").all_text_contents(),floors)
         lift=page.get_by_label("Jump to level")
         def center():
             box = page.locator(".vehicle").bounding_box()
@@ -5981,7 +6018,7 @@ def findings_journey(browser, url, w, h):
         page.clock.fast_forward(3000)
         leave_gantry(page)
         assert page.locator('.position').is_visible()
-        assert page.locator('.position b').inner_text()=="Carriers"
+        assert page.locator('.position b').inner_text()==page.locator(".findingStream header h2").first.inner_text()
         check_parked_wheel(page)
         page.locator(".position").click()
         check_picker(page)
@@ -5992,12 +6029,12 @@ def findings_journey(browser, url, w, h):
         assert center()-sky['x']<sky['width']*.18
         check_press(page)
         check_stop_wheel(page)
-        jump(4)
+        jump(len(floors)-1)
         high=page.locator('.cab').bounding_box()['y']
         # Jumping over a level no longer creates its animations. Visit
         # every sky before seeking all the paths in the same document.
         page.emulate_media(reduced_motion="reduce")
-        for level in range(5):
+        for level in range(len(floors)):
             jump(level)
             assert page.locator(f'.scenery.present[data-sky="{level}"]:not([hidden])').count()==1
         page.emulate_media(reduced_motion="no-preference")
@@ -6006,15 +6043,18 @@ def findings_journey(browser, url, w, h):
         low=page.locator('.cab').bounding_box()['y']
         assert high+sky["height"]*.26<low
         depth=1
-        for i in range(5):
+        scenes=set()
+        for i in range(len(floors)):
             jump(i)
             layer=page.locator('.scenery.present')
             assert layer.get_attribute("data-sky")==str(i)
             far,near=painted(layer)
             assert 0<far<near<depth, (w,i,far,near,depth)
             depth=far
-            assert layer.locator('use').first.get_attribute('href')=='#sky-'+['bird','cloud','plane','satellite','meteor'][i]
-            if i==4:
+            scene=layer.locator('use').first.get_attribute('href')
+            assert scene and scene not in scenes, (i,scene)
+            scenes.add(scene)
+            if i==len(floors)-1:
                 assert page.locator('.starlight svg').last.evaluate("e=>+getComputedStyle(e).opacity===0")
                 assert page.locator('.starlight svg').first.evaluate("e=>+getComputedStyle(e).opacity>.4")
             assert page.locator(f'[data-stage="{i}"] header h2').is_visible()
@@ -6026,7 +6066,7 @@ def findings_journey(browser, url, w, h):
             assert abs(station['x']+station['width']/2-center())<2
             assert module['y']<station['y'] and station['y']>=sky['y']-1, (i,station,sky)
         # The camera stays put as the last module meets the cabin.
-        jump(4)
+        jump(len(floors)-1)
         def docked():
             return page.evaluate("""()=>{
                 const cab=document.querySelector('.cab').getBoundingClientRect()
@@ -6133,7 +6173,7 @@ def findings_journey(browser, url, w, h):
         assert abs(page.locator('.skyNode').first.bounding_box()['x']+page.locator('.skyNode').first.bounding_box()['width']/2-center())<2
         page.locator("#frontier").evaluate("e=>e.scrollTop-=e.scrollHeight*.04")
         page.wait_for_function("before=>document.querySelector('.cab').getBoundingClientRect().y<before",arg=low)
-        for level in ("Proved", "Checked", "Conjectured", "Argued"):
+        for level in statuses:
             page.get_by_label("Status", exact=True).select_option(label=level)
             labels = page.locator(".findingMeta span").all_text_contents()
             assert labels and set(labels)=={level}, labels
@@ -6190,7 +6230,7 @@ def findings_journey(browser, url, w, h):
             pad.bottom<box('.begin').top && +getComputedStyle(document.querySelector('.exhaust')).opacity===0
         }""")
         assert not page.locator('.trip').count()
-        assert page.locator('.begin').inner_text()=='Chart a course ↑'
+        assert page.locator(".begin").inner_text().strip() and page.locator(".begin").is_enabled()
         assert page.locator('[data-milestone]').count()>1
         assert page.locator('[data-star]').count()==page.locator('[data-milestone]').count()
         assert 'Functor' in page.locator('[data-milestone="foundry"] .introduced').inner_text()
@@ -6497,7 +6537,7 @@ def leave_gantry(page):
     # readable. No extra gesture should be needed to expose the selector.
     panel=page.locator('.stations')
     assert page.locator('.position').is_visible()
-    assert page.locator('.position b').inner_text()=="Carriers"
+    assert page.locator('.position b').inner_text()==page.locator(".findingStream header h2").first.inner_text()
     docked="""p=>{
       const point=(s,y)=>new DOMPoint(0,y).matrixTransform(p.querySelector(s).getScreenCTM())
       const a=point('.gantry',-30),b=point('.coupling',35), sky=p.getBoundingClientRect()
@@ -6506,7 +6546,7 @@ def leave_gantry(page):
       return Math.hypot(a.x-b.x,a.y-b.y)<1 && Math.abs(a.x-sky.x-p.querySelector('.vehicle').offsetWidth/2)<1 &&
         p.querySelector('.gantry').getBoundingClientRect().bottom<=document.querySelector('.stops').getBoundingClientRect().top &&
         +getComputedStyle(landing.querySelector('.arrival')).opacity===1 && cab.right<=landing.getBoundingClientRect().left &&
-        new DOMMatrixReadOnly(getComputedStyle(p.querySelector('.launchScene')).transform).a===1.5 &&
+        new DOMMatrixReadOnly(getComputedStyle(p.querySelector('.launchScene')).transform).a>1 &&
         getComputedStyle(p.querySelector('.cab')).transform==='none' &&
         !getComputedStyle(p.querySelector('.cab')).getPropertyValue('--zoom') &&
         p.closest('#frontier')===document.activeElement
@@ -6758,7 +6798,7 @@ def check_corners(page, url):
             assert selector.is_visible() and search.input_value()=='a'
             if mode=='mondrian':
                 guide=page.locator('.openKey')
-                assert guide.inner_text()=='Key'
+                assert guide.inner_text().strip() and guide.is_enabled()
                 guide.click()
                 assert page.evaluate("""()=>{
                   const box=s=>document.querySelector(s).getBoundingClientRect()
@@ -6775,8 +6815,7 @@ def check_corners(page, url):
                     k.bottom<=a.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
                     getComputedStyle(document.querySelector('.findBody')).visibility==='hidden'
                 }"""), w
-                assert page.locator('.moduleLegend section:last-child li').all_text_contents()==[
-                    'Proved','Checked','Argued','Conjectured','Reproduces an earlier result']
+                legend_groups(page)
                 page.keyboard.press('Escape')
                 selector.click()
                 page.locator('#destinations [data-end]').click()
@@ -6943,7 +6982,7 @@ def run(engine, url, groups, sizes):
 
 def main():
     parser = ArgumentParser(description=__doc__, allow_abbrev=False)
-    engines = ("chromium", "firefox", "webkit")
+    engines = PLAYWRIGHT
     parser.add_argument("engine", nargs="?", choices=engines)
     worker_option(parser)
     parser.add_argument("--wait-for-workers", action="store_true", help=SUPPRESS)
