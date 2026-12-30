@@ -1,4 +1,4 @@
-"""Compare the installed, loopback-only server with a development build."""
+"""Check which assets the installed loopback server actually delivers."""
 
 from pathlib import Path
 import re
@@ -6,7 +6,36 @@ import subprocess
 from urllib.request import urlopen
 
 
+def contents(required, packaged):
+    assert required == packaged, (required - packaged, packaged - required)
+
+
+def response_for(file, body, mime):
+    # The Linux wrapper separately compares the installed tree with
+    # the development build and its revision with the checked-out commit.
+    assert body == file.read_bytes(), file
+    expected = {".js": "javascript", ".json": "json", ".html": "html", ".css": "css"}
+    if file.suffix in expected:
+        assert mime.split("/")[-1].removeprefix("x-") == expected[file.suffix], (file, mime)
+
+
+def controls():
+    def reject(test, *args):
+        try:
+            test(*args)
+        except AssertionError:
+            return
+        raise AssertionError(f"Accepted malformed site in {test.__name__}")
+
+    reject(contents, {"requested"}, set())
+    reject(contents, {"requested"}, {"other", "requested"})
+    module = Path("web/app.js")
+    reject(response_for, module, b"stale", "text/javascript")
+    reject(response_for, module, module.read_bytes(), "text/html")
+
+
 def main():
+    controls()
     with subprocess.Popen(
         ["result/bin/functorium", "0"], stdout=subprocess.PIPE, text=True
     ) as server:
@@ -25,20 +54,12 @@ def main():
                 'orion.json', 'views.json', 'frontier.json', 'catalogue.json', 'operations.json', 'guide.json', 'comparisons.json',
             }
             packaged = {file.name for file in assets}
-            assert packaged == required, (required - packaged, packaged - required)
+            contents(required, packaged)
             for file in assets:
                 path = "" if file.name == "index.html" else file.name
                 with urlopen(origin + path, timeout=10) as response:
                     assert response.status == 200, path
-                    if path == "revision.txt":
-                        revision = response.read().decode().strip()
-                        head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-                        assert revision == head, (revision, head)
-                        continue
-                    assert response.read() == (Path("dist") / file.name).read_bytes(), path
-                    if file.suffix in (".js", ".json"):
-                        expected = "javascript" if file.suffix == ".js" else "json"
-                        assert expected in response.headers.get_content_type(), path
+                    response_for(file, response.read(), response.headers.get_content_type())
             print(f"Verified {len(assets)} static assets on loopback")
         finally:
             server.terminate()
