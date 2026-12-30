@@ -4466,6 +4466,12 @@ def check_stop_wheel(page):
             const measure=el[key]
             el[key]=function(){reads++;return measure.call(this)}
           }
+          const Native=window.Animation
+          window.Animation=new Proxy(Native,{construct(target,args){
+            if(args[0]?.target?.closest('.wheelFrame')&&!args[0].target.matches('.wheelVessel,.wheelTrack'))
+              throw Error('Allocated a parked animation on tap')
+            return Reflect.construct(target,args)
+          }})
           const Effect=window.KeyframeEffect
           window.KeyframeEffect=new Proxy(Effect,{construct(target,args){
             if(args[0]?.closest('.wheelFrame')&&!args[0].matches('.wheelVessel,.wheelTrack'))
@@ -4488,6 +4494,7 @@ def check_stop_wheel(page):
               [q('.wheelSky'),q('.wheelActions'),q('.wheelNeedle'),...row.querySelectorAll('data,small,time')]
                 .every(el=>animated(el,'opacity'))
           }finally{
+            window.Animation=Native
             window.KeyframeEffect=Effect
             writes.disconnect()
             for(const [el,key] of anchors)delete el[key]

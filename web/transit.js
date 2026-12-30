@@ -238,7 +238,7 @@ export function prepareWheel(panel,menu,picker,walk){
     rows(at,(b,d)=>Object.assign(b.style,row(d,1,geometry)))
   }
   // The row curves depend on pitch and distance from the parked
-  // selection. Parse them here, without attaching any animations.
+  // selection. Leave their prepared animations idle until the first tap.
   function curves(d){
     const {folds}=geometry
     if(!folds.has(d))folds.set(d,fold(d,geometry))
@@ -246,7 +246,8 @@ export function prepareWheel(panel,menu,picker,walk){
   }
   // The hull and track start at the current scroll pose. All fades
   // have known endpoints, even before the first tap on the picker.
-  const prepare=(el,frames)=>new KeyframeEffect(el,frames,{duration:zoomMs,fill:'both',easing:ease})
+  const prepare=(el,frames)=>new Animation(
+    new KeyframeEffect(el,frames,{duration:zoomMs,fill:'both',easing:ease}),document.timeline)
   function dissolve(el,frames=[{opacity:0},{opacity:1}]){
     return [el,frames,prepare(el,frames)]
   }
@@ -344,7 +345,7 @@ export function prepareWheel(panel,menu,picker,walk){
       }
       for(const frames of curves(d)){
         const ready=parked.get(frames)
-        paths.push([b,frames,ready?.target===b?ready:undefined])
+        paths.push([b,frames,ready?.effect.target===b?ready:undefined])
       }
     })
     return paths
@@ -426,16 +427,14 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
       if(closing)remove(true)
     }
     if(ms<=elapsed){finish();return}
-    panel.classList.add('moving')
     const direction=closing?'reverse':'normal'
     const origin=document.timeline.currentTime-elapsed
     if(changed)jets[0].classList.add('thrusters')
     function run([el,frames,ready],burn=false){
-      const effect=ready??new KeyframeEffect(el,frames,{
+      const animation=ready??new Animation(new KeyframeEffect(el,frames,{
         duration:ms,fill:'both',direction:burn?'normal':direction,easing:burn?'linear':ease
-      })
-      if(ready&&effect.getTiming().direction!==direction)effect.updateTiming({direction})
-      const animation=new Animation(effect,document.timeline)
+      }),document.timeline)
+      if(ready&&ready.effect.getTiming().direction!==direction)ready.effect.updateTiming({direction})
       animation.startTime=origin
       motion.push(animation)
     }
