@@ -1105,7 +1105,9 @@ The selected option must change while the reading and committed stop
 stay put. Check the dates and compare the star fill and text contrast
 with each milestone’s status, independently of the distance fade.
 Confirm by touch and Enter. The thrusters fire briefly on a change
-of stop during the return from close-up. Check cancellation by button
+of stop during the return from close-up. Require the individual fills
+to ignite and go dark on the prepared transform layer without a group
+opacity blend. Check cancellation by button
 and Escape, focus restoration and both ends of the wheel. Press Escape
 with focus on the theme control, the current tab and the page itself.
 Leave Mondrian for Atlas, Orion and Gemini with the wheel open. Allow

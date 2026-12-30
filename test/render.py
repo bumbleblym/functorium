@@ -4497,7 +4497,8 @@ def check_stop_wheel(page):
         assert page.locator('.wheelCraft').evaluate("""craft=>{
           const jets=craft.querySelector('.nozzles')
           return getComputedStyle(craft).willChange.includes('transform') &&
-            ['opacity','transform'].every(k=>getComputedStyle(jets).willChange.includes(k))
+            getComputedStyle(jets).willChange==='transform' &&
+            +getComputedStyle(jets).fillOpacity===0
         }"""), 'Exhaust must be isolated before the burn'
         assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
         step(144)
@@ -4720,7 +4721,9 @@ def check_stop_wheel(page):
               const effects=jets.getAnimations()
               if(!effects.length||effects.some(a=>a.effect.getKeyframes().some(
                   f=>'opacity' in f||'transform' in f)))throw Error('Independent jet raster')
-              return +getComputedStyle(jets).opacity>.9 &&
+              return +getComputedStyle(jets).opacity===1 &&
+                jets.getAttribute('fill-rule')==='evenodd' &&
+                [...jets.querySelectorAll('path')].every(p=>+getComputedStyle(p).fillOpacity>.9) &&
                 jets.childElementCount===(document.querySelector('.bifrost')?1:2) &&
                 [...jets.children].every(g=>g.getBoundingClientRect().height>5)
             }""")
@@ -4729,7 +4732,9 @@ def check_stop_wheel(page):
             step(172)
             assert page.locator('.wheelCraft .thrusters').evaluate("""e=>{
               const s=getComputedStyle(e)
-              return +s.opacity===0 && new DOMMatrixReadOnly(s.transform).d>0
+              return +s.opacity===1 && +s.fillOpacity===0 &&
+                [...e.querySelectorAll('path')].every(p=>+getComputedStyle(p).fillOpacity===0) &&
+                new DOMMatrixReadOnly(s.transform).d>0
             }"""), 'Exhaust must go dark without collapsing its layer'
             assert page.locator('.stations.moving').count()==1
             end=pose(True)

@@ -25,10 +25,15 @@ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 function thrusters(hull,walk){
   const outlets=walk?[0]:[-19,19]
   const nozzle=walk?12:9
-  const flame=`<path d="M-3 0Q-5 7 0 22Q5 7 3 0Z" opacity=".3"/>
-    <path d="M-2 0Q-3 6 0 16Q3 6 2 0Z"/>
-    <path fill="var(--bg)" d="M-1 0L0 9L1 0Z"/>`
-  hull.insertAdjacentHTML('beforeend',`<g class="nozzles" style="--nozzle:${nozzle}px" opacity="0" fill="var(--accent)" stroke="none">
+  // Cut the bright centre out of the surrounding ink. Each point
+  // then fades once without compositing an intermediate nozzle image.
+  const outer='M-3 0Q-5 7 0 22Q5 7 3 0Z'
+  const inner='M-2 0Q-3 6 0 16Q3 6 2 0Z'
+  const core='M-1 0L0 9L1 0Z'
+  const flame=`<path d="${outer}${inner}" fill="color-mix(in srgb,var(--accent) 30%,transparent)"/>
+    <path d="${inner}${core}"/>
+    <path fill="var(--bg)" d="${core}"/>`
+  hull.insertAdjacentHTML('beforeend',`<g class="nozzles" style="--nozzle:${nozzle}px" fill-opacity="0" fill-rule="evenodd" fill="var(--accent)" stroke="none">
     ${outlets.map(x=>`<g transform="translate(${x} 0)">${flame}</g>`).join('')}</g>`)
   const burn=(offset,strength)=>({offset,easing:ease,'--thrust':strength})
   // Rise, hold and exhaust. After the burn the jets stay dark.

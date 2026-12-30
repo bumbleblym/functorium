@@ -180,14 +180,14 @@
 /* Fade the exhaust in the hull's paint. A standalone opacity
    animation requests a new raster on the first frame of thrust. */
 @property --thrust{syntax:"<number>";inherits:false;initial-value:0}
-.exhaust,.wheelCraft .thrusters{opacity:var(--thrust)}
+.exhaust{opacity:var(--thrust)}
 /* Keep the exhaust separate during the zoom and release both
    layers when the craft returns to the reading. */
 .wheelCraft{will-change:transform}
-.wheelCraft .nozzles{will-change:transform,opacity}
+.wheelCraft .nozzles{will-change:transform}
 /* Double the plume length during ignition. Opacity extinguishes it
    without making the exhaust transform singular midway through return. */
-.wheelCraft .thrusters{transform:translateY(var(--nozzle)) scaleY(calc((1 + var(--thrust)) / 2))}
+.wheelCraft .thrusters{fill-opacity:var(--thrust);transform:translateY(var(--nozzle)) scaleY(calc((1 + var(--thrust)) / 2))}
 /* Keep the path and its aperture in the bounded map paint. Animating
    the SVG path's transform directly allocates a layer many skies tall. */
 @property --trailCut{syntax:"<length>";inherits:false;initial-value:0px}
