@@ -17,7 +17,7 @@ import sys
 
 from browser import performance, worker_barrier, run_all, run_batches, timed, viewport, worker_option
 from browsers import BUDGETS
-from journey import JOURNEY
+from journey import JOURNEY, departure, departure_controls
 
 from PIL import Image, ImageChops
 from press import check_press
@@ -4825,7 +4825,6 @@ def check_launch_motion(page):
         pan=[(b['time'],a['top']-b['top']) for a,b in frames if b['time']<=hold[0]['time']]
         speed=max(step for _,step in pan)
         assert speed<=1.33*scroll, ('Camera surge',speed,scroll)
-        fastest=[time for time,step in pan if step>=.97*speed]
         hidden=next(r['time'] for r in path if r['hidden'])
         fades=[]
         for channel in zip(*(r['fades'] for r in path)):
@@ -4833,8 +4832,8 @@ def check_launch_motion(page):
             assert all(0<=a-b<.05 for a,b in zip(channel,channel[1:])), 'Fade jumped or reversed'
             fades.append(path[channel.index(0)]['time'])
         assert len(fades)==2 and max(fades)==hidden, 'Title visibility and fade disagree'
-        for fade in fades:
-            assert fade<fastest[0]-75 or fade>fastest[-1]+75, ('Fade ends at peak speed',fade,fastest)
+        departure(path)
+        departure_controls(path)
         # Until the lens begins braking, equal pan distances must buy
         # equal magnification. Inspect the two independent projections.
         start=path[0]

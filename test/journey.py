@@ -149,3 +149,42 @@ JOURNEY = """window.journeyProbe=()=>{
   }
   return {pose,check,controls,trip,trace,wheel,requireStream}
 }"""
+
+
+def departure(path):
+    """Compare projected layer motion on the same fixed-clock frames."""
+    origin = path[0]
+    for row in path:
+        camera = row['centre'] - origin['centre']
+        vehicle = row['pan'] - origin['pan']
+        assert abs(vehicle - camera) < 1, ('Separated pan', row['time'], vehicle, camera)
+
+    # A continuous glide through the last visible ink is fine, even
+    # at maximum speed. A hold, reversal or lurch in any layer isn't.
+    for channel in zip(*(r['fades'] for r in path)):
+        i = channel.index(0)
+        assert 2 <= i < len(path)-2
+        for key in ('pan', 'scroll', 'top'):
+            window = [p[key] for p in path[i-2:i+3]]
+            steps = [a-b for a,b in zip(window,window[1:])]
+            assert min(steps) > 0 and max(abs(a-b) for a,b in zip(steps,steps[1:])) < 1.5, (
+                'Interrupted fade', key, path[i]['time'], steps)
+
+
+def departure_controls(path):
+    # Alter only the vehicle projection. Normalising by its own travel
+    # would cancel this error, and the planet lens stays exactly on course.
+    def reject(bad, reason):
+        try:
+            departure(bad)
+        except AssertionError as error:
+            assert error.args[0][0] == reason, error
+        else:
+            raise AssertionError(('Missed departure fault', reason))
+
+    reject([dict(r, pan=.97*r['pan']) for r in path], 'Separated pan')
+    i = next(i for i,r in enumerate(path) if not r['fades'][0])
+    for keys in (('pan','centre'), ('scroll',), ('top',)):
+        frozen = path.copy()
+        frozen[i] = {**path[i], **{key:path[i-1][key] for key in keys}}
+        reject(frozen, 'Interrupted fade')

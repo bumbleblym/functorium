@@ -1376,7 +1376,11 @@ the handoff at full zoom. On a fixed clock, require motion in the first
 100 ms and a sustained pan at peak scale. Compare the top of the
 projected planet camera with the speed of the first reading. Through the zoom, check
 that equal pan distances give equal changes in magnification until
-the lens slows. The opacity fade must finish clear of the fastest pan.
+the lens slows. Compare the vehicle’s translation with the planet camera
+centre in CSS pixels throughout, so normalising each by its own distance
+cannot hide a 3% divergence. A title can disappear during a steady pan.
+Reject a lurch, pause or reversal of the pan, projected camera top or
+scroll at either fade. Freeze each channel to exercise this check.
 Bound changes in the projected hull’s height per frame and check both
 dimensions for rebound as the ship banks.
 Verify the cab stays on its gantry until it reaches
