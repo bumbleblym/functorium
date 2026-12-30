@@ -4019,7 +4019,7 @@ def check_surface(page, w, h):
       const zoom=e.parentElement.getBoundingClientRect().height/h
       const width=e.getBoundingClientRect().width/zoom
       return e.clientHeight<=(h>=460 ? .4 : .6)*h+1 &&
-        (!e.hasAttribute('data-planet') || innerWidth>420 || width<=innerWidth*1.2)
+        (innerWidth>420 || width<=innerWidth*1.2)
     }"""), 'Oversized planet texture'
     assert planet.evaluate("""e=>{
       // Project the limb onto the far edge of the screen. There must

@@ -70,9 +70,7 @@
  max-width:none;height:calc(var(--crop,60%) * var(--density));
  top:var(--ground);transform-origin:50% 0;will-change:transform,opacity;
  transform:translate(-50%,calc(-.08 * var(--skyHeight))) scale(calc(1 / var(--density)))}
-/* On Mondrian the horizon travels with the cab into the left rail.
-   Leave enough arc to cover the opposite corner even there. */
-.planet:not([data-planet]){top:50%;--span:max(770px,158vw)}
+.planet:not([data-planet]){top:50%}
 .vehicle{position:absolute;inset:0 auto 0 0;width:var(--rail);display:grid;place-items:center;touch-action:pan-y}
 /* Fade the two one-pixel rails in their own ink. A mask would
    composite the entire stretched cable to fade just its top. */
