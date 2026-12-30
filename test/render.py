@@ -4625,6 +4625,7 @@ def check_stop_wheel(page):
               const current=rows.findIndex(b=>b.getAttribute('aria-selected')==='true')
               const reach=Math.ceil(m.clientHeight/(2*rows[current].offsetHeight))
               return getComputedStyle(m.parentElement).willChange==='transform' &&
+                getComputedStyle(m.parentElement).contain.split(" ").includes("size") &&
                 rows.every((b,i)=>Math.abs(current-i)<=reach ?
                   ['transform','opacity'].every(k=>getComputedStyle(b).willChange.includes(k)) :
                   getComputedStyle(b).willChange==='auto')
