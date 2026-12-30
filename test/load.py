@@ -199,16 +199,23 @@ def check_report(engine, name, report, size, delivered):
 
 
 def schedule(engine):
-    # Keep the independent links busy, but stagger both navigation and
-    # expected first paint. At fixed half-second starts, WebKit finished
-    # Bifrost and Errata only 63 ms apart, competing for raster threads.
-    start, finish = 0, 0
+    # Downloads can overlap on the independent links. A navigation
+    # during another phone's first paint competes for the renderer,
+    # delaying the shared request even if both paints are far apart.
+    paints = []
+    start = finish = 0
     for name in VIEWS:
-        duration = sum(profile(engine, name)) / 1000
-        start = max(start, finish + .6 - duration)
-        yield name, start
-        finish = start + duration
-        start += .5
+        download, after = profile(engine, name)
+        start = max(start, finish + 600 - download - after)
+        # Keep the entire first-byte window clear of prior paints.
+        # Ends are increasing, so a single pass handles overlaps.
+        for paint, release in paints:
+            if start < release and start + SHARED_MS > paint:
+                start = release
+        yield name, start / 1000
+        finish = start + download + after
+        paints.append((start + download, finish + MARGIN_MS))
+        start += 500
 
 
 def timings(report):
@@ -282,8 +289,16 @@ def controls():
     for engine in BUDGETS:
         starts = dict(schedule(engine))
         assert list(starts) == list(VIEWS) and min(starts.values()) == 0
-        finishes = [round(t*1000) + sum(profile(engine, name)) for name, t in starts.items()]
-        assert all(b-a >= 600 for a,b in zip(finishes,finishes[1:])), finishes
+        times = [round(t*1000) for t in starts.values()]
+        paints = [t + profile(engine, name)[0] for t, name in zip(times, starts)]
+        finishes = [t + sum(profile(engine, name)) for t, name in zip(times, starts)]
+        assert all(b-a >= 500 for a, b in zip(times, times[1:])), times
+        assert all(b-a >= 600 for a, b in zip(finishes, finishes[1:])), finishes
+        assert any(t < paint for t, paint in zip(times[1:], paints)), "serial downloads"
+        for t in times:
+            for paint, end in zip(paints, finishes):
+                assert t + SHARED_MS <= paint or t >= end + MARGIN_MS, (
+                    engine, "navigation competing with paint", t, paint, end)
         for name in VIEWS:
             check_delays(engine, name, first_byte)
     check("webkit", "Mondrian", 3600, first_byte, 600_000, True)

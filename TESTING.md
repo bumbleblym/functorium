@@ -1314,7 +1314,9 @@ engine, or `python3 -B test/load.py chrome google-chrome`. Use a cold
 origin per 390 × 844 frame. Charge every compressed body to the same
 1.6 Mbit/s link for that phone, including concurrent preloads, with
 60 ms request latency. Overlap independent transfers and stagger their
-starts so expected paints are at least 600 ms apart. Retire each frame
+starts so expected paints are at least 600 ms apart. Keep the first-byte
+window of each navigation clear of the other phones’ expected paints
+through their rendering allowance. Retire each frame
 after measurement. Measure navigation through two consecutive refreshes with
 populated content visible. Reject a missing catalogue transfer or
 implausibly short network time. Allow 500 ms over the grouped cold costs in the [load probe](test/load.py)
