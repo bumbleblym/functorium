@@ -117,8 +117,17 @@ const stations={
     <path fill="var(--panel)" d="M15-4H55V4H15ZM26-31H53V31H26Z"/>
     <path d="M26-18H53M26-6H53M26 6H53M26 18H53M35-31V31M44-31V31"/>
     <path stroke="var(--text)" d="M26 0H53M26-35H53M26 35H53"/>`],
+  // Paint each cell separately. Stroking the compound honeycomb on
+  // first reveal stalls WebKit even at low pixel density.
   Classes:['Class',`
-    <path fill="var(--panel)" d="M14 0L24-6L35 0V13L24 19L14 13ZM14 0V-13L24-19L35-13V0M35-13L46-19L56-13V0L46 6L35 0M35 13L46 19L56 13V0M14-13L4-19V-31L14-37L24-31V-19M14 13L4 19V31L14 37L24 31V19"/>
+    <g fill="var(--panel)">
+      <path d="M14-13L4-19V-31L14-37L24-31V-19"/>
+      <path d="M14 13L4 19V31L14 37L24 31V19"/>
+      <path d="M35 13L46 19L56 13V0"/>
+      <path d="M35-13L46-19L56-13V0L46 6L35 0"/>
+      <path d="M14 0V-13L24-19L35-13V0"/>
+      <path d="M14 0L24-6L35 0V13L24 19L14 13Z"/>
+    </g>
     <path stroke="var(--text)" d="M11-26L14-28L17-26V-23L14-21L11-23ZM11 26L14 28L17 26V23L14 21L11 23ZM43 0H48"/>`],
   Edges:['Separator',`
     <path fill="var(--panel)" d="M11-7L32-19L40-13L17 0L40 13L32 19L11 7Z"/>
