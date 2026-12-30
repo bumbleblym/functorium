@@ -825,10 +825,29 @@ validateEvidence book known record results = do
       evidence = Map.fromList (docs ++ ours)
       keys = [(caseSubject t,caseInstance t,caseInput t) | t <- results]
       linked = Set.fromList (map caseSupport results)
-  unless (length (docs ++ ours) == Map.size evidence && all publicAddress (Map.keys evidence))
-    (Left "Missing or duplicate statement identifier")
+  -- Authenticate the observation keys before checking finite domains,
+  -- proof steps or the book. The linked set must equal all evidence keys
+  -- below, so this also checks the public addresses of every statement.
+  forM_ results $ \t -> do
+    unless (publicAddress (caseSupport t)) (Left "Invalid observation support")
+    case caseSubject t of
+      LawSubject _ -> pure ()
+      ProposalSubject k ->
+        unless (nonblank k && not (null (caseInstance t)) && all publicAddress (caseInstance t) &&
+                caseSupport t == modelId k (Text.intercalate "/" (caseInstance t)))
+          (Left ("Invalid model identity for " <> caseSupport t))
   unless (Set.size (Set.fromList keys) == length keys) (Left "Duplicate observation")
+  unless (length (docs ++ ours) == Map.size evidence) (Left "Duplicate statement identifier")
+  forM_ results $ \t -> do
+    unless (maybe True (==caseInstance t) (Map.lookup (caseSupport t) expectedHeads) &&
+            all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
+    case Map.lookup (caseSupport t) evidence of
+      Just (r,o) | r == caseSubject t && all (== caseOutcome t) o -> pure ()
+      _ -> Left ("No matching statement for " <> caseSupport t)
+  unless (Map.keysSet evidence == linked) (Left "Unevaluated witness or unused evidence")
   rules <- assess book reported local results
+  forM_ [(r,caseInstance t) | t <- results, LawSubject r <- [caseSubject t]] $ \(r,h) ->
+    unless (Map.member r rules && known r h) (Left "Unknown observation")
   let failed = Set.fromList [(r,caseInstance t) | t <- results, caseScope t == GenericProbe,
                                 LawSubject r <- [caseSubject t]]
       verdicts = [((r,h),v) | Judges r h v <- local]
@@ -837,16 +856,6 @@ validateEvidence book known record results = do
   forM_ verdicts $ \((r,h),v) -> case Map.lookup r rules of
     Just d | binds d h == (v == RefutedInstance) -> pure ()
     _ -> Left ("Disposition contradicts the law's scope at " <> Text.pack (show (r,h,v)))
-  forM_ results $ \t -> do
-    let valid = case caseSubject t of
-          LawSubject r -> Map.member r rules && known r (caseInstance t)
-          ProposalSubject k -> nonblank k && not (null (caseInstance t)) && all publicAddress (caseInstance t)
-    unless (valid && maybe True (==caseInstance t) (Map.lookup (caseSupport t) expectedHeads) &&
-            all nonblank [caseInput t,caseLeft t,caseRight t]) (Left "Unknown observation")
-    case Map.lookup (caseSupport t) evidence of
-      Just (r,o) | r == caseSubject t && all (== caseOutcome t) o -> pure ()
-      _ -> Left ("No matching statement for " <> caseSupport t)
-  unless (Map.keysSet evidence == linked) (Left "Unevaluated witness or unused evidence")
   pure rules
 
 lower :: String -> String

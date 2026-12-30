@@ -51,6 +51,21 @@ main = do
   unless (evidence lawCases == decisions termsByRef bookRecord lawCases &&
           evidence (lawCases ++ [t]) == Left "Duplicate observation")
     (fail "Duplicate observation key lost during indexing")
+  -- A malformed link must fail before the finite trial or proof is
+  -- inspected. A generic probe is itself invalid on a proposal.
+  let claim = "example"
+      ident = modelId claim "M"
+      own = EditorialStatement "test" (Models claim "M" Witness :| []) (Dated "2000-01-01" Nothing Nothing ())
+      model = Observation (ProposalSubject claim) ["M"] "input" ident "0" "0" Sampled
+      trial row = validateEvidence termsByRef (\_ _ -> True) (assemble [] [] [own] []) [row]
+      malformed = model { caseScope = GenericProbe }
+  unless (trial model == Right M.empty &&
+          trial model { caseInstance = ["other"] } == Left ("Invalid model identity for " <> ident) &&
+          trial malformed == Left "Generic observations record law differences only" &&
+          trial malformed { caseSupport = "" } == Left "Invalid observation support" &&
+          trial malformed { caseInstance = ["other"] } == Left ("Invalid model identity for " <> ident) &&
+          trial malformed { caseSubject = ProposalSubject "other" } == Left ("Invalid model identity for " <> ident))
+    (fail "The evidence checker must authenticate the model before evaluating its scope")
   let named hs = F.intern (F.LawAt subject (Heads hs) Strictly)
   unless (named [["Z","A"],["B"]] == named [["B"],["Z","A"]] &&
           named [["Z","A"]] /= named [["A","Z"]]) (fail "Carrier order changed identity")

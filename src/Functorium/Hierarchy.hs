@@ -376,8 +376,7 @@ project paired evidence cases record book index types operations actual = do
     _ -> issue "Unjustified law mapping" (k,a,b)
   let models = [(k,t) | t <- cases, ProposalSubject k <- [caseSubject t]]
   forM_ models $ \(k,t) ->
-    unless (M.member k claims && (M.notMember k typed || not (null (typed M.! k))) &&
-            caseInstance t /= [] && caseSupport t == T.intercalate "/" ("model":k:caseInstance t))
+    unless (M.member k claims && (M.notMember k typed || not (null (typed M.! k))))
       (issue "Unsupported interpretation" (k,caseInstance t))
   let roles = M.fromList [(modelId k m,e) | Models k m e <- editorialClaims record]
       reused = [(k,w,e) | UsesWitness k w e <- ps]
