@@ -3079,7 +3079,33 @@ def ordered(actual, expected):
         reject(match, [actual[1],actual[0],*actual[2:]])
 
 
+def inspector_book(page, published, owners):
+    # Keep the observations and claims from this live document. Transfer
+    # plain JSON once instead of serialising every object and property
+    # through the driver, including unused trials of unrelated classes.
+    book = json.loads(page.evaluate("""async owners=>{
+      const {claims,observations,statements,contexts,articles,modules,works,
+             quotations,trials,shapeTrials}=(await import('./data.js')).catalogue.lawBook
+      const selected=law=>owners.includes(law.lawOwner.class)
+      return JSON.stringify({claims,observations,statements,contexts,articles,modules,works,
+        quotations,trials:trials.filter(([law])=>selected(law)),
+        shapeTrials:shapeTrials.filter(t=>selected(t.law))})
+    }""", owners))
+    # A missing trial must not disappear from both the expected and the
+    # displayed list. Compare the complete selection to the download.
+    ordered(book['trials'], [row for row in published['trials']
+                             if row[0]['lawOwner'].get('class') in owners])
+    ordered(book['shapeTrials'], [row for row in published['shapeTrials']
+                                  if row['law']['lawOwner'].get('class') in owners])
+    return book
+
+
 def check_atlas(browser, root):
+    traversals = [('Traversable1','ApplyTransformation',2),
+                  ('Traversable','ApplicativeTransformation',3)]
+    data = browser.publication()
+    assert any(r["document"]["documentId"] == "comonad-45"
+               for r in data["lawBook"]["facts"]["readings"] if "document" in r)
     page = browser.new_page(reduced_motion="reduce")
     for width, height in [(320, 568), (1280, 860)]:
         # Share only the static assets. Start both sizes in fresh documents
@@ -3267,11 +3293,7 @@ def check_atlas(browser, root):
         page.locator('#details .providerLinks [data-go="MonadFix"]').click()
         assert page.locator("#details h1").text_content() == "MonadFix"
         assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
-        data = browser.publication()
-        book = data["lawBook"]
-        book = page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook")
-        assert any(r["document"]["documentId"] == "comonad-45"
-                   for r in data["lawBook"]["facts"]["readings"] if "document" in r)
+        book = inspector_book(page, data["lawBook"], [cls for cls, _, _ in traversals])
         claims = book["claims"]
         equality = " ≡ "
         obligations = [d["contents"][0] for d in claims
@@ -3363,8 +3385,7 @@ def check_atlas(browser, root):
                 ending = "comparison agrees" if int(t["right"]) == 1 else "comparisons agree"
                 assert f'{t["left"]} of {t["right"]} {ending}' in verdict.text_content()
         assert body.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
-        for cls,key,count in [('Traversable1','ApplyTransformation',2),
-                              ('Traversable','ApplicativeTransformation',3)]:
+        for cls,key,count in traversals:
             owner_page(cls)
             laws = page.locator('#details [data-section=laws]')
             if not laws.evaluate("el=>el.open"):
@@ -3655,12 +3676,15 @@ def check_orion_sheet(browser, url):
         collapsed = links.count() and panel.locator('[data-section=laws]:not([open])').count()
         if collapsed:
             laws.locator(':scope > summary').click()
-        quotes = (page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook.quotations"))
+        # Check membership in the current document on both sides of the
+        # navigation, without copying all quotations for each panel.
         for link in links.all():
             href = link.get_attribute('href')
             assert '/docs/src/' in href and '#line-' in href
-            assert unquote(href.split(':~:text=')[1]) == link.text_content()
-            assert link.text_content() in quotes
+            quote = unquote(href.split(':~:text=')[1])
+            assert quote == link.text_content()
+            assert page.evaluate("""async q=>
+              (await import('./data.js')).catalogue.lawBook.quotations.includes(q)""", quote)
             credit = link.locator('xpath=following-sibling::*[1]')
             assert credit.is_visible() and credit.inner_text() == link.get_attribute('title')
             assert credit.inner_text().split(' · ')[1].replace(' ', '-') in href
