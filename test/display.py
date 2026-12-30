@@ -112,5 +112,6 @@ class Display:
         gaps = intervals(frames, elapsed)
         print(f'{label} WPE buffers={len(frames)} first={frames[0]:.1f}ms '
               f'last={frames[-1]:.1f}ms peak={max(gaps):.1f}ms '
+              f'process CPU per buffer ~{sum(trace["work"])/len(frames):.1f}ms '
               f'intervals={[round(g, 1) for g in gaps]}', flush=True)
         return gaps

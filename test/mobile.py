@@ -385,6 +385,9 @@ def run_visits(launch, check, *, report=print):
         # Keep every draw, fresh caches and the same wall/CPU budgets.
         with (TemporaryDirectory() as mesa, TemporaryDirectory() as xdg,
               launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": mesa, "XDG_CACHE_HOME": xdg,
+                          # Four tiles cover the phone instead of twelve,
+                          # without changing the backing store or scale.
+                          "WEBKIT_LAYERS_TILE_SIZE": "1024x1024",
                           "GALLIVM_PERF": "nopt", "LP_NUM_THREADS": "4", "WEBKIT_SKIA_CPU_PAINTING_THREADS": "4",
                           "WEBKIT_SKIA_GPU_PAINTING_THREADS": "2"}) as browser):
             yield browser
@@ -444,6 +447,7 @@ def isolation_control():
     caches, visits = set(), []
 
     def launch(*, env):
+        assert env["WEBKIT_LAYERS_TILE_SIZE"] == "1024x1024"
         assert env["GALLIVM_PERF"] == "nopt"
         assert env["LP_NUM_THREADS"] == env["WEBKIT_SKIA_CPU_PAINTING_THREADS"] == "4"
         assert env["WEBKIT_SKIA_GPU_PAINTING_THREADS"] == "2"
