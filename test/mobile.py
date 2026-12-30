@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image, ImageChops
 
 from browser import run_all
-from outliers import Outliers, verify, controls as outlier_controls
+from outliers import REFRESH_MS, Outliers, verify, controls as outlier_controls
 from performance import enforce, frame_work
 from timing import measurements, require
 from webprocess import accounting, costs, measure, page_thread
@@ -219,6 +219,11 @@ def wall(label, gaps, observations):
         cruising = zoom and 2 <= i < len(gaps)-2
         if cruising:
             observations.frame(label, gaps, i, 59, "moving gap")
+        # Software compositing at 3x can itself take two refreshes.
+        # Treat four refreshes as a hitch even on an idle web thread,
+        # corroborated by three at the same phase on another visit.
+        observations.watch(label, elapsed + gap/2, gap,
+                           trigger=4*REFRESH_MS, confirm=3*REFRESH_MS)
         if gap >= (30 if cruising else 60):
             observations.warn(label, elapsed + gap/2)
         elapsed += gap
@@ -253,11 +258,11 @@ def budget(label, data, observations=None):
     # waits. Charge a single expensive frame even on a fast trip.
     frame_work(label, data["cpu"], len(gaps))
     if label == "launch":
-        # The first visible pose can arrive after a long wait or its
-        # paint can block the following refresh. Keep both wall gaps.
+        # The callback noticing the reveal can precede the commit
+        # and the first draw of the new layer by separate refreshes.
         index = data["phases"]["reading"]
-        assert 0 < index < len(gaps)-1, ("missing reading crossing", data)
-        for i in (index, index + 1):
+        assert 0 < index < len(gaps)-2, ("missing reading crossing", data)
+        for i in range(index, index + 3):
             observations.frame(label, gaps, i, 75, "reading reveal")
     enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
     enforce(label + " elapsed", [sum(gaps)], deadline)
@@ -532,11 +537,24 @@ def controls():
             late = {action: budget(action, dict(good, cpu=[0]*29, gaps=[17]*14+[stall]+[17]*14))}
             assert late[action] == [14*17+stall/2]
             reject(recurrence, late, lambda:late)
-            recurrence(late, lambda:{action:[late[action][0]+40]})
+            recurrence(late, lambda:{action:[late[action][0]+80]})
         reject(budget, action, dict(good, cpu=[0]*29, gaps=[17]*14+[60]+[17]*14))
     launch=dict(good, gaps=[17]*120, cpu=[2]*120, poses=119, phases=dict(reading=80))
     budget("launch", launch)
-    for i in (80,81):
+    # A cold launch with a 74 ms wait followed by a shorter one
+    # in the same phase of a new visit. No main-thread time involved.
+    def launch_replay(first, second):
+        def sample(gap, i):
+            obs = Outliers()
+            gaps = [17]*120
+            gaps[i] = gap
+            budget("launch", dict(launch, gaps=gaps, cpu=[0]*120), obs)
+            return obs
+        visits = iter([sample(first,70), sample(second,71), sample(17,70)])
+        verify("launch", visits.__next__, report=lambda *a, **kw: None)
+    reject(launch_replay, 74, 54)
+    reject(launch_replay, 54, 74)
+    for i in (80,81,82):
         gaps=launch["gaps"].copy()
         gaps[i]=77
         reject(budget, "launch", dict(launch, gaps=gaps))

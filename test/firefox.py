@@ -19,8 +19,9 @@ def budget(name, trace, observations=None):
     if observations is None:
         observations = Outliers(strict=True)
     gaps = trace['gaps']
-    for i in range(len(gaps)):
+    for i, end in enumerate(accumulate(gaps)):
         observations.frame(name, gaps, i, 60)
+        observations.watch(name, end-gaps[i]/2, gaps[i])
     enforce(name + ' p90', gaps, 25)
     enforce(name + ' mean', [mean(gaps)], 21)
     motion_samples(name, trace, {'launch': 60, 'pick': 5}.get(name, 14))
@@ -79,6 +80,12 @@ def controls():
 
     late = dict(good, gaps=[81]+[17]*28, motion=81)
     check([good])
+    # A pause below the old maximum should count even when it does
+    # not move the p90, and even if it slips one frame on replay.
+    def paused(i):
+        return dict(good, gaps=[17]*i+[45]+[17]*(28-i))
+    check([paused(4), good, good])
+    check([paused(4), paused(5)], fails=True)
     check([late, good, good])
     check([late, good, late], fails=True)
     check([dict(good, gaps=[61]*2+[17]*27)], fails=True)

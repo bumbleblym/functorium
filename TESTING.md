@@ -1434,14 +1434,18 @@ against the actual planets and trail, including the unfinished last leg.
 
 The journey probes share a rule for **isolated wall-clock peaks** in
 `test/outliers.py`. Keep the deadlines below. A miss at a Chromium
-draw transition, a Firefox frame or movement deadline, or a WebKit
+draw transition or wheel, a Firefox frame or movement deadline, or a WebKit
 frame or press deadline requires two other clean visits for that action.
 Count overlapping limits on the same interval once. Fail on two distinct
 misses in one action, a miss in that action on a second visit at any
 position, a changed set of actions, or any peak of 120 ms or more.
 Check new misses during confirmation too. Never pool journeys or cold
 and warm visits. Each cold confirmation starts a new process with empty
-caches. Retain the separate phase recurrence checks for smaller delays.
+caches. Compare smaller delays by the midpoint of each interval from
+the start of its action. Allow two 60 Hz periods of displacement. A lost
+refresh can shift the next frame, and a change in duration can shift its
+midpoint again. Compare distinct visits only, including the two
+confirmations with each other. Stop on conclusive evidence.
 The exception never covers CPU work, averages, percentiles, load or
 action durations, missing motion or pixels. Inject a severe peak, two
 peaks, a shifted repeat and a repeat after a clean visit. Also verify
@@ -1450,20 +1454,19 @@ that one isolated miss needs both clean observations.
 Use Chromium’s compositor trace to check the same 35 ms budget between
 draws, even when the animation callbacks arrive on time. Also mark when
 the launch title retires, the first reading appears, the controls become
-active and Mondrian’s level name starts to appear above Key. At each change apply a 30 ms limit to both
-the draw interval spanning it and the next interval. A last draw of
-the previous pose can precede the stall. At 60 Hz even one missed draw
-takes 33 ms. Remove one, two or three successive draws from a steady 60 Hz trace and require the local check to reject
-it even though the launch-wide percentile still passes.
+active and Mondrian’s level name starts to appear above Key. Cover three intervals at each change, the one spanning
+the mark and the next two. A commit can still show the previous pose
+before rasterisation and presentation. Apply a 30 ms transition limit.
+Remove draws through the last interval and require the control to fail
+even though launch p90 passes.
 
-Across the whole launch, report the peak interval and the elapsed time
-of each gap over 30 ms for both animation callbacks and compositor draws.
-Include the intervals from the click to the first draw and from the last
-draw to arrival. If there are gaps, isolate just that launch on a fresh
-page. Stop once none recur. Fail if a gap recurs on three launches in
-the same series, with its midpoint within one 60 Hz refresh of the
-original. Test a missing refresh at the beginning, in flight and at the
-end, and unrelated delays at different points. Always enforce the aggregate and work budgets on every visit.
+Across the whole Chromium launch, watch callbacks and compositor
+draws independently, including the first and last partial intervals.
+Watch the draws for wheel opening and closing separately. A 30 ms
+gap approaches two 60 Hz refreshes. Reject a repeat at the same phase
+on any two visits. Also apply a 60 ms per-draw deadline to the wheel.
+Use a fresh page for confirmation, including the wheel in each visit.
+Inject a single repeated late draw at the beginning, middle and end.
 
 Keep the full travel budget and apply the same 35 ms draw p90 separately
 to each wheel opening and closing. Include the first and last partial
@@ -1508,7 +1511,9 @@ Use a fresh browser per journey at phone width and 2× scale. Retain
 Firefox’s own user agent with touch enabled. Measure launch, opening,
 selection, confirmation, reopening and cancellation independently.
 Require a mean at most 21 ms, p90 at most 25 ms, a frame deadline of
-60 ms, distinct poses and prompt motion. Inject individual stalls,
+60 ms, distinct poses and prompt motion. As on Chromium, watch
+every 30 ms interval for recurrence. Inject a 45 ms stall one
+refresh later on another visit, plus individual stalls,
 sustained delays, late zoom and missing poses.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
@@ -1549,8 +1554,8 @@ Apply the same limits to each cold and warm action. For each
 launch, open, confirmation, reopen and cancellation require a mean at
 most 35 ms and a frame deadline of 80 ms. Require the launch camera to move
 within two callbacks and 100 ms. Limit the interval into the first
-visible reading and the following interval to 75 ms each. Flag a
-single 77 ms gap on either side even with little CPU work.
+visible reading and the two following intervals to 75 ms each.
+Inject a 77 ms wait at each position with an idle page thread.
 
 For Linux WebKit, sample the content thread’s `/proc` scheduler counters
 outside the page. Interpolate cumulative CPU and runnable wait at the
@@ -1565,16 +1570,16 @@ Charge every frame independently against the 30 ms
 work limit. Replay single 30 and 60 ms overruns and inject a real 60 ms
 stall at the first reading and in the wheel after warm measurements.
 
-Check elapsed time independently of CPU. During the zoom flag any
-gap of 60 ms or more between the first two and last two refreshes.
-Flag gaps from 30 ms during that motion and from 60 ms during the
-handoffs, full-screen launch and list scroll. Reproduce a flagged
-interval at most twice. Fail if it recurs within one 60 Hz refresh of
-its original elapsed position on both visits. Keep each action and
-journey separate. Use fresh processes with empty caches for cold
-reproductions and fresh contexts in the warm process for warm ones.
-Apply the peak rule above on every visit. Exercise delays with zero
-content thread work and an unrelated pause at a different phase.
+WebKit’s 3× software compositor often spends 30–40 ms between
+callbacks even with little page work. Report those intervals. A single
+one cannot establish a visible hitch on a device. Watch every action
+for an interval of four 60 Hz periods confirmed by one of at least
+three at the same phase on another visit. A shorter observation first
+earns one comparison. Test 74 and 54 ms in both orders with zero page
+CPU. In the middle of the zoom, where only transforms and opacity
+change, keep the tighter deadline below 60 ms. Keep secondary warnings
+for gaps from 30 ms there and 60 ms elsewhere. Reject a warning present
+on all three visits near its original position. Never move that anchor.
 
 For every opening, require the first animation callback within 55 ms
 of the click, including its handler. Test a single 56 ms first interval

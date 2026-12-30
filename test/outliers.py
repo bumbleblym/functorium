@@ -6,6 +6,7 @@ from timing import require
 # A visible freeze, even once. Never apply the exception to CPU work,
 # navigation, aggregate budgets, missing measurements or motion itself.
 SEVERE_MS = 120
+REFRESH_MS = 1000/60
 
 
 class Outliers:
@@ -15,6 +16,16 @@ class Outliers:
         self.measured = set()
         self.misses = {}
         self.warnings = {}
+        self.suspects = {}
+        self.confirmations = {}
+
+    def watch(self, action, midpoint, gap, *, trigger=30, confirm=30):
+        # A shorter stall on another visit can confirm the original.
+        # A near miss alone warrants one comparison, not two.
+        if gap >= confirm:
+            self.confirmations.setdefault(action, []).append(midpoint)
+        if gap >= trigger:
+            self.suspects.setdefault(action, []).append(midpoint)
 
     def warn(self, action, elapsed):
         self.warnings.setdefault(action, []).append(elapsed)
@@ -47,8 +58,9 @@ class Outliers:
 
 
 def recurring(first, other):
-    # Compare with the original midpoint so successive shifts cannot drift.
-    return {key: [x for x in times if any(abs(x-y) <= 1000/60 for y in other.get(key, []))]
+    # The slow work can land one callback later and quantisation of
+    # either endpoint moves the midpoint too. Allow two 60 Hz periods.
+    return {key: [x for x in times if any(abs(x-y) <= 2*REFRESH_MS for y in other.get(key, []))]
             for key, times in first.items()}
 
 
@@ -56,6 +68,7 @@ def verify(label, sample, *, report=print):
     """Measure once. A peak exception needs two other clean observations."""
     seen = set()
     late = {}
+    earlier = []
     for visit in range(3):
         trace = sample()
         if visit == 0:
@@ -75,14 +88,24 @@ def verify(label, sample, *, report=print):
             require(False, (label, 'recurring wall miss', sorted(repeated)))
             return
         seen.update(trace.misses)
-        if visit == 0:
-            late = trace.warnings
-        else:
-            late = recurring(late, trace.warnings)
-        if not seen and not any(late.values()):
+        # Any two visits count, including a new phase first seen on
+        # confirmation. Never match two gaps within a single trace.
+        for prior in earlier:
+            for first, second in ((prior, trace), (trace, prior)):
+                common = recurring(first.suspects, second.confirmations)
+                if any(common.values()):
+                    require(False, (label, 'recurring wall stall (ms)', common))
+                    return
+        earlier.append(trace)
+        # Secondary warnings on the software rasterizer require all
+        # three visits. Keep the first timestamp as the fixed anchor.
+        late = trace.warnings if not visit else recurring(late, trace.warnings)
+        if (not seen and not any(late.values()) and not any(v.suspects for v in earlier)
+                and not (visit == 0 and trace.confirmations)):
             return
         if visit < 2:
-            report(label, 'checking wall timing again', sorted(seen), late, flush=True)
+            report(label, 'checking wall timing again', sorted(seen), late,
+                   trace.suspects, trace.confirmations, flush=True)
     require(not any(late.values()), (label, 'recurring wall stall (ms)', late))
 
 
@@ -117,3 +140,31 @@ def controls():
             continue
         else:
             raise AssertionError(('accepted recurring or severe stall', visits))
+
+    # A long frame can move the next sample by a refresh. Count only
+    # independent visits and compare like actions, not neighbouring phases.
+    def delays(*visits, fails=False):
+        calls = []
+        def sample():
+            obs = Outliers()
+            for key, times in visits[len(calls)].items():
+                for at in times:
+                    obs.watch(key, at, 45, trigger=30, confirm=30)
+            calls.append(obs)
+            return obs
+        try:
+            verify("phase control", sample, report=lambda *a, **kw: None)
+        except AssertionError:
+            if not fails:
+                raise
+        else:
+            assert not fails, ('missed recurring slow frame', visits)
+        assert len(calls)==len(visits)
+
+    first = {'open':[80]}
+    shifted = {'open':[103]}
+    delays(first, shifted, fails=True)
+    delays(first, {}, shifted, fails=True)
+    delays(first, {'open':[160]}, {'open':[179]}, fails=True)
+    delays(first, {'close':[80]}, {'open':[160]})
+    delays({'open':[80,91]}, {}, {})

@@ -14,47 +14,54 @@ def enforce(label, samples, limit, fraction=.90):
     return round(value, 1)
 
 
-def wheel_budget(label, start, draws, end):
+def wheel_budget(label, start, draws, end, observations=None):
     # Include both terminal gaps, even if the first pose is late.
     times=[start,*draws,end]
     assert len(draws)>=12, (label, 'too few wheel draws',len(draws))
-    return enforce(label,[(b-a)/1000 for a,b in zip(times,times[1:])],35)
+    gaps = [(b-a)/1000 for a,b in zip(times,times[1:])]
+    if observations is not None:
+        for i, gap in enumerate(gaps):
+            observations.frame(label, gaps, i, 60)
+            observations.watch(label, (times[i]-start)/1000 + gap/2, gap)
+    return enforce(label, gaps, 35)
 
 
 def transition_gap(label, draws, mark, observations=None):
     # A percentile over the launch misses even a multi-frame freeze.
     # The compositor can still draw the previous pose while the main
-    # thread commits the transition. Include the next draw too.
+    # thread commits the transition. Allow another draw for the
+    # committed layer to be rasterised and presented.
     i = bisect_left(draws, mark)
-    assert 0 < i < len(draws)-1, (label, 'transition outside trace')
+    assert 0 < i < len(draws)-2, (label, 'transition outside trace')
     gaps = [(b-a)/1000 for a,b in zip(draws,draws[1:])]
     # Keep the actual draw index. The controls and selector can expose
     # the same delayed frame, either side of the same mark.
     if observations is None:
         observations = Outliers(strict=True)
-    for j in (i-1,i):
+    for j in range(i-1,i+2):
         observations.frame(label, gaps, j, 30)
-    return round(max(gaps[i-1:i+1]), 1)
+    return round(max(gaps[i-1:i+2]), 1)
 
 
 def check_screen_intervals(label, intervals):
     # The renderer can be idle during a compositor freeze. Keep this
-    # ceiling on every sample, including launch-only confirmations.
+    # ceiling on every sample, including confirmation visits.
     assert intervals and all(isfinite(t) and t >= 0 for t in intervals), (label, intervals)
     peak = max(intervals)
     require(peak < SEVERE_MS, (label, 'severe wall stall', peak))
 
 
-def launch_hitches(label, intervals):
+def launch_hitches(label, intervals, observations):
     # Use elapsed time from the click, not frame number. A dropped
     # frame shifts every later index. Record even isolated stalls.
     elapsed = 0
     late = []
     for gap in intervals:
-        if gap > 30:
+        if gap >= 30:
             late.append(elapsed + gap/2)
+            observations.watch(label, late[-1], gap)
         elapsed += gap
-    print(label, 'peak gap', round(max(intervals), 1), 'ms, over 30 ms at',
+    print(label, 'peak gap', round(max(intervals), 1), 'ms, at least 30 ms at',
           [round(t) for t in late], 'ms', flush=True)
     return late
 
@@ -126,7 +133,7 @@ def report_frames(label, events, start, end):
                 print(f'{label} {kind} at {at:.1f} ms, wall {gap:.1f} ms, thread CPU {cost}', flush=True)
 
 
-def compositor(page, mode, journey, guard, launch_only=False):
+def compositor(page, mode, journey, guard):
     # The animation clock advances even on frames which never get drawn.
     # Track actual compositor draws and paints of the large static assets.
     cdp = page.context.new_cdp_session(page)
@@ -147,8 +154,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
     artwork.update({layer('.launchTitle'):'title',layer('.begin'):'start'})
     if mode=='mondrian':
         artwork[layer('.cable')]='cable'
-    if not launch_only:
-        artwork[layer('.wheelVessel')]='wheel hull'
+    artwork[layer('.wheelVessel')]='wheel hull'
 
     def update(tree):
         for item in tree.get('layers', []):
@@ -181,8 +187,6 @@ def compositor(page, mode, journey, guard, launch_only=False):
     def check(phases, marks):
         observations = Outliers()
         for phase in ('launch', 'wheel-open', 'wheel-close'):
-            if launch_only and phase != 'launch':
-                continue
             start, end = (marks['flight-'+phase+s] for s in ('-start', '-end'))
             cpu = rendering(events, start, end, (mode, phase))
             print(mode, phase, 'render CPU peak', round(max(cpu), 1), 'ms', flush=True)
@@ -208,13 +212,12 @@ def compositor(page, mode, journey, guard, launch_only=False):
                     assert a<=start<end<=b
                     inside=[d for d in draws if start<d<end]
                     label=mode+' wheel '+direction
-                    print(label,'draw p90',wheel_budget(label,start,inside,end),'ms',flush=True)
+                    print(label,'draw p90',wheel_budget(label,start,inside,end,observations),'ms',flush=True)
             if phase=='launch':
                 # Include the lead-in and the tail, even if the first
                 # or last draw was itself missed.
                 for channel, intervals in [('draw', whole), ('callback', phases[phase])]:
-                    for at in launch_hitches(mode+' '+channel, intervals):
-                        observations.warn(channel, at)
+                    launch_hitches(mode+' '+channel, intervals, observations)
                 previous = a
                 for event in ('departure','reading','controls','selector'):
                     if event=='selector' and mode=='bifrost':
@@ -242,7 +245,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
             print(mode, label, 'paints', paints, flush=True)
         return observations
     try:
-        phases = page.evaluate(journey, dict(check=guard, launchOnly=launch_only))
+        phases = page.evaluate(journey, dict(check=guard))
     except Exception as failure:
         # A trajectory assertion can fire after the phase ended. Keep its
         # trace and never let a diagnostic error replace the first failure.
@@ -344,7 +347,7 @@ def check_journeys(browser, url):
     # Drive real departures and the longest jump. Record wall intervals
     # through paint scheduling, including the frames where scenery changes.
     for mode in ("mondrian", "bifrost"):
-        journey = """async ({check,launchOnly})=>{
+        journey = """async ({check})=>{
           const find=s=>document.querySelector(s)
           const panel=find('.stations'), root=find('#frontier'),mode=find('.mondrian')?'mondrian':'bifrost'
           const next=()=>new Promise(done=>requestAnimationFrame(()=>done(performance.now())))
@@ -450,7 +453,6 @@ def check_journeys(browser, url):
             return times
           }
           const launch=await sample(find('.begin'),'launch')
-          if(launchOnly)return {launch}
           const lift=find('.cab')?await sample(null,'lift'):null
           if(dock.inert||!find('.position').checkVisibility({visibilityProperty:true,opacityProperty:true}))
             throw Error('Failed to reach the first stop')
@@ -464,29 +466,23 @@ def check_journeys(browser, url):
           const scenery=await sample(null,'scenery')
           return {launch,lift,travel,scenery,parallax:await sample(null,'parallax')}
         }"""
-        first = True
-
         def sample():
-            nonlocal first
-            # Repeat only the launch. Keep the CPU checks, draw and
-            # callback percentiles, every transition and all launch layers.
-            launch_only = not first
-            first = False
+            # A confirmation must include both wheel directions as well
+            # as every launch transition. A fresh page starts at the dock.
             with browser.new_page(viewport=dict(width=1280, height=820), reduced_motion="no-preference") as page:
                 page.goto(url + '#frontier=' + mode)
                 page.locator('.begin').wait_for()
                 guard = layer_guard(page, mode)
                 page.evaluate("check=>check('docked',true)", guard)
-                traces, observations = compositor(page, mode, journey, guard, launch_only)
-                if not launch_only:
-                    for phase in ("lift","scenery","parallax"):
-                        assert (phase in traces) == (mode == "mondrian")
-                    check_ending(page, guard)
+                traces, observations = compositor(page, mode, journey, guard)
+                for phase in ("lift","scenery","parallax"):
+                    assert (phase in traces) == (mode == "mondrian")
+                check_ending(page, guard)
                 for phase, samples in traces.items():
                     print(mode, phase, 'frame p90', callback_budget(mode, phase, samples), 'ms', flush=True)
                 return observations
 
-        verify(mode+' launch', sample)
+        verify(mode+' journey', sample)
 
 
 def transition_controls():
@@ -560,7 +556,7 @@ def budget_controls():
     def lose(i):
         gaps = steady[:i] + [2000/60] + steady[i+2:]
         enforce('control', gaps, 35)
-        return {'draw': launch_hitches('control', gaps)}
+        return {'draw': launch_hitches('control', gaps, Outliers())}
     for i in (0, 35, 93, 118):
         first = lose(i)
         shifted = {'draw': [first['draw'][0]+12]}
@@ -577,10 +573,29 @@ def budget_controls():
             continue
         raise AssertionError('Accepted a slow wheel transition')
 
+    # A single delayed first, middle or final draw never affects
+    # p90 on this trip. Confirm each direction on a separate trace.
+    def wheel_visit(at):
+        gaps = [17]*28
+        if at is not None:
+            gaps[at] = 45
+        draws = [sum(gaps[:i])*1000 for i in range(1,len(gaps))]
+        obs = Outliers()
+        wheel_budget('open', 0, draws, sum(gaps)*1000, obs)
+        return obs
+    for i in (0, 14, 27):
+        visits = iter([wheel_visit(i), wheel_visit(None), wheel_visit(i)])
+        try:
+            verify('control', visits.__next__, report=lambda *a, **kw: None)
+        except AssertionError as error:
+            assert 'recurring wall stall' in str(error), error
+        else:
+            raise AssertionError(('Ignored repeated wheel stall', i))
+
     # One missed draw and the two- and three-frame freezes from the
     # phone recording all fit comfortably inside the whole-flight p90.
     draws = list(range(0, 2000000, 16667))
-    for i, skip in ((60, 1), (60, 2), (61, 3)):
+    for i, skip in ((60, 1), (60, 2), (61, 3), (62, 1)):
         stalled = draws[:i]+draws[i+skip:]
         enforce('launch', [(b-a)/1000 for a,b in zip(stalled,stalled[1:])], 35)
         try:
