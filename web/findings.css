@@ -513,6 +513,10 @@
 .wheelFrame:not(.stopWheel){opacity:0;pointer-events:none}
 .wheelFrame:not(.stopWheel) :is(#destinations,.wheelActions){visibility:hidden}
 .stopWheel{pointer-events:auto}
+/* Keep the faded sky on the same surface while the list is open.
+   Rebuilding it at full opacity blocks both the last opening frame
+   and the first return frame. */
+.stopWheel .wheelSky{will-change:opacity}
 /* Leave the native scroller and its gutters alone. Cover both edges
    with the sky and keep the stars in the original reading column. */
 .wheelSky{background:var(--bg);inset-inline:calc(-1 * var(--edge));overflow:clip}
@@ -524,8 +528,13 @@
  border-radius:50%;
  transform:translate(calc(-1 * var(--focus)),-50%);background:#9952ff03}
 .wheelRails{position:absolute;left:calc(var(--axis) + var(--edge) - 3px);top:0;width:6px;height:100%}
-.wheelRails i{position:absolute;width:auto;height:auto;background:none;inset:calc(26% * var(--inset)) 0 calc(36% * var(--inset));
- border-inline:1px solid color-mix(in srgb,var(--line) 7%,transparent)}
+/* Use the same two-stop fade as the launch cable on each end.
+   Each column is painted once even on the software compositor. */
+.wheelRails::before,.wheelRails::after{content:"";position:absolute;inset:0 0 50%;
+ border-inline:1px solid;--ink:color-mix(in srgb,var(--line) 72%,transparent);
+ border-image:linear-gradient(transparent,var(--ink) 52%) 1}
+.wheelRails::after{inset:50% 0 0;transform:rotate(180deg);
+ border-image:linear-gradient(transparent,var(--ink) 72%) 1}
 .wheelVessel{max-width:none;position:absolute;top:0;left:0}
 /* Keep the track's centre at 68.5% of the composition. Both the
    selected button and the hull return along their incoming paths. */

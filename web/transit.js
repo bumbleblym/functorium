@@ -102,11 +102,6 @@ function lightWheel(sky,shaft){
   if(!shaft)return
   const rails=document.createElement('div')
   rails.className='wheelRails'
-  for(let i=0;i<16;i++){
-    const line=document.createElement('i')
-    line.style.setProperty('--inset',(i+.5)/16)
-    rails.append(line)
-  }
   sky.append(rails)
 }
 

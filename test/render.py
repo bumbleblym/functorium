@@ -4340,7 +4340,10 @@ def check_stop_wheel(page):
           return bounds.left<=1 && bounds.right>=innerWidth-1 &&
             m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
             +stars.opacity===1 && +stars.fillOpacity>0 && +stars.fillOpacity<1 &&
-            (!rail||getComputedStyle(rail).maskImage==='none') &&
+            getComputedStyle(sky).willChange==='opacity' &&
+            !!rail===!!document.querySelector('.mondrian') &&
+            (!rail||(!rail.childElementCount && getComputedStyle(rail).maskImage==='none' &&
+              ['::before','::after'].every(end=>getComputedStyle(rail,end).borderImageSource!=='none'))) &&
             glow.maskImage==='none' && glow.backgroundImage==='none' &&
             parseFloat(glow.width)>0 && parseFloat(glow.height)>0 &&
             parseFloat(glow.width)<=sky.clientWidth*.5+1 &&
