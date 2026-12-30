@@ -819,12 +819,17 @@ time to the first request separately from time to the last report.
 Playwright distributes independent groups
 round-robin across four workers and keeps ordered gestures together.
 The count audit and three Frontier groups start on separate workers.
+Only the complete four-worker run uses the balanced group order. Explicit
+selections, shards and other pool sizes retain their original order.
 When rebalancing, compare the sum of case durations on the slowest
 worker in each engine using several existing runs. Keep the watchdog
 per case and verify that every case still runs exactly once.
 Each Playwright worker owns its browser and server. Separate processes isolate the
-Playwright driver and timeout watchdog. Run with one worker (the default)
-to profile without contention. Optional `--shard I/N`
+Playwright driver and timeout watchdog. Within that run a worker lazily
+decodes the read-only catalogue once. A new run at the same path reads
+the archive again. Compare the traversal trials from each live inspector
+with the independent download before checking the rendered rows.
+Run with one worker (the default) to profile without contention. Optional `--shard I/N`
 selects a subset of groups before work is divided. New groups are included
 automatically. Playwright’s `--only-shell` skips full Chromium, since its
 default headless launch uses the shell. The Chrome harness still runs the
@@ -1227,9 +1232,12 @@ that dies before its barrier must still leave the remaining engines
 able to run. Start the full
 [local Linux workflow](#local-linux-workflow) once the budget process
 has exited (look for `Budget finished chromium` or `Budget failed chromium`
-in the new log). The remaining browser checks can overlap it. Keep both
-exit statuses. Compare the served copy with the final package since shell
-checks write to `dist/`. With separate runners start both jobs immediately.
+in the new log). The remaining browser checks can overlap it. On a busy
+host give the concurrent Linux build lower scheduling priority with
+`nice` when the build processes inherit it. Leave the browser workers
+and their watchdogs unchanged. Keep both exit statuses. Compare the served copy with
+the final package since shell checks write to `dist/`. With separate
+runners start both jobs immediately.
 
 Verify native and site checks on both Linux architectures and every
 browser. Wait for both local and hosted success before fast-forwarding
