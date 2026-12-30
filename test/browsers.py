@@ -9,8 +9,8 @@ import sys
 import time
 
 
-# Every engine times loading. The two motion probes also run alone.
-BUDGETS = {"webkit": "mobile.py", "chromium": "performance.py", "firefox": None, "chrome": None}
+# Every engine times loading. The motion probes also run alone.
+BUDGETS = {"webkit": "mobile.py", "chromium": "performance.py", "firefox": "firefox.py", "chrome": None}
 
 
 def diagnose(engine, status, lines):

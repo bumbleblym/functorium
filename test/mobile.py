@@ -240,7 +240,7 @@ def cadence(direction, traces):
     enforce(direction + " callback p90", gaps, 50)
 
 
-def check_trip(sample, cold):
+def trip(sample, cold):
     sample("idle", None)
     actions = {
         "launch": sample("launch", ".begin"),
@@ -252,6 +252,11 @@ def check_trip(sample, cold):
         actions["reopen"] = sample("reopen", ".position")
         actions["cancel"] = sample("cancel", ".wheelCancel")
 
+    return actions
+
+
+def check_trip(sample, cold):
+    actions = trip(sample, cold)
     # Never pool across processes or journeys. Only a warm visit has
     # a second opening and return to include in the direction percentiles.
     directions = {} if cold else dict(

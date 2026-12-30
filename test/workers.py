@@ -211,7 +211,7 @@ def check_budget_phases():
     import browser
     with tempfile.TemporaryDirectory() as tmp:
         events = Path(tmp) / 'events'
-        for script in ('mobile.py', 'performance.py', 'load.py'):
+        for script in ('mobile.py', 'performance.py', 'firefox.py', 'load.py'):
             (Path(tmp) / script).write_text("""
 import os
 from pathlib import Path
@@ -249,11 +249,11 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
             return events.read_text().splitlines(), log.getvalue().splitlines()
 
         rows, _ = run()
-        assert [row.split()[1] for row in rows[:5]] == [
-            'mobile.py', 'load.py', 'performance.py', 'load.py', 'load.py']
-        assert sorted(row.split()[0] for row in rows[5:]) == ['chromium', 'firefox', 'webkit']
+        assert [row.split()[1] for row in rows[:6]] == [
+            'mobile.py', 'load.py', 'performance.py', 'load.py', 'firefox.py', 'load.py']
+        assert sorted(row.split()[0] for row in rows[6:]) == ['chromium', 'firefox', 'webkit']
         for engine, script in [('chromium', 'performance.py'), ('webkit', 'mobile.py'),
-                               ('firefox', None), ('chrome', None)]:
+                               ('firefox', 'firefox.py'), ('chrome', None)]:
             arguments = ['chrome', 'local-chrome', '--flag'] if engine=='chrome' else [engine]
             full, log = run(*arguments)
             probes = [script, 'load.py'] if script else ['load.py']
