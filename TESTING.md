@@ -1422,8 +1422,9 @@ trip. Inject a one-frame jump between progress checkpoints. Reject a displacemen
 from the midpoint of adjacent samples. Verify the checks by hiding the
 stream for a sample and moving each drawing by twelve pixels. Interrupt
 with both wheel and touch, including an unrelated wheel event outside
-the reader. Before first use allow a single layer hint for the ship in
-Bifrost or the viewport-bounded shaft backdrop in Mondrian. Check
+the reader. Before first use allow at most one viewport-sized wheel
+surface. Reject an oversized reservation, whichever artwork gets
+the hint. Check
 that the halo uses one bounded texture, is transparent at its top and
 bottom, and fades in step with the sky. Dim it separately to exercise
 the check. Its centre must stay on the vehicle as the stars scroll. Check

@@ -4239,6 +4239,30 @@ def check_mobile_globe(page, url):
         page.locator('.planet').wait_for(state='hidden')
 
 
+def check_parked_wheel(page):
+    # Bound the reservation before the tap, independently of which
+    # part of the artwork the browser will composite.
+    assert page.locator('.wheelFrame').evaluate("""wheel=>{
+      const bounded=root=>{
+        const reserved=[root,...root.querySelectorAll('*')].filter(
+          e=>getComputedStyle(e).willChange!=='auto')
+        return reserved.length<=1 && reserved.every(
+          e=>e.clientWidth<=innerWidth+1 && e.clientHeight<=innerHeight)
+      }
+      if(!bounded(wheel))return false
+      const extra=document.createElement('div')
+      extra.style.cssText='position:absolute;height:200vh;will-change:transform'
+      wheel.append(extra)
+      try{
+        if(bounded(extra))return false
+        extra.style.height='40px'
+        if(!bounded(extra))return false
+        extra.append(extra.cloneNode())
+        return !bounded(extra)
+      }finally{extra.remove()}
+    }"""), 'Hidden wheel reserved more than one viewport-sized surface'
+
+
 def check_picker(page):
     page.wait_for_function("()=>document.querySelector('.stopWheel') && !document.querySelector('.stations.moving')")
     assert page.locator('.position').get_attribute('aria-expanded')=='true'
@@ -5757,13 +5781,7 @@ def findings_journey(browser, url, w, h):
         leave_gantry(page)
         assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()=="Carriers"
-        # Only the shaft backdrop reserves a layer before the first tap.
-        assert page.locator('.wheelFrame').evaluate("""wheel=>{
-          const hinted=[...wheel.querySelectorAll('*')].filter(e=>getComputedStyle(e).willChange!=='auto')
-          const sky=wheel.querySelector('.wheelSky')
-          return hinted.length===1 && hinted[0]===sky && getComputedStyle(sky).willChange==='opacity' &&
-            sky.clientWidth<=innerWidth+1 && sky.clientHeight<=innerHeight
-        }""")
+        check_parked_wheel(page)
         page.locator(".position").click()
         check_picker(page)
         page.keyboard.press("Escape")
@@ -6009,14 +6027,7 @@ def findings_journey(browser, url, w, h):
               if(Math.hypot(tip.x-craft.x,tip.y-craft.y)>=1)throw Error('Ship left trail')
               return low
             }""")
-        # Reserve only the bounded ship texture on the first visit.
-        # The parked check after cancellation requires it to be released.
-        assert page.locator('.wheelFrame').evaluate("""wheel=>{
-          const hinted=[...wheel.querySelectorAll('*')].filter(e=>getComputedStyle(e).willChange!=='auto')
-          const ship=wheel.querySelector('.wheelVessel')
-          return hinted.length===1 && hinted[0]===ship && getComputedStyle(ship).willChange==='transform' &&
-            ship.clientHeight<=464 && ship.clientWidth<=209
-        }""")
+        check_parked_wheel(page)
         assert flown()<.001
         assert page.locator('.starMap').evaluate("""svg=>{
           return getComputedStyle(svg.querySelector('.beacon text')).display==='none' &&

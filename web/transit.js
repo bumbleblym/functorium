@@ -159,10 +159,10 @@ export function prepareWheel(panel,menu,picker,walk){
   const craft=panel.querySelector(walk?'.ship':'.cab')
   const body=craft.cloneNode(true)
   body.removeAttribute('transform')
-  // Reserve one surface for the first opening. The ship needs its
-  // curves at full size, the lift needs its shaft backdrop.
-  const firstPaint=walk?hull:backdrop
-  firstPaint.classList.add('prepared')
+  // Both journeys fade the same full sky. Give WebKit one surface
+  // for the stars and halo before the first tap. The much smaller
+  // craft can join it when the close-up begins.
+  backdrop.classList.add('prepared')
   if(walk)hull.style.color='var(--accent)'
   for(const part of [body,...body.querySelectorAll('[class]')])part.removeAttribute('class')
   hull.append(...(walk?[body]:body.children))
@@ -337,7 +337,7 @@ export function prepareWheel(panel,menu,picker,walk){
     })
     return paths
   }
-  return {geometry,measure,current,park,project,layout,select,reserve,roll,bearing,options,jets,firstPaint}
+  return {geometry,measure,current,park,project,layout,select,reserve,roll,bearing,options,jets,backdrop}
 }
 
 // The picker covers the sky and reading. Both headers stay interactive.
@@ -480,7 +480,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     wheel.classList.remove('stopWheel')
     panel.classList.remove('choosing')
     hull.classList.remove('wheelCraft')
-    itinerary.firstPaint.classList.remove('prepared')
+    itinerary.backdrop.classList.remove('prepared')
     jets[0].classList.remove('thrusters')
     wheel.onclick=wheel.onkeydown=null
     menu.onscroll=menu.onwheel=menu.ontouchstart=menu.onpointerdown=null
