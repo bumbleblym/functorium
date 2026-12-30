@@ -1559,7 +1559,7 @@ Freeze each measured channel in turn to check these probes. These
 checks expose mismatched clocks even when callback timings look good.
 They cannot establish a physical phone’s display refresh rate.
 
-Each timed trip starts in a fresh 3× iPhone 13 context with a real
+Each primary timed trip starts in a fresh 3× iPhone 13 context with a real
 clock. Count intervals from the tap through the first refresh after
 settling. When callbacks share a millisecond timestamp, give the extra
 callback no frame or pose credit. Keep its raw callback index for the zoom
@@ -1585,16 +1585,24 @@ Charge every frame independently against the 30 ms
 work limit. Replay single 30 and 60 ms overruns and inject a real 60 ms
 stall at the first reading and in the wheel after warm measurements.
 
-WebKit’s 3× software compositor often spends 30–40 ms between
-callbacks even with little page work. Report those intervals. A single
-one cannot establish a visible hitch on a device. Watch every action
-for an interval of four 60 Hz periods confirmed by one of at least
-three at the same phase on another visit. A shorter observation first
-earns one comparison. Test 74 and 54 ms in both orders with zero page
-CPU. In the middle of the zoom, where only transforms and opacity
-change, keep the tighter deadline below 60 ms. Keep secondary warnings
-for gaps from 30 ms there and 60 ms elsewhere. Reject a warning present
-on all three visits near its original position. Never move that anchor.
+WebKit’s 3× software compositor often takes two refreshes to paint.
+Log every interval. On any action, including press feedback, fail
+a gap of four refreshes confirmed at the same phase by at least 45 ms
+on another visit. Exercise the observed 74 and 54 ms pair in both
+orders with zero page CPU. Inside the zoom, retain the tighter
+deadline below 60 ms. Keep secondary warnings for gaps from 30 ms
+there and 60 ms elsewhere. Reject a warning present on all three
+visits near its original position. Never move that anchor.
+
+A smaller stall can also be visible. If at least 45 ms recurs in the
+same phase of two visits, run one comparison with the same CSS viewport
+at 1×. This cuts raster area by a factor of nine. A cold comparison
+uses another fresh process and empty caches before any paused poses.
+A matching 45 ms pause still present at 1× fails. Report a pause confined
+to 3× separately. This comparison cannot overturn any other failure
+or establish what a hardware GPU would have presented. Inject a stall
+at departure, reading, opening, handoff and press with an idle page
+thread. Check that a clean comparison leaves the lesser delay diagnostic.
 
 For every opening, require the first animation callback within 55 ms
 of the click, including its handler. Test a single 56 ms first interval

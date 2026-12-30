@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image, ImageChops
 
 from browser import run_all
-from outliers import REFRESH_MS, Outliers, verify, controls as outlier_controls
+from outliers import REFRESH_MS, Outliers, recurring, verify, controls as outlier_controls
 from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, enforce, frame_work
 from timing import measurements, require
 from webprocess import accounting, costs, measure, page_thread
@@ -197,6 +197,12 @@ PRESS = """async ()=>{
 }"""
 
 
+# Check gaps approaching three refreshes against the same CSS
+# viewport with a ninth of the raster area. Longer gaps stand alone.
+def watch(observations, action, midpoint, gap):
+    observations.watch(action, midpoint, gap, trigger=4*REFRESH_MS, confirm=45)
+
+
 def feedback(data, observations=None):
     assert data["opacity"] == [0, 1, 1, 0] and data["open"] == "false", data
     # WebKit can report zero milliseconds for a synchronous style change.
@@ -204,6 +210,7 @@ def feedback(data, observations=None):
     assert data["response"] <= data["callback"] and data["callback"] > 0, data
     observations.once("press", "response", data["response"], 16, i=0)
     observations.once("press", "callback", data["callback"], 50, i=0)
+    watch(observations, "press", data["callback"]/2, data["callback"])
 
 
 def wall(label, gaps, observations):
@@ -219,11 +226,7 @@ def wall(label, gaps, observations):
         cruising = zoom and 2 <= i < len(gaps)-2
         if cruising:
             observations.frame(label, gaps, i, 59, "moving gap")
-        # Software compositing at 3x can itself take two refreshes.
-        # Treat four refreshes as a hitch even on an idle web thread,
-        # corroborated by three at the same phase on another visit.
-        observations.watch(label, elapsed + gap/2, gap,
-                           trigger=4*REFRESH_MS, confirm=3*REFRESH_MS)
+        watch(observations, label, elapsed + gap/2, gap)
         if gap >= (30 if cruising else 60):
             observations.warn(label, elapsed + gap/2)
         elapsed += gap
@@ -332,17 +335,33 @@ def run_visits(launch, check, *, report=print):
                 if stage == "keyframes":
                     check(browser, stage, mode)
                     return
-                first = True
+                previous, repeated = {}, {}
 
                 def sample():
-                    nonlocal first
-                    if first:
-                        first = False
-                        return check(browser, stage, mode)
-                    # Never reuse a cold process, context or disk cache.
-                    with (fresh() if stage == "cold" else nullcontext(browser)) as other:
-                        return check(other, stage, mode, repeat=True)
+                    if not previous:
+                        obs = check(browser, stage, mode)
+                    else:
+                        # Never reuse a cold process, context or disk cache.
+                        with (fresh() if stage == "cold" else nullcontext(browser)) as other:
+                            obs = check(other, stage, mode, repeat=True)
+                    for action, times in recurring(previous, obs.confirmations).items():
+                        if times:
+                            repeated.setdefault(action, []).extend(times)
+                    for action in obs.measured:
+                        previous.setdefault(action, []).extend(obs.confirmations.get(action, []))
+                    return obs
+
                 verify(stage + " " + mode, sample, report=report)
+                # A 3x software paint can occupy several refreshes even
+                # when the page thread is idle. Only pay for a lower-density
+                # visit on recurrence. It cannot rescue a failed 3x budget.
+                if repeated:
+                    with (fresh() if stage == "cold" else nullcontext(browser)) as other:
+                        probe = check(other, stage, mode, repeat=True, scale=1)
+                    assert probe.measured == previous.keys(), (stage, mode, probe.measured)
+                    common = recurring(repeated, probe.confirmations)
+                    report(stage, mode, '3x repeats', repeated, 'also at 1x', common, flush=True)
+                    require(not any(common.values()), (stage, mode, 'cross-density stall', common))
 
             run_all(visits, measure_visit)
 
@@ -413,6 +432,43 @@ def isolation_control():
         *((i, "cold", "bifrost") for i in (4, 5, 6)),
         (7, "keyframes", "mondrian"), (7, "keyframes", "bifrost"),
         *([(7, "warm", "mondrian")] * 3), *([(7, "warm", "bifrost")] * 3)], visits
+
+    # Stall with an idle page thread, including before the first callback,
+    # at the reading and on the final handoff. Move it two ticks on replay.
+    def contrast(action, at, stall, low, *, fails=False):
+        caches.clear()
+        visits.clear()
+
+        def sample(process, stage, mode, repeat=False, scale=3):
+            visits.append((process, stage, mode, scale))
+            if stage == 'keyframes':
+                return
+            obs = Outliers()
+            gap = (low if scale == 1 else stall) if stage == 'cold' and mode == 'mondrian' else 17
+            if action == 'press':
+                feedback(dict(opacity=[0,1,1,0], response=0, callback=gap, open='false'), obs)
+            else:
+                i = at + (2 if repeat and action == 'launch' else 0)
+                gaps = [17]*(LAUNCH_FRAMES if action == 'launch' else 29)
+                gaps[i] = gap
+                budget(action, dict(gaps=gaps, poses=len(gaps)-1, cpu=[0]*len(gaps),
+                                    phases=dict(reading=50), motion=34, firstChange=1), obs)
+            return obs
+
+        try:
+            run_visits(launch, sample, report=lambda *a, **kw: None)
+        except* AssertionError as errors:
+            assert fails and errors.subgroup(lambda e: 'cross-density stall' in str(e)), errors
+        else:
+            assert not fails, ('accepted a stall at both pixel densities', action, stall)
+        cold = [p for p,s,m,d in visits if s=='cold' and m=='mondrian']
+        assert len(set(cold)) == len(cold) == 3, visits
+        assert [v[1:] for v in visits if v[3]==1] == [('cold','mondrian',1)], visits
+
+    for name, at in [('launch', 0), ('launch', 50), ('open', 1), ('confirm', 28), ('press', 0)]:
+        contrast(name, at, 45, 45, fails=True)
+    contrast('open', 1, 59, 45, fails=True)
+    contrast('open', 1, 45, 17)
 
 
 def opening_control(cold, delayed):
@@ -683,17 +739,16 @@ def stall_control(page, thread, action, selector):
         raise AssertionError(("missed live 60 ms stall", action, slow))
 
 
-def visit(page, url, mode, stage, repeat=False):
+def visit(page, url, mode, stage, repeat=False, scale=3):
     cold = stage == "cold"
     if repeat:
-        stage = "replay " + stage
+        stage = ("replay " if scale == 3 else "density check ") + stage
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url + "#frontier=" + mode)
     page.locator(".begin").wait_for()
     page.evaluate("document.fonts.ready")
-    scale = page.evaluate("devicePixelRatio")
-    assert scale == 3, scale
+    assert page.evaluate("devicePixelRatio") == scale, scale
     print(f"WebKit {stage} {mode} {page.viewport_size} DPR {scale}", flush=True)
 
     thread = page_thread()
@@ -771,13 +826,13 @@ if __name__ == "__main__":
     with site() as url, sync_playwright() as pw:
         profile = pw.devices["iPhone 13"]
 
-        def check(browser, stage, mode, repeat=False):
+        def check(browser, stage, mode, repeat=False, scale=3):
             if stage == "keyframes":
                 keyframes(browser, profile, url, mode)
                 return
-            page = browser.new_page(**profile, reduced_motion="no-preference")
+            page = browser.new_page(**dict(profile, device_scale_factor=scale), reduced_motion="no-preference")
             try:
-                return visit(page, url, mode, stage, repeat)
+                return visit(page, url, mode, stage, repeat, scale)
             finally:
                 page.close()
 
