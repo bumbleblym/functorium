@@ -93,11 +93,14 @@ function lightWheel(sky,shaft){
     ring.style.setProperty('--radius',Math.sqrt(1-Math.sqrt((i+.5)/passes)))
     glow.append(ring)
   }
-  sky.append(glow)
-  if(!shaft)return
-  const rails=document.createElement('div')
-  rails.className='wheelRails'
-  sky.append(rails)
+  glow.setAttribute('aria-hidden','true')
+  sky.after(glow)
+  if(shaft){
+    const rails=document.createElement('div')
+    rails.className='wheelRails'
+    sky.append(rails)
+  }
+  return glow
 }
 
 // Reserve the native list and its sky once per itinerary. Moving a list
@@ -122,7 +125,7 @@ export function prepareWheel(panel,menu,picker,walk){
       <button class="wheelConfirm">${icon('check')} Confirm</button>
     </div>`
   const backdrop=wheel.firstElementChild
-  lightWheel(backdrop,!walk)
+  const glow=lightWheel(backdrop,!walk)
   const field=panel.querySelector('.starlight svg').cloneNode(true)
   field.removeAttribute('style')
   backdrop.append(field)
@@ -215,7 +218,8 @@ export function prepareWheel(panel,menu,picker,walk){
   // The controls follow the reverse curve. Neither surface leaves
   // the composition while the vehicle is still in flight.
   const fade=(a,b)=>[{opacity:0,easing:cubic(a,b)},{opacity:1}]
-  const fades=[dissolve(backdrop,fade(.85,.9)),dissolve(actions,fade(.1,.15)),dissolve(needle)]
+  const fades=[dissolve(backdrop,fade(.85,.9)),dissolve(glow,fade(.85,.9)),
+    dissolve(actions,fade(.1,.15)),dissolve(needle)]
   const labels=new Map()
   function labelFades(){
     if(!labels.has(selected))labels.set(selected,Array.from(details[selected],el=>dissolve(el)))
@@ -244,13 +248,13 @@ export function prepareWheel(panel,menu,picker,walk){
     const axis=sky.width/2-width*.29
     const hub=height/2
     const left=axis+sky.left
-    backdrop.style.setProperty('--edge',sky.left+'px')
-    backdrop.style.setProperty('--glow',left+width*.2+'px')
+    wheel.style.setProperty('--edge',sky.left+'px')
+    glow.style.setProperty('--glow',left+width*.2+'px')
     const radius=left*1.27
     const diameter=radius+width*.2
-    backdrop.style.setProperty('--left',left+'px')
-    backdrop.style.setProperty('--diameter',diameter+'px')
-    backdrop.style.setProperty('--focus',100*radius/diameter+'%')
+    glow.style.setProperty('--left',left+'px')
+    glow.style.setProperty('--diameter',diameter+'px')
+    glow.style.setProperty('--focus',100*radius/diameter+'%')
     // Draw at the largest size to avoid enlarging a rasterised thumbnail.
     const size=Math.min(width*.35,height*.67,290)/(walk?50:80)
     hull.style.width=2*halfWidth*size+'px'

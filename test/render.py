@@ -4313,7 +4313,7 @@ def check_stop_wheel(page):
                   new DOMMatrixReadOnly(frame.transform).is2D)) &&
               ['.wheelVessel','.wheelTrack','#destinations [data-stop="1"]'].every(
                 sel=>animated(q(sel),'transform')) &&
-              [q('.wheelSky'),q('.wheelActions'),q('.wheelNeedle'),...row.querySelectorAll('data,small,time')]
+              [q('.wheelSky'),q('.wheelGlow'),q('.wheelActions'),q('.wheelNeedle'),...row.querySelectorAll('data,small,time')]
                 .every(el=>animated(el,'opacity'))
           }finally{
             window.KeyframeEffect=Effect
@@ -4333,7 +4333,7 @@ def check_stop_wheel(page):
         assert math.dist(start,delayed)>5 and math.dist(button,centre(current))>5
         assert menu.evaluate("""(m,track)=>{
           const sky=document.querySelector('.wheelSky')
-          const glow=getComputedStyle(sky.querySelector('.wheelGlow'))
+          const glow=getComputedStyle(sky.nextElementSibling)
           const rail=sky.querySelector('.wheelRails')
           const stars=getComputedStyle(sky.querySelector('svg'))
           const bounds=sky.getBoundingClientRect()
@@ -4344,7 +4344,7 @@ def check_stop_wheel(page):
             !!rail===!!document.querySelector('.mondrian') &&
             (!rail||(!rail.childElementCount && getComputedStyle(rail).maskImage==='none' &&
               ['::before','::after'].every(end=>getComputedStyle(rail,end).borderImageSource!=='none'))) &&
-            glow.maskImage==='none' && glow.backgroundImage==='none' &&
+            glow.willChange==='opacity' && glow.opacity===getComputedStyle(sky).opacity && glow.maskImage==='none' && glow.backgroundImage==='none' &&
             parseFloat(glow.width)>0 && parseFloat(glow.height)>0 &&
             parseFloat(glow.width)<=sky.clientWidth*.5+1 &&
             parseFloat(glow.height)<=sky.clientHeight*.62+1 &&
@@ -4425,6 +4425,9 @@ def check_stop_wheel(page):
                 trajectory.append(pose(True))
             step(434)
             opened=pose(True)
+            assert page.locator('.wheelGlow').evaluate(
+                "el=>getComputedStyle(el).willChange==='opacity' && !el.closest('.wheelSky')"
+            ), 'Scrolling stars would repaint the stationary halo'
             assert menu.evaluate("""m=>{
               const rows=[...m.querySelectorAll('button:enabled')]
               const current=rows.findIndex(b=>b.getAttribute('aria-selected')==='true')

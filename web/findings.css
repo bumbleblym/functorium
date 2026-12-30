@@ -511,14 +511,14 @@
 .wheelFrame{contain:layout style;overflow:visible;z-index:4;text-align:left}
 /* Only the interactive subtree changes visibility. Do not invalidate
    inherited styles on the sky, every star and the two hulls on a tap. */
-.wheelSky,.wheelVessel{pointer-events:none}
+.wheelSky,.wheelGlow,.wheelVessel{pointer-events:none}
 .wheelFrame:not(.stopWheel){opacity:0;pointer-events:none}
 .wheelFrame:not(.stopWheel) :is(#destinations,.wheelActions){visibility:hidden}
 .stopWheel{pointer-events:auto}
 /* Keep the faded sky on the same surface while the list is open.
    Rebuilding it at full opacity blocks both the last opening frame
    and the first return frame. */
-.wheelSky.prepared,.stopWheel :is(.wheelSky,.wheelActions,.wheelNeedle){will-change:opacity}
+.wheelSky.prepared,.stopWheel :is(.wheelSky,.wheelGlow,.wheelActions,.wheelNeedle){will-change:opacity}
 /* Retain the same folded rows from zoom to scroll. Limit the textures
    to the current window, even on the long milestone list. */
 .stopWheel .wheelTrack{will-change:transform}
@@ -527,7 +527,9 @@
    with the sky and keep the stars in the original reading column. */
 .wheelSky{background:var(--bg);inset-inline:calc(-1 * var(--edge));overflow:clip}
 .wheelSky svg{position:absolute;left:var(--edge);top:-80px;width:calc(100% - 2 * var(--edge));height:calc(100% + 160px);fill-opacity:.26}
-.wheelGlow{position:absolute;left:0;top:var(--hub);transform:translateY(-50%);
+/* Keep the static halo separate from the moving stars through both
+   zooms. Neither scrolling nor closing needs to repaint its contours. */
+.wheelGlow{position:absolute;left:calc(-1 * var(--edge));top:var(--hub);transform:translateY(-50%);
  width:var(--glow);height:min(62%,480px)}
 .wheelGlow i{position:absolute;left:var(--left);top:50%;
  width:calc(var(--diameter) * var(--radius));height:calc(100% * var(--radius));
