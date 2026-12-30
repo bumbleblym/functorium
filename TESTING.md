@@ -1471,7 +1471,9 @@ sustained delays, late zoom and missing poses.
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
 Measure Mondrian and Bifrost cold first. Each journey starts a separate
 WebKit process with empty private Mesa and XDG caches. Use four llvmpipe
-threads throughout so affinity cannot change raster concurrency. Load only the
+threads and request four CPU and two GPU painting threads from Skia.
+Keep both rendering paths enabled and fix the pool sizes independently
+of machine affinity. Load only the
 landing page, record its idle intervals and time the first launch, wheel
 opening, selection and confirmation. Include any shader compilation
 during motion. A cold failure must survive a successful warm run.

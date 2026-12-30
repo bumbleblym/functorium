@@ -321,7 +321,8 @@ def run_visits(launch, check, *, report=print):
         # The default depends on affinity, even on the same machine.
         with (TemporaryDirectory() as mesa, TemporaryDirectory() as xdg,
               launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": mesa, "XDG_CACHE_HOME": xdg,
-                          "LP_NUM_THREADS": "4"}) as browser):
+                          "LP_NUM_THREADS": "4", "WEBKIT_SKIA_CPU_PAINTING_THREADS": "4",
+                          "WEBKIT_SKIA_GPU_PAINTING_THREADS": "2"}) as browser):
             yield browser
 
     def process(visits):
@@ -348,7 +349,8 @@ def isolation_control():
     caches, visits = set(), []
 
     def launch(*, env):
-        assert env["LP_NUM_THREADS"] == "4"
+        assert env["LP_NUM_THREADS"] == env["WEBKIT_SKIA_CPU_PAINTING_THREADS"] == "4"
+        assert env["WEBKIT_SKIA_GPU_PAINTING_THREADS"] == "2"
         for key in ("MESA_SHADER_CACHE_DIR", "XDG_CACHE_HOME"):
             directory = Path(env[key])
             assert directory not in caches and not any(directory.iterdir())
