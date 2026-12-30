@@ -259,8 +259,18 @@
 .near .flypast{width:clamp(21px,3vw,38px);opacity:.4}
 .flypast svg{animation-play-state:inherit;display:block;width:100%;transform:scaleX(var(--direction))}
 .flypast.reverse{--direction:-1;animation-direction:reverse}
-.flypast.bird{animation-name:swoop}
-.flypast.bird svg{animation:bob 2.6s ease-in-out alternate infinite;animation-play-state:inherit}
+/* Paint both motions into each small bird band. Separate accelerated
+   animations on the bird and its SVG leave whole frames queued on
+   WebKit when the wheel pauses them together. Keep both paths
+   continuous and let a single style update freeze the current pose. */
+@property --across{syntax:"<number>";inherits:false;initial-value:0}
+@property --altitude{syntax:"<length>";inherits:false;initial-value:0px}
+@property --bank{syntax:"<angle>";inherits:false;initial-value:0deg}
+@property --bob{syntax:"<length>";inherits:false;initial-value:0px}
+.flypast.bird{animation-name:swoop;
+ transform:translate(calc(var(--across)*var(--reach)),var(--altitude)) rotate(var(--bank))}
+.flypast.bird svg{animation:bob 2.6s ease-in-out alternate infinite;animation-play-state:inherit;
+ translate:0 var(--bob)}
 .flypast.cloud{animation-duration:24s;--rise:-1.5cqh}
 .flypast.plane{animation-name:flight;--rise:-6cqh}
 .flypast.plane.reverse{--rise:-4cqh}
@@ -272,12 +282,12 @@
  to{transform:translate(var(--reach),var(--rise)) rotate(-14deg)}
 }
 @keyframes swoop{
- from{transform:translate(calc(-1*var(--reach)),2cqh) rotate(12deg)}
- 35%{transform:translate(calc(-.3*var(--reach)),5cqh)}
- 65%{transform:translate(calc(.3*var(--reach)),-2cqh) rotate(-18deg)}
- to{transform:translate(var(--reach),-5cqh)}
+ from{--across:-1;--altitude:2cqh;--bank:12deg}
+ 35%{--across:-.3;--altitude:5cqh;--bank:0deg}
+ 65%{--across:.3;--altitude:-2cqh;--bank:-18deg}
+ to{--across:1;--altitude:-5cqh;--bank:0deg}
 }
-@keyframes bob{from{translate:0 -8px}to{translate:0 12px}}
+@keyframes bob{from{--bob:-8px}to{--bob:12px}}
 @keyframes orbit{
  from{transform:translate(calc(-1*var(--reach)),calc(5cqh*var(--inclination))) rotate(-32deg)}
  25%{transform:translate(calc(-.5*var(--reach)),calc(-2cqh*var(--inclination))) rotate(-16deg)}

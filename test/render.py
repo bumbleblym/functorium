@@ -4240,6 +4240,33 @@ def check_mobile_globe(page, url):
         page.locator('.planet').wait_for(state='hidden')
 
 
+def check_bird_motion(page):
+    # Seek both motions separately. A silhouette that teleports
+    # between keyframes still crosses the shaft at the midpoint.
+    page.locator('.present .flypast.bird').first.evaluate("""bird=>{
+      const body=bird.querySelector('svg')
+      const sweep=bird.getAnimations().find(a=>a.animationName==='swoop')
+      const bob=body.getAnimations().find(a=>a.animationName==='bob')
+      for(const a of [sweep,bob]){
+        a.pause()
+        a.effect.updateTiming({delay:0})
+        a.currentTime=0
+      }
+      const path=(a,axis)=>Array.from({length:17},(_,i)=>{
+        a.currentTime=a.effect.getTiming().duration*(i+1)/18
+        return body.getBoundingClientRect()[axis]
+      })
+      const smooth=points=>{
+        const span=Math.max(...points)-Math.min(...points)
+        return span>1 && points.slice(1).every((p,i)=>Math.abs(p-points[i])<span/4)
+      }
+      for(const points of [path(sweep,'x'),path(bob,'y')]){
+        if(!smooth(points)||smooth(points.map((_,i)=>points[i<8?0:16])))
+          throw Error('Expected a continuous bird path '+JSON.stringify(points))
+      }
+    }""")
+
+
 def check_parked_wheel(page):
     # Bound the reservation before the tap, independently of which
     # part of the artwork the browser will composite.
@@ -5415,6 +5442,8 @@ def findings_journey(browser, url, w, h):
             getComputedStyle(plane.querySelector('.flypast')).visibility==='visible' &&
             +getComputedStyle(plane.querySelector('.flypast svg')).opacity>.99)
         }""")
+        if layer.get_attribute('data-sky')=='0':
+            check_bird_motion(page)
         # Sample the real paint stack at a crossing. Removing the front
         # plane's elevation must put both flights behind the shaft.
         figures=layer.locator('.skyBand:first-child .flypast')
