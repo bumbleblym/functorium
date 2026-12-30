@@ -3,6 +3,8 @@ import os
 from bisect import bisect_left, bisect_right
 from math import ceil, isfinite
 
+from outliers import Outliers, SEVERE_MS, recurring, verify
+
 
 def enforce(label, samples, limit, fraction=.90):
     assert samples and all(isfinite(t) and t > 0 for t in samples), (label, samples)
@@ -19,16 +21,26 @@ def wheel_budget(label, start, draws, end):
     return enforce(label,[(b-a)/1000 for a,b in zip(times,times[1:])],35)
 
 
-def transition_gap(label, draws, mark):
+def transition_gap(label, draws, mark, observations=None):
     # A percentile over the launch misses even a multi-frame freeze.
     # The compositor can still draw the previous pose while the main
     # thread commits the transition. Include the next draw too.
     i = bisect_left(draws, mark)
     assert 0 < i < len(draws)-1, (label, 'transition outside trace')
-    gaps = [(draws[j+1]-draws[j])/1000 for j in (i-1,i)]
-    # At 60 Hz one missed draw gives a 33.3 ms interval. Leave room
-    # for scheduling jitter but keep that miss outside the budget.
-    return enforce(label, gaps, 30, fraction=1)
+    gaps = [(b-a)/1000 for a,b in zip(draws,draws[1:])]
+    # Keep the actual draw index. The controls and selector can expose
+    # the same delayed frame, either side of the same mark.
+    if observations is None:
+        observations = Outliers(strict=True)
+    for j in (i-1,i):
+        observations.frame(label, gaps, j, 30)
+    return round(max(gaps[i-1:i+1]), 1)
+
+
+def check_screen_intervals(label, intervals):
+    # The renderer can be idle during a compositor freeze. Keep this
+    # ceiling on every sample, including launch-only confirmations.
+    assert max(intervals) < SEVERE_MS, (label, 'severe wall stall', max(intervals))
 
 
 def launch_hitches(label, intervals):
@@ -43,13 +55,6 @@ def launch_hitches(label, intervals):
     print(label, 'peak gap', round(max(intervals), 1), 'ms, over 30 ms at',
           [round(t) for t in late], 'ms', flush=True)
     return late
-
-
-def recurring(first, other):
-    # A pause in the same part of the launch can straddle a refresh
-    # boundary. Compare to the original trace to avoid accumulating drift.
-    return {key: [x for x in times if any(abs(x-y) <= 1000/60 for y in other[key])]
-            for key, times in first.items()}
 
 
 def frame_intervals(events, kind, start, end):
@@ -172,6 +177,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
         return marks
 
     def check(phases, marks):
+        observations = Outliers()
         for phase in ('launch', 'wheel-open', 'wheel-close'):
             if launch_only and phase != 'launch':
                 continue
@@ -186,6 +192,9 @@ def compositor(page, mode, journey, guard, launch_only=False):
             draws = sorted(e['ts'] for e in events if e['name']=='DrawFrame' and a<=e['ts']<=b)
             gaps = [(y-x)/1000 for x,y in zip(draws, draws[1:])]
             assert len(gaps) >= 24, (mode, phase, 'too few draws', len(gaps))
+            whole = [(draws[0]-a)/1000, *gaps, (b-draws[-1])/1000]
+            check_screen_intervals((mode, phase, 'draw'), whole)
+            check_screen_intervals((mode, phase, 'callback'), phases[phase])
             print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
                   'dropped', sum(e['name']=='DroppedFrame' and a<=e['ts']<=b for e in events), flush=True)
             if phase=='travel':
@@ -201,11 +210,9 @@ def compositor(page, mode, journey, guard, launch_only=False):
             if phase=='launch':
                 # Include the lead-in and the tail, even if the first
                 # or last draw was itself missed.
-                whole = [(draws[0]-a)/1000, *gaps, (b-draws[-1])/1000]
-                late = {'draw': launch_hitches(mode+' draw', whole),
-                        'callback': launch_hitches(mode+' callback', phases[phase])}
-                if launch_only:
-                    return late
+                for channel, intervals in [('draw', whole), ('callback', phases[phase])]:
+                    for at in launch_hitches(mode+' '+channel, intervals):
+                        observations.warn(channel, at)
                 previous = a
                 for event in ('departure','reading','controls','selector'):
                     if event=='selector' and mode=='bifrost':
@@ -214,7 +221,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
                     mark = marks['flight-'+event]
                     assert previous < mark < b, (mode, 'out of order', event)
                     previous = mark
-                    peak = transition_gap(mode+' '+event, draws, mark)
+                    peak = transition_gap('transition', draws, mark, observations)
                     print(mode, event, 'peak draw gap', peak, 'ms', flush=True)
         for node,label in artwork.items():
             surfaces = [l for l in layers.values() if l['backendNodeId']==node]
@@ -231,7 +238,7 @@ def compositor(page, mode, journey, guard, launch_only=False):
                 rail = page.locator('.vehicle').bounding_box()
                 assert all(l['width']<=rail['width']+2 and l['height']<=rail['height']+2 for l in surfaces), surfaces
             print(mode, label, 'paints', paints, flush=True)
-        return late
+        return observations
     try:
         phases = page.evaluate(journey, dict(check=guard, launchOnly=launch_only))
     except Exception as failure:
@@ -328,11 +335,6 @@ def check_journeys(browser, url):
     # Drive real departures and the longest jump. Record wall intervals
     # through paint scheduling, including the frames where scenery changes.
     for mode in ("mondrian", "bifrost"):
-        page = browser.new_page(viewport=dict(width=1280, height=820), reduced_motion="no-preference")
-        page.goto(url + '#frontier=' + mode)
-        page.locator('.begin').wait_for()
-        guard = layer_guard(page, mode)
-        page.evaluate("check=>check('docked',true)", guard)
         journey = """async ({check,launchOnly})=>{
           const find=s=>document.querySelector(s)
           const panel=find('.stations'), root=find('#frontier'),mode=find('.mondrian')?'mondrian':'bifrost'
@@ -453,29 +455,67 @@ def check_journeys(browser, url):
           const scenery=await sample(null,'scenery')
           return {launch,lift,travel,scenery,parallax:await sample(null,'parallax')}
         }"""
-        traces, late = compositor(page, mode, journey, guard)
-        for phase in ("lift","scenery","parallax"):
-            assert (phase in traces) == (mode == "mondrian")
-        check_ending(page, guard)
-        for phase, samples in traces.items():
-            print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
-        # Keep all the single-run checks above. When a frame is late,
-        # isolate only that launch on fresh documents. Reject pauses
-        # recurring in all three traces, even far from a transition.
-        for _ in range(2):
-            if not any(late.values()):
-                break
-            page.goto('about:blank')
-            page.goto(url + '#frontier=' + mode)
-            page.locator('.begin').wait_for()
-            guard = layer_guard(page, mode)
-            _, probe = compositor(page, mode, journey, guard, launch_only=True)
-            late = recurring(late, probe)
-        assert not any(late.values()), (mode, 'recurring launch hitch (ms)', late)
-        page.close()
+        first = True
+
+        def sample():
+            nonlocal first
+            # Repeat only the launch. Keep the CPU checks, draw and
+            # callback percentiles, every transition and all launch layers.
+            launch_only = not first
+            first = False
+            with browser.new_page(viewport=dict(width=1280, height=820), reduced_motion="no-preference") as page:
+                page.goto(url + '#frontier=' + mode)
+                page.locator('.begin').wait_for()
+                guard = layer_guard(page, mode)
+                page.evaluate("check=>check('docked',true)", guard)
+                traces, observations = compositor(page, mode, journey, guard, launch_only)
+                if not launch_only:
+                    for phase in ("lift","scenery","parallax"):
+                        assert (phase in traces) == (mode == "mondrian")
+                    check_ending(page, guard)
+                for phase, samples in traces.items():
+                    print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
+                return observations
+
+        verify(mode+' launch', sample)
+
+
+def transition_controls():
+    # One dropped draw can straddle two marks. It is isolated only if
+    # both fresh launches meet every transition deadline.
+    def exercise(*visits):
+        sequence = iter(visits)
+
+        def sample():
+            intervals = next(sequence)
+            check_screen_intervals('control', intervals)
+            draws = [0]
+            for ms in intervals:
+                draws.append(draws[-1] + ms*1000)
+            observations = Outliers()
+            for mark in (10_000, 20_000):
+                transition_gap('transition', draws, mark, observations)
+            return observations
+
+        verify('control', sample, report=lambda *a, **kw: None)
+        if list(sequence):
+            raise RuntimeError('Missing launch confirmation')
+
+    steady = [17]*5
+    one = [17, 33, 17, 17, 17]
+    exercise(one, steady, steady)
+    for visits in [(one, one), (one, steady, [17, 17, 33, 17, 17]),
+                   ([17, 33, 33, 17, 17],), ([120, 17, 17, 17, 17],),
+                   (one, steady, [17, 17, 17, 17, 120])]:
+        try:
+            exercise(*visits)
+        except AssertionError:
+            continue
+        raise AssertionError(('accepted repeated or severe Chromium stalls', visits))
 
 
 def check_budget(browser, url):
+    transition_controls()
     # A callback may start before a click mark or finish after the
     # final mark. Charge nested work once and keep both endpoints.
     def tick(ts, name="BeginMainThreadFrame", cost=0):
