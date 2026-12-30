@@ -41,10 +41,10 @@ JOURNEY = """window.journeyProbe=()=>{
     const m=el.getScreenCTM()
     return [m.e,m.f]
   }
-  function pose(){
+  function pose(hull=vehicle){
     requireStream()
     const card=reading.getBoundingClientRect()
-    return {reading:[card.left,card.bottom],vehicle:point(vehicle),
+    return {reading:[card.left,card.bottom],vehicle:point(hull),
       planet:getComputedStyle(planet).visibility==='visible'?point(planet):null}
   }
 
@@ -59,21 +59,21 @@ JOURNEY = """window.journeyProbe=()=>{
       if(!(error<=3))throw Error(phase+' '+key+' position jump '+JSON.stringify({i,a,b,c,error}))
     }
   }
+  // Apply real, transient CSS faults. This also checks that the selected
+  // element and the coordinate system still describe the visible ink.
+  function change(el,property,value,read){
+    const old=el.style.cssText
+    el.style.setProperty(property,value,'important')
+    try{return read()}finally{el.style.cssText=old}
+  }
+  function reject(reason,observe){
+    try{observe()}catch(error){
+      if(error.message.includes(reason))return
+      throw error
+    }
+    throw Error('Missed '+reason)
+  }
   function controls(){
-    // Apply real, transient CSS faults. This also checks that the selected
-    // element and the coordinate system still describe the visible ink.
-    function change(el,property,value,read){
-      const old=el.style.cssText
-      el.style.setProperty(property,value,'important')
-      try{return read()}finally{el.style.cssText=old}
-    }
-    function reject(reason,observe){
-      try{observe()}catch(error){
-        if(error.message.includes(reason))return
-        throw error
-      }
-      throw Error('Missed '+reason)
-    }
     const still=pose()
     for(const [el,key,value] of [[stream,'opacity','0'],[stream,'translate','120vw 0'],
       [stream,'translate','0 110%'],[stream,'clip-path','inset(100%)'],
@@ -106,6 +106,30 @@ JOURNEY = """window.journeyProbe=()=>{
     check('direct travel',frames)
   }
 
+  // Record every refresh of the clock-driven long trip, including
+  // between progress checkpoints. Register after the click so the
+  // application's callback has already advanced the scene each time.
+  function trace(duration){
+    const start=performance.now(), frames=[pose()]
+    let previous=start, fault
+    function sample(now){
+      if(now-previous>16)throw Error('Missed travel frame at '+(previous-start)+' ms')
+      previous=now
+      frames.push(pose())
+      // Capture a real one-frame displacement between checkpoints.
+      if(!fault&&now-start>=duration/3)
+        fault={index:frames.length-1,frame:change(stream,'translate','0 12px',pose)}
+      if(now-start<duration)requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+    return ()=>{
+      if(previous-start!==duration)throw Error('Incomplete long travel')
+      check('long travel',frames)
+      frames[fault.index]=fault.frame
+      reject('reading position jump',()=>check('long travel control',frames))
+    }
+  }
+
   // Inspect each native wheel motion once, keeping its clock where the
   // keyboard, confirmation and cancellation checks expect to find it.
   let lead
@@ -118,11 +142,10 @@ JOURNEY = """window.journeyProbe=()=>{
     try{
       for(let t=0;t<lead.effect.getTiming().duration;t+=16){
         for(const a of animations)a.currentTime=t
-        requireStream()
-        frames.push({vehicle:point(hull)})
+        frames.push(pose(hull))
       }
     }finally{animations.forEach((a,i)=>a.currentTime=times[i])}
     check('wheel',frames)
   }
-  return {pose,check,controls,trip,wheel,requireStream}
+  return {pose,check,controls,trip,trace,wheel,requireStream}
 }"""

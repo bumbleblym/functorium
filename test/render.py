@@ -5103,14 +5103,17 @@ def findings_journey(browser, url, w, h):
             target=page.locator(f'[data-stage="{index}"]').bounding_box()
             distance=target["y"]+target["height"]-horizon()
             if abs(distance)>6*height:
-                # Sample the actual scroll through the middle, where the old
-                # jump skipped straight to the arrival stretch.
+                # Align the deadline to a refresh. Observe every frame
+                # and keep the independent progress and midpoint checks.
                 page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
                 try:
+                    duration=3000
+                    page.clock.run_for(page.evaluate("ms=>(16-(performance.now()+ms)%16)%16",duration))
                     control.click()
+                    trace=page.evaluate_handle("ms=>journeyProbe().trace(ms)",duration)
                     previous=0
                     for step in range(1,11):
-                        page.clock.fast_forward(300)
+                        page.clock.run_for(duration//10)
                         progress=(root.evaluate("e=>e.scrollTop")-before)/distance
                         assert previous<progress<=previous+.14, (step,previous,progress)
                         page.evaluate("journeyProbe().requireStream()")
@@ -5121,6 +5124,8 @@ def findings_journey(browser, url, w, h):
                             if control.evaluate("e=>e.matches('.nextStop')"):
                                 assert not page.locator('.stopWheel').count()
                         previous=progress
+                    trace.evaluate("check=>check()")
+                    trace.dispose()
                     assert abs(previous-1)<.01
                     assert not page.locator(".stations.moving").count()
                 finally:
