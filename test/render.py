@@ -4521,6 +4521,7 @@ def check_stop_wheel(page):
               flights.every(f=>getComputedStyle(f).animationPlayState==='paused' &&
                 getComputedStyle(f.querySelector('svg')).animationPlayState==='paused' &&
                 getComputedStyle(f.closest('.skyPlane')).transitionDuration==='0s' &&
+                getComputedStyle(f).transitionDuration==='0s' &&
                 getComputedStyle(f.querySelector('svg')).transitionDuration==='0s')""")
         step(96)
         assert math.dist(start,pose(True))>10
@@ -5459,6 +5460,7 @@ def findings_journey(browser, url, w, h):
           const pair=[...document.querySelectorAll('.scenery.present .skyPlane')]
           return pair.length===2 && pair.every(plane=>+getComputedStyle(plane).opacity>.99 &&
             getComputedStyle(plane.querySelector('.flypast')).visibility==='visible' &&
+            +getComputedStyle(plane.querySelector('.flypast')).opacity>.99 &&
             +getComputedStyle(plane.querySelector('.flypast svg')).opacity>.99)
         }""")
         if layer.get_attribute('data-sky')=='0':
@@ -5471,7 +5473,7 @@ def findings_journey(browser, url, w, h):
           for(const el of [cable,...figures])el.style.pointerEvents='auto'
           const c=cable.getBoundingClientRect()
           const ahead=el=>{
-            const a=el.getAnimations()[0]
+            const a=el.getAnimations().find(a=>a instanceof CSSAnimation)
             a.pause()
             a.effect.updateTiming({delay:0})
             a.currentTime=a.effect.getTiming().duration*.5
@@ -5492,7 +5494,7 @@ def findings_journey(browser, url, w, h):
             const band=f.closest('.skyBand')
             if(!band.offsetHeight || band.offsetHeight!==f.offsetHeight)
               throw Error('Moving layer should be one silhouette high')
-            if(fades(f.closest('.skyPlane')) || !fades(f.querySelector('svg')))
+            if(fades(f.closest('.skyPlane')) || fades(f.querySelector('svg')) || !fades(f))
               throw Error('Expected only the silhouette to fade')
           }
           const [far,near]=figures, front=near.closest('.skyPlane')
@@ -5617,7 +5619,7 @@ def findings_journey(browser, url, w, h):
           const rail=p.querySelector('.vehicle').getBoundingClientRect()
           const {width}=rail
           const track=e=>{
-            const a=e.getAnimations()[0], {duration}=a.effect.getTiming()
+            const a=e.getAnimations().find(a=>a instanceof CSSAnimation), {duration}=a.effect.getTiming()
             a.effect.updateTiming({delay:0})
             a.pause()
             const at=t=>{

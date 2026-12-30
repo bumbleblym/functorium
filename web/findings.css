@@ -44,6 +44,7 @@
 .stations,.wheelFrame{contain:layout style;height:var(--skyHeight);position:sticky;top:calc(100% - var(--skyHeight));
  margin-bottom:calc(-1 * var(--skyHeight));overflow:clip;pointer-events:none;
  z-index:2;text-align:center;isolation:isolate}
+.stations{contain:strict}
 .stations button{pointer-events:auto}
 /* Pan two fixed star fields as one. Hide the field behind the
    readings so the compositor never needs a changing full-sky mask. */
@@ -248,10 +249,10 @@
  overflow:hidden;visibility:hidden;transition:visibility 450ms}
 .skyPlane.near{z-index:1}
 .flying .scenery.present .skyPlane{visibility:visible}
-.flypast svg{opacity:0;transition:opacity 450ms ease}
-.flying .scenery.present .flypast svg{opacity:1}
+.flypast{opacity:0;transition:opacity 450ms ease}
+.flying .scenery.present .flypast{opacity:1}
 /* A wheel jump may open a level before it comes within scrolling range. */
-@starting-style{.flying .scenery.present .flypast svg{opacity:0}}
+@starting-style{.flying .scenery.present .flypast{opacity:0}}
 /* Only the plane clips the sky. Give each translating band the
    height of its silhouette, including on a direct wheel landing. */
 .skyBand{position:absolute;inset:var(--height) 0 auto}
@@ -259,8 +260,8 @@
    Earlier levels keep their paused pose without reserving textures. */
 @media(prefers-reduced-motion:no-preference){
  .scenery.present .skyBand{will-change:transform}
- /* Keep the small bird surface when its SVG finishes fading. Otherwise
-    WebKit folds the moving silhouette back into the band at handoff. */
+ /* Fade the moving silhouette on its own surface. A separate fade
+    on the bobbing SVG needs another backing store at first reveal. */
  .scenery.present .bird{will-change:transform}
 }
 /* Put both ends of each flight outside the rail. The return to its
@@ -517,7 +518,7 @@
    On a jump, swap skies behind the opaque wheel. Cross-fading them
    there would continue to composite both levels during the return. */
 .stations.choosing .scenery.present .flypast{animation-play-state:paused}
-.stations.choosing :is(.skyPlane,.flypast svg){transition:none}
+.stations.choosing :is(.skyPlane,.flypast){transition:none}
 .stations.choosing :is(.cab,.wanderer){visibility:hidden}
 /* The moving field can extend past the viewport. Bound the paint
    of the sky and vehicle independently, leaving the halo free to
