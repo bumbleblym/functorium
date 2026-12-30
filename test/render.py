@@ -4779,6 +4779,14 @@ def check_stop_wheel(page):
     glow=page.locator('.wheelGlow')
     light=glow.bounding_box()
     assert light
+    assert glow.evaluate("""el=>{
+      const s=getComputedStyle(el), sky=el.parentElement.getBoundingClientRect()
+      const hub=parseFloat(s.getPropertyValue('--hub'))
+      return el.naturalWidth>0 && s.transform==='none' &&
+        [s.top,s.left,s.width,s.height].every(x=>Number.isInteger(parseFloat(x))) &&
+        Math.abs(el.offsetTop+el.offsetHeight/2-hub)<=.5 &&
+        Math.abs(el.offsetHeight-Math.min(sky.height*.62,480))<=.5
+    }"""), 'Halo texture must stay centred with whole-pixel edges'
     for index in [2,1]:
         menu.evaluate("""(list,i)=>{
           const row=list.querySelector('[data-stop="'+i+'"]')

@@ -86,7 +86,7 @@ function fold(d,geometry){
 // the craft. Expand towards an offset ellipse so the violet reaches
 // past the screen edge and falls to zero at the reading column.
 function paintHalo(glow,left,right){
-  const width=left+right
+  const width=Math.round(left+right)
   // A route change can measure the hidden sky before disconnecting it.
   if(width<=0)return
   glow.style.width=width+'px'
@@ -287,6 +287,11 @@ export function prepareWheel(panel,menu,picker,walk){
     const left=axis+sky.left
     wheel.style.setProperty('--edge',sky.left+'px')
     if(geometry.axis!==axis||geometry.width!==width||geometry.left!==left)paintHalo(glow,left,width*.2)
+    // Keep all four texture edges on whole pixels. Fractional coverage
+    // would need a new antialiasing shader on the first wheel frame.
+    const halo=Math.round(Math.min(sky.height*.62,480))
+    glow.style.height=halo+'px'
+    glow.style.top=Math.round(hub-halo/2)+'px'
     // Draw at the largest size to avoid enlarging a rasterised thumbnail.
     const size=Math.min(width*.35,height*.67,290)/(walk?50:80)
     hull.style.width=2*halfWidth*size+'px'
