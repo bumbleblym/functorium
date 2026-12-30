@@ -1099,13 +1099,17 @@ parked selection and craft before opening. Instrument the anchors and
 the selection so remeasuring or reselecting on that tap fails. Check
 that the hull, track, neighbouring row and fades move on the document
 timeline. Cancel mid-zoom and check continuity at the reversal.
-Scroll the list in both directions.
+Check both buttons across their touch targets and clip one to a narrow
+strip to exercise the check. Scroll the list in both directions.
 The selected option must change while the reading and committed stop
 stay put. Check the dates and compare the star fill and text contrast
 with each milestone’s status, independently of the distance fade.
 Confirm by touch and Enter. The thrusters fire briefly on a change
 of stop during the return from close-up. Check cancellation by button
-and Escape, focus restoration and both ends of the wheel. The selector
+and Escape, focus restoration and both ends of the wheel. Press Escape
+with focus on the theme control, the current tab and the page itself.
+Leave Mondrian for Atlas, Orion and Gemini with the wheel open. Allow
+resize notifications to run before returning and fail on page errors. The selector
 opens a named nonmodal dialog containing a listbox. Tab and Shift+Tab
 reach the actions and the headers. Change theme while previewing a
 destination and check that the sky changes without losing the preview.
@@ -1395,6 +1399,12 @@ the left rail with Carriers visible, including after Start the ascent settles.
 Check the gantry’s foot against the projected horizon through the pan and on
 departure. Probe the lower cable above and below that horizon. Scroll to lift off. Time that leg independently, including compositor draws.
 Check the observed acceleration and deceleration against elapsed time.
+The launch takes one screen of travel, about 1.3 seconds. Test the
+old extra 800 ms even when every individual frame arrives on time.
+All three engines allow 1.6 seconds including presentation. Sample
+the launch geometry at 8 ms intervals on the fixed clock. On controlled
+refreshes bound each step relative to the mean speed of the flight
+and inject a double step at both durations.
 On a fixed clock require fractional pan to continue through the last
 pixel of travel, ending at the rail on the final frame. Interrupt at
 partial reading opacity. Require the scroll offset to take over at the
@@ -1415,7 +1425,8 @@ with both wheel and touch, including an unrelated wheel event outside
 the reader. Before first use allow a single layer hint for the ship in
 Bifrost or the viewport-bounded shaft backdrop in Mondrian. Check
 that the halo uses one bounded texture, is transparent at its top and
-bottom, and fades in step with the sky through zoom and scroll. Check
+bottom, and fades in step with the sky. Dim it separately to exercise
+the check. Its centre must stay on the vehicle as the stars scroll. Check
 that closing frees every wheel layer hint. At each size
 and in both themes measure violet strength and continuity from the
 screen edge to the vehicle, clearance at the selected row and contrast
@@ -1528,7 +1539,7 @@ selection, confirmation, reopening and cancellation independently.
 Require a mean at most 21 ms, p90 at most 25 ms, a frame deadline of
 60 ms, distinct poses and prompt motion. As on Chromium, watch
 every 30 ms interval for recurrence. Inject a 45 ms stall one
-refresh later on another visit, plus individual stalls,
+and two refreshes later on another visit, plus individual stalls,
 sustained delays, late zoom and missing poses.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
@@ -1609,7 +1620,7 @@ of the click, including its handler. Test a single 56 ms first interval
 with a 1 ms handler on the cold
 opening, warm opening and warm reopening independently. Each must
 trigger confirmation even when the mean, p90 and general maximum pass. Limit the
-launch to 3 s and each wheel transition to 900 ms. Require distinct
+launch to 1.6 s and each wheel transition to 900 ms. Require distinct
 camera or craft poses. During each opening and return, sample the
 computed craft transform. Measure from the click to the first callback
 showing more than half a CSS pixel of translation from the parked pose.
@@ -1648,8 +1659,9 @@ launch, travel and scenery motion, through the pullback and at the
 ending. Run mask and transform mutations outside the timed samples.
 Restoring the sky mask or dropping the transform hint on the cab or
 map frame must fail even under budget. Keep the planet texture within
-40% of a full-height sky (60% for short skies), at the same map scale.
-Measure the projected scale separately from the texture dimensions.
+40% of a full-height sky (60% for short skies). Check the visible drop
+of the horizon towards the edge and reject a flattened globe even
+when the texture has the right dimensions.
 Keep both axes below the Chromium tile replacement threshold through
 full zoom. Restoring the old texture size must trip that guard.
 Check the ink at both lower corners and the bottom edge throughout the pan. Leave distant
