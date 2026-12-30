@@ -1570,6 +1570,14 @@ landing page, record its idle intervals and time the first launch, wheel
 opening, selection and confirmation. Include any shader compilation
 during motion. A cold failure must survive a successful warm run.
 
+Compare the callback wall intervals with the animation clock, the
+sampled movement, and the buffers submitted to WPE's Wayland server.
+The server log records a commit with an attached buffer once, even
+when several frame callbacks are requested. A delivery can occur
+between callbacks during native motion. A submitted buffer does not
+certify changed pixels or physical display on a phone. Keep the
+independent pixel checks and the cold, wall and CPU limits.
+
 Use a third process with its own empty caches to check the pixels of
 successive launch, wheel, selection and return poses. Advance the
 page clock and the native launch and wheel animations together. A repeated image

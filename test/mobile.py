@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image, ImageChops
 
 from browser import run_all
+import display
 from outliers import REFRESH_MS, Outliers, recurring, verify, controls as outlier_controls
 from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, complete_launch, enforce, frame_work, one_screen
 from timing import measurements, require
@@ -546,6 +547,7 @@ def opening_control(cold, delayed):
 
 
 def controls():
+    display.controls()
     outlier_controls()
     isolation_control()
     opening_control(True, "open")
@@ -864,7 +866,7 @@ def motion_report(data):
         yield f"{i} {gap:.1f}/{step:.1f} {point} {cpu:.1f}/{wait:.1f}/~{work:.0f}"
 
 
-def visit(page, url, mode, stage, repeat=False, scale=3):
+def visit(page, url, mode, stage, repeat, scale, screen):
     cold = stage == "cold"
     if repeat:
         stage = ("replay " if scale == 3 else "density check ") + stage
@@ -881,6 +883,8 @@ def visit(page, url, mode, stage, repeat=False, scale=3):
 
     def sample(name, selector):
         trace = measure(thread, lambda: page.evaluate(TRACE, selector))
+        if name != "idle":
+            screen.report(f"{stage} {mode} {name}", trace)
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
         motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms zoomTick={trace['firstChange']} "
@@ -956,16 +960,18 @@ if __name__ == "__main__":
     with site() as url, sync_playwright() as pw:
         profile = pw.devices["iPhone 13"]
 
+        screen = display.Display(pw.webkit)
+
         def check(browser, stage, mode, repeat=False, scale=3):
             if stage == "keyframes":
                 keyframes(browser, profile, url, mode)
                 return
             page = browser.new_page(**dict(profile, device_scale_factor=scale), reduced_motion="no-preference")
             try:
-                return visit(page, url, mode, stage, repeat, scale)
+                return visit(page, url, mode, stage, repeat, scale, screen)
             finally:
                 page.close()
 
         with measurements():
-            run_visits(pw.webkit.launch, check)
+            run_visits(screen.launch, check)
     print("Mobile WebKit budgets complete", flush=True)
