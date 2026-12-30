@@ -150,8 +150,7 @@ export function prepareWheel(panel,menu,picker,walk){
   // Each star is a single fill. Bake its dimming into the paint so the
   // wheel only has to composite the fading sky, not individual stars.
   for(const star of field.children){
-    star.setAttribute('fill-opacity',.26*star.getAttribute('opacity'))
-    star.removeAttribute('opacity')
+    star.setAttribute('fill-opacity',.26*star.getAttribute('fill-opacity'))
   }
   glow.before(field)
   // The unbanked hull is identical on every visit to this itinerary.

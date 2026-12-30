@@ -4505,7 +4505,9 @@ def check_stop_wheel(page):
             +getComputedStyle(stars).opacity===1 && points.length>0 && points.length===source.length &&
             points.every((point,i)=>{
               const paint=getComputedStyle(point)
-              const alpha=.26*source[i].getAttribute('opacity')
+              const original=getComputedStyle(source[i])
+              if(+original.opacity!==1)return false
+              const alpha=.26*original.fillOpacity
               return alpha>0 && +paint.opacity===1 && Math.abs(+paint.fillOpacity-alpha)<1e-5
             }) &&
             !!rail===!!document.querySelector('.mondrian') &&
@@ -4857,6 +4859,11 @@ def check_launch_motion(page):
           if(!effects.length || !Number.isFinite(duration) || !effects.every(a=>
             a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
             a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
+          for(const star of panel.querySelectorAll('.starlight circle')){
+            const ink=getComputedStyle(star)
+            if(+ink.opacity!==1||+ink.fillOpacity<=0)
+              throw Error('Compositing a star instead of painting its fill')
+          }
           const dock=document.querySelector('.findDock')
           // An opacity effect of its own makes the invisible flame request
           // its first raster while the ship is already changing bearing.

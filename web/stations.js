@@ -155,7 +155,7 @@ function seed(key){
   return ()=>((n=Math.imul(n,1664525)+1013904223)>>>0)/4294967296
 }
 const random=seed('deep sky')
-const field=n=>range(n,()=>`<circle cx="${(random()*100).toFixed(2)}%" cy="${(random()*100).toFixed(2)}%" r="${random()<.09?1.38:.66}" opacity="${(.2+random()*.8).toFixed(2)}"/>`)
+const field=n=>range(n,()=>`<circle cx="${(random()*100).toFixed(2)}%" cy="${(random()*100).toFixed(2)}%" r="${random()<.09?1.38:.66}" fill-opacity="${(.2+random()*.8).toFixed(2)}"/>`)
 const stars=[field(96),field(258)].map(dots=>`<svg fill="currentColor">${dots}</svg>`).join('')
 // Alternate two stretches of sky. Stagger their paths so that a new
 // stretch does not look like a copy of the one passing below.
