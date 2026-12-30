@@ -3,7 +3,7 @@ module Main where
 import Control.Monad (unless)
 import Data.Either (isLeft)
 import Functorium.Law
-import Functorium.Identifiers (ClassId(Functor,Alt), packageName)
+import Functorium.Identifiers (ClassId(Functor,Alt,Plus,Inalt,Inplus,Alternative), packageName)
 import Functorium.Declarations (declaration,instanceDecls,headLabel,headKey)
 import Data.List.NonEmpty (NonEmpty(..))
 import Functorium.Laws
@@ -14,15 +14,27 @@ import Data.Aeson.Types (parseEither)
 main :: IO ()
 main = do
   unless shapeControl (fail "Count, position and dependent family controls failed")
-  let probes label = [(observedHead,n) | (LawRef _ title',observedHead,n,_) <- probeCoverage, label == title']
-  mapM_ (\label -> unless (any (\(h,n) -> Just h `elem` [headKey i | i <- instanceDecls (declaration Alt),headLabel i == ["[]"]] && n>0) (probes label))
-            (fail ("No real list applications for " ++ show label)))
-    ["Invariant choice","Invariant zero"]
-  let agreements = [r | (r@(LawRef (SetOwner (ExternalSet _)) _),_,_,_) <- probeCoverage]
-  unless (all (\n -> any ((==n) . lawName) agreements) ["Invariant choice","Invariant zero","Agreement with Alternative"] &&
-          all (\(who,_,ls) -> case who of
-            ClassOwner{} -> all ((`notElem` ["Invariant choice","Invariant zero","Agreement with Alternative"]) . name) ls
-            _ -> True) book) (fail "A coherence law belongs to the slot")
+  -- Resolve the coherence equations by the methods related, then check
+  -- coverage by full owner and name. Two sets can have the same title.
+  let coherence =
+        [(slot, cls, MethodRef cls operation, other)
+        | (slot,cls,operation,others) <-
+            [("Sum",Alt,"<!>",[MethodRef Inalt "swerved",MethodRef Alternative "<|>"]),
+             ("Zero",Plus,"zero",[MethodRef Inplus "reject",MethodRef Alternative "empty"])]
+        , other <- others]
+      refs left right =
+        [LawRef owner (name l) | (owner,_,ls) <- book, l <- ls,
+          all (`elem` identifiers l) [left,right]]
+      tested cls ref trials =
+        or [n > 0 | (r,h,n,_) <- trials, r == ref,
+                    i <- instanceDecls (declaration cls), headLabel i == ["[]"], headKey i == Just h]
+  mapM_ (\(slot,cls,left,right) -> case refs left right of
+      [ref] | lawOwner ref == SetOwner (ExternalSet slot) ->
+        let foreignOwner (r,h,n,w) = (if r == ref then r {lawOwner=ClassOwner cls} else r,h,n,w)
+        in unless (tested cls ref probeCoverage &&
+                   not (tested cls ref (map foreignOwner probeCoverage)))
+           (fail ("No real list applications for " ++ show ref))
+      found -> fail ("Expected one slot law for " ++ show (left,right,found))) coherence
   let claims = [(LawRef who (name l),equation l) | (who,_,ls) <- book, l <- ls]
       check = validateReadings bookRecord
   either (fail . show) pure (check claims)
