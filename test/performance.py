@@ -14,10 +14,18 @@ def enforce(label, samples, limit, fraction=.90):
     return round(value, 1)
 
 
-def wheel_budget(label, start, draws, end, observations=None):
+def draw_count(label, draws, dropped, minimum):
+    # An intact compositor trace can record a real stall instead of
+    # delivering frames. A truncated or empty sample is never timing data.
+    assert len(draws) >= 2 and len(draws) + dropped >= minimum, (
+        label, 'incomplete draw evidence', len(draws), dropped)
+    require(len(draws) >= minimum, (label, 'too few draws', len(draws), minimum))
+
+
+def wheel_budget(label, start, draws, end, observations=None, *, dropped=0):
     # Include both terminal gaps, even if the first pose is late.
     times=[start,*draws,end]
-    assert len(draws)>=12, (label, 'too few wheel draws',len(draws))
+    draw_count(label, draws, dropped, 12)
     gaps = [(b-a)/1000 for a,b in zip(times,times[1:])]
     if observations is not None:
         for i, gap in enumerate(gaps):
@@ -193,16 +201,20 @@ def compositor(page, mode, journey, guard):
             frame_work((mode, phase, 'renderer'), cpu)
             frame_work((mode, phase, 'compositor'),
                        [cpu for _, _, cpu in frame_intervals(events, 'DrawFrame', start, end)])
+        def losses(a, b):
+            return sum(e['name']=='DroppedFrame' and a<=e['ts']<=b for e in events)
+
         for phase in phases:
             a, b = (marks['flight-'+phase+s] for s in ('-start', '-end'))
             draws = sorted(e['ts'] for e in events if e['name']=='DrawFrame' and a<=e['ts']<=b)
             gaps = [(y-x)/1000 for x,y in zip(draws, draws[1:])]
-            assert len(gaps) >= 24, (mode, phase, 'too few draws', len(gaps))
+            dropped = losses(a,b)
+            draw_count((mode,phase), draws, dropped, 25)
             whole = [(draws[0]-a)/1000, *gaps, (b-draws[-1])/1000]
             check_screen_intervals((mode, phase, 'draw'), whole)
             check_screen_intervals((mode, phase, 'callback'), phases[phase])
             print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
-                  'dropped', sum(e['name']=='DroppedFrame' and a<=e['ts']<=b for e in events), flush=True)
+                  'dropped', dropped, flush=True)
             if phase=='travel':
                 # The whole journey also includes the preview scroll. A
                 # smooth preview or return must not mask a slow opening.
@@ -212,7 +224,8 @@ def compositor(page, mode, journey, guard):
                     assert a<=start<end<=b
                     inside=[d for d in draws if start<d<end]
                     label=mode+' wheel '+direction
-                    print(label,'draw p90',wheel_budget(label,start,inside,end,observations),'ms',flush=True)
+                    cost = wheel_budget(label,start,inside,end,observations,dropped=losses(start,end))
+                    print(label,'draw p90',cost,'ms',flush=True)
             if phase=='launch':
                 # Include the lead-in and the tail, even if the first
                 # or last draw was itself missed.

@@ -1340,6 +1340,11 @@ uses the same browser selection, including `CHROMIUM`. Use the same packaged
 site and Playwright environment for all three. The budget runs once on the first
 shard and stays out of focused group, viewport and typography checks.
 Workers still run if the probe fails. Both phases must complete successfully.
+Chromium must supply a complete trace. Count a shortfall in draws as a
+timing diagnostic locally only when Chromium records the missing frames
+as dropped in the same interval. Missing draws without that evidence or
+a missing pair of actual draws still fail. On hosted runners require
+25 draws per phase and 12 per wheel direction regardless of drops.
 
 Compare the elapsed time of a slow frame with its input handler time.
 For Frontier, the existing trace also records the elapsed and thread CPU

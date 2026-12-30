@@ -300,7 +300,7 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
 def check_timing_policy():
     from load import check, controls, LIMIT_BYTES
     from outliers import Outliers, verify
-    from performance import frame_work
+    from performance import frame_work, wheel_budget
     with patch.dict(sys.modules, {'PIL': SimpleNamespace(Image=None, ImageChops=None),
                                   'playwright.sync_api': SimpleNamespace(sync_playwright=None)}):
         from mobile import budget
@@ -314,6 +314,12 @@ def check_timing_policy():
             trace.frame('open', [81], 0, 80)
             return trace
         verify('example', sample, report=lambda *a, **kw: None)
+
+    # Eight real draws across a complete close, including a 197 ms gap.
+    # A short series alone does not establish dropped frames.
+    frames = [14, 36, 233, 303, 426, 438, 455, 472]
+    def closing(times=frames, losses=21):
+        wheel_budget('close', 0, [t*1000 for t in times], 480000, dropped=losses)
 
     def slow(poses=6):
         # A lost refresh shortens the series. The poses and CPU readings
@@ -334,12 +340,15 @@ def check_timing_policy():
         log = StringIO()
         with patch.dict(os.environ, GITHUB_ACTIONS=str(hosted).lower()), redirect_stderr(log):
             with measurements():
-                for overrun in (late, slow, repeat, lambda: frame_work('test', [31])):
+                for overrun in (late, slow, closing, repeat, lambda: frame_work('test', [31])):
                     if hosted:
                         rejects(overrun)
                     else:
                         overrun()
                 rejects(lambda: slow(1))
+                rejects(lambda: closing(losses=0))
+                rejects(lambda: closing(times=[]))
+                rejects(lambda: closing(times=frames[::-1]))
                 rejects(lambda: frame_work('test', [None]))
                 rejects(lambda: check('chrome', 'Atlas', 9000, 10, LIMIT_BYTES+1, True))
                 rejects(lambda: check('chrome', 'Atlas', 9000, 10, 400_000, False))
@@ -354,7 +363,7 @@ def check_timing_policy():
                 assert not warnings, warnings
             else:
                 for issue in ('first byte', 'navigation to content', 'worst gap', 'too few measured frames',
-                              'stalled thread', 'recurring wall miss'):
+                              'stalled thread', 'recurring wall miss', 'too few draws'):
                     assert any(s.startswith(PREFIX) and issue in s for s in warnings.splitlines()), warnings
 
 
