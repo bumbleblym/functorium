@@ -555,6 +555,14 @@ export function showFrontier(root,{mode,finding}){
       const rise=ascentLimit*(i+fraction)/floors.length
       return {rise,size:1-.27*flight,centre:lens.launchY*(1-flight)+.2*h*flight-rise*ascent/zoom}
     }
+    // Stretch one painted rail from the upper anchor to the horizon.
+    // Both endpoints are offsets from the centre in units of sky height.
+    // Percentage translation also cancels the backing store's overscan.
+    function rails({flight,centre,size},release=0){
+      const upper=.26+.24*flight
+      const lower=Math.min(upper,(centre+lens.foot*size+release)/h)
+      return {upper,lower,transform:`translateY(${50*(lower-upper)}%) scaleY(${lower+upper})`}
+    }
     const pan=p=>p.pan+'px 0px'
     const zoomAt=p=>`translateY(${p.offset}px) scale(${p.zoom})`
     const carriageAt=p=>`translateY(${p.centre}px) scale(${p.size})`
@@ -608,7 +616,7 @@ export function showFrontier(root,{mode,finding}){
       else scene.push(
         [carriage,'transform',carriageAt,[p=>p.centre,p=>p.size*lens.foot]],
         [surface,'translate',p=>'0px '+(p.centre+lens.foot*p.size)+'px',[p=>p.centre+lens.foot*p.size]],
-        [cable,'transform',p=>'scaleY('+(.52+.48*p.flight)+')',[p=>p.flight*h*.48]])
+        [cable,'transform',p=>rails(p).transform,[p=>rails(p).upper*h,p=>rails(p).lower*h]])
       const knots=path=>Array.from({length:129},(_,i)=>sample(path(i/128)))
       if(typeof ScrollTimeline!=='undefined'&&'rangeStart' in Animation.prototype&&h>0&&maximum>=h){
         const timeline=new ScrollTimeline({source:root})
@@ -695,7 +703,6 @@ export function showFrontier(root,{mode,finding}){
       if(launch!==t){
         launch=t
         if(direct)for(const [el,prop,f] of fixed)el.style.setProperty(prop,f(pose))
-        if(!walk&&previousPose?.flight!==flight)cable.style.setProperty('--stretch',.52+.48*flight)
         const readable=pose.reading>0
         if(firstLanding&&showingLanding!==readable){
           showingLanding=readable
@@ -756,10 +763,7 @@ export function showFrontier(root,{mode,finding}){
         // Keep the horizon at the foot of the gantry. They share the
         // carriage transform through Carriers, then recede together in
         // screen pixels. Move the cached texture without changing its SVG.
-        if(departing!==undefined){
-          cable.style.setProperty('--horizon',centre+lens.foot*size+'px')
-          return
-        }
+        if(departing!==undefined)return
         craft=lens.project(pose,0,centre,1.8*lens.unit*size)
         if(direct)carriage.style.transform=carriageAt({centre,size})
         const release=Math.max(0,altitude-h-1)
@@ -768,8 +772,8 @@ export function showFrontier(root,{mode,finding}){
           gantry.style.translate=`-50% ${release/(zoom*size)}px`
           const horizon=(centre+lens.foot*size+release/zoom)+'px'
           if(direct)surface.style.translate=`0 ${horizon}`
-          cable.style.setProperty('--horizon',horizon)
-        }else cable.style.removeProperty('--horizon')
+        }
+        if(direct)cable.style.transform=rails({centre,size,flight},release/zoom).transform
       }
       if(endingAt!==finish){
         endingAt=finish
@@ -842,7 +846,7 @@ export function showFrontier(root,{mode,finding}){
       })
       const lead=departure[0]
       lead.finished.then(()=>{if(departure?.[0]===lead)stop()},()=>{})
-      // Passive details (bird bands, cable cutoff and input availability)
+      // Passive details (bird bands and input availability)
       // follow the same position. They never pace the camera or reading.
       function details(){
         if(!panel.isConnected){stop();return}

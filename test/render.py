@@ -5280,7 +5280,7 @@ def findings_journey(browser, url, w, h):
             const cable=find('.cable')
             if(cable && (getComputedStyle(cable).maskImage!=='none' ||
                getComputedStyle(cable,'::before').borderImageSource==='none' ||
-               getComputedStyle(cable,'::after').willChange!=='auto'))
+               getComputedStyle(cable,'::after').transform!=='none'))
               throw Error('Keep the cable on one layer with its upper rail fade')
             if(camera){
               const surface=getComputedStyle(find('.planet'))
@@ -5655,7 +5655,8 @@ def findings_journey(browser, url, w, h):
           const figures=[...p.querySelectorAll('.present .flypast')]
           return figures.length===4 && figures.every(el=>{
             const rect=el.getBoundingClientRect(), style=getComputedStyle(el)
-            const alpha=style.opacity*getComputedStyle(el.querySelector('use')).opacity
+            const ink=getComputedStyle(el.querySelector('use'))
+            const alpha=style.opacity*ink.opacity*ink.strokeOpacity
             return rect.width<innerWidth*.1 && alpha>0 && alpha<=.4 &&
               style.animationName!=='none' && parseFloat(style.animationDuration)>=12 &&
               el.compareDocumentPosition(p.querySelector('.cab'))&Node.DOCUMENT_POSITION_FOLLOWING
