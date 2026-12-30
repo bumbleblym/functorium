@@ -4,13 +4,13 @@ from bisect import bisect_left, bisect_right
 from math import ceil, isfinite
 
 from outliers import Outliers, SEVERE_MS, recurring, verify
+from timing import measurements, require
 
 
 def enforce(label, samples, limit, fraction=.90):
     assert samples and all(isfinite(t) and t > 0 for t in samples), (label, samples)
     value = sorted(samples)[ceil(fraction * len(samples))-1]
-    if value > limit:
-        raise AssertionError(f"{label} {value:.1f} ms exceeds {limit} ms. Samples {samples}")
+    require(value <= limit, f"{label} {value:.1f} ms exceeds {limit} ms. Samples {samples}")
     return round(value, 1)
 
 
@@ -40,7 +40,9 @@ def transition_gap(label, draws, mark, observations=None):
 def check_screen_intervals(label, intervals):
     # The renderer can be idle during a compositor freeze. Keep this
     # ceiling on every sample, including launch-only confirmations.
-    assert max(intervals) < SEVERE_MS, (label, 'severe wall stall', max(intervals))
+    assert intervals and all(isfinite(t) and t >= 0 for t in intervals), (label, intervals)
+    peak = max(intervals)
+    require(peak < SEVERE_MS, (label, 'severe wall stall', peak))
 
 
 def launch_hitches(label, intervals):
@@ -79,7 +81,7 @@ def frame_work(label, times, count=None):
     assert count is None or len(times)==count, (label, "incomplete work trace")
     assert times and all(t is not None and isfinite(t) and t >= 0 for t in times), (label, times)
     peak = max(times)
-    assert peak < 30, (label, "stalled thread", peak, times.index(peak))
+    require(peak < 30, (label, "stalled thread", peak, times.index(peak)))
 
 
 def rendering(events, start, end, label=None):
@@ -331,6 +333,13 @@ def check_ending(page, guard):
     }""",guard)
 
 
+def callback_budget(mode, phase, samples):
+    label = mode+' '+phase
+    if phase == 'travel':
+        enforce(label+' selector elapsed', [sum(samples)], 3000)
+    return enforce(label, samples, 35)
+
+
 def check_journeys(browser, url):
     # Drive real departures and the longest jump. Record wall intervals
     # through paint scheduling, including the frames where scenery changes.
@@ -419,8 +428,8 @@ def check_journeys(browser, url):
               }else if(phase==='launch')positions.add(ramp.at(-1))
               else positions.add(button||phase==='lift'?root.scrollTop:step?band.getBoundingClientRect().y:star.getBoundingClientRect().x)
             } while(choosing?times.length<240:button?panel.classList.contains('moving'):times.length<48)
-            if(choosing&&(!confirmed||find('.stopWheel')||times.reduce((a,b)=>a+b)>3000))
-              throw Error('The selector did not settle within three seconds')
+            if(choosing&&(!confirmed||find('.stopWheel')))
+              throw Error('The selector did not settle')
             performance.mark('flight-'+phase+'-end')
             if(ramp.length){
               // Compare distance with elapsed time, independently of refresh rate.
@@ -474,7 +483,7 @@ def check_journeys(browser, url):
                         assert (phase in traces) == (mode == "mondrian")
                     check_ending(page, guard)
                 for phase, samples in traces.items():
-                    print(mode, phase, 'frame p90', enforce(mode+' '+phase, samples, 35), 'ms', flush=True)
+                    print(mode, phase, 'frame p90', callback_budget(mode, phase, samples), 'ms', flush=True)
                 return observations
 
         verify(mode+' launch', sample)
@@ -514,8 +523,16 @@ def transition_controls():
         raise AssertionError(('accepted repeated or severe Chromium stalls', visits))
 
 
-def check_budget(browser, url):
+def budget_controls():
     transition_controls()
+    # Timely callbacks alone can still total more than three seconds.
+    callback_budget('control', 'travel', [20]*150)
+    try:
+        callback_budget('control', 'travel', [20]*151)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError('Accepted an overlong selector trip')
     # A callback may start before a click mark or finish after the
     # final mark. Charge nested work once and keep both endpoints.
     def tick(ts, name="BeginMainThreadFrame", cost=0):
@@ -572,6 +589,9 @@ def check_budget(browser, url):
             continue
         raise AssertionError('Accepted a freeze at the first reading')
 
+
+@measurements()
+def check_budget(browser, url):
     errors = []
     for name, path, ready in [('Atlas', '#atlas', '#vertices .chosen'),
                                ('Gemini', '#gemini=1', '#gemini .cSection'),
@@ -639,6 +659,7 @@ if __name__ == '__main__':
     from smoothness import reference
 
     def desktop():
+        budget_controls()
         with pw.chromium.launch(executable_path=os.getenv("CHROMIUM")) as engine:
             print("Chromium budget", engine.version, f"pid={os.getpid()}", flush=True)
             check_budget(engine, origin)

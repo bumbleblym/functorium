@@ -4,6 +4,7 @@ from math import ceil, isfinite
 from time import monotonic, sleep
 
 from browser import run_all
+from timing import measurements, require
 
 
 HZ = 60
@@ -229,12 +230,14 @@ def assess(name, poses, marks, shown, cpu):
     first = next((i-a for i in samples if poses[i-a]!=poses[0]), None)
     assert first, (name, 'stationary')
     costs = [cpu[i] for i in range(press if press is not None else a,b+1)]
-    assert min(costs)>0, (name,'missing CPU time')
+    assert all(isfinite(t) and t>0 for t in costs), (name,'missing CPU time')
     wall = [(shown[y]-shown[x])/1000 for x,y in zip(samples,samples[1:])]
     assert all(t>0 for t in wall), (name,'unordered swaps')
     delivery(name, [(y-x)*PERIOD for x,y in zip(samples,samples[1:])],
              hz=HZ, feedback=PERIOD if press is not None else 0, motion=first*PERIOD, missed=missed)
-    assert max(costs)<=PERIOD, (name,'over-budget main thread',max(costs),costs.index(max(costs)))
+    # The driver supplies the presentation ticks. Only actual CPU
+    # consumption depends on machine speed.
+    require(max(costs)<=PERIOD, (name,'over-budget main thread',max(costs),costs.index(max(costs))))
     if name in ('launch','pick'):
         progress = [(x-poses[0])/(poses[-1]-poses[0]) for x in poses]
         # Native list scroll rounds to whole pixels at the two ends.
@@ -303,7 +306,8 @@ def controls():
     for lost in (0,1,15,len(poses)):
         reject(assess, 'open', poses, marks, {i:t for i,t in swaps.items() if i!=lost}, costs)
     reject(assess, 'open', poses, marks, {**swaps, 15:swaps[14]}, costs)
-    reject(assess, 'open', poses, marks, swaps, {**costs, 15:PERIOD+1})
+    for bad in (0, float('nan'), float('inf'), PERIOD+1):
+        reject(assess, 'open', poses, marks, swaps, {**costs, 15:bad})
     reject(assess, 'open', [0]*len(poses), marks, swaps, costs)
     frozen = poses[:14]+poses[13:14]+poses[15:]
     reject(assess, 'open', frozen, marks, swaps, costs)
@@ -326,6 +330,7 @@ def reference(pw, origin):
             events, ticks, damage, images, poses = record(page)
             assert not errors, errors
             data = frames(events, ticks, damage)
+            @measurements()
             def check(key):
                 assess(key, poses[key], *data)
                 a,b = data[0][key+'-start'], data[0][key+'-end']
