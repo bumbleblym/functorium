@@ -1,7 +1,7 @@
 """Playwright regression checks against dist/. See TESTING.md."""
 from argparse import ArgumentParser, SUPPRESS
 from contextlib import contextmanager
-from functools import partial
+from functools import cache, partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from inspect import signature
 from io import BytesIO
@@ -3267,7 +3267,7 @@ def check_atlas(browser, root):
         page.locator('#details .providerLinks [data-go="MonadFix"]').click()
         assert page.locator("#details h1").text_content() == "MonadFix"
         assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
-        data = json.loads(Path("dist/catalogue.json").read_text())
+        data = browser.publication()
         book = data["lawBook"]
         book = page.evaluate("async ()=>(await import('./data.js')).catalogue.lawBook")
         assert any(r["document"]["documentId"] == "comonad-45"
@@ -3587,7 +3587,7 @@ def check_inspector_actions(browser, url):
     assert 'class Functor' in definition
     instances = page.locator('#sec-instances')
     page.locator('[data-section=instances] > summary').press('Enter')
-    expected = json.loads(Path("dist/catalogue.json").read_text())["concepts"]["Functor"]["instances"]
+    expected = browser.publication()["concepts"]["Functor"]["instances"]
     assert instances.locator('.instance').count() == sum(bool(i['description']) for i in expected)
     instances.locator('.otherInstances summary').press('Enter')
     rest = instances.locator('.otherInstances code')
@@ -3641,7 +3641,7 @@ def check_inspector_actions(browser, url):
 def check_orion_sheet(browser, url):
     """The class sheet covers Orion without moving it or burying the source."""
     page = browser.new_page(has_touch=True, reduced_motion='reduce')
-    data = json.loads(Path('dist/catalogue.json').read_text())
+    data = browser.publication()
 
     def check_sources(selector, count):
         # Only pinned excerpts may add links to the permanent class sources.
@@ -3973,7 +3973,7 @@ def check_orion_frame(browser, url):
 
 def check_branches(browser, url):
     """Navigate one plane, retaining independent filter, camera and focus state."""
-    version = json.loads(Path("dist/catalogue.json").read_text())["packages"]["semialign"]
+    version = browser.publication()["packages"]["semialign"]
     split_zip = tuple(map(int, version.split(".")[:2])) >= (1, 4)
     page = browser.new_page(reduced_motion="reduce")
     page.set_default_timeout(5000)
@@ -3984,7 +3984,7 @@ def check_branches(browser, url):
         page.locator("#branch").wait_for()
         page.evaluate("document.fonts.ready")
         nodes = page.locator("#nodes .node")
-        assert nodes.count() == sum(n==1 for n in json.loads(Path("dist/catalogue.json").read_text())["atlas"]["parallel"]["subjects"].values())
+        assert nodes.count() == sum(n==1 for n in browser.publication()["atlas"]["parallel"]["subjects"].values())
         assert not page.locator(".node[aria-pressed=true]").count()
         assert page.locator('.node[data-slot="Applicative"]:not(.offstage)').count() == 1
         if w == 320:
@@ -6101,7 +6101,7 @@ def findings_journey(browser, url, w, h):
         }""")==0
         # On tap the actual stars disperse before the title resolves.
         question=page.locator(".starQuestion")
-        notes=json.loads(Path('dist/catalogue.json').read_text())['findings']['notes']
+        notes=browser.publication()['findings']['notes']
         names=[note['headline'] for note in notes if note['basis']=='Question']
         def bright():
             return question.locator("canvas").evaluate("""c=>{
@@ -6908,7 +6908,8 @@ GROUPS = {
 class AuditedBrowser:
     """Observe the actual DOM on every navigation, including short-lived popovers."""
 
-    def __init__(self, browser, strict):
+    def __init__(self, browser, strict, publication):
+        self.publication = publication
         self.browser = browser
         self.browser_type = browser.browser_type
         self.version = browser.version
@@ -6939,8 +6940,8 @@ class AuditedBrowser:
         return page
 
 
-def run_group(browser, url, engine, group, sizes):
-    browser = AuditedBrowser(browser, group == 'counts')
+def run_group(browser, url, engine, group, sizes, publication):
+    browser = AuditedBrowser(browser, group == 'counts', publication)
     page = None
     command = f"python3 test/render.py {engine} --group {group}"
     try:
@@ -6985,11 +6986,17 @@ def run_group(browser, url, engine, group, sizes):
 
 
 def run(engine, url, groups, sizes):
+    # A worker tests one immutable archive. Read its independent reference
+    # lazily, never sharing a page, observer or storage between groups.
+    @cache
+    def publication():
+        return json.loads(Path("dist/catalogue.json").read_bytes())
+
     start = monotonic()
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
     print(engine.name, browser.version, flush=True)
     try:
-        run_all(groups, lambda group: run_group(browser, url, engine.name, group, sizes))
+        run_all(groups, lambda group: run_group(browser, url, engine.name, group, sizes, publication))
     finally:
         browser.close()
     print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)

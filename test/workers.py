@@ -227,6 +227,23 @@ exit 19
         assert killed.returncode == 19 and "wrapper pid=" in killed.stderr and "did not finish" in killed.stderr
 
 
+def check_publication(render):
+    # Fresh groups in one worker can read the same input. A second run
+    # at the same path must observe a replacement, even in one interpreter.
+    seen = []
+    def inspect(browser, url):
+        assert not browser.errors
+        seen.append(browser.publication()["revision"])
+    engine = Mock(name="driver")
+    engine.name = "test"
+    with patch.object(render, "GROUPS", {"first": (inspect,), "second": (inspect,)}), \
+         patch.object(Path, "read_bytes", side_effect=[b'{"revision":1}', b'{"revision":2}']*2) as read, \
+         redirect_stdout(StringIO()):
+        for _ in range(2):
+            render.run(engine, "example", ["first", "second"], [])
+        assert seen == [1, 1, 2, 2] and read.call_count == 2, seen
+
+
 def check_budget_phases():
     # Use the real argument parser, batch lifetime, and a child interpreter.
     # The Linux site checks don't need the browser binaries or Python bindings.
@@ -234,6 +251,7 @@ def check_budget_phases():
                                   'playwright.sync_api': SimpleNamespace(sync_playwright=None)}):
         import render
 
+    check_publication(render)
     import browser
     with tempfile.TemporaryDirectory() as tmp:
         events = Path(tmp) / 'events'
