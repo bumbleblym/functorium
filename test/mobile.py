@@ -240,7 +240,7 @@ def bracketed(start, end, commits):
             and all(b-a < 30 for a, b in zip(commits, commits[1:]) if a < end and b > start))
 
 
-def wall(label, gaps, observations, *, commits=(), callbacks=None):
+def wall(label, gaps, observations, *, commits=(), callbacks=None, path=None):
     assert gaps, (label, "no frames")
     submitted = callbacks is not None
     action = label + " display" if submitted else label
@@ -267,7 +267,13 @@ def wall(label, gaps, observations, *, commits=(), callbacks=None):
         # Only attribute a long callback to a visual stall if it
         # wasn't spanned by multiple on-time native submissions.
         # Keep every page peak, warning, CPU and cadence check intact.
-        if not (cruising and continuous(elapsed, elapsed + gap, commits)):
+        # The camera runs on a native timeline too. Keep both ends
+        # and the handoff on the callback clock. A stationary camera
+        # or even one slow overlapping buffer invalidates attribution.
+        flying = (label == "launch" and path is not None and 2 <= i < len(gaps)-2
+                  and 45 <= gap < 60 and path[i] != path[i+1]
+                  and bracketed(elapsed, elapsed + gap, commits))
+        if not (flying or (cruising and continuous(elapsed, elapsed + gap, commits))):
             watch(observations, action, midpoint, gap, cruising=cruising)
         else:
             observations.watch(action, midpoint, gap, trigger=4*REFRESH_MS, confirm=30)
@@ -277,7 +283,7 @@ def wall(label, gaps, observations, *, commits=(), callbacks=None):
         if zoom and i and not commits:
             observations.watch(action + ' consecutive gaps', elapsed, min(gaps[i-1], gap))
         onset = cruising and gaps[i-1] < 30 <= gap
-        if onset or gap >= (45 if cruising else 60):
+        if flying or onset or gap >= (45 if cruising else 60):
             observations.warn(action, midpoint)
             if onset and gap < 45 and bracketed(elapsed, elapsed + gap, commits):
                 observations.delivered.add((action, midpoint))
@@ -310,11 +316,13 @@ def budget(label, data, observations=None):
     observations = observations or Outliers(strict=True)
     # The recording ends at the last callback, not an extra submission.
     commits = list(accumulate(data.get("display", ())))[:-1]
-    wall(label, gaps, observations, commits=commits)
+    wall(label, gaps, observations, commits=commits, path=data.get("path"))
     if "display" in data:
         delivered = data["display"]
         assert abs(sum(delivered) - elapsed) < .001, (label, "partial display trace")
         wall(label, delivered, observations, callbacks=gaps)
+        if label == "launch":
+            require(len(commits) >= frames, (label, "too few submitted frames", len(commits), frames))
     if label == "launch":
         complete_launch(elapsed, data["oneScreen"])
     motion_samples(label, data, poses)
@@ -816,6 +824,37 @@ def controls():
         verify("launch", visits.__next__, report=lambda *a, **kw: None)
     reject(launch_replay, 74, 54)
     reject(launch_replay, 54, 74)
+
+    # Two mid-flight callbacks span two timely submissions each, as
+    # at 648–694 and 666–711 ms in the Bifrost flight. Require movement
+    # and complete buffer intervals on both sides of the callback.
+    def crossing(gap, parts, *, index=30, moving=True):
+        n = len(launch['gaps'])
+        gaps = [17]*n
+        gaps[index] = gap
+        path = list(range(n))
+        if not moving:
+            path[index+1] = path[index]
+        return dict(launch, path=path, gaps=gaps,
+                    display=[17]*(index-1)+parts+[17]*(n-index-2))
+    def depart(*records):
+        visits = iter(records)
+        def sample():
+            obs = Outliers()
+            budget("launch", next(visits), obs)
+            return obs
+        verify("launch", sample, report=lambda *a, **kw: None)
+    steady = dict(launch, display=launch["gaps"])
+    clean = crossing(46, [20,15,29,16])
+    depart(clean, crossing(45, [19,15,29,16]), steady)
+    for delayed in (crossing(46, [20,15,29,16], moving=False),
+                    crossing(46, [20,15,29,16], index=1),
+                    crossing(46, [20,15,30,15]),
+                    crossing(46, [16,19,29,16]),
+                    crossing(60, [20,18,19,20,17])):
+        reject(depart, delayed, delayed, steady)
+    reject(depart, clean, clean, clean)
+    reject(budget, "launch", dict(launch, display=[sum(launch['gaps'])/31]*31))
     for i in (50,51,52,53):
         gaps=launch["gaps"].copy()
         gaps[i]=77

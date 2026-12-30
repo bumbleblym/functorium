@@ -1665,6 +1665,15 @@ The 45 ms delivery check always applies. A single submission, a 30 ms
 hole, the tap, the return handoff and script-driven scrolling receive
 no such attribution.
 
+Require 30 callbacks and 30 submitted buffers per second of launch.
+During native flight, compare a 45–59 ms callback with both the sampled
+camera and buffer clock. Only a moving camera with two interior
+submissions and **all** overlapping delivery intervals below 30 ms
+can account for a late callback. Exclude the first and last two gaps.
+An unexplained repeat still fails, as do three matching late callbacks
+even with timely buffers. Replay a 46 ms gap and a 45 ms gap. Break
+the camera, the timing, the tap, the delivery rate and each bracket.
+
 When both consecutive native intervals take at least
 30 ms, use their shared boundary as the time of the pair. A repeated
 pair fails even if the third interval speeds up. Exercise the 35, 41,
