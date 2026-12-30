@@ -809,8 +809,10 @@ checkCatalogue = do
   -- Cross the remaining boundary once, between the two Aeson encoders.
   let encoded = toJSON catalogue
       published = eitherDecode bytes
-  check "the published bytes carry the full value projection" $
-    published == Right encoded && published /= Right JSON.Null
+  check "the published bytes carry the full value projection" $ case encoded of
+    JSON.Object fields -> published == Right encoded &&
+      published /= Right (JSON.Object (KeyMap.delete "lawBook" fields))
+    _ -> False
   let sources = lawSources catalogue
       invalid key value = case encoded of
         JSON.Object o -> case fromJSON (JSON.Object (KeyMap.insert key value o)) :: Result Catalogue of
