@@ -4155,6 +4155,16 @@ def check_wheel_header(page, url):
             page.keyboard.press('Escape')
         open_wheel()
         if mode=='mondrian':
+            for tab,view in [('#toOperations','#operations'),('#toOrion','#explore'),('#toGemini','#gemini')]:
+                page.locator(tab).click()
+                page.locator(view).wait_for()
+                dismissed()
+                # A hidden reader gets a final zero-size resize. Allow
+                # delivery before remounting so page errors reach the test.
+                page.evaluate('new Promise(resolve=>repaint(()=>repaint(resolve)))')
+                page.locator('#toFrontier').click()
+                page.locator('.mondrian .begin').click()
+                open_wheel()
             page.locator('.findHead select').select_option('Checked')
             dismissed()
             open_wheel()

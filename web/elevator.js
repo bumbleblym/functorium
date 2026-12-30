@@ -255,6 +255,15 @@ function pressFeedback(button){
   }
 }
 
+// Retire the old observer before hiding the reader. A hidden reader
+// still receives resize notifications but has no viewport to project.
+export function leaveFrontier(root){
+  root._dismissWheel?.()
+  root._endFlight?.()
+  root.onclick=root.onkeydown=root.onscroll=null
+  root._viewSize?.disconnect()
+}
+
 export function showFrontier(root,{mode,finding}){
   const all=inventory()
   const list=all.filter(r=>r.pages.includes(mode))
@@ -263,9 +272,6 @@ export function showFrontier(root,{mode,finding}){
   const single=row?.pages.includes(mode)
   const climb=mode==='mondrian', walk=mode==='bifrost'
   const travel=climb||walk
-  root._endFlight?.()
-  root.onclick=root.onkeydown=root.onscroll=null
-  root._viewSize?.disconnect()
   // Mobile WebKit can clip fixed descendants of the journey's scroller.
   // Give just the globe a viewport layer behind the journey controls.
   const frame=document.querySelector('.planetFrame')

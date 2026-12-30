@@ -714,15 +714,15 @@ function showSlice(id, before){
                {transform:'none',width:after.width+'px'}],timing)
  if(!projections) fadingTitle=$('#sliceName').animate([{opacity:0},{opacity:1}],timing)
 }
-let showFrontier
+let frontierView
 function readFrontier(route){
  const root=$('#frontier')
- if(showFrontier)return showFrontier(root,route)
+ if(frontierView)return frontierView.showFrontier(root,route)
  root.setAttribute('aria-busy','true')
  return import('./elevator.js').then(view=>{
-   showFrontier=view.showFrontier
+   frontierView=view
    // A slow response must never replace a newer route or selection.
-   if(route===state)showFrontier(root,route)
+   if(route===state)view.showFrontier(root,route)
  }).finally(()=>root.removeAttribute('aria-busy'))
 }
 
@@ -744,8 +744,9 @@ function render(old){
    showSlice(ops?'cube':state.slice,before)
  $('#explore').hidden=!g
  const reading=findingViews[state.mode]
- $('#frontier')._dismissWheel?.()
- $('#frontier').hidden=!reading
+ const frontier=$('#frontier')
+ if(!frontier.hidden)frontierView?.leaveFrontier(frontier)
+ frontier.hidden=!reading
  $('#toFrontier').setAttribute('aria-current',!!reading)
  $('#gemini').hidden=state.mode!=='gemini'
  $('#toOperations').setAttribute('aria-current',ops||table)
@@ -802,7 +803,7 @@ document.addEventListener('keydown',e=>{
  if (e.target.matches('input,textarea,select,[contenteditable]') && e.key !== 'Escape') return
  if(e.key==='/' && findingViews[state.mode]){
   e.preventDefault()
-  if(!showFrontier)return
+  if(!frontierView)return
   $('#frontier')._dismissWheel?.()
   if(state.finding)update({finding:null})
   // The shortcut also opens search from the launch screen.
