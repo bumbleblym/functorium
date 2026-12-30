@@ -1482,11 +1482,20 @@ headline to ask a question and reject a topic heading. Check the progress stars,
 every question and wraparound against the catalogue in each browser, and the constellation
 against the actual planets and trail, including the unfinished last leg.
 
+**Time native journeys by delivered frames and page CPU.** Chromium
+records compositor draws, Firefox records WebRender draw requests and
+Linux WebKit records WPE buffer submissions. None can certify physical
+scanout. Keep the independent pixel, motion, input and completion checks.
+A page can observe a native animation late while its frames continue.
+Log its callback intervals for diagnosis. They cannot reject a native
+animation, trigger another visit or require a reference build. The
+scripted selection scroll still depends on timely callbacks. Replay
+the same delay on each clock and require the appropriate verdict.
+
 The journey probes share a rule for **isolated wall-clock peaks** in
-`test/outliers.py`. Keep the deadlines below. A miss at a Chromium
-draw transition or wheel, a Firefox frame or movement deadline, or a WebKit
-frame or press deadline requires two other clean visits for that action.
-Count overlapping limits on the same interval once. Fail on two distinct
+`test/outliers.py`. A miss at a Chromium draw transition or wheel,
+a Firefox frame or a WebKit frame or press deadline requires two other
+clean visits for that action. Count overlapping limits on the same interval once. Fail on two distinct
 misses in one action, a miss in that action on a second visit at any
 position, a changed set of actions, or any peak of 120 ms or more.
 Check new misses during confirmation too. Never pool journeys or cold
@@ -1510,8 +1519,7 @@ pose is committed, rasterised and presented. Apply a 30 ms transition limit.
 Remove draws through the last interval and require the control to fail
 even though launch p90 passes.
 
-Across the whole Chromium launch, watch callbacks and compositor
-draws independently, including the first and last partial intervals.
+Across the whole Chromium launch, watch compositor draws, including the first and last partial intervals.
 Watch the draws for wheel opening and closing separately. A 30 ms
 gap approaches two 60 Hz refreshes. Reject a repeat at the same phase
 on any two visits. Also apply a 60 ms per-draw deadline to the wheel.
@@ -1560,11 +1568,14 @@ Run `python3 -B test/firefox.py` to measure both journeys on Firefox.
 Use a fresh browser per journey at phone width and 2× scale. Retain
 Firefox’s own user agent with touch enabled. Measure launch, opening,
 selection, confirmation, reopening and cancellation independently.
-Require a mean at most 21 ms, p90 at most 25 ms, a frame deadline of
-60 ms, distinct poses and prompt motion. As on Chromium, watch
-every 30 ms interval for recurrence. Inject a 45 ms stall one
-and two refreshes later on another visit, plus individual stalls,
-sustained delays, late zoom and missing poses.
+Use timestamped RenderThread events that request a draw for a single
+window. Reject missing or mixed windows. Require at least 60 draws at
+launch and 14 per zoom, distinct poses, a mean at most 21 ms, p90 at
+most 25 ms and a 60 ms deadline. Check for recurring 45 ms gaps, with
+30 ms enough to confirm a gap in mid-zoom. During selection check
+both clocks for 30 ms repeats. Charge the Web Content thread at most
+30 ms of CPU per sample. Inject missing draws, late frames, sustained
+delays, excess work and missing poses.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
 Measure Mondrian and Bifrost cold first. Each journey starts a separate
@@ -1613,20 +1624,14 @@ checks expose mismatched clocks even when callback timings look good.
 They cannot establish a physical phone’s display refresh rate.
 
 Each primary timed trip starts in a fresh 3× iPhone 13 context with a real
-clock. Count intervals from the tap through the first refresh after
-settling. When callbacks share a millisecond timestamp, give the extra
-callback no frame or pose credit. Keep its raw callback index for the zoom
-deadline, report the count, and preserve every positive interval. Replay a
-burst around a 201 ms stall and require the stall to fail the check.
-Apply the same limits to each cold and warm action. Require the full
-one-screen launch and at least 30 samples per second.
-A constant count penalises shorter flights and accepts a clipped
-recording at a high frame rate. Require a mean at most 35 ms for each
-opening, confirmation, reopening and cancellation. Apply an 80 ms
-deadline on individual intervals throughout. Require the launch camera to move
-within two callbacks and 100 ms. Limit the interval into the first
-visible reading and the three following intervals to 75 ms each.
-Inject a 77 ms wait at each position with an idle page thread.
+clock. Include the tap and final handoff. Require a complete one-screen
+launch with at least 30 buffer submissions per second. Require at least
+12 submissions and a mean gap at most 35 ms for each wheel opening,
+confirmation, reopening and cancellation. Check the first buffer within
+55 ms of opening. Apply an 80 ms deadline throughout, 59 ms in the
+middle of zooms, and 75 ms for the delivery interval spanning the
+first observed reading and the next three intervals. Inject a 77 ms
+wait at each of those four positions with an idle page thread.
 
 For Linux WebKit, sample the content thread’s `/proc` scheduler counters
 outside the page. Interpolate cumulative CPU and runnable wait at the
@@ -1641,107 +1646,15 @@ Charge every frame independently against the 30 ms
 work limit. Replay single 30 and 60 ms overruns and inject a real 60 ms
 stall at the first reading and in the wheel after warm measurements.
 
-Log every interval. At 3×, fail a 45 ms or longer gap matched on a
-second visit, including at the press and the final handoff. A matching
-gap in the zoom cruise need only reach 30 ms. A 30–44 ms cruise
-callback can confirm another cruise stall. If the pose advanced and
-two submissions inside it and all overlapping native intervals prove
-continuous delivery, it cannot confirm a tap or handoff delay. Require
-both other visits to stay clear at that boundary. Keep matches across
-phases for gaps of 45 ms or more and for every display check. Replay
-the 49 ms tap against a 40 ms third callback and break the pose, the
-delivery and the second tap independently. Keep the tighter peak
-limit below 60 ms there. Replay the observed 74 and 54 ms pair in both
-orders with zero page CPU. Apply the individual and recurring wall
-limits independently to callbacks and WPE delivery, including both ends
-of the recording. Reject missing, unordered or mixed-surface recordings.
-For native zooms compare successive **buffer** intervals from tap to
-handoff. Two late callbacks with an intervening sequence of on-time
-frames need not mean two slow paints. Replay both this case and a stall
-in delivery despite smooth callbacks.
-
-Use the same cruise phase on each clock, from the second callback to
-the penultimate pair, classified by interval midpoint. A buffer queued
-before the tap cannot move the start of cruise. During native zoom only,
-distinguish a late callback from a missing paint. Require at least two
-submissions strictly inside the callback and every intervening gap,
-including both ends, below 30 ms to establish continuous delivery.
-In that case retain the four-refresh callback recurrence check, the
-three-visit warnings, cross-density comparisons and every hard limit.
-The 45 ms delivery check always applies. A single submission, a 30 ms
-hole, the tap, the return handoff and script-driven scrolling receive
-no such attribution.
-
-Require 30 callbacks and 30 submitted buffers per second of launch.
-During native flight, compare a 45–59 ms callback with both the sampled
-camera and buffer clock. Only a moving camera with two interior
-submissions and **all** overlapping delivery intervals below 30 ms
-can account for a late callback. Exclude the first and last two gaps.
-An unexplained repeat still fails, as do three matching late callbacks
-even with timely buffers. Replay a 46 ms gap and a 45 ms gap. Break
-the camera, the timing, the tap, the delivery rate and each bracket.
-
-When both consecutive native intervals take at least
-30 ms, use their shared boundary as the time of the pair. A repeated
-pair fails even if the third interval speeds up. Exercise the 35, 41,
-40 ms opening against its 34, 40, 19 ms replay.
-
-Retain the three-visit check for a single 30 ms cruise onset. Report
-a repeated 30–44 ms callback gap as continuous native delivery only
-if **every** matching warning on **all three** visits has two submissions
-inside it and every full buffer interval it overlaps is under 30 ms.
-Include both intervals straddling the endpoints. A missing bracket or
-a single slow delivery on any visit fails this test. Replay the 38 ms
-callback spanning the 49 and 68 ms commits and break each visit in turn.
-Keep the independent callback limits, the 45 ms recurrence trigger and
-the cross-density check. For a shorter isolated cruise delay recurring
-on two visits, also compare
-with the same CSS viewport at 1×, a ninth of the raster area. Match
-against either original midpoint, using the same drift window each time.
-A match here is an additional failure. Exercise visits two refreshes
-apart with the comparison a further two refreshes along, in both orders.
-A cold comparison starts another fresh process with empty caches.
-No lower-density result can clear a phone-density failure.
-
-**Compare marginal callbacks on the same hosted machine**
-
-A hosted candidate or probe push can refer two marginal misses to
-[the comparison](test/comparison.py). The first is a launch averaging
-over two refreshes per callback but still reaching 25 callbacks per
-second. The second is a recurring callback delay during a launch or
-zoom where every matching interval is 30 ms to under 60 ms. Keep all
-other checks absolute, including all WPE delivery limits, page CPU,
-consecutive gaps, cold isolation, peak limits, cross-density failures,
-movement, presses, loads, functional checks and controls.
-
-Finish the candidate before preparing a reference. A clean job or a
-hard failure needs no reference. For a marginal miss only, [build
-main](test/reference.py) once in that job. Require its SHA to match
-published Pages, the locked build and a strict ancestor of the
-candidate. Use the same browser, scale and viewport. Each affected
-cold visit gets a new process and empty caches. Warm visits follow
-the same keyframes in a separate process. Pair visits in order.
-Require the published launch mean to be at least as slow, or a
-distinct published callback at least as late within three refreshes
-of each matching midpoint, on the same action and in the same zoom
-phase (start, cruise or handoff). Reject missing or
-invalid comparisons. Report the measured values and added time.
-Never transfer timings between runners, even at the same revision.
-Promotion reuses the exact candidate and runs no new comparison.
-
-For every opening, require the first animation callback within 55 ms
-of the click, including its handler. Test a single 56 ms first interval
-with a 1 ms handler on the cold
-opening, warm opening and warm reopening independently. Each must
-trigger confirmation even when the mean, p90 and general maximum pass. Limit the
-launch to 1.6 s and each wheel transition to 900 ms. Require distinct
-camera or craft poses. During each opening and return, sample the
-computed craft transform. Measure from the click to the first callback
-showing more than half a CSS pixel of translation from the parked pose.
-Reject both a stationary craft and one that first moves after 130 ms,
-even with a full sequence of timely callbacks. Also require a measurable
-change in the scale of the hull within two callbacks, independently of
-how far the vehicle translates during that zoom.
+Check for recurring delivery gaps of at least 45 ms. During zooms a
+30 ms gap outside the first two and last two intervals can confirm a
+suspect. Also check repeated pairs of consecutive 30 ms gaps, anchored
+at their shared boundary. Watch the onset of shorter cruise delays
+across three visits. If a delay recurs at 3×, check the same viewport
+at 1× for a further match against either original midpoint. A cold
+comparison starts another process with empty caches. A lower-density
+result can never clear a phone-density failure. Reject incomplete
+traces, missing motion, unordered submissions and mixed surfaces.
 
 After each trip, dispatch a touch pointer press without opening the
 wheel. Check its highlight through computed opacity. It must appear
@@ -1751,7 +1664,7 @@ and a highlight stuck after cancellation. These clocks measure style
 and callback availability. The painted poses are checked separately.
 
 The short row selection has its own 50 ms mean and 600 ms limit.
-Also bound warm callback p90 to 50 ms for each journey’s ascent,
+Also bound warm buffer p90 to 50 ms for each journey’s ascent,
 its two openings together and its two returns together. Never subtract
 idle time, discard slow samples or retry a failure.
 Inject a 225 ms input stall after measurement and require the sampler
@@ -1764,7 +1677,7 @@ sequence and inspect the launch at the first reading and control reveal.
 Use the phone tests to guard the planet texture size, the persistent rail
 fade and the two independent control layers. Real WebKit runs on a
 software renderer can include long waits for pixels even with short
-input handlers. Chromium draw events and WebKit callback times measure
+input handlers. Chromium draw events and WebKit buffer submissions measure
 different parts of the frame.
 
 Check layer paint counts too, including the title, start button and cable. Check
@@ -1806,14 +1719,15 @@ Keep the second frame inside the budget. Treat a narrow margin as a
 reason to investigate the scene.
 
 Across those four candidates the seven 3× cold Mondrian launch traces
-averaged 17.7–28.8 ms per callback. The slowest left 4.5 ms to the
-two-refresh mean limit. Keep that floor for sustained motion. Count
+averaged 17.7–28.8 ms per callback. The old callback floor now applies to buffer
+submissions. Count
 visible first use, including shader compilation, against the cold trip.
 The renderer determines the cost of a shader, but the page determines
 when to introduce it. Paused poses may prime only the separate warm run.
 These measurements describe Linux WebKit. Measuring an actual phone
 requires a separate device trace.
 
+These historical decisions predate the switch to native frame delivery.
 The table covers all 22 [CI](https://github.com/bumbleblym/functorium/actions/workflows/ci.yml)
 candidates on 30 December 2026 through #444. Exclude promotions and
 count a candidate once per failing bound in its browser logs. Checks

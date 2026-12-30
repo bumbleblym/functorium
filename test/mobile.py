@@ -900,10 +900,10 @@ def visit(page, url, mode, stage, repeat, scale, screen):
         cpu, wait = trace["cpu"], trace["wait"]
         peak = gaps.index(max(gaps))
         print(f"{stage} {mode} {name} web thread CPU peak {max(cpu):.1f}ms at {cpu.index(max(cpu))}, "
-              f"worst wall frame {peak}: CPU {cpu[peak]:.1f}ms, runnable wait {wait[peak]:.1f}ms, "
+              f"slowest callback {peak}: CPU {cpu[peak]:.1f}ms, runnable wait {wait[peak]:.1f}ms, "
               f"whole web process ~{trace['work'][peak]:.0f} CPU ms, "
               f"machine steal ~{trace['steal'][peak]:.0f} CPU ms", flush=True)
-        print(f"{stage} {mode} {name} frames={len(gaps)} poses={trace['poses']} "
+        print(f"{stage} {mode} {name} callbacks={len(gaps)} poses={trace['poses']} "
               f"coincident={trace['coincident']} handler={trace['handler']}ms first={gaps[0]}ms {motion}mean={mean(gaps):.1f}ms "
               f"p90={p90}ms peak={max(gaps)}ms gaps={gaps} epochMs={trace['start']}", flush=True)
         if name not in ("idle", "pick"):

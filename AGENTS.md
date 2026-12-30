@@ -23,6 +23,10 @@ during development. A probe never qualifies a release.
 Isolate timing probes from CPU-heavy work. Separate wall intervals,
 measured rendering work and scheduler delay in the report.
 
+Gate native journeys on delivered frames and page CPU. Keep callback
+timing diagnostic for native motion and mandatory for script-driven
+scrolling. Check the visible result independently.
+
 Hosted GitHub Actions is authoritative for browser timing. Run the local
 probes in full and report their timing diagnostics. Do not retry a local
 timing miss or hold a release for it. Every other local check is mandatory,

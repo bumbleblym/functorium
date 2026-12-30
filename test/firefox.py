@@ -173,7 +173,7 @@ def visit(browser, url, mode, log):
                 trace['display'] = draws(stream, trace['start'], sum(gaps))
             print(f"Firefox {mode} {name} WebRender intervals ms {[round(g,1) for g in trace['display']]} "
                   f"peak CPU {max(trace['cpu']):.1f}ms, peak runnable wait {max(trace['wait']):.1f}ms", flush=True)
-        print(f"Firefox {mode} {name} frames={len(gaps)} poses={trace['poses']} "
+        print(f"Firefox {mode} {name} callbacks={len(gaps)} poses={trace['poses']} "
               f"first={gaps[0]}ms peak={max(gaps)}ms mean={mean(gaps):.1f}ms "
               f"movement_ms={trace['motion']} first_change={trace['firstChange']} gaps={gaps}", flush=True)
         return trace
