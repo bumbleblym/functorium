@@ -218,11 +218,16 @@ def schedule(engine):
         start += 500
 
 
-def timings(report):
+def intervals(report):
     first, last, visible, end = (report[k] for k in ("shared", "download", "visible", "elapsed"))
     assert 0 < first <= last <= visible <= end, ("inconsistent load trace", report)
-    return (f"views.json first byte {first:.0f} ms, transfer {last-first:.0f} ms, "
-            f"then visible in {visible-last:.0f} ms, next refresh {end-visible:.0f} ms")
+    return first, last-first, visible-last, end-visible
+
+
+def timings(report):
+    first, transfer, render, refresh = intervals(report)
+    return (f"views.json first byte {first:.0f} ms, transfer {transfer:.0f} ms, "
+            f"then visible in {render:.0f} ms, next refresh {refresh:.0f} ms")
 
 
 def check_delays(engine, name, first_byte):
@@ -245,23 +250,39 @@ def check_delays(engine, name, first_byte):
     sample(render=MARGIN_MS)
     sample(transfer=MARGIN_MS + 1, failure="navigation to content")
     sample(transfer=-200, render=MARGIN_MS + 1, failure="receipt to content")
-    # A late first byte hidden by other requests, a slow transfer,
-    # or delayed rendering hidden by a faster transfer.
-    sample(first=600, failure="first byte")
-    sample(transfer=600, failure="navigation to content")
-    sample(transfer=-200, render=600, failure="receipt to content")
+    sample(first=SHARED_MS-first_byte+1, failure="first byte")
+
+
+def check_schedule(engine, visits):
+    # Every view loads once. Independent downloads should overlap, but
+    # another phone's navigation or paint must not delay a first paint.
+    assert sorted(name for name, _ in visits) == sorted(VIEWS)
+    starts, windows = [], []
+    for name, seconds in sorted(visits, key=lambda v: v[1]):
+        start = round(seconds * 1000)
+        download, after = profile(engine, name)
+        paint = start + download
+        starts.append(start)
+        windows.append((paint, paint + after + MARGIN_MS))
+    assert starts[0] == 0 and len(set(starts)) == len(starts)
+    assert any(t < paint for t, (paint, _) in zip(starts[1:], windows)), "serial downloads"
+    for i,(paint, end) in enumerate(windows):
+        for other, _ in windows[i+1:]:
+            assert other >= end, (engine, "overlapping paints", end, other)
+        for t in starts:
+            assert t + SHARED_MS <= paint or t >= end, (engine, "navigation competing with paint", t, paint, end)
 
 
 def controls():
     phases = dict(shared=147, download=2174, visible=2415, elapsed=2433)
-    assert timings(phases) == ("views.json first byte 147 ms, transfer 2027 ms, "
-                               "then visible in 241 ms, next refresh 18 ms")
-    try:
-        timings(dict(phases, visible=125))
-    except AssertionError:
-        pass
-    else:
-        raise AssertionError("accepted content before the shared response")
+    from itertools import accumulate
+    assert list(accumulate(intervals(phases))) == list(phases.values())
+    for key, value in dict(shared=0, download=120, visible=125, elapsed=2100).items():
+        try:
+            intervals({**phases, key:value})
+        except AssertionError:
+            continue
+        raise AssertionError(("accepted out-of-order load trace", key))
     link = Link()
     first = link.reserve(0, BLOCK)
     assert link.reserve(0, BLOCK) == first*2
@@ -287,22 +308,15 @@ def controls():
     assert WEBKIT_POST_MS.keys() == VIEWS.keys()
     first_byte = 2 * LATENCY * 1000
     for engine in BUDGETS:
-        starts = dict(schedule(engine))
-        assert list(starts) == list(VIEWS) and min(starts.values()) == 0
-        times = [round(t*1000) for t in starts.values()]
-        paints = [t + profile(engine, name)[0] for t, name in zip(times, starts)]
-        finishes = [t + sum(profile(engine, name)) for t, name in zip(times, starts)]
-        assert all(b-a >= 500 for a, b in zip(times, times[1:])), times
-        assert all(b-a >= 600 for a, b in zip(finishes, finishes[1:])), finishes
-        # Separating the predicted ends alone can still put a short
-        # render inside the previous phone's permitted paint interval.
-        for end, paint in zip(finishes, paints[1:]):
-            assert paint >= end + MARGIN_MS, (engine, "overlapping paints", end, paint)
-        assert any(t < paint for t, paint in zip(times[1:], paints)), "serial downloads"
-        for t in times:
-            for paint, end in zip(paints, finishes):
-                assert t + SHARED_MS <= paint or t >= end + MARGIN_MS, (
-                    engine, "navigation competing with paint", t, paint, end)
+        visits = list(schedule(engine))
+        check_schedule(engine, visits)
+        for bad in (visits[:-1], visits + visits[:1], [(name, 0) for name, _ in visits],
+                    [(name, i*10) for i,(name,_) in enumerate(visits)]):
+            try:
+                check_schedule(engine, bad)
+            except AssertionError:
+                continue
+            raise AssertionError(("accepted lost, competing or serial downloads", bad))
         for name in VIEWS:
             check_delays(engine, name, first_byte)
     check("webkit", "Mondrian", 3600, first_byte, 600_000, True)
