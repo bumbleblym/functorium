@@ -4783,10 +4783,11 @@ def check_stop_wheel(page):
     assert glow.evaluate("""el=>{
       const s=getComputedStyle(el), sky=el.parentElement.getBoundingClientRect()
       const hub=parseFloat(s.getPropertyValue('--hub'))
+      const box=el.getBoundingClientRect()
       return el.viewBox.baseVal.width>0 && s.transform==='none' &&
         [s.top,s.left,s.width,s.height].every(x=>Number.isInteger(parseFloat(x))) &&
-        Math.abs(el.offsetTop+el.offsetHeight/2-hub)<=.5 &&
-        Math.abs(el.offsetHeight-Math.min(sky.height*.62,480))<=.5
+        Math.abs(box.top-sky.top+box.height/2-hub)<=.5 &&
+        Math.abs(box.height-Math.min(sky.height*.62,480))<=.5
     }"""), 'Halo must stay centred with whole-pixel edges'
     for index in [2,1]:
         menu.evaluate("""(list,i)=>{
