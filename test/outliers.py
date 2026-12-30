@@ -16,13 +16,8 @@ class Outliers:
         self.measured = set()
         self.misses = {}
         self.warnings = {}
-        self.delivered = set()
         self.suspects = {}
         self.confirmations = {}
-        # A lower confirmation threshold can belong to just one part
-        # of the action. Keep the full threshold across phase boundaries.
-        self.interior = set()
-        self.interior_only = set()
 
     def watch(self, action, midpoint, gap, *, trigger=30, confirm=30):
         # A shorter stall on another visit can confirm the original.
@@ -69,7 +64,7 @@ def recurring(first, other):
             for key, times in first.items()}
 
 
-def verify(label, sample, *, report=print, defer=None):
+def verify(label, sample, *, report=print):
     """Measure once. A peak exception needs two other clean observations."""
     seen = set()
     late = {}
@@ -97,18 +92,10 @@ def verify(label, sample, *, report=print, defer=None):
         # confirmation. Never match two gaps within a single trace.
         for prior in earlier:
             for first, second in ((prior, trace), (trace, prior)):
-                for action, times in first.suspects.items():
-                    pairs = [(x,y) for x in times for y in second.confirmations.get(action, [])
-                             if abs(x-y) <= 3*REFRESH_MS and
-                             ((action,y) not in second.interior_only or (action,x) in first.interior)]
-                    if not pairs:
-                        continue
-                    common = {action: sorted({x for x, _ in pairs})}
-                    matches = [(first, x) for x in common[action]] + [
-                        (second, y) for y in sorted({y for _, y in pairs})]
-                    if defer is None or not defer(action, matches):
-                        require(False, (label, 'recurring wall stall (ms)', common))
-                        return
+                common = recurring(first.suspects, second.confirmations)
+                if any(common.values()):
+                    require(False, (label, 'recurring wall stall (ms)', common))
+                    return
         earlier.append(trace)
         # Secondary warnings on the software rasterizer require all
         # three visits. Keep the first timestamp as the fixed anchor.
@@ -119,20 +106,7 @@ def verify(label, sample, *, report=print, defer=None):
         if visit < 2:
             report(label, 'checking wall timing again', sorted(seen), late,
                    trace.suspects, trace.confirmations, flush=True)
-    # Keep all visits and the original anchor. A callback can be late
-    # despite timely native delivery. Require independent evidence for
-    # every matching warning, even when one visit has several matches.
-    for action, anchors in late.items():
-        for at in anchors:
-            matches = [(trace, t) for trace in earlier
-                       for t in trace.warnings.get(action, [])
-                       if abs(at-t) <= 3*REFRESH_MS]
-            if all((action, t) in trace.delivered for trace, t in matches):
-                report(label, action, 'late callbacks with continuous native delivery',
-                       [t for _, t in matches], flush=True)
-            elif defer is None or not defer(action, matches):
-                require(False, (label, 'recurring wall stall (ms)', late))
-                return
+    require(not any(late.values()), (label, 'recurring wall stall (ms)', late))
 
 
 def controls():

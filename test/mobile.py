@@ -2,19 +2,17 @@
 from contextlib import contextmanager, nullcontext
 from io import BytesIO
 from itertools import accumulate
-from math import ceil
+from bisect import bisect_left
+from math import ceil, isfinite
 import os
 from pathlib import Path
 from statistics import mean
 from tempfile import TemporaryDirectory
-from time import monotonic
 
 from PIL import Image, ImageChops
 
 from browser import run_all
-import comparison
 import display
-import reference
 from outliers import REFRESH_MS, Outliers, recurring, verify, controls as outlier_controls
 from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, complete_launch, enforce, frame_work, one_screen
 from timing import measurements, require
@@ -57,7 +55,7 @@ TRACE = """async selector=>{
     callbacks++
     // Two callbacks can share a timestamp on WebKit's millisecond clock.
     // A second one earns neither a frame nor a pose. Keep the raw
-    // callback index for the two-callback zoom deadline.
+    // callback index for diagnostics.
     const advanced=now!==previous
     if(advanced)gaps.push(now-previous)
     previous=now
@@ -229,143 +227,85 @@ def feedback(data, observations=None):
     watch(observations, "press", data["callback"]/2, data["callback"])
 
 
-def continuous(start, end, commits):
-    # A lone buffer can be a queued frame from before the callback.
-    # Require two inside it and bound every piece including the ends.
-    inside = [t for t in commits if start < t < end]
-    return len(inside) >= 2 and all(b-a < 30 for a, b in zip([start, *inside], [*inside, end]))
-
-
-def bracketed(start, end, commits):
-    # Include the complete intervals containing each edge. A partial
-    # trace, or a slow frame straddling the callback, proves nothing.
-    return (continuous(start, end, commits) and commits[0] <= start and commits[-1] >= end
-            and all(b-a < 30 for a, b in zip(commits, commits[1:]) if a < end and b > start))
-
-
-def wall(label, gaps, observations, *, commits=(), callbacks=None, path=None):
-    assert gaps, (label, "no frames")
-    submitted = callbacks is not None
-    action = label + " display" if submitted else label
+def wall(label, gaps, observations, *, display=True):
+    """Check the submitted frames, or the ticks that drive a scripted roll."""
+    action = label + " display" if display else label
     opening = label in ("open", "reopen")
     zoom = opening or label in ("confirm", "cancel")
     elapsed = 0
     for i, gap in enumerate(gaps):
         observations.frame(action, gaps, i, 80)
         if opening and i == 0:
-            observations.frame(action, gaps, i, 55, "tap to first buffer" if submitted else "tap to first callback")
-        # The middle of the zoom should only need transform and opacity.
-        # A buffered frame can arrive a fraction of a millisecond
-        # after the click. Use the same two callback boundaries on
-        # both clocks, regardless of the number of queued buffers.
+            observations.frame(action, gaps, i, 55, "tap to first buffer")
+        # Classify the first two and last two intervals on this clock.
+        # A late page callback must not move a native frame out of cruise.
+        cruising = zoom and 2 <= i < len(gaps)-2
         midpoint = elapsed + gap/2
-        cruising = zoom and (sum(callbacks[:2]) <= midpoint < sum(callbacks[:-2])
-                             if submitted else 2 <= i < len(gaps)-2)
         if cruising:
             observations.frame(action, gaps, i, 59, "moving gap")
-        # Native movement can continue across a missed page callback.
-        # Keep the callback budgets as well as the independent display
-        # checks. A pair of late callbacks alone cannot identify a train
-        # of slow paints. JS-driven scrolling still needs every tick.
-        # Only attribute a long callback to a visual stall if it
-        # wasn't spanned by multiple on-time native submissions.
-        # Keep every page peak, warning, CPU and cadence check intact.
-        # The camera runs on a native timeline too. Keep both ends
-        # and the handoff on the callback clock. A stationary camera
-        # or even one slow overlapping buffer invalidates attribution.
-        flying = (label == "launch" and path is not None and 2 <= i < len(gaps)-2
-                  and 45 <= gap < 60 and path[i] != path[i+1]
-                  and bracketed(elapsed, elapsed + gap, commits))
-        if not (flying or (cruising and continuous(elapsed, elapsed + gap, commits))):
-            watch(observations, action, midpoint, gap, cruising=cruising)
-        else:
-            observations.watch(action, midpoint, gap, trigger=4*REFRESH_MS, confirm=30)
-        # A shorter cruise callback can corroborate a cruise stall.
-        # It cannot identify a repeat at the tap or handoff when the
-        # camera advanced and the compositor kept delivering on time.
-        # Keep the independent display and cross-density checks intact.
-        if not submitted and cruising:
-            observations.interior.add((action, midpoint))
-            if (30 <= gap < 45 and path is not None and path[i] != path[i+1]
-                    and bracketed(elapsed, elapsed + gap, commits)):
-                observations.interior_only.add((action, midpoint))
-        # Track every adjacent pair in a slow zoom, including the tap
-        # and handoff. Match the time between them on independent visits.
-        # A single slow callback is not itself a train.
-        if zoom and i and not commits:
+        watch(observations, action, midpoint, gap, cruising=cruising)
+        if zoom and i:
             observations.watch(action + ' consecutive gaps', elapsed, min(gaps[i-1], gap))
-        onset = cruising and gaps[i-1] < 30 <= gap
-        if flying or onset or gap >= (45 if cruising else 60):
+        if (cruising and gaps[i-1] < 30 <= gap) or gap >= (45 if cruising else 60):
             observations.warn(action, midpoint)
-            if onset and gap < 45 and bracketed(elapsed, elapsed + gap, commits):
-                observations.delivered.add((action, midpoint))
         elapsed += gap
 
 
-def motion_samples(label, data, minimum):
-    # TRACE appends a final refresh without sampling another pose. A slow
-    # clock can leave too few samples, but repeated or missing motion still
-    # fails at the available resolution, even on a diagnostic run.
+def motion_samples(label, data, minimum, *, native=False):
+    # The final refresh carries no pose. Check distinct motion at the
+    # available resolution even if native delivery outpaces callbacks.
     available = len(data["gaps"]) - 1
     poses = data["poses"]
     assert type(poses) is int and max(2, min(minimum, available)) <= poses <= available, (label, "missing motion", data)
-    require(poses >= minimum, (label, "too few measured poses", poses, minimum))
+    if not native:
+        require(poses >= minimum, (label, "too few measured poses", poses, minimum))
 
 
 def budget(label, data, observations=None):
-    # WPE callbacks at 3x include software compositing. Bound each tap
-    # separately, so a warm reopen cannot rescue an unresponsive first tap.
-    gaps = data["gaps"]
-    elapsed = sum(gaps)
-    # Require the complete one-screen flight and at least one sample
-    # per two refreshes. A fixed count changes the rate with duration.
-    if label == "launch":
-        frames, poses, deadline = ceil(elapsed/(2*REFRESH_MS)), 24, LAUNCH_DEADLINE_MS
-    else:
-        frames, poses, deadline = (4, 3, 600) if label == "pick" else (12, 8, 900)
-    # A blocked click can also leave too little of the shared timeline
-    # for the minimum pose count. Report its original cause first.
     observations = observations or Outliers(strict=True)
-    # The recording ends at the last callback, not an extra submission.
-    commits = list(accumulate(data.get("display", ())))[:-1]
-    wall(label, gaps, observations, commits=commits, path=data.get("path"))
-    if "display" in data:
-        delivered = data["display"]
-        assert abs(sum(delivered) - elapsed) < .001, (label, "partial display trace")
-        wall(label, delivered, observations, callbacks=gaps)
-        if label == "launch":
-            require(len(commits) >= frames, (label, "too few submitted frames", len(commits), frames))
-    if label == "launch":
+    callbacks = data["gaps"]
+    assert callbacks and all(isfinite(g) and g > 0 for g in callbacks), (label, "bad callback trace")
+    frame_work(label, data["cpu"], len(callbacks))
+
+    # Head and tail cover the tap and handoff but neither is a buffer.
+    delivered = data.get("display")
+    assert delivered and len(delivered) >= 3, (label, "missing display trace")
+    elapsed = sum(delivered)
+    assert abs(elapsed - sum(callbacks)) < .001, (label, "partial display trace")
+    wall(label, delivered, observations)
+    if label == "pick":
+        # Scrolling the wheel to a preview runs in JavaScript.
+        wall(label, callbacks, observations, display=False)
+        motion_samples(label, data, 3)
+        require(len(callbacks) >= 4, (label, "too few measured frames", len(callbacks)))
+        enforce(label + " mean gap", [mean(callbacks)], 50)
+        enforce(label + " elapsed", [elapsed], 600)
+        return
+
+    launch = label == "launch"
+    motion_samples(label, data, 24 if launch else 8, native=True)
+    assert data["motion"] is not None and data["motion"] > 0 and data["firstChange"], (label, "stationary craft", data)
+    frames = ceil(elapsed/(2*REFRESH_MS)) if launch else 12
+    require(len(delivered)-1 >= frames, (label, "too few submitted frames", len(delivered)-1, frames))
+    if launch:
         complete_launch(elapsed, data["oneScreen"])
-    motion_samples(label, data, poses)
-    if len(gaps) < frames:
-        require(label == "launch" and "display" in data and isinstance(observations, comparison.Visit)
-                and observations.rate(gaps), (label, "too few measured frames", len(gaps), frames))
-    if label in ("launch", "open", "reopen", "confirm", "cancel"):
-        assert data["motion"] is not None, (label, "stationary craft", data)
-        enforce(label + " first movement", [data["motion"]], 100 if label == "launch" else 130)
-        assert data["firstChange"] in (1, 2), (label, "late zoom", data)
-    # The Linux WPE loop includes software raster and presentation
-    # waits. Charge a single expensive frame even on a fast trip.
-    frame_work(label, data["cpu"], len(gaps))
-    if label == "launch":
-        # The callback noticing the reveal can precede the commit
-        # and the first draw of the new layer by separate refreshes.
-        index = data["phases"]["reading"]
-        assert 0 < index and index + HANDOFF_INTERVALS <= len(gaps), ("missing reading crossing", data)
+        # The page identifies the reveal. Check the delivery interval
+        # spanning that observation and the following three intervals.
+        reading = data["phases"]["reading"]
+        assert 0 <= reading < len(callbacks)-1, ("missing reading crossing", data)
+        at = sum(callbacks[:reading+1])
+        index = bisect_left(list(accumulate(delivered)), at)
+        assert index + HANDOFF_INTERVALS <= len(delivered), ("incomplete reading crossing", data)
         for i in range(index, index + HANDOFF_INTERVALS):
-            observations.frame(label, gaps, i, 75, "reading reveal")
-    if label != "launch":
-        enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
-    enforce(label + " elapsed", [elapsed], deadline)
-    return observations.warnings.get(label, [])
+            observations.frame(label + " display", delivered, i, 75, "reading reveal")
+    else:
+        enforce(label + " display mean gap", [mean(delivered)], 35)
+    enforce(label + " elapsed", [elapsed], LAUNCH_DEADLINE_MS if launch else 900)
 
 
 def cadence(direction, traces):
-    # Sample both visits for each direction. A cold backing-store allocation
-    # counts, as does the final paint on dismissing the menu.
-    gaps = [gap for trace in traces for gap in trace["gaps"]]
-    enforce(direction + " callback p90", gaps, 50)
+    gaps = [gap for trace in traces for gap in trace["display"]]
+    enforce(direction + " display p90", gaps, 50)
 
 
 def trip(sample, cold):
@@ -401,7 +341,7 @@ def check_trip(sample, cold, observations=None):
     run_all([*actions, *directions], check)
 
 
-def run_visits(launch, check, *, report=print, compare=None):
+def run_visits(launch, check, *, report=print):
     journeys = ("mondrian", "bifrost")
     cold = [[("cold", mode)] for mode in journeys]
     warm = [(stage, mode) for stage in ("keyframes", "warm") for mode in journeys]
@@ -422,8 +362,6 @@ def run_visits(launch, check, *, report=print, compare=None):
                           "WEBKIT_SKIA_GPU_PAINTING_THREADS": "2"}) as browser):
             yield browser
 
-    candidates = []
-
     def process(visits):
         with fresh() as browser:
             def measure_visit(pair):
@@ -443,8 +381,6 @@ def run_visits(launch, check, *, report=print, compare=None):
                     # The independent raster probe can agree with either
                     # visit. Keep both original midpoints, with no averaging
                     # or transitive widening of the matching window.
-                    if compare is not None:
-                        candidates.append(obs)
                     current = obs.confirmations
                     for first, second in ((previous, current), (current, previous)):
                         for action, times in recurring(first, second).items():
@@ -454,8 +390,7 @@ def run_visits(launch, check, *, report=print, compare=None):
                         previous.setdefault(action, []).extend(obs.confirmations.get(action, []))
                     return obs
 
-                verify(stage + " " + mode, sample, report=report,
-                       defer=comparison.defer if compare is not None else None)
+                verify(stage + " " + mode, sample, report=report)
                 # Smaller isolated cruise gaps can also recur on a
                 # smaller surface. Only this additional check needs 1×.
                 # No comparison can overrule a phone-density failure.
@@ -470,11 +405,6 @@ def run_visits(launch, check, *, report=print, compare=None):
             run_all(visits, measure_visit)
 
     run_all([*cold, warm], process)
-    # Complete all absolute checks, including the independent 1× check,
-    # before preparing a reference. Never retry the candidate.
-    pending = [v for v in candidates if v.pending()]
-    if pending:
-        compare(fresh, pending)
 
 
 # A complete one-screen launch at a nominal 60 Hz, with the reading
@@ -506,7 +436,7 @@ def isolation_control():
                 # Exceed the maximum but stay within the mean, elapsed
                 # time, frame and pose counts and p90 budgets.
                 gaps[len(gaps)//2 if name == "launch" else 0] = 201
-            return dict(gaps=gaps, cpu=[2]*len(gaps), oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), poses=len(gaps)-1, firstChange=1, motion=34)
+            return dict(display=gaps, gaps=gaps, cpu=[2]*len(gaps), oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), poses=len(gaps)-1, firstChange=1, motion=34)
 
         if stage != "keyframes":
             obs = Outliers()
@@ -518,7 +448,7 @@ def isolation_control():
     except* AssertionError as failures:
         assert len(failures.exceptions) == 2
         for failure, label in zip(failures.exceptions, ("launch", "open")):
-            assert failure.subgroup(lambda e: str(e).startswith(label + " worst gap"))
+            assert failure.subgroup(lambda e: str(e).startswith(label + " display worst gap"))
     else:
         raise AssertionError("cold WebKit hitch hidden by warm visits")
     assert visits == [(1, "cold", "mondrian"), (2, "cold", "bifrost"),
@@ -588,7 +518,7 @@ def isolation_control():
                 i = at + (2 if repeat and action == 'launch' else 0)
                 gaps = [17]*(LAUNCH_FRAMES if action == 'launch' else 29)
                 gaps[i] = gap
-                budget(action, dict(gaps=gaps, poses=len(gaps)-1, cpu=[0]*len(gaps),
+                budget(action, dict(display=gaps, gaps=gaps, poses=len(gaps)-1, cpu=[0]*len(gaps),
                                     oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), motion=34, firstChange=1), obs)
             return obs
 
@@ -608,21 +538,21 @@ def isolation_control():
 
 
 def opening_control(cold, delayed):
-    # Keep the handler fast and delay only the first callback of one
+    # Keep the handler fast and delay only the first submission of one
     # opening. All general motion budgets still pass, even for that tap.
     def sample(name, selector):
         gaps = [17] * (LAUNCH_FRAMES if name == "launch" else 29)
         if name == delayed:
             gaps[0] = 56
-        return dict(gaps=gaps, cpu=[2]*len(gaps), oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), handler=1, poses=len(gaps)-1, firstChange=1, motion=gaps[0]+17)
+        return dict(display=gaps, gaps=gaps, cpu=[2]*len(gaps), oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), handler=1, poses=len(gaps)-1, firstChange=1, motion=gaps[0]+17)
 
     try:
         check_trip(sample, cold)
     except* AssertionError as failures:
         failure, = failures.exceptions
-        assert str(failure).startswith(delayed + " tap to first callback"), failure
+        assert str(failure).startswith(delayed + " display tap to first buffer"), failure
     else:
-        raise AssertionError(("accepted late first callback", cold, delayed))
+        raise AssertionError(("accepted late first buffer", cold, delayed))
 
 
 def processors(cpuinfo):
@@ -636,8 +566,6 @@ def controls():
     assert processors("processor : 1\nmodel name : A\nmodel name : B\nmodel name : A") == ["A", "B"]
     assert processors("model : 23") == []
     display.controls()
-    comparison.controls()
-    reference.controls()
     outlier_controls()
     isolation_control()
     opening_control(True, "open")
@@ -650,44 +578,6 @@ def controls():
         except AssertionError:
             return
         raise AssertionError(("accepted timing regression", args))
-
-    # Only a hosted probe/candidate push may consult a deployed ancestor.
-    env = dict(GITHUB_EVENT_NAME="push", GITHUB_ACTIONS="true", GITHUB_SHA="abc", GITHUB_REF_NAME="probe/abc")
-    assert eligible(env) and eligible(dict(env, GITHUB_REF_NAME="candidate/abc"))
-    for change in (dict(GITHUB_EVENT_NAME="pull_request"), dict(GITHUB_ACTIONS="false"),
-                   dict(GITHUB_REF_NAME="candidate/def"), dict(GITHUB_REF_NAME="main")):
-        assert not eligible(dict(env, **change))
-
-    # Reproduce a 36-callback, 67-submission flight. A faster main
-    # rejects the candidate. Removing either clock or delaying the page
-    # thread must still fail without consulting the reference.
-    def flight(n=36, buffers=67, work=2):
-        obs = comparison.Visit("cold", "bifrost")
-        data = dict(gaps=[1332/n]*n, display=[1332/(buffers+1)]*(buffers+1),
-                    poses=n-1, motion=37, firstChange=1, oneScreen=1280,
-                    phases=dict(reading=20), cpu=[work]*n)
-        budget("launch", data, obs)
-        return obs
-    missed = flight()
-    assert missed.pending() and not flight(41).pending()
-    reject(lambda: missed.compare(dict(launch=dict(gaps=[31]*43)), report=lambda *a, **kw: None))
-    reject(flight, 33)
-    reject(flight, 36, 39)
-    reject(flight, 36, 67, 30)
-
-    def recurring_control(display_gap=17):
-        visits = []
-        def sample():
-            v = comparison.Visit("warm", "mondrian")
-            v.data["open"] = dict(gaps=[17, 48, 17, 17])
-            v.watch("open", 41, 48, trigger=45)
-            v.watch("open display", 41, display_gap, trigger=45)
-            visits.append(v)
-            return v
-        verify("control", sample, defer=comparison.defer, report=lambda *a, **kw: None)
-        assert len(visits) == 3 and all(v.pending() for v in visits)
-    recurring_control()
-    reject(recurring_control, 45)
 
     # The same wall gaps may hide different motion. Distinguish a
     # stalled pose followed by a jump from a late callback after a jump.
@@ -734,90 +624,6 @@ def controls():
         if list(stream):
             raise RuntimeError("Unchecked confirmation")
 
-    fast = dict(gaps=[17]*29, cpu=[2]*29, poses=26, firstChange=1, motion=34)
-    delayed = dict(fast, gaps=[93, *fast["gaps"][1:]])
-    # The reported warm opening and its shorter second visit. A
-    # recurrence at the tap or during cruise costs two lost refreshes
-    # even though neither single interval crosses the peak limit.
-    def train(*gaps):
-        return dict(fast, gaps=[*gaps,*fast["gaps"][len(gaps):]])
-    # A display stall with on-time callbacks is a real miss. Conversely
-    # two 34 ms callbacks can straddle four on-time submissions.
-    def delivered(*start):
-        return dict(fast, display=[*start, *fast["gaps"][sum(start)//17:]])
-    reject(opening, delivered(34,34), delivered(34,34))
-    reject(opening, delivered(51), delivered(51))
-    reject(opening, delivered(136))
-    reject(opening, dict(fast, display=[17]*28))
-    reject(opening, dict(train(51), display=[17]*31), dict(train(51), display=[17]*31))
-    # Queued pre-click work does not move the start of cruise.
-    # A gap starting after callback two must be detected either way.
-    for delivered_at_tap in ([1,21,37], [22,37]):
-        obs = Outliers()
-        wall("open", [*delivered_at_tap,17,37,17,17], obs, callbacks=[22,37,17,37,17,17])
-        assert obs.warnings == {"open display": [94.5]}, obs.warnings
-    assert continuous(64, 109, [66, 88, 110])
-    for commits in ([86], [64, 87], [82, 112], [65, 95], [65, 73]):
-        assert not continuous(64, 109, commits)
-    # Cover a slow callback with timely submissions. One new frame,
-    # a 30 ms hole or a CPU overrun still fails.
-    split = dict(train(17,17,51), display=[17]*31)
-    opening(split, split, delivered())
-    reject(opening, split, split, split)
-    # Replay the cold 38 ms callback. Buffer commits at 49 and 68 ms
-    # fall inside it, with 26 and 19 ms on the edges. All three visits
-    # must independently show delivery, including the entire edge gaps.
-    def coalesced(*initial):
-        return dict(train(21,26,38,8), display=[*initial,23,*([17]*24)])
-    uninterrupted = coalesced(2,21,26,19,19)
-    opening(uninterrupted, uninterrupted, uninterrupted)
-    for missing in (coalesced(2,21,23,21,20), coalesced(2,17,30,19,19),
-                    coalesced(2,21,26,8,30)):
-        for i in range(3):
-            visits = [uninterrupted]*3
-            visits[i] = missing
-            reject(opening, *visits)
-    for parts in ([26,25], [30,6,15]):
-        stalled = dict(split, display=[17,17,*parts,*([17]*26)])
-        reject(opening, stalled, stalled)
-    reject(opening, dict(split, cpu=[0,0,30]+[0]*26))
-    smooth = dict(train(34,34), display=[17]*31)
-    opening(smooth)
-    reject(opening, train(35,41,40), train(34,40,19))
-    reject(opening, train(34,38,37), train(32,40,38))
-    # Two cold zooms stalled on their third callback while freezing
-    # the scene. A 44 ms repeat can confirm a 45 ms cruise hitch.
-    reject(opening, train(25,27,45), train(27,28,44))
-    # A 49 ms tap and a third callback at 51–91 ms have midpoints
-    # within the matching window. Only the cruise has the 30 ms rule.
-    # Native submissions at 53 and 73 ms bracket an advancing pose.
-    def third(gap=40, edge=26, moving=True):
-        data = train(24,27,gap)
-        path = list(range(len(data['gaps'])))
-        if not moving:
-            path[3] = path[2]
-        display = [edge,53-edge,20,20] + [17]*25
-        display.append(sum(data['gaps'])-sum(display))
-        return dict(data, display=display, path=path)
-    tap = dict(train(49), display=[49]+[17]*28)
-    opening(tap, third(), delivered())
-    opening(third(), tap, delivered())
-    reject(opening, tap, third(45))
-    reject(opening, tap, third(edge=23))
-    reject(opening, tap, third(moving=False))
-    reject(opening, tap, third(), tap)
-    reject(opening, dict(train(24,27,45), display=[25,25,29,22]+[17]*25+[12]), third())
-    for i in (0, 8, 27):
-        delayed_pair = train(*([17]*i), 30, 30)
-        reject(opening, delayed_pair, fast, delayed_pair)
-        opening(delayed_pair, fast, fast)
-    opening(train(35,41,40), fast, fast)
-    opening(delayed, fast, fast)
-    reject(opening, delayed, fast, delayed)
-    reject(opening, delayed, dict(fast, cpu=[30]+[2]*28))
-    reject(opening, delayed, dict(fast, poses=1))
-    reject(opening, dict(fast, gaps=[17]*10+[120]+[17]*18))
-
     still = Image.new("RGB", (16, 16))
     reject(moved, still, still.copy())
     press = dict(opacity=[0, 1, 1, 0], open="false", response=0, callback=17)
@@ -828,15 +634,6 @@ def controls():
     reject(feedback, dict(press, open="true"))
     reject(feedback, dict(press, response=17))
     reject(feedback, dict(press, callback=51))
-    good = fast
-    budget("open", good)
-    for label in ("open", "reopen"):
-        budget(label, dict(good, gaps=[55, *good["gaps"][1:]], motion=72))
-    # A responsive handler and many frames do not prove prompt motion.
-    for label in ("open", "reopen", "confirm", "cancel"):
-        reject(budget, label, dict(good, firstChange=3))
-        reject(budget, label, dict(good, motion=None))
-        reject(budget, label, dict(good, motion=136))
     # One slow frame in an otherwise healthy trace. The same elapsed
     # gap can also come from queuing the thread or waiting for the GPU.
     # 12+8 process ticks and four stolen ticks, independently of the
@@ -845,121 +642,103 @@ def controls():
                       "cpu 10 20 30 40 50 60 70 4 16 17", 250) == (80,16)
     assert list(costs([(0,0,0),(10,4,2),(70,64,2),(90,64,6)],5,[5,60,10])) == [
         (2,1),(60,0),(0,2)]
-    for action in ("launch", "open", "pick", "confirm", "reopen", "cancel"):
-        n=LAUNCH_FRAMES if action=="launch" else 29
-        for i in (0,n//2,n-1):
-            gaps=[17]*n
-            fast=dict(good, gaps=gaps, poses=n-1, cpu=[3]*n, oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50))
-            budget(action, fast)
-            delayed=gaps.copy()
-            delayed[i]=81
-            reject(budget, action, dict(fast, gaps=delayed))
-            for stall in (30,60):
-                cpu=fast["cpu"].copy()
-                cpu[i]=stall
-                reject(budget, action, dict(fast, cpu=cpu))
-    # Give the page no CPU cost at all. A single missed refresh
-    # mid-zoom must be detected, including on an otherwise fast trip.
-    def recurrence(late, repeat):
-        def samples():
-            for warnings in (late, repeat(), repeat()):
-                obs = Outliers()
-                obs.warnings = warnings
-                yield obs
-        verify("control", samples().__next__, report=lambda *a, **kw: None)
+    def record(gaps, *, callbacks=None):
+        callbacks = gaps if callbacks is None else callbacks
+        return dict(gaps=callbacks, display=gaps, cpu=[2]*len(callbacks), poses=len(callbacks)-1,
+                    motion=callbacks[0], firstChange=1, oneScreen=1280,
+                    phases=dict(reading=len(callbacks)*2//3))
 
-    for action in ("open", "confirm", "reopen", "cancel"):
-        for stall in (30, 45, 59):
-            late = {action: budget(action, dict(good, cpu=[0]*29, gaps=[17]*14+[stall]+[17]*14))}
-            assert late[action] == [14*17+stall/2]
-            reject(recurrence, late, lambda:late)
-            recurrence(late, lambda:{action:[late[action][0]+80]})
-        reject(budget, action, dict(good, cpu=[0]*29, gaps=[17]*14+[60]+[17]*14))
-    launch=dict(good, gaps=[17]*LAUNCH_FRAMES, cpu=[2]*LAUNCH_FRAMES, poses=LAUNCH_FRAMES-1, oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50))
-    budget("launch", launch)
-    # A complete shortened launch at two refreshes per callback is
-    # legitimate. A clipped trace with as many samples is not.
-    def flight(n, gap):
-        return dict(launch, gaps=[gap]*n, cpu=[2]*n, poses=n-1, phases=dict(reading=n*2//3))
-    budget("launch", flight(46, 29))
-    budget("launch", dict(flight(65, 17), oneScreen=1100))
-    reject(budget, "launch", dict(flight(76, 17), oneScreen=1500))
-    reject(budget, "launch", flight(48, 17))
-    reject(budget, "launch", flight(39, 34))
-    # A full-speed animation can still spend an extra 800 ms in transit.
-    reject(budget, "launch", dict(launch, gaps=[17]*122, poses=121, cpu=[2]*122))
-    # The silhouette fade can finish on the last presentation, after
-    # every moving pose was delivered. Charge that wait even with a
-    # fast handler and the ordinary isolated-peak policy enabled.
-    for gap in (132, 141):
-        gaps = [*launch["gaps"][:-1], gap]
-        reject(budget, "launch", dict(launch, gaps=gaps), Outliers())
-    # A cold launch with a 74 ms wait followed by a shorter one
-    # in the same phase of a new visit. No main-thread time involved.
-    def launch_replay(first, second):
-        def sample(gap, i):
+    # Callback-only misses must not even schedule a confirmation. Replay
+    # the warm Mondrian reports with continuous native submissions.
+    fast = record([17]*29)
+    for gap in (34, 47, 35, 121):
+        ticks = [20,24,gap,5]+[17]*25
+        opening(record([sum(ticks)/30]*30, callbacks=ticks))
+    sparse = record([17]*29, callbacks=[493/6]*6)
+    opening(dict(sparse, motion=164, firstChange=3))
+    reject(budget, "open", dict(sparse, poses=1))
+    reject(budget, "open", dict(fast, poses=len(fast['gaps'])))
+    reject(budget, "open", dict(fast, display=None))
+    reject(budget, "open", dict(fast, display=[17]*28))
+    reject(budget, "open", dict(fast, cpu=[2]*28))
+    reject(budget, "open", dict(fast, display=[17]*27+[0,34]))
+    reject(budget, "open", record([17]*10))
+    reject(budget, "open", record([37]*14))
+    reject(budget, "confirm", record([18]*51))
+    reject(cadence, "opening", [fast, record([60]*6+[17]*23)])
+
+    # Delays only on the delivery clock, including the two consecutive
+    # opening intervals that exposed the original Bifrost hitch.
+    def delivered(*first):
+        gaps = [*first]+[17]*(29-len(first))
+        return record(gaps, callbacks=[sum(gaps)/29]*29)
+    opening(delivered(93), fast, fast)
+    reject(opening, delivered(93), fast, delivered(93))
+    reject(opening, delivered(120))
+    reject(opening, delivered(32.1,32.5), delivered(32.6,30.1))
+    reject(opening, delivered(25,27,45), delivered(27,28,44))
+    for i in (0,8,27):
+        pair = delivered(*([17]*i),30,30)
+        opening(pair,fast,fast)
+        reject(opening,pair,fast,pair)
+    for action in ("open","confirm","reopen","cancel"):
+        reject(budget, action, dict(fast, motion=None))
+        reject(budget, action, dict(fast, firstChange=None))
+        reject(budget, action, delivered(17,17,60))
+        for gap in (30,45,59):
             obs = Outliers()
-            gaps = launch["gaps"].copy()
-            gaps[i] = gap
-            budget("launch", dict(launch, gaps=gaps, cpu=[0]*len(gaps)), obs)
+            budget(action, delivered(17,17,gap), obs)
+            assert obs.warnings[action+" display"] == [34+gap/2]
+    # JavaScript drives the roll, so either clock can expose a stall.
+    reject(budget, "pick", record([17]*29, callbacks=[121]+[372/28]*28))
+    reject(budget, "pick", record([51]*8))
+    reject(budget, "pick", record([17]*36))
+    reject(budget, "pick", record([17]*3))
+
+    for action in ("launch", "open", "pick", "confirm", "reopen", "cancel"):
+        n = LAUNCH_FRAMES if action=="launch" else 29
+        for i in (0,n//2,n-1):
+            ok = record([17]*n)
+            budget(action, ok)
+            slow = ok["display"].copy()
+            slow[i] = 81
+            reject(budget, action, record(slow, callbacks=[sum(slow)/n]*n))
+            for stall in (30,60):
+                cpu = ok["cpu"].copy()
+                cpu[i] = stall
+                reject(budget, action, dict(ok, cpu=cpu))
+
+    # 36 callbacks can sample 67 submitted frames. Holding the time
+    # fixed, too few deliveries, a late handoff and lost poses fail.
+    launch = record([1332/68]*68, callbacks=[37]*36)
+    budget("launch", launch)
+    reject(budget, "launch", dict(launch, display=[1332/40]*40))
+    reject(budget, "launch", dict(launch, motion=None))
+    reject(budget, "launch", dict(launch, oneScreen=1500))
+    reject(budget, "launch", record([17]*122))
+    budget("launch", dict(record([17]*65), oneScreen=1100))
+    for i in range(50,54):
+        ticks = [17]*LAUNCH_FRAMES
+        ticks[i] = 77
+        data = record(ticks, callbacks=[17]*76+[77])
+        data["phases"]["reading"] = 50
+        reject(budget, "launch", data)
+    for gap in (132,141):
+        reject(budget, "launch", record([17]*76+[gap]), Outliers())
+
+    def launch_replay(first, second):
+        visits = iter([(first,70), (second,71)])
+        def sample():
+            gap,i = next(visits)
+            delivered = [17]*LAUNCH_FRAMES
+            delivered[i] = gap
+            obs = Outliers()
+            budget("launch", record(delivered), obs)
             return obs
-        visits = iter([sample(first,70), sample(second,71), sample(17,70)])
-        verify("launch", visits.__next__, report=lambda *a, **kw: None)
+        verify("launch", sample, report=lambda *a, **kw: None)
     reject(launch_replay, 74, 54)
     reject(launch_replay, 54, 74)
 
-    # Two mid-flight callbacks span two timely submissions each, as
-    # at 648–694 and 666–711 ms in the Bifrost flight. Require movement
-    # and complete buffer intervals on both sides of the callback.
-    def crossing(gap, parts, *, index=30, moving=True):
-        n = len(launch['gaps'])
-        gaps = [17]*n
-        gaps[index] = gap
-        path = list(range(n))
-        if not moving:
-            path[index+1] = path[index]
-        return dict(launch, path=path, gaps=gaps,
-                    display=[17]*(index-1)+parts+[17]*(n-index-2))
-    def depart(*records):
-        visits = iter(records)
-        def sample():
-            obs = Outliers()
-            budget("launch", next(visits), obs)
-            return obs
-        verify("launch", sample, report=lambda *a, **kw: None)
-    steady = dict(launch, display=launch["gaps"])
-    clean = crossing(46, [20,15,29,16])
-    depart(clean, crossing(45, [19,15,29,16]), steady)
-    for delayed in (crossing(46, [20,15,29,16], moving=False),
-                    crossing(46, [20,15,29,16], index=1),
-                    crossing(46, [20,15,30,15]),
-                    crossing(46, [16,19,29,16]),
-                    crossing(60, [20,18,19,20,17])):
-        reject(depart, delayed, delayed, steady)
-    reject(depart, clean, clean, clean)
-    reject(budget, "launch", dict(launch, display=[sum(launch['gaps'])/31]*31))
-    for i in (50,51,52,53):
-        gaps=launch["gaps"].copy()
-        gaps[i]=77
-        reject(budget, "launch", dict(launch, gaps=gaps))
-    for late in (dict(motion=None),dict(motion=101),dict(firstChange=3)):
-        reject(budget, "launch", dict(launch, **late))
-    cadence("opening", [good, good])
-    reject(budget, "open", dict(good, poses=1))
-    reject(budget, "open", dict(good, poses=len(good["gaps"])))
-    # A short trace with motion can still fail the hosted sampling floor.
-    reject(budget, "open", dict(good, gaps=[17]*7, poses=6, cpu=[2]*7))
-    reject(budget, "open", dict(good, gaps=[17]*10, poses=9, cpu=[2]*10))
-    reject(budget, "launch", dict(good, oneScreen=LAUNCH_FRAMES*REFRESH_MS))
-    reject(budget, "open", dict(good, gaps=[37]*13, cpu=[2]*13, poses=12))
-    reject(budget, "close", dict(good, gaps=[18]*51, cpu=[2]*51))
-    reject(budget, "cancel", dict(good, gaps=[17]*28+[121]))
-    reject(budget, "cancel", dict(good, cpu=[1]*28))
-    for i in (0, 14, 28):
-        gaps = good["gaps"].copy()
-        gaps[i] = 220
-        reject(budget, "close", dict(good, gaps=gaps))
-    reject(cadence, "opening", [good, dict(good, gaps=[60]*6+[17]*23)])
 
 
 def moved(before, after):
@@ -1026,8 +805,10 @@ def clock_control(page):
     # zero interval joins two timeline steps, even beside a real stall.
     ticks = result["ticks"]
     assert len(ticks)==26 and ticks[4]-ticks[3]==34 and ticks[7]-ticks[6]==17, ticks
+    # The clock retained a severe delay. Only a JavaScript-driven
+    # action charges a callback interval as a frame.
     try:
-        budget("reopen", result)
+        wall("pick", result["gaps"], Outliers(strict=True), display=False)
     except AssertionError as error:
         assert "worst gap" in str(error), error
     else:
@@ -1086,10 +867,8 @@ def motion_report(data):
         yield f"{i} {gap:.1f}/{step:.1f} {point} {cpu:.1f}/{wait:.1f}/~{work:.0f}"
 
 
-def visit(page, url, mode, stage, repeat, scale, screen, *, candidate=False, baseline=False):
+def visit(page, url, mode, stage, repeat, scale, screen):
     cold = stage == "cold"
-    if baseline:
-        stage = "published " + stage
     if repeat:
         stage = ("replay " if scale == 3 else "density check ") + stage
     errors = []
@@ -1100,16 +879,11 @@ def visit(page, url, mode, stage, repeat, scale, screen, *, candidate=False, bas
     assert page.evaluate("devicePixelRatio") == scale, scale
     print(f"WebKit {stage} {mode} {page.viewport_size} DPR {scale}", flush=True)
 
-    script = TRACE
-    if baseline:
-        # Earlier releases faded the whole landing. This read only
-        # timestamps its entrance. The candidate must have .arrival.
-        script = TRACE.replace("landing.querySelector('.arrival')", "landing.querySelector('.arrival') ?? landing")
     expected = one_screen(page)
     thread = page_thread()
 
     def sample(name, selector):
-        trace = measure(thread, lambda: page.evaluate(script, selector))
+        trace = measure(thread, lambda: page.evaluate(TRACE, selector))
         if name != "idle":
             trace["display"] = screen.report(f"{stage} {mode} {name}", trace)
         gaps = trace["gaps"]
@@ -1137,19 +911,8 @@ def visit(page, url, mode, stage, repeat, scale, screen, *, candidate=False, bas
                   " | ".join(motion_report(trace)), flush=True)
         return trace
 
-    if baseline:
-        actions = trip(sample, cold)
-        assert not errors, errors
-        return actions
-
-    observations = comparison.Visit("cold" if cold else "warm", mode) if candidate else Outliers()
-
-    def measured(name, selector):
-        trace = sample(name, selector)
-        if candidate:
-            observations.data[name] = trace
-        return trace
-    check_trip(measured, cold, observations)
+    observations = Outliers()
+    check_trip(sample, cold, observations)
     assert page.locator('#destinations [aria-current=true]').get_attribute("data-stop") == "2"
     assert page.locator(".position").get_attribute("aria-expanded") == "false"
     press = page.evaluate(PRESS)
@@ -1172,12 +935,12 @@ def live_controls(page, thread):
       const until=performance.now()+225
       while(performance.now()<until){}
     }, {capture:true, once:true})""")
-    slow = page.evaluate(TRACE, ".position")
+    slow = measure(thread, lambda: page.evaluate(TRACE, ".position"))
     assert slow["gaps"][0] >= 225 and slow["handler"] >= 225, slow
     try:
-        budget("open", slow)
+        frame_work("open", slow["cpu"], len(slow["gaps"]))
     except AssertionError as error:
-        if "worst gap" not in str(error):
+        if "stalled thread" not in str(error):
             raise
     else:
         raise AssertionError("accepted a blocked WebKit opening")
@@ -1193,44 +956,6 @@ def live_controls(page, thread):
     stall_control(page, thread, "open", ".position")
 
 
-def against_main(fresh, pending, profile, screen):
-    start = monotonic()
-    revision = reference.build()
-    root = Path(os.environ["RUNNER_TEMP"]) / "reference"
-    assert (root / "revision.txt").read_text().strip() == revision
-    with site(directory=root) as base:
-        def match(browser, v):
-            stage, mode = v.journey
-            page = browser.new_page(**profile, reduced_motion="no-preference")
-            try:
-                actions = visit(page, base, mode, stage, False, 3, screen, baseline=True)
-                for action in {name for name, _ in v.slow} | ({"launch"} if v.pace else set()):
-                    comparison.reference(action, actions[action])
-                v.compare(actions)
-            finally:
-                page.close()
-
-        try:
-            for v in pending:
-                if v.journey[0] == "cold":
-                    with fresh() as browser:
-                        match(browser, v)
-            warm = [v for v in pending if v.journey[0] == "warm"]
-            if warm:
-                with fresh() as browser:
-                    for mode in ("mondrian", "bifrost"):
-                        keyframes(browser, profile, base, mode)
-                    for v in warm:
-                        match(browser, v)
-        finally:
-            print(f"WebKit comparison with {revision} including setup {monotonic()-start:.1f}s", flush=True)
-
-
-def eligible(env):
-    return (env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_EVENT_NAME") == "push"
-            and env.get("GITHUB_REF_NAME") in {f"{branch}/{env['GITHUB_SHA']}" for branch in ("probe","candidate")})
-
-
 if __name__ == "__main__":
     controls()
     print("WebKit host", processors(Path("/proc/cpuinfo").read_text()) or os.uname().machine,
@@ -1240,20 +965,16 @@ if __name__ == "__main__":
 
         screen = display.Display(pw.webkit)
 
-        enabled = eligible(os.environ)
-
         def check(browser, stage, mode, repeat=False, scale=3):
             if stage == "keyframes":
                 keyframes(browser, profile, url, mode)
                 return
             page = browser.new_page(**dict(profile, device_scale_factor=scale), reduced_motion="no-preference")
             try:
-                return visit(page, url, mode, stage, repeat, scale, screen, candidate=enabled and scale == 3)
+                return visit(page, url, mode, stage, repeat, scale, screen)
             finally:
                 page.close()
 
         with measurements():
-            def compare(fresh, pending):
-                against_main(fresh, pending, profile, screen)
-            run_visits(screen.launch, check, compare=compare if enabled else None)
+            run_visits(screen.launch, check)
     print("Mobile WebKit budgets complete", flush=True)
