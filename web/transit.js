@@ -344,8 +344,16 @@ export function prepareWheel(panel,menu,picker,walk){
 // Using inert on the whole stream would restyle thousands of nodes on
 // every opening in WebKit. Hide the covered siblings from assistive
 // technology and intercept their activation within the reading pane.
-function guardWheel(wheel,menu){
+function guardWheel(wheel,menu,cancel){
   const guard=new AbortController()
+  // Keyboard focus can be on either header or the page itself. Escape
+  // belongs to the open wheel, while list navigation stays local.
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return
+    e.preventDefault()
+    e.stopPropagation()
+    cancel()
+  },{capture:true,signal:guard.signal})
   const covered=[...wheel.parentElement.children].filter(el=>el!==wheel)
   function outside(e){
     e.preventDefault()
@@ -502,8 +510,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
       if(i+step<0)return
       const next=controls[i+step]??document.querySelector('.top a')
       next.focus({preventScroll:true})
-    }else if(e.key==='Escape')close(false)
-    else if(e.target!==menu)return
+    }else if(e.target!==menu)return
     else if(e.key==='ArrowUp')pick(selected-1)
     else if(e.key==='ArrowDown')pick(selected+1)
     else if(e.key==='Home')pick(0)
@@ -529,7 +536,7 @@ export function stopWheel(panel,menu,picker,walk,itinerary,land,done){
     roll(top/pitch)
   }
   menu.onwheel=menu.ontouchstart=menu.onpointerdown=interrupt
-  const unguard=guardWheel(wheel,menu)
+  const unguard=guardWheel(wheel,menu,()=>close(false))
   // Apply the first pose before focus asks WebKit to resolve layout.
   animate(paths)
   menu.focus({preventScroll:true})

@@ -4141,6 +4141,21 @@ def check_wheel_header(page, url):
         assert menu.get_attribute('aria-activedescendant')==preview
         page.locator('#theme').press('Enter')
         assert sky()==before and page.locator('.stopWheel').count()
+        # WebKit can leave the page itself focused after a header click.
+        # Cancel from each focus destination without committing the preview.
+        location=picker.text_content()
+        for focus in ('#theme','.findTabs [aria-current=page]','body'):
+            page.keyboard.press('ArrowUp')
+            if focus=='body':
+                menu.blur()
+            else:
+                page.locator(focus).focus()
+            assert page.locator(focus).evaluate('e=>document.activeElement===e')
+            page.keyboard.press('Escape')
+            dismissed()
+            assert picker.evaluate('e=>document.activeElement===e') and picker.text_content()==location
+            open_wheel()
+        page.locator('#theme').focus()
         # Focus in the header must not leave the keyboard shortcut bound
         # to a covered control.
         page.keyboard.press('/')
