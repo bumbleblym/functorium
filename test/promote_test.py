@@ -4,6 +4,7 @@ from io import BytesIO
 import json
 import os
 import re
+import subprocess
 from pathlib import Path
 import tarfile
 import tempfile
@@ -43,16 +44,21 @@ def guard(workflow):
     assert '    needs: web' in browser
     assert "    if: ${{ !cancelled() && needs.web.result == 'success' }}" in browser
     assert '    name: Browser (${{ matrix.engine }})' in browser
-    assert '        engine: [' + ', '.join(ENGINES) + ']' in browser
+    web = job('web')
+    assert '      engines: ${{ steps.matrix.outputs.engines }}' in web
+    matrix = web.index('        id: matrix')
+    assert web[matrix+1].strip() == 'run: python3 -B test/browsers.py --engines >> "$GITHUB_OUTPUT"'
+    assert '        engine: ${{ fromJSON(needs.web.outputs.engines) }}' in browser
     assert browser.count('          ENGINE: ${{ matrix.engine }}') == 2
     unconditional(browser, BROWSER_STEPS)
     render = browser.index('      - name: ' + BROWSER_STEPS[-1])
-    assert browser[browser.index('        run: |', render)+1:] == [
-        '          if [[ "$ENGINE" == chrome ]]; then',
-        '            exec python3 test/browser.py --workers 6 google-chrome',
-        '          fi',
-        '          exec "$RUNNER_TEMP/browsers/bin/python" -B test/render.py "$ENGINE" --workers 4',
-    ]
+    # Changing pool size is harmless. Bypassing the harness or restricting
+    # it to one group, viewport or shard would certify incomplete results.
+    script = browser[browser.index('        run: |', render)+1:]
+    lines = [re.sub(r' --workers [1-9][0-9]*(?= |$)', '', line.strip()) for line in script]
+    assert lines == ['if [[ "$ENGINE" == chrome ]]; then',
+                     'exec python3 test/browser.py google-chrome', 'fi',
+                     'exec "$RUNNER_TEMP/browsers/bin/python" -B test/render.py "$ENGINE"']
     gate = job('verification')
     assert '    name: ' + GATE in gate
     assert '    if: ${{ always() }}' in gate
@@ -81,7 +87,11 @@ def reject_change(old, new):
 for condition in ('!cancelled() && needs.web.result', 'always()'):
     line, = [line for line in workflow.splitlines(True) if condition in line]
     reject_change(line, '')
-reject_change('engine: [chrome, chromium, firefox, webkit]', 'engine: [chrome]')
+key, names = subprocess.check_output(['python3','-B','test/browsers.py','--engines'], text=True).split('=', 1)
+assert key == "engines" and sorted(json.loads(names)) == sorted(ENGINES)
+reject_change('engine: ${{ fromJSON(needs.web.outputs.engines) }}', 'engine: [chrome]')
+reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
+reject_change('test/render.py "$ENGINE"', 'test/render.py "$ENGINE" --group counts')
 reject_change('          if [[ "$ENGINE" == chrome ]];', '          exit 0\n          if [[ "$ENGINE" == chrome ]];')
 reject_change('test/render.py', 'test/skip.py')
 reject_change('test/browser.py', 'test/skip.py')
@@ -98,8 +108,7 @@ def success(name, steps):
         dict(name=s, status='completed', conclusion='success') for s in ('Set up job', *steps, 'Complete job')])
 
 
-engines = ('chrome', 'chromium', 'firefox', 'webkit')
-browsers = [success(f'Browser ({e})', BROWSER_STEPS) for e in engines]
+browsers = [success(f'Browser ({e})', BROWSER_STEPS) for e in ENGINES]
 gate = success(GATE, GATE_STEPS)
 checks = [success('Check native', ()), *browsers, gate]
 jobs = [*checks, dict(name='Deploy GitHub Pages', conclusion='skipped'),

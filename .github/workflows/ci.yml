@@ -80,6 +80,8 @@ jobs:
     needs: promotion
     if: *verify
     name: Check web (ubuntu-24.04)
+    outputs:
+      engines: ${{ steps.matrix.outputs.engines }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
@@ -90,6 +92,9 @@ jobs:
       - *nix
       - name: Check the packaged site and pinned publication
         run: exec python3 -B test/linux.py --component site
+      - name: Read the browser matrix from the harness
+        id: matrix
+        run: python3 -B test/browsers.py --engines >> "$GITHUB_OUTPUT"
       - name: Archive the Linux x64 site once for tests and deployment
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
@@ -109,7 +114,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chrome, chromium, firefox, webkit]
+        engine: ${{ fromJSON(needs.web.outputs.engines) }}
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.engine }}
       cancel-in-progress: true

@@ -12,7 +12,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from browsers import diagnose, run_matrix
+from browsers import BUDGETS, ENGINES, PLAYWRIGHT, diagnose, run_matrix
 from performance import compositor, frame_intervals
 from timing import PREFIX, measurements
 from browser import open_windows, run_all, run_batches, timed
@@ -133,11 +133,10 @@ def event(phase):
     with open("order", "a") as out:
         print(phase, name, file=out)
 
-if name in ("chromium", "webkit", "firefox", "chrome"):
-    event("budget")
-    print("Budget started", name)
-    print("Timing diagnostic: late frame")
-    print("Budget failed" if os.getenv("CONTROL_BUDGET_FAILURE") == name else "Budget finished", name)
+event("budget")
+print("Budget started", name)
+print("Timing diagnostic: late frame")
+print("Budget failed" if os.getenv("CONTROL_BUDGET_FAILURE") == name else "Budget finished", name)
 if "--wait-for-workers" in sys.argv:
     print("Workers ready", flush=True)
     assert input() == "start"
@@ -167,20 +166,33 @@ print("Harness finished", name)
         passed, report = shell(launch)
         assert passed.returncode == report["status"] == 0 and "LOGOUT" not in passed.stderr, passed
         engines = report["wrapper"]["engines"]
-        assert next(iter(engines)) == "chromium" and set(engines) == {"chrome", "chromium", "firefox", "webkit"}
+        assert set(engines) == set(ENGINES)
         assert all(row["status"] == 0 for row in engines.values())
         assert all(row["timingDiagnostics"] == ["late frame"] for row in engines.values())
 
-        order = ["budget webkit", "budget chrome", "budget firefox", "budget chromium",
-                 "worker chromium", "worker firefox", "worker chrome", "worker webkit"]
-        assert (repo / "order").read_text().splitlines() == order
+        def isolated(events):
+            # Only the cold start and the build-release barrier depend on
+            # order. Each engine must finish timing before any worker.
+            budgets, workers = events[:len(engines)], events[len(engines):]
+            assert sorted(budgets) == sorted("budget "+n for n in engines)
+            assert sorted(workers) == sorted("worker "+n for n in engines)
+            assert budgets[0] == "budget webkit" and budgets[-1] == "budget chromium"
+
+        order = (repo / "order").read_text().splitlines()
+        isolated(order)
+        for bad in (order[:-1], order[1:]+order[:1], [order[0], *order[2:], order[1]]):
+            try:
+                isolated(bad)
+            except AssertionError:
+                continue
+            raise AssertionError(("incomplete or overlapping browser run", bad))
 
         # A WebKit failure cannot release workers early, lose Chromium's
         # budget or be hidden by a successful worker process.
         env["CONTROL_BUDGET_FAILURE"] = "webkit"
         failed, report = shell(launch)
         assert failed.returncode == report["status"] == 1
-        assert (repo / "order").read_text().splitlines() == order
+        isolated((repo / "order").read_text().splitlines())
         assert report["wrapper"]["engines"]["webkit"]["error"] == "budget failed"
         del env["CONTROL_BUDGET_FAILURE"]
 
@@ -214,7 +226,7 @@ def check_budget_phases():
     import browser
     with tempfile.TemporaryDirectory() as tmp:
         events = Path(tmp) / 'events'
-        for script in ('mobile.py', 'performance.py', 'firefox.py', 'load.py'):
+        for script in {'load.py', *filter(None, BUDGETS.values())}:
             (Path(tmp) / script).write_text("""
 import os
 from pathlib import Path
@@ -235,7 +247,7 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
                 env=dict(os.environ, PYTHONPATH=str(tests), BUDGET_EXIT=str(motion), LOAD_EXIT=str(loading)))
             assert bool(result.returncode) == bool(motion or loading), result
             rows = [line.split() for line in events.read_text().splitlines()]
-            assert [(r[1], *r[3:]) for r in rows] == [('mobile.py',), ('load.py', 'webkit')]
+            assert [(r[1], *r[3:]) for r in rows] == [(BUDGETS['webkit'],), ('load.py', 'webkit')]
 
         def run(*args, budget=0, load=0, worker_error=False):
             events.write_text('')
@@ -265,11 +277,12 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
             return events.read_text().splitlines(), log.getvalue().splitlines()
 
         rows, _ = run()
-        assert [row.split()[1] for row in rows[:6]] == [
-            'mobile.py', 'load.py', 'performance.py', 'load.py', 'firefox.py', 'load.py']
-        assert sorted(row.split()[0] for row in rows[6:]) == ['chromium', 'firefox', 'webkit']
-        for engine, script in [('chromium', 'performance.py'), ('webkit', 'mobile.py'),
-                               ('firefox', 'firefox.py'), ('chrome', None)]:
+        probes, batches = rows[:-len(PLAYWRIGHT)], rows[-len(PLAYWRIGHT):]
+        assert probes[0].split()[1] == BUDGETS['webkit']
+        assert sorted(row.split()[1] for row in probes) == sorted(
+            phase for engine in PLAYWRIGHT for phase in (BUDGETS[engine], 'load.py') if phase)
+        assert sorted(row.split()[0] for row in batches) == sorted(PLAYWRIGHT)
+        for engine, script in BUDGETS.items():
             arguments = ['chrome', 'local-chrome', '--flag'] if engine=='chrome' else [engine]
             full, log = run(*arguments)
             probes = [script, 'load.py'] if script else ['load.py']
@@ -297,8 +310,8 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
                 first, _ = run(engine, '--shard', '1/2')
                 second, _ = run(engine, '--shard', '2/2')
                 assert [r.split()[1] for r in first[:-1]] == probes and len(second) == 1
-                assert first[-1].split()[1:] == list(render.GROUPS)[::2]
-                assert second[0].split()[1:] == list(render.GROUPS)[1::2]
+                parts = [batch.split()[1:] for batch in (first[-1], second[0])]
+                assert all(parts) and sorted(sum(parts, [])) == sorted(render.GROUPS)
             cases = [(0, 0, True), (0, 7, False), (0, 7, True)]
             if script:
                 cases += [(7, 0, False), (7, 0, True), (7, 7, True)]

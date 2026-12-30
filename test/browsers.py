@@ -13,6 +13,8 @@ from timing import PREFIX
 
 # Every engine times loading. The motion probes also run alone.
 BUDGETS = {"webkit": "mobile.py", "chromium": "performance.py", "firefox": "firefox.py", "chrome": None}
+ENGINES = tuple(BUDGETS)
+PLAYWRIGHT = tuple(sorted(name for name in ENGINES if name != "chrome"))
 
 
 def diagnose(engine, status, lines, diagnostics=None):
@@ -193,10 +195,13 @@ def main():
         return launch(args.logs, [args.launcher, "-B", __file__, "--matrix", *sys.argv[1:]])
     # The timing sample must precede *all* worker pools, including other engines.
     commands = [(name, [args.playwright_python or sys.executable, "-B", "test/render.py", name, "--workers", args.workers])
-                for name in ("chromium", "webkit", "firefox")]
+                for name in PLAYWRIGHT]
     commands.append(("chrome", [sys.executable, "-B", "test/browser.py", "--workers", "6", args.chrome]))
     return run_matrix(args.logs, commands, isolate=True)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1:] == ["--engines"]:
+        print("engines=" + json.dumps(ENGINES))
+    else:
+        sys.exit(main())

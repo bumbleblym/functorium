@@ -14,7 +14,7 @@ from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 from browser import chrome_session, open_windows, run_all
-from browsers import BUDGETS
+from browsers import BUDGETS, PLAYWRIGHT
 from timing import measurements, require
 
 
@@ -311,6 +311,25 @@ def controls():
     reject("webkit", "Mondrian", 200, first_byte, 5000, False)
 
 
+def coverage(available, configured):
+    # A green job for every configured engine could still omit one driver.
+    assert available and set(configured) == set(available), (available, configured)
+    assert all(BUDGETS[name] for name in available), "missing motion probe"
+
+
+def check_drivers(pw):
+    from playwright.sync_api import BrowserType
+    available = {name for name, field in vars(type(pw)).items()
+                 if isinstance(field, property) and isinstance(getattr(pw, name), BrowserType)}
+    coverage(available, PLAYWRIGHT)
+    for omitted in available:
+        try:
+            coverage(available, available - {omitted})
+        except AssertionError:
+            continue
+        raise AssertionError(("accepted a missing browser", omitted))
+
+
 def check_load(engine, chrome=None):
     controls()
     root = Path("dist")
@@ -338,6 +357,7 @@ def check_load(engine, chrome=None):
         else:
             from playwright.sync_api import sync_playwright
             pw = stack.enter_context(sync_playwright())
+            check_drivers(pw)
             session = stack.enter_context(getattr(pw, engine).launch(executable_path=os.getenv(engine.upper())))
             for url in urls:
                 page = session.new_page(viewport={"width": 500, "height": 1000})

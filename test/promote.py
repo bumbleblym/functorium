@@ -9,6 +9,8 @@ import sys
 import tarfile
 import zipfile
 
+from browsers import ENGINES
+
 
 def candidate(run, repo, sha):
     return (run['head_repository']['full_name'] == repo and run['head_sha'] == sha
@@ -17,7 +19,6 @@ def candidate(run, repo, sha):
             and run['status'] == 'completed' and run['conclusion'] == 'success')
 
 
-ENGINES = ('chrome', 'chromium', 'firefox', 'webkit')
 CHECKOUT = 'Check out the tested revision'
 BROWSER_STEPS = (CHECKOUT, "Fetch this run's Pages archive and prepare the browser",
                  'Verify rendering and interactions')
