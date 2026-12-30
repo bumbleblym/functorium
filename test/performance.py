@@ -316,7 +316,7 @@ def layer_guard(page, mode):
       return (phase,controls=false)=>{
         // The wheel brings its own sky. The trail can have an edge fade
         // in the narrow rail, but must lose it as the map widens.
-        const extra=panel.parentElement.querySelectorAll('.stopWheel,.wheelSky,.wheelSky svg,.starMap.wide,.mapFrame,.pilot')
+        const extra=panel.parentElement.querySelectorAll('.stopWheel,.wheelSky,.wheelSky svg,.starMap,.roadFade:has(.wide),.mapFrame,.pilot')
         const clear=()=>!surfaces.some(masked)&&![...extra].some(masked)
         if(!clear())throw Error('Masked Frontier sky during '+mode+' '+phase)
         if(!promoted())throw Error('Missing '+mode+' transform hint during '+phase)

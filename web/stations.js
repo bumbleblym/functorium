@@ -297,7 +297,7 @@ export function road(stops,points){
   const [x,y]=points.at(-1)
   const gap=extension(points)
   const control=x+Math.sign(x)*gap*bank/3
-  return `<span class="mapFrame"><svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
+  return `<span class="mapFrame"><span class="roadFade"><svg class="starMap" viewBox="-110 -275 220 550" ${trace} aria-hidden="true">
     <defs><clipPath id="travelled"><rect x="-110" width="220" height="550"/></clipPath></defs>
     <g class="voyage"><g class="trailWindow" clip-path="url(#travelled)">
       <path class="trail" d="${trailPath(points)}" stroke="var(--accent)" stroke-dasharray="3 6" stroke-width="2.5"/>
@@ -316,7 +316,7 @@ export function road(stops,points){
         <text x="-16" y="-10" text-anchor="end" fill="currentColor">${horizon}</text>
       </g></g>
     </g></g>
-    </g></svg>
+    </g></svg></span>
     <span class="pilot"><span class="wanderer">
     <svg class="bank" viewBox="-18 -26 36 52" ${trace} aria-hidden="true">
       <g class="ship" fill="var(--bg)" stroke-width="2.8">

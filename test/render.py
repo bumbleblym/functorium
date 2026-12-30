@@ -4902,7 +4902,7 @@ def check_launch_motion(page):
             a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
             a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
           if(map){
-            const motion=effects.filter(a=>a.effect.target===map.parentElement)
+            const motion=effects.filter(a=>a.effect.target===map.closest('.mapFrame'))
             if(motion.length!==1||motion[0].effect.getKeyframes().some(f=>!f.transform))
               throw Error('Road moves on independent transform tracks')
           }
@@ -5324,7 +5324,9 @@ def findings_journey(browser, url, w, h):
             // Preparing layers only at the moment of reveal causes a
             // cold first frame. Keep the rail fade stable through launch.
             if(map && (getComputedStyle(map).maskImage!=='none' ||
-               getComputedStyle(find('.starMap')).maskImage==='none'))
+               getComputedStyle(find('.starMap')).maskImage!=='none' ||
+               getComputedStyle(map.querySelector('.roadFade:has(>.starMap)')).maskImage==='none' ||
+               map.querySelector('.roadFade .pilot')))
               throw Error('Fade the star road without masking the moving ship')
             if(map && ['.bank','.wanderer'].some(s=>!getComputedStyle(find(s)).willChange.includes('transform')))
               throw Error('Banking the ship can repaint the road')
