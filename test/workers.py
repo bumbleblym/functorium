@@ -299,8 +299,27 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
 
 def check_timing_policy():
     from load import check, controls, LIMIT_BYTES
+    from outliers import Outliers, verify
+    from performance import frame_work
+    with patch.dict(sys.modules, {'PIL': SimpleNamespace(Image=None, ImageChops=None),
+                                  'playwright.sync_api': SimpleNamespace(sync_playwright=None)}):
+        from mobile import budget
+
     def late():
         check('chrome', 'Atlas', 9000, 1200, 400_000, True)
+
+    def repeat():
+        def sample():
+            trace = Outliers()
+            trace.frame('open', [81], 0, 80)
+            return trace
+        verify('example', sample, report=lambda *a, **kw: None)
+
+    def slow(poses=6):
+        # A lost refresh shortens the series. The poses and CPU readings
+        # that did arrive must still be valid, even after a severe stall.
+        data = dict(gaps=[200]+[17]*6, cpu=[2]*7, poses=poses, motion=200, firstChange=1)
+        budget('open', data, Outliers())
 
     def rejects(operation):
         try:
@@ -315,10 +334,13 @@ def check_timing_policy():
         log = StringIO()
         with patch.dict(os.environ, GITHUB_ACTIONS=str(hosted).lower()), redirect_stderr(log):
             with measurements():
-                if hosted:
-                    rejects(late)
-                else:
-                    late()
+                for overrun in (late, slow, repeat, lambda: frame_work('test', [31])):
+                    if hosted:
+                        rejects(overrun)
+                    else:
+                        overrun()
+                rejects(lambda: slow(1))
+                rejects(lambda: frame_work('test', [None]))
                 rejects(lambda: check('chrome', 'Atlas', 9000, 10, LIMIT_BYTES+1, True))
                 rejects(lambda: check('chrome', 'Atlas', 9000, 10, 400_000, False))
                 rejects(lambda: check('chrome', 'Atlas', 1, 1, 400_000, True))
@@ -327,7 +349,13 @@ def check_timing_policy():
                     controls()
                     rejects(late)
             rejects(late)
-            assert log.getvalue().count(PREFIX) == (0 if hosted else 2), log.getvalue()
+            warnings = log.getvalue()
+            if hosted:
+                assert not warnings, warnings
+            else:
+                for issue in ('first byte', 'navigation to content', 'worst gap', 'too few measured frames',
+                              'stalled thread', 'recurring wall miss'):
+                    assert any(s.startswith(PREFIX) and issue in s for s in warnings.splitlines()), warnings
 
 
 def check_frame_clocks():

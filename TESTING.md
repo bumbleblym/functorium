@@ -1173,6 +1173,12 @@ on the integrated site while other work continues. Repeat the affected
 checks after a late markup or style change. A focused run can catch
 bad input early, but does not certify a candidate.
 
+GitHub Actions decides whether measured browser timings meet the release
+budgets. Always run the local probes and report their diagnostics. A local
+timing miss alone needs no retry and does not prevent promotion. Every
+other local check remains mandatory. Require successful local Linux and
+browser results, including all non-timing checks within the probes.
+
 Reserve the full matrix for a settled candidate. Review the integrated
 diff and freeze the clean tree once focused checks pass. For a failure,
 preserve the logs, reproduce with the relevant probe, correct the cause
@@ -1286,6 +1292,19 @@ statuses, including concurrent failures.
 
 ### Browser performance budgets
 
+The timing limits below apply to live measurements in GitHub Actions.
+The runner sets `GITHUB_ACTIONS=true`. Locally, [the timing policy](test/timing.py)
+reports each breach in the engine log and under `timingDiagnostics` on its
+engine in `result.json`. Use `GITHUB_ACTIONS=true` on a focused command to
+reproduce the hosted policy. The local matrix still fails if a probe exits
+unsuccessfully or fails to complete. Never ignore a failed process.
+
+Only measured time, CPU work and real refresh rates are diagnostic locally.
+Cold isolation, deliberate stalls, trace validity, payload size, transfer
+integrity, watchdogs, trajectory, controlled frame delivery and pixel
+checks remain mandatory everywhere. [The worker controls](test/workers.py)
+exercise both policies and check that failures survive alongside diagnostics.
+
 Every full engine job runs [the load probe](test/load.py). Time Atlas,
 a table, Orion, Gemini, Mondrian, Bifrost and Errata separately. For a
 focused check use `python3 -B test/load.py webkit`, another Playwright
@@ -1316,7 +1335,7 @@ workers have exited. The standalone command `python3 -B test/performance.py`
 uses the same browser selection, including `CHROMIUM`. Use the same packaged
 site and Playwright environment for all three. The budget runs once on the first
 shard and stays out of focused group, viewport and typography checks.
-Workers still run if the budget fails. Both phases must pass.
+Workers still run if the probe fails. Both phases must complete successfully.
 
 Compare the elapsed time of a slow frame with its input handler time.
 For Frontier, the existing trace also records the elapsed and thread CPU

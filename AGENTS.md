@@ -21,6 +21,13 @@ For UI changes include the affected browser groups and count walk.
 Isolate timing probes from CPU-heavy work. Separate wall intervals,
 measured rendering work and scheduler delay in the report.
 
+Hosted GitHub Actions is authoritative for browser timing. Run the local
+probes in full and report their timing diagnostics. Do not retry a local
+timing miss or hold a release for it. Every other local check is mandatory,
+including probe integrity, negative controls, fixed-clock motion, functional
+cases, process exits and Linux checks. Require a successful local result
+and a green hosted gate for the same revision before promotion.
+
 Reserve full verification for a settled candidate. Use the pinned
 Nix environment and reuse its store for identical derivations. Run every
 deliberate rebuild comparison. A changed input invalidates its dependants.
