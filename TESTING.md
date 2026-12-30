@@ -312,9 +312,10 @@ Build the signature language alone with `cabal build lib:core`. Build the
 GHC reading with `cabal build lib:functorium-evidence`. Run
 `cabal test catalogue-test evidence` to check the public projections.
 
-The [catalogue checks](test/Signatures.hs) require one row per class,
-distinct methods, well-kinded declarations and exactly the direct
-superclass edges from the [GHC reading](src/evidence/Functorium/Reify.hs).
+The [evidence suite](src/evidence/test/Main.hs) checks declaration
+kinds, unique owners and distinct methods. Compare the complete class
+domain in the [reading prism](test/evidence/Prism.hs) and check the
+direct superclass edges against the [GHC reading](src/evidence/Functorium/Reify.hs).
 Exercise the bound application in `forall a. Functor (p a)`, including
 substitution and higher-rank rejection. Kind-check every projected method
 in an empty scope.
@@ -1000,9 +1001,10 @@ the key’s two columns, the slash shortcut and search focus and blur.
 Sample search as it opens and closes. The magnifier rolls with the
 left edge, the text fades in, and the right edge stays fixed. Hide the floating controls while the wheel is open and restore them on exit. Check Bifrost still labels the cards
 without offering a status filter.
-Test each rendered reading independently with `test/reviewed.mjs`.
-The test names missing rows and dependencies before comparing the visible
-words, including every level subtitle and milestone introduction. Add a
+Compare every rendering of a finding with the same reviewed article
+in `test/reviewed.mjs`. Name missing rows and dependencies, check each
+level heading and require distinct nonempty subtitles. Keep the milestone
+introductions in the editorial review. Add a
 full citation to a partially anticipated result and require its novelty
 to change. Verify every folded claim, badge and link. Count each carrier
 once per law and give failures precedence over passes.
@@ -1460,8 +1462,8 @@ Reserve the controls’ layout while keeping them hidden and unfocusable.
 Require hidden controls to stay out of paint and hit testing until
 their reveal. Check the controls and the backdrop separately.
 Check that Bifrost fades its prepared, cropped planet directly, with no
-filter on the camera or the planet. Require half opacity midway through
-the fade and measure the effective opacity through all ancestors.
+filter on the camera or the planet. Check gradual fading between the
+two endpoints and measure effective opacity through all ancestors.
 Mondrian’s planet stays opaque.
 Compare painted pixels with and without the planet at both lower corners
 and below the dock to catch clipping by the scrollport or the controls.
@@ -1531,7 +1533,8 @@ to each wheel opening and closing. Include the first and last partial
 intervals. A slow direction can disappear in a combined sample. Inject
 a pair of stalls at each end and check both cases. On the browser clock,
 compare the craft and label with their starting anchors and delay the
-first callback by 144 ms. Expect the eased pose at that time. Dropping
+first callback by a fraction of the trip. Compare its pose with the
+ordinary trip at the same elapsed time. Dropping
 the first interval in the test clock would hide a stalled start. Check the same native list survives
 the trip and that only the rows fade at its edges.
 
@@ -1543,8 +1546,8 @@ opening, selection, confirmation, reopening and cancellation. Require
 damage, a draw and a complete presentation for that layer tree and frame
 number. A late swap acknowledgement can arrive in the next command.
 Require a swap for each capture and reject a swap with missing content.
-Check the hull against
-the complete easing curve, including its first and last steps. Require a
+Check the hull advances on each refresh with a slower start and finish.
+Reject reversals, double steps and abrupt speed changes. Require a
 different captured image at every wheel step and on the press itself.
 Test the old search-icon selector in a separate invalidation trace. It
 must detect the extra style work on Mondrian’s offscreen artwork.
