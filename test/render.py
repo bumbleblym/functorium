@@ -5323,8 +5323,9 @@ def findings_journey(browser, url, w, h):
             }
             // Preparing layers only at the moment of reveal causes a
             // cold first frame. Keep the rail fade stable through launch.
-            if(map && getComputedStyle(map).maskImage==='none')
-              throw Error('Late road mask during lift-off')
+            if(map && (getComputedStyle(map).maskImage!=='none' ||
+               getComputedStyle(find('.starMap')).maskImage==='none'))
+              throw Error('Fade the star road without masking the moving ship')
             if(map && ['.bank','.wanderer'].some(s=>!getComputedStyle(find(s)).willChange.includes('transform')))
               throw Error('Banking the ship can repaint the road')
             for(const c of dock.querySelectorAll('.findSearch,.position,.openKey')){

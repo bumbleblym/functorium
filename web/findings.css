@@ -198,8 +198,9 @@
 /* Keep the map layer bounded by the rail. The course extends many
    screens above the ship and only opens out at the final pullback. */
 .mapFrame{height:90%;width:100%;position:absolute;will-change:transform}
-/* Keep the fixed fade off the surface repainted by the moving trail. */
-.mapFrame:not(:has(.wide)){mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
+/* Only the star road crosses the two edge fades. The ship banks
+   inside them, so its motion need not composite a masked group. */
+.starMap:not(.wide){mask-image:linear-gradient(transparent,black 8% 92%,transparent)}
 /* Keep the trail texture inside the rail. Zoom the drawing about its
    SVG origin and return the viewport to the same scale at its centre. */
 .starMap{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;will-change:transform}
