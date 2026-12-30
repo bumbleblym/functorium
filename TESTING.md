@@ -1376,8 +1376,9 @@ stream for a sample and moving each drawing by twelve pixels. Interrupt
 with both wheel and touch, including an unrelated wheel event outside
 the reader. Before first use allow a single layer hint for the ship in
 Bifrost or the viewport-bounded shaft backdrop in Mondrian. Check
-that the halo fades in step with the sky on its own surface through zoom
-and scroll, and that closing frees every wheel layer hint. At each size
+that the halo uses one bounded texture, is transparent at its top and
+bottom, and fades in step with the sky through zoom and scroll. Check
+that closing frees every wheel layer hint. At each size
 and in both themes measure violet strength and continuity from the
 screen edge to the vehicle, clearance at the selected row and contrast
 along both ends of Mondrian’s shaft. Only the first landing can

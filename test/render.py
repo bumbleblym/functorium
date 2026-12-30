@@ -5617,7 +5617,7 @@ def findings_journey(browser, url, w, h):
         leave_gantry(page)
         assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()=="Carriers"
-        # The rails and their glow share one backing, bounded by the sky.
+        # Only the shaft backdrop reserves a layer before the first tap.
         assert page.locator('.wheelFrame').evaluate("""wheel=>{
           const hinted=[...wheel.querySelectorAll('*')].filter(e=>getComputedStyle(e).willChange!=='auto')
           const sky=wheel.querySelector('.wheelSky')

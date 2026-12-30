@@ -82,17 +82,35 @@ function fold(d,geometry){
   ]]
 }
 
-// Each contour adds one shade of violet. Space the contours along a
-// smooth falloff, closing the glow at the row and beyond the left edge.
-function lightWheel(sky,shaft){
-  const glow=document.createElement('div')
-  glow.className='wheelGlow'
-  const passes=24
-  for(let i=0;i<passes;i++){
-    const ring=document.createElement('i')
-    ring.style.setProperty('--radius',Math.sqrt(1-Math.sqrt((i+.5)/passes)))
-    glow.append(ring)
+// One soft texture shared by every opening. The inner focus is on
+// the craft. Expand towards an offset ellipse so the violet reaches
+// past the screen edge and falls to zero at the reading column.
+function paintHalo(canvas,left,right){
+  const width=left+right
+  // A route change can measure the hidden sky before disconnecting it.
+  if(width<=0)return
+  canvas.style.width=width+'px'
+  const diameter=left*1.27+right
+  const cx=right-diameter/2
+  const ctx=canvas.getContext('2d')
+  ctx.clearRect(0,0,canvas.width,canvas.height)
+  ctx.save()
+  ctx.translate(left/width*canvas.width,canvas.height/2)
+  ctx.scale(diameter/width*canvas.width/2,canvas.height/2)
+  const gradient=ctx.createRadialGradient(0,0,0,cx*2/diameter,0,1)
+  for(let i=0;i<=16;i++){
+    const t=i/16
+    gradient.addColorStop(t,`rgba(153,82,255,${.26*(1-t*t)**2})`)
   }
+  ctx.fillStyle=gradient
+  ctx.fillRect(-2,-1,4,2)
+  ctx.restore()
+}
+
+function lightWheel(sky,shaft){
+  const glow=document.createElement('canvas')
+  glow.className='wheelGlow'
+  glow.width=glow.height=256
   glow.setAttribute('aria-hidden','true')
   sky.after(glow)
   if(shaft){
@@ -135,7 +153,7 @@ export function prepareWheel(panel,menu,picker,walk){
   const body=craft.cloneNode(true)
   body.removeAttribute('transform')
   // Reserve one surface for the first opening. The ship needs its
-  // curves at full size, the lift needs its rails and halo together.
+  // curves at full size, the lift needs its shaft backdrop.
   const firstPaint=walk?hull:backdrop
   firstPaint.classList.add('prepared')
   if(walk)hull.style.color='var(--accent)'
@@ -260,12 +278,7 @@ export function prepareWheel(panel,menu,picker,walk){
     const hub=height/2
     const left=axis+sky.left
     wheel.style.setProperty('--edge',sky.left+'px')
-    glow.style.setProperty('--glow',left+width*.2+'px')
-    const radius=left*1.27
-    const diameter=radius+width*.2
-    glow.style.setProperty('--left',left+'px')
-    glow.style.setProperty('--diameter',diameter+'px')
-    glow.style.setProperty('--focus',100*radius/diameter+'%')
+    if(geometry.axis!==axis||geometry.width!==width||geometry.left!==left)paintHalo(glow,left,width*.2)
     // Draw at the largest size to avoid enlarging a rasterised thumbnail.
     const size=Math.min(width*.35,height*.67,290)/(walk?50:80)
     hull.style.width=2*halfWidth*size+'px'
@@ -283,7 +296,7 @@ export function prepareWheel(panel,menu,picker,walk){
     // lands just outside the viewport on a short phone.
     const reach=Math.ceil(hub/pitch)
     const folds=hub===geometry.hub&&pitch===geometry.pitch?geometry.folds:new Map()
-    Object.assign(geometry,{width,axis,hub,size,pitch,reach,button,
+    Object.assign(geometry,{width,left,axis,hub,size,pitch,reach,button,
       dx:button.x-sky.width/2-width*.185,folds})
   }
   // The camera projects the craft on every move. A tap during a scroll

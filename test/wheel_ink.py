@@ -13,6 +13,15 @@ def check_wheel_ink(page):
       const row=q('#destinations [aria-selected=true]').getBoundingClientRect()
       return [hull.e,hull.f,row.left,sky.top,sky.bottom,!!q('.mondrian')]
     }""")
+    # Reopening must reuse one bounded image, with no stack of translucent
+    # shapes to paint. A clipped gradient leaves a seam at either end.
+    assert page.locator('.wheelGlow').evaluate("""e=>{
+      if(!(e instanceof HTMLCanvasElement) || e.childElementCount ||
+        e.width*e.height>256*256)return false
+      const ctx=e.getContext('2d')
+      const clear=y=>ctx.getImageData(0,y,e.width,1).data.every((v,i)=>i%4!==3 || v<=1)
+      return clear(0) && clear(e.height-1)
+    }"""), 'Expected one bounded halo fading out before both edges'
     # Exercise both palettes at each size without disturbing the saved
     # preference or activating controls outside the modal.
     toggle = "()=>document.documentElement.classList.toggle('light')"
