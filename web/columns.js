@@ -11,18 +11,29 @@ export function mapTables(data, convert) {
   }
 }
 
-export function unpackViews(data) {
-  return mapTables(data, ({ size, columns }) => {
-    const rows = Array.from({ length: size }, () => ({}))
-    for (const [key, { values, indices }] of Object.entries(columns)) {
-      if (indices.length !== size) throw Error('Incomplete column ' + key)
-      for (let i = 0; i < size; i++) {
-        const index = indices[i]
-        if (index === -1) continue
-        if (values[index] === undefined) throw Error('Unknown value in column ' + key)
-        rows[i][key] = values[index]
-      }
+function unpack({ size, columns }) {
+  const rows = Array.from({ length: size }, () => ({}))
+  for (const [key, { values, indices }] of Object.entries(columns)) {
+    if (indices.length !== size) throw Error('Incomplete column ' + key)
+    for (let i = 0; i < size; i++) {
+      const index = indices[i]
+      if (index === -1) continue
+      if (values[index] === undefined) throw Error('Unknown value in column ' + key)
+      rows[i][key] = values[index]
     }
-    return rows
-  })
+  }
+  return rows
+}
+
+export function unpackViews({ instances, concepts, ...data }) {
+  const classes = Object.fromEntries(Object.entries(concepts).map(([id, c]) =>
+    [id, { ...c, instances: [] }]))
+  for (const { owner, type, ...row } of unpack(instances)) {
+    if (!Object.hasOwn(classes, owner)) throw Error('Unknown instance owner ' + owner)
+    classes[owner].instances.push({ ...row, type: type.join(owner) })
+  }
+  for (const [id, c] of Object.entries(classes)) {
+    if (c.instances.length !== concepts[id].instances) throw Error('Wrong instance count for ' + id)
+  }
+  return { ...mapTables(data, unpack), concepts: classes }
 }

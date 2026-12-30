@@ -23,7 +23,17 @@ function pack(rows) {
 
 export function buildViews() {
   const { findings, ...shared } = JSON.parse(readFileSync('dist/catalogue.json', 'utf8'))
-  writeFileSync('dist/views.json', JSON.stringify(mapTables(shared, pack)))
+  // Adjacent classes share heads, contexts and descriptions. Factor out
+  // the owner's spelling reversibly, including repetitions and no match.
+  const rows = []
+  const concepts = Object.fromEntries(Object.entries(shared.concepts).map(([owner, concept]) => {
+    for (const instance of concept.instances) {
+      rows.push({ ...instance, owner, type: instance.type.split(owner) })
+    }
+    return [owner, { ...concept, instances: concept.instances.length }]
+  }))
+  const views = mapTables({ ...shared, concepts }, pack)
+  writeFileSync('dist/views.json', JSON.stringify({ ...views, instances: pack(rows) }))
   writeFileSync('dist/frontier.json', JSON.stringify(findings))
 }
 

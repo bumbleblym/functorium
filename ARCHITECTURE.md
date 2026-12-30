@@ -23,8 +23,10 @@ in [References](REFERENCES.md), outside the exported catalogue.
 | `comparisons.json` | Standalone projection of the atlas pairs and interactions. [Edges](src/Functorium/Edges.hs) enumerates differences. [Interactions](src/Functorium/Interactions.hs) attaches evidence to groups of operations independently of adjacency. |
 
 The web build separates the findings in `frontier.json` from the common
-model in `views.json`. The latter stores repeated trial and context columns
-as dictionaries. [The decoder](web/columns.js) preserves row order and
+model in `views.json`. Repeated instance, trial and context columns use
+dictionaries. One table holds the instances of all classes, keyed by owner.
+Split the display text on the owner’s spelling and join with the same string
+on decode. This shares repeated type fragments without interpreting them. [The decoder](web/columns.js) preserves row order and
 distinguishes absent fields from explicit nulls. Reassembling both assets
 must reproduce the entire catalogue. [The application](web/app.js) loads
 the Frontier module on entry and checks the route again before drawing.
