@@ -496,7 +496,10 @@
 .stations.choosing .scenery.present .flypast{animation-play-state:paused}
 .stations.choosing :is(.skyPlane,.flypast svg){transition:none}
 .stations.choosing :is(.cab,.wanderer){visibility:hidden}
-.wheelSky{position:absolute;inset:0}
+/* The moving field can extend past the viewport. Bound the paint
+   of the sky and vehicle independently, leaving the halo free to
+   extend across the outside edge. */
+.wheelSky{position:absolute;inset:0;contain:strict}
 /* The wheel shares the sky's bounds, above the readings. Opening
    it leaves the stacking order of the sky and every reading intact.
    Keep the native list in layout while closed, without input or ink. */
@@ -531,7 +534,7 @@
  border-image:linear-gradient(transparent,var(--ink) 52%) 1}
 .wheelRails::after{inset:50% 0 0;transform:rotate(180deg);
  border-image:linear-gradient(transparent,var(--ink) 72%) 1}
-.wheelVessel{max-width:none;position:absolute;top:0;left:0}
+.wheelVessel{contain:paint;max-width:none;position:absolute;top:0;left:0}
 /* Keep the track's centre at 68.5% of the composition. Both the
    selected button and the hull return along their incoming paths. */
 .wheelTrack{contain:layout style;position:absolute;top:0;height:calc(2*var(--hub));width:min(55%,429px);
@@ -566,7 +569,7 @@
 #destinations button[aria-selected=true] :is(time,small,data){color:inherit}
 #destinations button[data-reached=false][aria-selected=true]{color:var(--muted)}
 #destinations:focus-visible [aria-selected=true]{outline:2px solid var(--accent);outline-offset:-2px}
-.wheelActions{display:flex;justify-content:center;align-items:center;gap:12px;position:absolute;inset:auto 0 10px}
+.wheelActions{width:max-content;max-width:100%;margin-inline:auto;display:flex;justify-content:center;align-items:center;gap:12px;position:absolute;inset:auto 0 10px}
 .wheelActions button{display:flex;height:44px;border-radius:22px;align-items:center;justify-content:center;gap:7px;font-size:var(--font-md)}
 .wheelActions svg{width:18px;height:18px}
 .wheelCancel{width:44px;border:1px solid var(--border);background:var(--panel)}

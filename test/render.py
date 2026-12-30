@@ -4401,7 +4401,13 @@ def check_stop_wheel(page):
           const source=document.querySelector('.starlight svg').children
           const points=[...stars.children]
           const bounds=sky.getBoundingClientRect()
-          return bounds.left<=1 && bounds.right>=innerWidth-1 &&
+          const hull=sky.parentElement.querySelector('.wheelVessel')
+          const actions=sky.parentElement.querySelector('.wheelActions')
+          const buttons=[...actions.children].map(button=>button.getBoundingClientRect())
+          const strip=actions.getBoundingClientRect()
+          return Math.abs(strip.left-buttons[0].left)<1 && Math.abs(strip.right-buttons.at(-1).right)<1 &&
+            [sky,hull].every(el=>/strict|paint|content/.test(getComputedStyle(el).contain)) &&
+            bounds.left<=1 && bounds.right>=innerWidth-1 &&
             m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
             +getComputedStyle(stars).opacity===1 && points.length>0 && points.length===source.length &&
             points.every((point,i)=>{
