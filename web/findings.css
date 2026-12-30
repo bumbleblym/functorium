@@ -250,6 +250,9 @@
    Earlier levels keep their paused pose without reserving textures. */
 @media(prefers-reduced-motion:no-preference){
  .scenery.present .skyBand{will-change:transform}
+ /* Keep the small bird surface when its SVG finishes fading. Otherwise
+    WebKit folds the moving silhouette back into the band at handoff. */
+ .scenery.present .bird{will-change:transform}
 }
 /* Put both ends of each flight outside the rail. The return to its
    starting point is invisible even with the widest tilted wings. */
@@ -259,7 +262,7 @@
 .near .flypast{width:clamp(21px,3vw,38px);opacity:.4}
 .flypast svg{animation-play-state:inherit;display:block;width:100%;transform:scaleX(var(--direction))}
 .flypast.reverse{--direction:-1;animation-direction:reverse}
-/* Paint both motions into each small bird band. Separate accelerated
+/* Paint both motions together for each bird. Separate accelerated
    animations on the bird and its SVG leave whole frames queued on
    WebKit when the wheel pauses them together. Keep both paths
    continuous and let a single style update freeze the current pose. */

@@ -671,6 +671,12 @@ def controls():
     reject(budget, "launch", flight(39, 34))
     # A full-speed animation can still spend an extra 800 ms in transit.
     reject(budget, "launch", dict(launch, gaps=[17]*122, poses=121, cpu=[2]*122))
+    # The silhouette fade can finish on the last presentation, after
+    # every moving pose was delivered. Charge that wait even with a
+    # fast handler and the ordinary isolated-peak policy enabled.
+    for gap in (132, 141):
+        gaps = [*launch["gaps"][:-1], gap]
+        reject(budget, "launch", dict(launch, gaps=gaps), Outliers())
     # A cold launch with a 74 ms wait followed by a shorter one
     # in the same phase of a new visit. No main-thread time involved.
     def launch_replay(first, second):
