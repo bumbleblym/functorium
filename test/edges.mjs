@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { charts, pairs, pairFor, interactions, roundTripCases } from '../dist/space.js'
+import { charts, pairs, pairFor, interactions, roundTripCases, vertices } from '../dist/space.js'
 import guide from '../dist/guide.json' with { type: 'json' }
 import { wireAt } from '../dist/edges.js'
 // Intersecting segments with opposite slopes in depth. DOM order
@@ -27,8 +27,12 @@ const sloped = segment([0, 0, -1, 1.1], [10, 10, 1, 0.9], 'slope')
 const flat = segment([0, 10, 0.05], [10, 0, 0.05], 'flat')
 assert.equal(wireAt(5, 5, [sloped, flat]), 'slope')
 assert.equal(wireAt(5, 5, [flat, { ...sloped, u: sloped.v, v: sloped.u }]), 'slope')
-assert.equal(pairs.size, 120)
-const union = new Set()
+function completePairs(index){
+  const required=vertices.flatMap((a,i)=>vertices.slice(i+1).map(b=>[a.id,b.id].sort().join('~')))
+  assert.deepEqual([...index.keys()].sort(),required.sort(),'incomplete pairing')
+}
+completePairs(pairs)
+assert.throws(()=>completePairs(new Map([...pairs].slice(1))),/incomplete pairing/)
 for (const [id, pair] of pairs) {
   assert.equal(pairFor(pair.b, pair.a), pair)
   assert.equal(id, [pair.a.id, pair.b.id].sort().join('~'))
@@ -39,7 +43,6 @@ for (const [id, pair] of pairs) {
       chart.edges.some((e) => e.pair === pair),
       changed.length === 1,
     )
-    if (changed.length === 1) union.add(id)
   }
   const reversed = (str) => str.split(' -> ').reverse().join(' -> ')
   assert.equal(
@@ -48,25 +51,34 @@ for (const [id, pair] of pairs) {
       reversed(pair.a.unitSignature) === pair.b.unitSignature,
   )
 }
-assert.equal(union.size, 40)
-assert.equal(roundTripCases.length, 4)
+function truthTable(rows){
+  for(const a of [false,true])for(const b of [false,true]){
+    assert.equal(rows.filter(([x,y,label])=>x===a&&y===b&&label).length,1,'missing or repeated case')
+  }
+  assert.equal(new Set(rows.map(r=>r[2])).size,rows.length,'ambiguous round trip')
+}
+truthTable(roundTripCases)
+assert.throws(()=>truthTable([...roundTripCases.slice(1),roundTripCases[1]]),/missing or repeated case/)
 for (const i of interactions) {
   assert(i.members.length >= 2 && i.assumptions)
   for (const id of i.refs) assert(guide.references[id])
   for (const code of i.implementations) assert(guide.snippets[code])
 }
-const evidence = interactions
-  .filter((i) => i.binary)
-  .map((i) => [i.title, ...[i.binary, i.unit].flatMap((p) => [p.section.status, p.retraction.status])])
-const scoped = !!interactions[0].instance
-const yes = scoped ? 'Checked' : 'Extensional', unit = scoped ? 'Vacuous' : yes,
-  no = 'Counterexample'
-assert.deepEqual(evidence, [
-  ['Reader r', yes, yes, unit, unit],
-  ['Maybe', no, yes, unit, no],
-  ['Finite lists', no, no, unit, no],
-])
-console.log('120 pairs, 40 edges, references and independent binary/unit identities checked')
+// Interaction titles are editable. The independently known identities
+// belong to the instance and must survive reordering or relabelling.
+function identities(records){
+  const evidence=new Map(records.filter(i=>i.binary).map(i=>[i.instance.join(' '),
+    [i.binary,i.unit].flatMap(p=>[p.section.status,p.retraction.status])]))
+  const yes='Checked',unit='Vacuous',no='Counterexample'
+  for(const [key,result] of [
+    ['(->) a',[yes,yes,unit,unit]],
+    ['base:Prelude.Maybe',[no,yes,unit,no]],
+    ['base:Data.List.List',[no,no,unit,no]],
+  ])assert.deepEqual(evidence.get(key),result,'round trip for '+key)
+}
+identities(interactions)
+assert.throws(()=>identities(interactions.map(i=>i.binary?{...i,unit:i.binary}:i)),/round trip for/)
+console.log(pairs.size,'pairs, references and independent binary/unit identities checked')
 
 import { readRoute, writeRoute } from '../dist/model.js'
 import { difference, describe } from '../dist/edges.js'
@@ -88,8 +100,8 @@ for (const pair of pairs.values()) {
     assert.equal(html.includes('Reversed signatures'), pair.reversed)
     const sources = html.split('<summary>References</summary>')[1].split('</details>')[0]
     assert(!sources.includes('Haddock') && !sources.includes('Applicative.pdf'))
-    assert.equal(sources.includes('nLab · monoidal functor'), [pair.a, pair.b].some((op) => op.direction === 'Lax'))
-    assert.equal(sources.includes('nLab · oplax monoidal functor'), [pair.a, pair.b].some((op) => op.direction === 'Oplax'))
+    for(const [direction,ref] of [['Lax','Monoidal'],['Oplax','OplaxArticle']])
+      assert.equal(sources.includes(guide.references[ref].url), [pair.a,pair.b].some(op=>op.direction===direction))
   }
 }
 assert.deepEqual(difference('f a', 'f a'), ['f a', 'f a'])

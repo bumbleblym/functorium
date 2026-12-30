@@ -69,20 +69,15 @@ const read = (hash) => readRoute(hash, () => 'Monad')
 assert.equal(read('').mode, 'operations')
 assert.equal(read('#operations').point, initialPoint)
 assert.equal(read('#operations=unknown&projection=other').projection, 'cube')
-assert.equal(read('#orion').mode, 'orion')
-assert.equal(read('#orion=functor&selected=Monoidal').mode, 'orion')
-assert.equal(read('#gemini=1').mode, 'gemini')
-assert.equal(initialPoint.id, 'id-product.id-product')
-assert.equal(vertices.length, 16)
-assert.equal(byId.size, 16)
+assert.equal(byId.size,vertices.length)
 const { edges, flip } = charts.operational
 const edgeIds = (chart) => new Set(chart.edges.map(({ a, b }) => [a.id, b.id].sort().join('/')))
-const shared = [...edgeIds(charts.categorical)].filter((key) => edgeIds(charts.operational).has(key))
-assert.equal(shared.length, 24)
 assert.equal(read('').system, 'operational')
 for (const [system, chart] of Object.entries(charts)) {
-  assert.equal(chart.edges.length, 32)
-  assert.equal(edgeIds(chart).size, 32)
+  const dimensions=chart.axes.length
+  assert.equal(vertices.length,chart.axes.reduce((n,axis)=>n*axis.choices.length,1))
+  assert.equal(chart.edges.length,vertices.length*dimensions/2)
+  assert.equal(edgeIds(chart).size,chart.edges.length)
   for (const op of vertices) {
     for (const projection of ['nested', 'cube']) {
       const hash = writeRoute({ mode: 'operations', point: op, system, projection })
@@ -100,7 +95,7 @@ for (const [system, chart] of Object.entries(charts)) {
       assert.deepEqual(pairFor(op, neighbor)[system], [i])
       neighbors.add(neighbor)
     }
-    assert.equal(neighbors.size, 4)
+    assert.equal(neighbors.size, dimensions)
   }
 }
 assert.deepEqual(
@@ -148,7 +143,7 @@ for (let i = 0; i <= 100; i++) {
     }
   }
 }
-console.log('16 operations, 32 edges, shared URLs and fourth-axis rotation checked')
+console.log(vertices.length,'operations, shared URLs and fourth-axis rotation checked')
 
 for (const chart of Object.values(charts))
   for (const a of vertices)

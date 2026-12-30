@@ -4,11 +4,44 @@ import { entries, providersOf } from '../dist/data.js'
 import { interactions, vertices } from '../dist/space.js'
 import { studyFor } from '../dist/study.js'
 
-assert.equal(Object.keys(guide.studies).length, 16)
+function checkStudies(studies){
+  assert.deepEqual(Object.keys(studies).sort(),vertices.map(op=>op.className).sort(),'wrong guide coverage')
+}
+checkStudies(guide.studies)
+const missing={...guide.studies,unrelated:{}}
+delete missing[vertices[0].className]
+assert.throws(()=>checkStudies(missing),/wrong guide coverage/)
 for (const ref of Object.values(guide.references)) {
   const url = ref.url ?? entries[ref.class ?? ref.paper].url
   assert(url.startsWith('https://'))
   if (ref.class) assert.match(url, /-\d+\.\d+.*\/docs\/.*#t:/)
+}
+function checkDiagrams(laws){
+  const names=laws.map(law=>law.label)
+  assert.equal(new Set(names).size,laws.length,'duplicate diagram')
+  for(const law of laws){
+    assert.equal(law.paths.length,2)
+    assert.notEqual(...law.paths,'identical paths')
+    const ends=law.paths.map(path=>{
+      const points=path.split(/ →\[[^\]]+\] /)
+      assert(points.length>1,'no arrow')
+      return [points[0],points.at(-1)]
+    })
+    assert.deepEqual(...ends,'diagram endpoints disagree')
+  }
+  // Naturality, associativity and the two unitors. A doubled left
+  // unitor cannot make up for a missing right one.
+  for(const arrow of ['Fu','α','λ','ρ'])
+    assert(laws.some(d=>d.paths.every(path=>path.includes(arrow)||arrow==='Fu'&&path.includes('F(u'))),
+      'missing diagram for '+arrow)
+}
+for(const laws of Object.values(guide.conditions)){
+  checkDiagrams(laws)
+  const [law]=laws
+  assert.throws(()=>checkDiagrams(laws.filter(d=>!d.paths[0].includes('ρ'))),/missing diagram/)
+  assert.throws(()=>checkDiagrams([{...law,paths:[law.paths[0],law.paths[1]+'x']}]),/endpoints disagree/)
+  assert.throws(()=>checkDiagrams([...laws,law]),/duplicate diagram/)
+  assert.throws(()=>checkDiagrams([{...law,paths:law.paths.map(()=>law.paths[0])}]),/identical paths/)
 }
 const cited = new Set(['Retract', ...interactions.flatMap((i) => i.refs)])
 for (const op of vertices) {
@@ -31,8 +64,6 @@ for (const op of vertices) {
   assert(study.conversions.length >= 1)
   for (const c of study.conversions) assert(c.assumptions && c.proof && guide.snippets[c.code])
   const laws = guide.conditions[op.direction]
-  assert.equal(laws.length, 4)
-  for (const law of laws) assert.equal(law.paths.length, 2)
   for (const item of [...laws, ...study.conversions]) assert(item.refs.length > 0)
   assert.equal(op.relatedClass, study.operationClasses[0] ?? null, op.className)
   for (const [id, providers, classes] of [

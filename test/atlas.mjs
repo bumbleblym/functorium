@@ -292,29 +292,23 @@ for (const i of interactions) {
     }
 }
 assert.equal(vertices.length, downloads.length)
-// Several cells share a component. Pin its public name independently
-// of the local spelling and the method which owns its route.
-const cubeNames = {
-  'id-product.id-product': ['zip','pure'],
-  'id-sum.id-product': ['choice','zero'],
-  'dual-product.id-product': ['divise','one'],
-  'dual-sum.id-product': ['decide','zero'],
-  'id-product.id-sum': ['sumApply','sumOne'],
-  'id-sum.id-sum': ['unzip','sumOne'],
-  'dual-product.id-sum': ['sumDivise','sumOne'],
-  'dual-sum.id-sum': ['sumDecide','sumOne'],
-  'id-product.dual-product': ['undivise','sumOne'],
-  'id-sum.dual-product': ['sumDivise','sumOne'],
-  'dual-product.dual-product': ['unzip','sumOne'],
-  'dual-sum.dual-product': ['unalt','sumOne'],
-  'id-product.dual-sum': ['sumUndivise','sumUnone'],
-  'id-sum.dual-sum': ['sumUndecide','sumUnzero'],
-  'dual-product.dual-sum': ['sumUnapply','sumUnone'],
-  'dual-sum.dual-sum': ['sumUnalt','sumUnzero'],
+// The publication hash binds names and signatures. Compare each displayed
+// component to its published identity, including aliases from other cells.
+function checkComponents(index){
+  const published=new Map(wire.atlas.operations.map(op=>[op.id,op]))
+  assert.equal(published.size,wire.atlas.operations.length,'duplicate operation key')
+  assert.deepEqual(new Set(index.keys()),new Set(published.keys()))
+  for(const [id,{name,signature}] of index){
+    assert.equal(name,published.get(id).name,'wrong name for '+id)
+    assert.equal(signature,published.get(id).signature,'wrong signature for '+id)
+  }
 }
-assert.deepEqual(Object.fromEntries(vertices.map(c => [
-  c.id, [operations.get(c.operation).name,operations.get(c.unit).name],
-])), cubeNames)
+checkComponents(operations)
+for(const field of ['name','signature']){
+  const id=initialPoint.operation
+  const changed=new Map(operations).set(id,{...operations.get(id),[field]:'wrong'})
+  assert.throws(()=>checkComponents(changed),new RegExp('wrong '+field))
+}
 const studies = new Map()
 for (const [i, cell] of vertices.entries()) {
   for (const [key, value] of Object.entries(downloads[i])) assert.deepEqual(cell[key], value)
@@ -1583,7 +1577,30 @@ const expected = {
   base: ['(a -> b) -> f a -> f b','-(a -> b) -> f b -> f a',
          '=(a -> b) -> (b -> a) -> f a -> f b','=f a -> f b'],
 }
-assert.deepEqual([...slices.keys()], ['cube','closed','strengths','distributive','fixed','composition','base'])
+// Membership must agree in both directions. Do not require a particular
+// picker order. A duplicate disappears silently on conversion to a Map.
+function checkSlices(source,index,available=slices){
+  const ids=new Set(source.map(s=>s.id))
+  assert.equal(source.length,ids.size,'duplicate slice')
+  assert.deepEqual(new Set(available.keys()),ids,'unreachable slice')
+  const membership=new Map()
+  for(const slice of source){
+    const members=slice.cells?slice.cells.flatMap(c=>[c.operation,c.unit]):slice.rows.map(r=>r.operation)
+    for(const id of members){
+      assert(index.has(id),'unknown operation in '+slice.id)
+      if(!membership.has(id))membership.set(id,new Set())
+      membership.get(id).add(slice.id)
+    }
+  }
+  for(const [id,op] of index)assert.deepEqual(op.slices.toSorted(),[...membership.get(id)??[]].sort(),
+    'wrong slice membership for '+id)
+}
+const sourceSlices=wire.atlas.slices
+checkSlices(sourceSlices,operations)
+assert.throws(()=>checkSlices([...sourceSlices,sourceSlices[0]],operations),/duplicate slice/)
+assert.throws(()=>checkSlices(sourceSlices,operations,new Map()),/unreachable slice/)
+const lost=new Map(operations).set(pairing,{...operations.get(pairing),slices:[]})
+assert.throws(()=>checkSlices(sourceSlices,lost),/wrong slice membership/)
 for (const [id, slice] of slices) {
   if (id === 'cube') continue
   const signatures = expected[id]
@@ -1596,7 +1613,6 @@ for (const [id, slice] of slices) {
     const route = readRoute(hash)
     assert.equal(route.operation,row.operation)
     assert.deepEqual(readRoute(writeRoute(route)),route)
-    assert(operations.get(row.operation).slices.includes(id))
     assert(row.direction in prefix && row.signature)
     assert.deepEqual(row.requires, row.name === 'phantom' ? ['Functor','Contravariant'] : [])
     assert.deepEqual(row.strong, inverse.has(row.operation) ? ['Representable'] : [])
