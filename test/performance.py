@@ -34,21 +34,24 @@ def wheel_budget(label, start, draws, end, observations=None, *, dropped=0):
     return enforce(label, gaps, 35)
 
 
+# Include the callback spanning the change and the next three draws.
+# The old pose can still be in flight before commit, raster and presentation.
+HANDOFF_INTERVALS = 4
+
+
 def transition_gap(label, draws, mark, observations=None):
     # A percentile over the launch misses even a multi-frame freeze.
-    # The compositor can still draw the previous pose while the main
-    # thread commits the transition. Allow another draw for the
-    # committed layer to be rasterised and presented.
-    i = bisect_left(draws, mark)
-    assert 0 < i < len(draws)-2, (label, 'transition outside trace')
+    first = bisect_left(draws, mark) - 1
+    stop = first + HANDOFF_INTERVALS
+    assert 0 <= first and stop < len(draws), (label, 'transition outside trace')
     gaps = [(b-a)/1000 for a,b in zip(draws,draws[1:])]
     # Keep the actual draw index. The controls and selector can expose
     # the same delayed frame, either side of the same mark.
     if observations is None:
         observations = Outliers(strict=True)
-    for j in range(i-1,i+2):
+    for j in range(first, stop):
         observations.frame(label, gaps, j, 30)
-    return round(max(gaps[i-1:i+2]), 1)
+    return round(max(gaps[first:stop]), 1)
 
 
 def check_screen_intervals(label, intervals):
@@ -608,7 +611,7 @@ def budget_controls():
     # One missed draw and the two- and three-frame freezes from the
     # phone recording all fit comfortably inside the whole-flight p90.
     draws = list(range(0, 2000000, 16667))
-    for i, skip in ((60, 1), (60, 2), (61, 3), (62, 1)):
+    for i, skip in ((60, 1), (60, 2), (61, 3), (62, 1), (63, 1)):
         stalled = draws[:i]+draws[i+skip:]
         enforce('launch', [(b-a)/1000 for a,b in zip(stalled,stalled[1:])], 35)
         try:

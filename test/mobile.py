@@ -11,7 +11,7 @@ from PIL import Image, ImageChops
 
 from browser import run_all
 from outliers import REFRESH_MS, Outliers, verify, controls as outlier_controls
-from performance import enforce, frame_work
+from performance import HANDOFF_INTERVALS, enforce, frame_work
 from timing import measurements, require
 from webprocess import accounting, costs, measure, page_thread
 from render import site, sync_playwright
@@ -261,8 +261,8 @@ def budget(label, data, observations=None):
         # The callback noticing the reveal can precede the commit
         # and the first draw of the new layer by separate refreshes.
         index = data["phases"]["reading"]
-        assert 0 < index < len(gaps)-2, ("missing reading crossing", data)
-        for i in range(index, index + 3):
+        assert 0 < index and index + HANDOFF_INTERVALS <= len(gaps), ("missing reading crossing", data)
+        for i in range(index, index + HANDOFF_INTERVALS):
             observations.frame(label, gaps, i, 75, "reading reveal")
     enforce(label + " mean gap", [mean(gaps)], 50 if label == "pick" else 35)
     enforce(label + " elapsed", [sum(gaps)], deadline)
@@ -554,7 +554,7 @@ def controls():
         verify("launch", visits.__next__, report=lambda *a, **kw: None)
     reject(launch_replay, 74, 54)
     reject(launch_replay, 54, 74)
-    for i in (80,81,82):
+    for i in (80,81,82,83):
         gaps=launch["gaps"].copy()
         gaps[i]=77
         reject(budget, "launch", dict(launch, gaps=gaps))

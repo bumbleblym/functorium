@@ -1469,9 +1469,9 @@ that one isolated miss needs both clean observations.
 Use Chromium’s compositor trace to check the same 35 ms budget between
 draws, even when the animation callbacks arrive on time. Also mark when
 the launch title retires, the first reading appears, the controls become
-active and Mondrian’s level name starts to appear above Key. Cover three intervals at each change, the one spanning
-the mark and the next two. A commit can still show the previous pose
-before rasterisation and presentation. Apply a 30 ms transition limit.
+active and Mondrian’s level name starts to appear above Key. Check the interval spanning each change and the
+next three. The previous pose can still be in flight before the new
+pose is committed, rasterised and presented. Apply a 30 ms transition limit.
 Remove draws through the last interval and require the control to fail
 even though launch p90 passes.
 
@@ -1569,7 +1569,7 @@ Apply the same limits to each cold and warm action. For each
 launch, open, confirmation, reopen and cancellation require a mean at
 most 35 ms and a frame deadline of 80 ms. Require the launch camera to move
 within two callbacks and 100 ms. Limit the interval into the first
-visible reading and the two following intervals to 75 ms each.
+visible reading and the three following intervals to 75 ms each.
 Inject a 77 ms wait at each position with an idle page thread.
 
 For Linux WebKit, sample the content thread’s `/proc` scheduler counters
