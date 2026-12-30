@@ -1604,16 +1604,19 @@ Log every interval. On any action, including press feedback, fail
 a gap of four refreshes confirmed at the same phase by at least 45 ms
 on another visit. Exercise the observed 74 and 54 ms pair in both
 orders with zero page CPU. Inside the zoom, retain the tighter
-deadline below 60 ms. Keep secondary warnings for gaps from 30 ms
-there and 60 ms elsewhere. Reject a warning present on all three
-visits near its original position. Never move that anchor.
+deadline below 60 ms. Warn on the onset of a 30 ms delay in the
+cruise and every interval of at least 45 ms there or 60 ms elsewhere.
+Reject a warning present on all three visits near its original
+position. Never move that anchor.
 
-A smaller stall can also be visible. If at least 45 ms recurs in the
-same phase of two visits, run one comparison with the same CSS viewport
-at 1×. This cuts raster area by a factor of nine. A cold comparison
+A smaller stall can also be visible. If at least 45 ms (30 ms in the
+cruise) recurs in the same phase of two visits, run one comparison
+with the same CSS viewport at 1×. This cuts raster area by a factor of nine. A cold comparison
 uses another fresh process and empty caches before any paused poses.
-A matching 45 ms pause still present at 1× fails. Report a pause confined
-to 3× separately. This comparison cannot overturn any other failure
+A matching delay still present at 1× fails. A run of 34, 38 and 37 ms
+from the tap is slow from the outset. Check its full extent at 1×
+without counting its third interval as a new hitch. Report a pause
+confined to 3× separately. This comparison cannot overturn any other failure
 or establish what a hardware GPU would have presented. Inject a stall
 at departure, reading, opening, handoff and press with an idle page
 thread. Check that a clean comparison leaves the lesser delay diagnostic.

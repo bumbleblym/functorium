@@ -199,8 +199,9 @@ PRESS = """async ()=>{
 
 # Check gaps approaching three refreshes against the same CSS
 # viewport with a ninth of the raster area. Longer gaps stand alone.
-def watch(observations, action, midpoint, gap):
-    observations.watch(action, midpoint, gap, trigger=4*REFRESH_MS, confirm=45)
+def watch(observations, action, midpoint, gap, *, cruising=False):
+    observations.watch(action, midpoint, gap, trigger=4*REFRESH_MS,
+                       confirm=30 if cruising else 45)
 
 
 def feedback(data, observations=None):
@@ -226,8 +227,13 @@ def wall(label, gaps, observations):
         cruising = zoom and 2 <= i < len(gaps)-2
         if cruising:
             observations.frame(label, gaps, i, 59, "moving gap")
-        watch(observations, label, elapsed + gap/2, gap)
-        if gap >= (30 if cruising else 60):
+        watch(observations, label, elapsed + gap/2, gap, cruising=cruising)
+        # A train of slow refreshes has one onset. Do not count a
+        # continuation of a slow tap as a new hitch in the cruise.
+        # Still check the whole train at lower raster cost, and keep
+        # long gaps independently significant anywhere in the train.
+        onset = cruising and gaps[i-1] < 30 <= gap
+        if onset or gap >= (45 if cruising else 60):
             observations.warn(label, elapsed + gap/2)
         elapsed += gap
 
@@ -444,7 +450,7 @@ def isolation_control():
 
     # Stall with an idle page thread, including before the first callback,
     # at the reading and on the final handoff. Move it two ticks on replay.
-    def contrast(action, at, stall, low, *, fails=False):
+    def contrast(action, at, stall, low, *, fails=False, train=False):
         caches.clear()
         visits.clear()
 
@@ -460,6 +466,8 @@ def isolation_control():
                 i = at + (2 if repeat and action == 'launch' else 0)
                 gaps = [17]*(LAUNCH_FRAMES if action == 'launch' else 29)
                 gaps[i] = gap
+                if train and gap >= 30:
+                    gaps[i-2:i] = [34,38]
                 budget(action, dict(gaps=gaps, poses=len(gaps)-1, cpu=[0]*len(gaps),
                                     phases=dict(reading=50), motion=34, firstChange=1), obs)
             return obs
@@ -478,6 +486,10 @@ def isolation_control():
         contrast(name, at, 45, 45, fails=True)
     contrast('open', 1, 59, 45, fails=True)
     contrast('open', 1, 45, 17)
+    # The software renderer delivered 34, 38, 37 on opening. Check
+    # whether the slow cadence survives the change of raster area.
+    contrast('open', 2, 37, 17, train=True)
+    contrast('open', 2, 37, 32, train=True, fails=True)
 
 
 def opening_control(cold, delayed):
