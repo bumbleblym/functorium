@@ -40,11 +40,6 @@ function thrusters(hull,walk){
 const zoomMs=480
 const cubic=(a,b)=>`cubic-bezier(${1/3},${a},${2/3},${b})`
 const ease=cubic(0,1)
-const fade=(a,b)=>[
-  ...a?[{opacity:0,offset:0}]:[],
-  {opacity:0,offset:a,easing:ease}, {opacity:1,offset:b},
-  ...b<1?[{opacity:1,offset:1}]:[]
-]
 
 function apply(el,frame){
   if('opacity' in frame)el.style.opacity=frame.opacity
@@ -217,8 +212,10 @@ export function prepareWheel(panel,menu,picker,walk){
   }
   // Stay translucent throughout the zoom. A fully opaque second half
   // makes the compositor uncover the entire reading midway back.
-  const skyFade=[{opacity:0,easing:cubic(.85,.9)},{opacity:1}]
-  const fades=[dissolve(backdrop,skyFade),dissolve(actions,fade(.4,1)),dissolve(needle)]
+  // The controls follow the reverse curve. Neither surface leaves
+  // the composition while the vehicle is still in flight.
+  const fade=(a,b)=>[{opacity:0,easing:cubic(a,b)},{opacity:1}]
+  const fades=[dissolve(backdrop,fade(.85,.9)),dissolve(actions,fade(.1,.15)),dissolve(needle)]
   const labels=new Map()
   function labelFades(){
     if(!labels.has(selected))labels.set(selected,Array.from(details[selected],el=>dissolve(el)))

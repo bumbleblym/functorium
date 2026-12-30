@@ -177,7 +177,9 @@
    separate during the zoom and release both layers on return. */
 .wheelVessel.prepared,.wheelCraft{will-change:transform}
 .wheelCraft .nozzles{will-change:transform,opacity}
-.wheelCraft .thrusters{transform:translateY(var(--nozzle)) scaleY(var(--thrust))}
+/* Double the plume length during ignition. Opacity extinguishes it
+   without making the exhaust transform singular midway through return. */
+.wheelCraft .thrusters{transform:translateY(var(--nozzle)) scaleY(calc((1 + var(--thrust)) / 2))}
 /* Keep the path and its aperture in the bounded map paint. Animating
    the SVG path's transform directly allocates a layer many skies tall. */
 @property --trailCut{syntax:"<length>";inherits:true;initial-value:0px}

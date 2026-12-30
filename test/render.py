@@ -4518,8 +4518,13 @@ def check_stop_wheel(page):
                 jets.childElementCount===(document.querySelector('.bifrost')?1:2) &&
                 [...jets.children].every(g=>g.getBoundingClientRect().height>5)
             }""")
-            step(376)
-            assert page.locator('.wheelCraft .thrusters').evaluate('e=>+getComputedStyle(e).opacity===0')
+            step(204)
+            assert page.locator('.wheelActions').evaluate("e=>0<+getComputedStyle(e).opacity && +getComputedStyle(e).opacity<.5"), 'Actions left the fade mid-return'
+            step(172)
+            assert page.locator('.wheelCraft .thrusters').evaluate("""e=>{
+              const s=getComputedStyle(e)
+              return +s.opacity===0 && new DOMMatrixReadOnly(s.transform).d>0
+            }"""), 'Exhaust must go dark without collapsing its layer'
             assert page.locator('.stations.moving').count()==1
             end=pose(True)
             label=centre(target)
