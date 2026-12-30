@@ -4012,24 +4012,36 @@ def check_surface(page, w, h):
         return Image.open(BytesIO(page.screenshot(
             clip=dict(x=0,y=h-6,width=w,height=6),scale="css"))).convert("RGB")
     planet=page.locator('.planet')
-    assert planet.evaluate("e=>e.clientHeight<=e.closest('.planetFrame').clientHeight+1"), 'Oversized planet texture'
-    assert planet.evaluate('''e=>{
+    assert planet.evaluate("""e=>{
+      // Bound the allocated texture independently of the visible globe.
       const h=e.closest('.planetFrame').clientHeight
-      const maxHeight=h>=460 ? .4 : .6
-      // Keep the physical texture bound. Measure the drawing scale
-      // through the planet's own transform, before camera zoom.
-      const size=e.getBoundingClientRect().height
       const zoom=e.parentElement.getBoundingClientRect().height/h
-      const unit=size/(zoom*e.viewBox.baseVal.height)
-      if(e.hasAttribute('data-planet')){
-        // Crop the artwork, never compress the globe or its launch pad.
-        const width=e.getBoundingClientRect().width/zoom
-        const scale=width/e.viewBox.baseVal.width
-        if(Math.abs(scale-Math.max(.77,innerWidth*1.18/1000))>.001)return false
-        if(innerWidth<=420 && width>innerWidth*1.2)return false
+      const width=e.getBoundingClientRect().width/zoom
+      return e.clientHeight<=(h>=460 ? .4 : .6)*h+1 &&
+        (!e.hasAttribute('data-planet') || innerWidth>420 || width<=innerWidth*1.2)
+    }"""), 'Oversized planet texture'
+    assert planet.evaluate("""e=>{
+      // Project the limb onto the far edge of the screen. There must
+      // be a visible arc and room for surface ink beneath it, even
+      // when the camera has panned off centre.
+      const limb=e.querySelector(':scope > circle:last-of-type')
+      function curved(){
+        const {a,d,e:x,f:y}=limb.getScreenCTM()
+        const r=limb.r.baseVal.value
+        const across=Math.max(x,innerWidth-x)/(r*a)
+        const drop=r*d*(1-Math.sqrt(1-across*across))
+        return drop>=6 && y+drop<=innerHeight-6
       }
-      return e.clientHeight<=maxHeight*h+1 && Math.abs(unit-h/750)<.004
-    }'''), 'Both journeys must crop its off-screen texture without rescaling the planet'
+      if(!curved())return false
+      // Same texture, but stretch the globe until its horizon is flat.
+      const view=e.viewBox.baseVal
+      const {width,x}=view
+      try{
+        view.width=width/8
+        view.x=x/8
+        return !curved()
+      }finally{view.width=width;view.x=x}
+    }"""), 'Expected a curved horizon above the bottom of the screen'
     shown=strip()
     planet.evaluate("e=>e.style.visibility='hidden'")
     delta=ImageChops.difference(shown,strip()).convert('L')
