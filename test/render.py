@@ -4333,11 +4333,15 @@ def check_stop_wheel(page):
         assert math.dist(start,delayed)>5 and math.dist(button,centre(current))>5
         assert menu.evaluate("""(m,track)=>{
           const sky=document.querySelector('.wheelSky')
-          const glow=getComputedStyle(sky,'::before'),rail=getComputedStyle(sky,'::after')
+          const glow=getComputedStyle(sky.querySelector('.wheelGlow'))
+          const rail=sky.querySelector('.wheelRails')
           const stars=getComputedStyle(sky.querySelector('svg'))
-          return m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
+          const bounds=sky.getBoundingClientRect()
+          return bounds.left<=1 && bounds.right>=innerWidth-1 &&
+            m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
             +stars.opacity===1 && +stars.fillOpacity>0 && +stars.fillOpacity<1 &&
-            rail.maskImage==='none' && glow.backgroundImage==='none' &&
+            (!rail||getComputedStyle(rail).maskImage==='none') &&
+            glow.maskImage==='none' && glow.backgroundImage==='none' &&
             parseFloat(glow.width)>0 && parseFloat(glow.height)>0 &&
             parseFloat(glow.width)<=sky.clientWidth*.5+1 &&
             parseFloat(glow.height)<=sky.clientHeight*.62+1 &&

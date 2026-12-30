@@ -505,26 +505,26 @@
 /* The wheel shares the sky's bounds, above the readings. Opening
    it leaves the stacking order of the sky and every reading intact.
    Keep the native list in layout while closed, without input or ink. */
-.wheelFrame{contain:layout paint style;z-index:4;text-align:left}
+.wheelFrame{contain:layout style;overflow:visible;z-index:4;text-align:left}
 /* Only the interactive subtree changes visibility. Do not invalidate
    inherited styles on the sky, every star and the two hulls on a tap. */
 .wheelSky,.wheelVessel{pointer-events:none}
 .wheelFrame:not(.stopWheel){opacity:0;pointer-events:none}
 .wheelFrame:not(.stopWheel) :is(#destinations,.wheelActions){visibility:hidden}
 .stopWheel{pointer-events:auto}
-/* Paint the halo and rails directly into the star field. Each pass
-   shortens the rails and shrinks the ellipse. Their ink adds up at
-   the centre without a blur, a mask, or a gradient shader on tap. */
-.wheelSky{background:var(--bg);container-type:size}
-.wheelSky svg{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);fill-opacity:.26}
-.wheelSky i{display:contents}
-.wheelSky:before,.wheelSky i:before{content:"";position:absolute;left:var(--axis);top:var(--hub);transform:translate(-50%,-50%);
- --size:calc(1 - var(--inset,0));border-radius:50%;
- width:calc(min(40cqw,312px) * var(--size));height:calc(min(62cqh,480px) * var(--size));
- background:color-mix(in srgb,var(--tint) calc(100% / var(--passes)),transparent)}
-.mondrian :is(.wheelSky,.wheelSky i):after{content:"";position:absolute;left:calc(var(--axis) - 3px);width:6px;
- top:calc(26% * var(--inset,0));bottom:calc(36% * var(--inset,0));box-sizing:border-box;
- border-inline:1px solid color-mix(in srgb,var(--line) calc(94% / var(--passes)),transparent)}
+/* Leave the native scroller and its gutters alone. Cover both edges
+   with the sky and keep the stars in the original reading column. */
+.wheelSky{background:var(--bg);inset-inline:calc(-1 * var(--edge));overflow:clip}
+.wheelSky svg{position:absolute;left:var(--edge);top:-80px;width:calc(100% - 2 * var(--edge));height:calc(100% + 160px);fill-opacity:.26}
+.wheelGlow{position:absolute;left:0;top:var(--hub);transform:translateY(-50%);
+ width:var(--glow);height:min(62%,480px)}
+.wheelGlow i{position:absolute;left:var(--left);top:50%;
+ width:calc(var(--diameter) * var(--radius));height:calc(100% * var(--radius));
+ border-radius:50%;
+ transform:translate(calc(-1 * var(--focus)),-50%);background:#9952ff03}
+.wheelRails{position:absolute;left:calc(var(--axis) + var(--edge) - 3px);top:0;width:6px;height:100%}
+.wheelRails i{position:absolute;width:auto;height:auto;background:none;inset:calc(26% * var(--inset)) 0 calc(36% * var(--inset));
+ border-inline:1px solid color-mix(in srgb,var(--line) 7%,transparent)}
 .wheelVessel{max-width:none;position:absolute;top:0;left:0}
 /* Keep the track's centre at 68.5% of the composition. Both the
    selected button and the hull return along their incoming paths. */

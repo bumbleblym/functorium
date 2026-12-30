@@ -87,6 +87,29 @@ function fold(d,geometry){
   ]]
 }
 
+// Each contour adds one shade of violet. Space the contours along a
+// smooth falloff, closing the glow at the row and beyond the left edge.
+function lightWheel(sky,shaft){
+  const glow=document.createElement('div')
+  glow.className='wheelGlow'
+  const passes=24
+  for(let i=0;i<passes;i++){
+    const ring=document.createElement('i')
+    ring.style.setProperty('--radius',Math.sqrt(1-Math.sqrt((i+.5)/passes)))
+    glow.append(ring)
+  }
+  sky.append(glow)
+  if(!shaft)return
+  const rails=document.createElement('div')
+  rails.className='wheelRails'
+  for(let i=0;i<16;i++){
+    const line=document.createElement('i')
+    line.style.setProperty('--inset',(i+.5)/16)
+    rails.append(line)
+  }
+  sky.append(rails)
+}
+
 // Reserve the native list and its sky once per itinerary. Moving a list
 // from the dock into the scene on click forces WebKit to lay out the
 // reading, the controls and the entire wheel together.
@@ -109,14 +132,7 @@ export function prepareWheel(panel,menu,picker,walk){
       <button class="wheelConfirm">${icon('check')} Confirm</button>
     </div>`
   const backdrop=wheel.firstElementChild
-  // The sky itself supplies the outermost, faintest band.
-  const passes=12
-  backdrop.style.setProperty('--passes',passes)
-  for(let i=1;i<passes;i++){
-    const band=document.createElement('i')
-    band.style.setProperty('--inset',i/passes)
-    backdrop.append(band)
-  }
+  lightWheel(backdrop,!walk)
   const field=panel.querySelector('.starlight svg').cloneNode(true)
   field.removeAttribute('style')
   backdrop.append(field)
@@ -224,6 +240,14 @@ export function prepareWheel(panel,menu,picker,walk){
     const width=Math.min(780,sky.width),height=sky.height-64
     const axis=sky.width/2-width*.29
     const hub=height/2
+    const left=axis+sky.left
+    backdrop.style.setProperty('--edge',sky.left+'px')
+    backdrop.style.setProperty('--glow',left+width*.2+'px')
+    const radius=left*1.27
+    const diameter=radius+width*.2
+    backdrop.style.setProperty('--left',left+'px')
+    backdrop.style.setProperty('--diameter',diameter+'px')
+    backdrop.style.setProperty('--focus',100*radius/diameter+'%')
     // Draw at the largest size to avoid enlarging a rasterised thumbnail.
     const size=Math.min(width*.35,height*.67,290)/(walk?50:80)
     hull.style.width=2*halfWidth*size+'px'
