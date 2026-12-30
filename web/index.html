@@ -6,6 +6,9 @@
 <title>Functorium · Haskell</title>
 <meta name="description" content="Explore functor operations, follow Haskell typeclass hierarchies and compare laws and examples.">
 <link rel="modulepreload" as="json" href="views.json" fetchpriority="high">
+<!-- Discover the same module in engines that ignore as=json. Both
+     imports share the module map, even on a cold navigation. -->
+<script type="module">import './views.json' with { type: 'json' }</script>
 <link rel="modulepreload" href="app.js">
 <link rel="modulepreload" href="data.js">
 <script>
