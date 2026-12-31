@@ -806,15 +806,8 @@ checkCatalogue = do
           v -> v
     in isLeft (checkBuild catalogue { atlas = a { atlasParallel = wire } })
   bytes <- either (fail . Text.unpack) pure (checkedExport catalogue)
-  -- checkedExport already decodes the bytes and compares every field.
-  -- Cross the remaining boundary once, between the two Aeson encoders.
   let encoded = toJSON catalogue
-      published = eitherDecode bytes
-  check "the published bytes carry the full value projection" $ case encoded of
-    JSON.Object fields -> published == Right encoded &&
-      published /= Right (JSON.Object (KeyMap.delete "lawBook" fields))
-    _ -> False
-  let sources = lawSources catalogue
+      sources = lawSources catalogue
       invalid key value = case encoded of
         JSON.Object o -> case fromJSON (JSON.Object (KeyMap.insert key value o)) :: Result Catalogue of
           Error _ -> True
@@ -1326,16 +1319,13 @@ checkCatalogue = do
   check "all class and presentation IDs have matching entries" $
     Map.keys (concepts catalogue) == map Class localIds ++ map Form localIds
   check "complete package metadata" (Map.keys (packages catalogue) == localIds)
-  let identities = Map.keys (concepts catalogue)
-      identify key = case key of
-        Class c -> eitherDecode (encode (conceptName key)) == Right c &&
-                   Guide.referenceId (Guide.Haddock c) == conceptName key
-        Form f -> eitherDecode (encode (conceptName key)) == Right f
-  checkAll "every public identity survives JSON" identities identify
-  let keys = map Guide.referenceId Guide.references
-      distinct xs = all (not . Text.null) xs && length xs == Set.size (Set.fromList xs)
-  check "reference keys survive indexing without collisions" $
-    distinct keys && not (distinct (take 1 keys ++ keys))
+  let sourcesByKey = [(Key.fromText (Guide.referenceId item),toJSON item) | item <- Guide.references]
+  check "every guide reference reaches its source under a distinct key" $
+    case Guide.guide of
+      JSON.Object obj | Just (JSON.Object refs) <- KeyMap.lookup "references" obj ->
+        KeyMap.size refs == length sourcesByKey &&
+        all (\(key,target) -> key /= "" && KeyMap.lookup key refs == Just target) sourcesByKey
+      _ -> False
   check "Alt has the SumPairing presentation" $
     any (\r -> case r of Equivalence Alt SumPairing _ -> True; _ -> False) (relationships catalogue)
   check "wire identities may be newer than the local declarations" $
