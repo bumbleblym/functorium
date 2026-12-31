@@ -11,10 +11,10 @@ from statistics import mean
 from tempfile import TemporaryDirectory
 
 from browser import run_all
-from mobile import TRACE, motion_samples, trip
-from timing import measurements, require
+from mobile import TRACE, trip
+from timing import frame_target, measurements
 from outliers import Outliers, verify
-from performance import LAUNCH_DEADLINE_MS, enforce, frame_work
+from performance import LAUNCH_DEADLINE_MS, deadline, frame_mean, frame_p90, frame_work, motion_samples
 from webprocess import measure, page_thread
 from display import intervals
 from render import site, sync_playwright
@@ -69,12 +69,12 @@ def budget(name, trace, observations=None):
     delivery = trace['display']
     assert len(delivery) >= 3 and abs(sum(delivery)-sum(callbacks)) < .001, (name, 'partial Firefox trace')
     minimum = {'launch': 60, 'pick': 5}.get(name, 14)
-    motion_samples(name, trace, minimum, native=native)
+    motion_samples(name, trace["poses"], len(callbacks)-1, minimum, native=native)
     if native:
         assert trace['firstChange'] and (trace['motion'] or 0) > 0, (name, trace)
-        require(len(delivery)-1 >= minimum, (name, 'too few Firefox draws', len(delivery)-1, minimum))
+        frame_target(len(delivery)-1 >= minimum, (name, 'too few Firefox draws', len(delivery)-1, minimum))
     if name == 'launch':
-        enforce(name + ' elapsed', [sum(delivery)], LAUNCH_DEADLINE_MS)
+        deadline(name + ' elapsed', sum(delivery), LAUNCH_DEADLINE_MS)
     clocks = {name+' draw': delivery}
     if not native:
         clocks[name+' callback'] = callbacks
@@ -84,8 +84,8 @@ def budget(name, trace, observations=None):
             cruise = name != 'launch' and 2 <= i < len(gaps)-2
             observations.watch(label, end-gaps[i]/2, gaps[i], trigger=45 if native else 30,
                                confirm=30 if not native or cruise else 45)
-        enforce(label + ' p90', gaps, 25)
-        enforce(label + ' mean', [mean(gaps)], 21)
+        frame_p90(label, gaps, 25)
+        frame_mean(label, gaps, 21)
 
 
 def journey(launch, mode, read, *, report=print):

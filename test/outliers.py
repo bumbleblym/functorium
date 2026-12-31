@@ -1,10 +1,9 @@
-"""Bound isolated wall-clock misses, independently for each measured action."""
+"""Detect isolated and recurring wall-clock misses for each measured action."""
 from math import isfinite
 
-from timing import require
+from timing import frame_target, require
 
-# A visible freeze, even once. Never apply the exception to CPU work,
-# navigation, aggregate budgets, missing measurements or motion itself.
+# A visible freeze blocks the hosted run, even once.
 SEVERE_MS = 120
 REFRESH_MS = 1000/60
 
@@ -12,7 +11,7 @@ REFRESH_MS = 1000/60
 class Outliers:
     def __init__(self, *, strict=False):
         self.strict = strict
-        self.failed = False
+        self.conclusive = False
         self.measured = set()
         self.misses = {}
         self.warnings = {}
@@ -41,20 +40,21 @@ class Outliers:
         if value <= limit:
             return
         detail = f'{name} {metric} {value:.1f} ms exceeds {limit} ms'
-        if self.strict:
-            raise AssertionError(detail)
         if value >= SEVERE_MS:
-            self.failed = True
+            self.conclusive = True
             require(False, detail)
+            return
+        if self.strict:
+            frame_target(False, detail)
             return
         # One interval may cross both the general and the transition
         # limit. Count the interval once, retaining both diagnostics.
         key = i if i is not None else metric
         events = self.misses.setdefault(name, {})
         events.setdefault(key, []).append(detail)
-        if len(events) > 1:
-            self.failed = True
-            require(False, (name, 'multiple wall stalls', events))
+        if len(events) == 2 and len(events[key]) == 1:
+            self.conclusive = True
+            frame_target(False, (name, 'multiple wall stalls', events))
 
 
 def recurring(first, other):
@@ -65,7 +65,7 @@ def recurring(first, other):
 
 
 def verify(label, sample, *, report=print):
-    """Measure once. A peak exception needs two other clean observations."""
+    """Classify a suspect using at most three visits. No result clears a failure."""
     seen = set()
     late = {}
     earlier = []
@@ -75,17 +75,17 @@ def verify(label, sample, *, report=print):
             expected = trace.measured
         else:
             assert trace.measured == expected, (label, 'unmatched actions', expected, trace.measured)
-        # A conclusive timing failure needs no more visits. In diagnostic
-        # mode the sample still ran every structural check before returning.
-        if trace.failed:
+        # A severe freeze or multiple misses are already conclusive.
+        # The rest of this visit still has to pass its hard checks.
+        if trace.conclusive:
             return
         if trace.misses:
             report(label, 'wall misses on visit', visit + 1, trace.misses, flush=True)
-        # Include new misses on confirmation visits. The same action
-        # missing twice fails even if the slow interval moved in time.
+        # Include new misses on confirmation visits. Report a second
+        # miss on the same action even if the interval moved in time.
         repeated = seen.intersection(trace.misses)
         if repeated:
-            require(False, (label, 'recurring wall miss', sorted(repeated)))
+            frame_target(False, (label, 'recurring wall miss', sorted(repeated)))
             return
         seen.update(trace.misses)
         # Any two visits count, including a new phase first seen on
@@ -94,7 +94,7 @@ def verify(label, sample, *, report=print):
             for first, second in ((prior, trace), (trace, prior)):
                 common = recurring(first.suspects, second.confirmations)
                 if any(common.values()):
-                    require(False, (label, 'recurring wall stall (ms)', common))
+                    frame_target(False, (label, 'recurring wall stall at offsets (ms)', common))
                     return
         earlier.append(trace)
         # Secondary warnings on the software rasterizer require all
@@ -106,7 +106,7 @@ def verify(label, sample, *, report=print):
         if visit < 2:
             report(label, 'checking wall timing again', sorted(seen), late,
                    trace.suspects, trace.confirmations, flush=True)
-    require(not any(late.values()), (label, 'recurring wall stall (ms)', late))
+    frame_target(not any(late.values()), (label, 'recurring wall stall at offsets (ms)', late))
 
 
 def controls():

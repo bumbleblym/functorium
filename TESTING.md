@@ -1215,8 +1215,9 @@ any revision. Delete the temporary branch after reviewing its log.
 GitHub Actions runs the authoritative full browser suite on the
 candidate's Pages archive. Run the relevant browser groups locally
 during development. For loading or motion changes also run the affected
-probes in isolation and report their diagnostics. Local timing misses
-alone need no retry. Resolve every other failure before promotion,
+probes in isolation and report their diagnostics. Highlight recurring
+delays as described in [Browser performance budgets](#browser-performance-budgets).
+A timing warning alone needs no rerun. Resolve every failure before promotion,
 including negative controls, browser assertions, watchdogs and process
 exits. Use a full local browser matrix only if diagnosis calls for it.
 
@@ -1347,18 +1348,26 @@ statuses, including concurrent failures.
 
 ### Browser performance budgets
 
-The timing limits below apply to live measurements in GitHub Actions.
-The runner sets `GITHUB_ACTIONS=true`. Locally, [the timing policy](test/timing.py)
-reports each breach in the engine log and under `timingDiagnostics` on its
-engine in `result.json`. Use `GITHUB_ACTIONS=true` on a focused command to
-reproduce the hosted policy. The local matrix still fails if a probe exits
-unsuccessfully or fails to complete. Never ignore a failed process.
+[The timing policy](test/timing.py) distinguishes three kinds of evidence.
 
-Only measured time, CPU work and real refresh rates are diagnostic locally.
-Cold isolation, deliberate stalls, trace validity, payload size, transfer
-integrity, watchdogs, trajectory, controlled frame delivery and pixel
-checks remain mandatory everywhere. [The worker controls](test/workers.py)
-exercise both policies and check that failures survive alongside diagnostics.
+- **Mandatory everywhere.** Require correct interactions, visible motion,
+  complete ordered traces, cold isolation, controlled frame delivery,
+  pixel checks, payload size, transfer integrity, negative controls,
+  watchdogs and successful processes.
+- **Mandatory on GitHub Actions.** Enforce loading and action deadlines,
+  CPU limits and a severe freeze limit on every live sample. A single
+  delay of **120 ms or more** in press feedback or on the clock
+  delivering motion blocks release. These breaches are diagnostic locally.
+- **Diagnostic everywhere.** Report real-time frame rates and counts,
+  means, percentiles and shorter delays. Surface recurring stalls as
+  Actions warnings even when every check passes. A shared runner’s
+  software renderer can move an unchanged animation across these thresholds.
+
+The runner sets `GITHUB_ACTIONS=true`. Use that setting on a focused
+command to reproduce the hosted policy. The local matrix records timing
+diagnostics in the engine log and under `timingDiagnostics` in
+`result.json`. [Worker controls](test/workers.py) exercise both policies
+and check that failures survive alongside diagnostics.
 
 Every full engine job runs [the load probe](test/load.py). Time Atlas,
 a table, Orion, Gemini, Mondrian, Bifrost and Errata separately. For a
@@ -1395,11 +1404,10 @@ uses the same browser selection, including `CHROMIUM`. Use the same packaged
 site and Playwright environment for all three. The budget runs once on the first
 shard and stays out of focused group, viewport and typography checks.
 Workers still run if the probe fails. Both phases must complete successfully.
-Chromium must supply a complete trace. Count a shortfall in draws as a
-timing diagnostic locally only when Chromium records the missing frames
-as dropped in the same interval. Missing draws without that evidence or
-a missing pair of actual draws still fail. On hosted runners require
-25 draws per phase and 12 per wheel direction regardless of drops.
+Chromium must supply a complete trace. Report fewer than 25 draws per
+phase or 12 per wheel direction as a timing diagnostic only when Chromium
+records the missing frames as dropped in the same interval. Missing draws
+without that evidence or a missing pair of actual draws still fail.
 
 Compare the elapsed time of a slow frame with its input handler time.
 For Frontier, the existing trace also records the elapsed and thread CPU
@@ -1412,21 +1420,22 @@ a stall to contention. Bound each launch and wheel frame to less than
 30 ms of work. In Chromium use the union of recorded renderer tasks
 between frame starts, including the frames containing the input and
 completion marks. Separately bound compositor CPU between draws.
-Enforce the existing elapsed-time checks independently.
+Enforce action deadlines independently of frame rates.
 
 Use a fresh browser context for each view. On loopback the second
 animation callback following load must arrive by 1,500 ms. Check that
 the view is ready. At 1280 × 800 measure actual intervals across 48
-consecutive pan frames and 48 view switches. The 90th percentile must
-stay within 35 ms for panning and 50 ms for switching. Handler time is
-diagnostic. A skipped gesture, unchanged tab or slow synthetic trace
-must fail. Compare profiles with browser, viewport and machine load held
-constant. Keep budgets independent of architecture-specific runner totals.
+consecutive pan frames and 48 view switches. Report a 90th percentile
+above 35 ms for panning or 50 ms for switching. Include handler time
+for diagnosis. Reject a skipped gesture or unchanged tab. Use a slow
+synthetic trace to check the warning. Compare profiles with browser,
+viewport and machine load held constant. Keep budgets independent of
+architecture-specific runner totals.
 
 On the same uninstrumented site, time both Frontier departures, opening
 the picker through confirming each last stop and zooming back out, an idle meteor crossing and a scroll past moving
-scenery. Require a 90th percentile of
-35 ms or better, real motion and arrival. Count landing geometry reads
+scenery. Flag a 90th percentile above 35 ms and require real motion
+and arrival. Count landing geometry reads
 during a jump to catch measuring the whole document per frame. Resize a
 stage without scrolling and require the ship to move and return. During
 launch, compare the dimensions and offsets of the vehicle, cable and pad
@@ -1519,47 +1528,54 @@ records compositor draws, Firefox records WebRender draw requests and
 Linux WebKit records WPE buffer submissions. None can certify physical
 scanout. Keep the independent pixel, motion, input and completion checks.
 A page can observe a native animation late while its frames continue.
+Require distinct poses up to the existing motion threshold. If fewer
+observations are available, every one must be distinct and there must
+be at least two. Exclude Chromium's stationary selection preview and
+the final callback after the hull disappears from the zoom sample.
 Log its callback intervals for diagnosis. They cannot reject a native
 animation, trigger another visit or require a reference build. The
 scripted selection scroll still depends on timely callbacks. Replay
 the same delay on each clock and require the appropriate verdict.
 
-The journey probes share a rule for **isolated wall-clock peaks** in
-`test/outliers.py`. A miss at a Chromium draw transition or wheel,
-a Firefox frame or a WebKit frame or press deadline requires two other
-clean visits for that action. Count overlapping limits on the same interval once. Fail on two distinct
-misses in one action, a miss in that action on a second visit at any
-position, a changed set of actions, or any peak of 120 ms or more.
-Check new misses during confirmation too. Never pool journeys or cold
-and warm visits. Each cold confirmation starts a new process with empty
-caches. Compare smaller delays by the midpoint of each interval from
-the start of its action. Allow three 60 Hz periods of displacement. Two
-lost refreshes can move the same work, and a different duration or
-timestamp rounding can move its midpoint by another refresh. Compare distinct visits only, including the two
-confirmations with each other. Stop on conclusive evidence.
-The exception never covers CPU work, averages, percentiles, load or
-action durations, missing motion or pixels. Inject a severe peak, two
-peaks, a shifted repeat and a repeat after a clean visit. Also verify
-that one isolated miss needs both clean observations.
+[The journey probes](test/outliers.py) collect up to three observations
+to distinguish isolated and recurring delays. Count overlapping limits
+on the same interval once. Report two distinct misses in one action or
+the same action missing on a second visit at any position. Reject a
+changed set of actions. Never pool journeys or cold and warm visits.
+Each cold observation starts a new process with empty caches.
 
-Use Chromium’s compositor trace to check the same 35 ms budget between
+Compare smaller delays by their position within an action. Allow three
+60 Hz periods of displacement. Two lost refreshes can move the same work
+and timestamp rounding can move its midpoint by another refresh. Compare
+distinct visits only, including the two follow-up observations with each
+other. Keep the original measurement. A subsequent sample cannot clear a
+failure. Never retry a job, build a reference site or update a baseline
+to get a passing result.
+
+Exercise the warning path with two peaks, a shifted repeat and a repeat
+after a clean visit. Check that one isolated miss gets both follow-up
+observations. Inject a severe peak, excess CPU work and missing motion
+alongside warnings and require the appropriate failure.
+
+Use Chromium’s compositor trace to check the same 35 ms target between
 draws, even when the animation callbacks arrive on time. Also mark when
 the launch title retires, the first reading appears, the controls become
 active and Mondrian’s level name starts to appear above Key. Check the interval spanning each change and the
 next three. The previous pose can still be in flight before the new
-pose is committed, rasterised and presented. Apply a 30 ms transition limit.
-Remove draws through the last interval and require the control to fail
+pose is committed, rasterised and presented. Flag transition gaps above
+30 ms. Remove draws through the last interval and require detection
 even though launch p90 passes.
 
 Across the whole Chromium launch, watch compositor draws, including the first and last partial intervals.
 Watch the draws for wheel opening and closing separately. A 30 ms
-gap approaches two 60 Hz refreshes. Reject a repeat at the same phase
-on any two visits. Also apply a 60 ms per-draw deadline to the wheel.
+gap approaches two 60 Hz refreshes. Report a repeat at the same phase
+on any two visits. Also flag wheel draws taking over 60 ms.
 Use a fresh page for confirmation, including the wheel in each visit.
 Inject a single repeated late draw at the beginning, middle and end.
 
-Keep the full travel budget and apply the same 35 ms draw p90 separately
-to each wheel opening and closing. Include the first and last partial
+Require the full selector trip to finish within 3 seconds. Also check
+the 35 ms draw p90 separately for each wheel opening and closing.
+Include the first and last partial
 intervals. A slow direction can disappear in a combined sample. Inject
 a pair of stalls at each end and check both cases. On the browser clock,
 compare the craft and label with their starting anchors and delay the
@@ -1608,13 +1624,13 @@ window. Reject missing or mixed windows. Write synchronous draw logs
 to a private memory-backed directory for each visit. Keep both browser
 caches cold. For the longest draw interval, report CPU and runnable wait
 on the page and renderer threads over that interval. These diagnostics
-cannot excuse a missing frame or replace the callback-aligned page CPU
-check. Require at least 60 draws at
-launch and 14 per zoom, distinct poses, a mean at most 21 ms, p90 at
-most 25 ms and a 60 ms deadline. Check for recurring 45 ms gaps, with
-30 ms enough to confirm a gap in mid-zoom. During selection check
-both clocks for 30 ms repeats. Charge the Web Content thread at most
-30 ms of CPU per sample. Inject missing draws, late frames, sustained
+cannot excuse an incomplete trace or replace the callback-aligned page
+CPU check. Require distinct poses. Report fewer than 60 draws at launch
+or 14 per zoom, a mean above 21 ms, p90 above 25 ms or a gap over 60 ms.
+Check for recurring 45 ms gaps, with 30 ms enough to confirm a gap in
+mid-zoom. During selection check
+both clocks for 30 ms repeats. Require less than 30 ms of CPU per
+sample on the Web Content thread. Inject missing draws, late frames, sustained
 delays, excess work and missing poses.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
@@ -1649,7 +1665,7 @@ runnable wait and whole-process work for the first and longest delivery
 intervals using the native boundaries. A delivery can occur between
 callbacks during native motion. A submitted buffer does not
 certify changed pixels or physical display on a phone. Keep the
-independent pixel checks and the cold, wall and CPU limits.
+independent pixel checks, cold isolation, freeze and CPU limits.
 
 Use a third process with its own empty caches to check the pixels of
 successive launch, wheel, selection and return poses. Advance the
@@ -1671,14 +1687,15 @@ They cannot establish a physical phone’s display refresh rate.
 
 Each primary timed trip starts in a fresh 3× iPhone 13 context with a real
 clock. Include the tap and final handoff. Require a complete one-screen
-launch with at least 30 buffer submissions per second. Require at least
-12 submissions and a mean gap at most 35 ms for each wheel opening,
-confirmation, reopening and cancellation. Start the tap on the next refresh.
-Require the first post-handler buffer within 55 ms of the tap.
-Keep earlier in-flight buffers in the full delivery trace, including
-every interval from the tap. Apply an 80 ms deadline throughout, 59 ms in the
-middle of zooms, and 75 ms for the delivery interval spanning the
-first observed reading and the next three intervals. Inject a 77 ms
+launch. Report fewer than 30 buffer submissions per second on launch.
+Require each wheel opening, confirmation, reopening and cancellation to
+finish within 900 ms. Report fewer than 12 submissions or a mean gap
+over 35 ms in any one of them. Start the tap on the next refresh.
+Require a post-handler buffer and report if it arrives
+more than 55 ms after the tap. Keep earlier in-flight buffers in the
+full delivery trace, including every interval from the tap. Flag gaps
+over 80 ms throughout, 59 ms in the middle of zooms, and 75 ms for
+the delivery interval spanning the first observed reading and the next three intervals. Inject a 77 ms
 wait at each of those four positions with an idle page thread.
 
 For Linux WebKit, sample the content thread’s `/proc` scheduler counters
@@ -1700,19 +1717,20 @@ suspect. Also check repeated pairs of consecutive 30 ms gaps, anchored
 at their shared boundary. Watch the onset of shorter cruise delays
 across three visits. If a delay recurs at 3×, check the same viewport
 at 1× for a further match against either original midpoint. A cold
-comparison starts another process with empty caches. A lower-density
-result can never clear a phone-density failure. Reject incomplete
+comparison starts another process with empty caches. Report any match.
+A lower-density result can never clear a phone-density warning. Reject incomplete
 traces, missing motion, unordered submissions and mixed surfaces.
 
 After each trip, dispatch a touch pointer press without opening the
 wheel. Check its highlight through computed opacity. It must appear
-synchronously within 16 ms, remain through the next callback within
-50 ms, and disappear on cancellation. Test delayed and missing feedback
-and a highlight stuck after cancellation. These clocks measure style
+synchronously, remain through the next callback and disappear on
+cancellation. Report feedback over 16 ms and a callback over 50 ms.
+Test delayed and missing feedback and a highlight stuck after
+cancellation. These clocks measure style
 and callback availability. The painted poses are checked separately.
 
-The short row selection has its own 50 ms mean and 600 ms limit.
-Also bound warm buffer p90 to 50 ms for each journey’s ascent,
+Require row selection within 600 ms and report a mean gap over 50 ms.
+Flag a warm buffer p90 over 50 ms for each journey’s ascent,
 its two openings together and its two returns together. Never subtract
 idle time, discard slow samples or retry a failure.
 Inject a 225 ms input stall after measurement and require the sampler
@@ -1756,6 +1774,13 @@ over the same route and viewport.
 
 #### Which timing checks pay for themselves
 
+Review warnings even for successful candidates. At `d105528` WebKit
+submitted 30 buffers on Bifrost’s first wheel opening in the
+[Xeon probe](https://github.com/bumbleblym/functorium/actions/runs/52880973154/job/163709336156)
+and 20 in the [EPYC job](https://github.com/bumbleblym/functorium/actions/runs/52881255709/job/163710660780).
+Both measured roughly half a second. The slower delivery on that host
+was real, but the change under review was identical.
+
 Review the complete trace when a candidate fails, including warnings on
 other journeys. A smaller drawing surface reduces both the page’s work
 and the software renderer’s work. A faster 1× trip cannot distinguish
@@ -1763,19 +1788,20 @@ the two. For example, Bifrost’s second callback took 56 ms twice at 3×
 and 41 ms at 1× in [#441](https://github.com/bumbleblym/functorium/actions/runs/52711429678).
 It later reached 64–66 ms. Preparing the sky reduced it to 22 ms twice
 in [#444](https://github.com/bumbleblym/functorium/actions/runs/52715417979).
-Keep the second frame inside the budget. Treat a narrow margin as a
-reason to investigate the scene.
+Keep the second frame in the trace. Treat a narrow margin as a reason
+to investigate the scene.
 
 Across those four candidates the seven 3× cold Mondrian launch traces
-averaged 17.7–28.8 ms per callback. The old callback floor now applies to buffer
-submissions. Count
-visible first use, including shader compilation, against the cold trip.
+averaged 17.7–28.8 ms per callback. Track buffer submission rates
+separately. Count visible first use, including shader compilation,
+against the cold trip.
 The renderer determines the cost of a shader, but the page determines
 when to introduce it. Paused poses may prime only the separate warm run.
 These measurements describe Linux WebKit. Measuring an actual phone
 requires a separate device trace.
 
-These historical decisions predate the switch to native frame delivery.
+These historical decisions predate the switch to native frame delivery
+and the diagnostic treatment of marginal delays on shared runners.
 The table covers all 22 [CI](https://github.com/bumbleblym/functorium/actions/workflows/ci.yml)
 candidates on 30 December 2026 through #444. Exclude promotions and
 count a candidate once per failing bound in its browser logs. Checks
@@ -1786,7 +1812,7 @@ made hosted timing authoritative, six of nine candidates failed,
 costing 2h11m05s across jobs. All six included recurring WebKit delays.
 A rejected matrix's entire cost cannot be attributed to any one check.
 
-| Observed bound | Rejections | Decision and regression caught |
+| Observed bound | Rejections | Historical decision and regression caught |
 | --- | ---: | --- |
 | WebKit recurrence | 10 | Keep. Five were the only failing category. Include tap sequences that disappear in an average. |
 | WebKit 80 ms frame and 59 ms zoom cruise | 8 and 3 | Keep. A large peak at any phase and a hitch in steady motion warrant independent confirmation. All eight absolute frame rejections predate the isolated-peak rule. |

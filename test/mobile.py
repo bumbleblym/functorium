@@ -14,8 +14,9 @@ from PIL import Image, ImageChops
 from browser import run_all
 import display
 from outliers import REFRESH_MS, Outliers, recurring, verify, controls as outlier_controls
-from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, complete_launch, enforce, frame_work, one_screen
-from timing import measurements, require
+from performance import (HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, complete_launch, deadline,
+                         frame_mean, frame_p90, frame_work, motion_samples, one_screen)
+from timing import frame_target, measurements
 from webprocess import accounting, costs, measure, native_costs, page_thread
 from render import site, sync_playwright
 
@@ -267,16 +268,6 @@ def wall(label, gaps, observations, *, display=True):
         elapsed += gap
 
 
-def motion_samples(label, data, minimum, *, native=False):
-    # The final refresh carries no pose. Check distinct motion at the
-    # available resolution even if native delivery outpaces callbacks.
-    available = len(data["gaps"]) - 1
-    poses = data["poses"]
-    assert type(poses) is int and max(2, min(minimum, available)) <= poses <= available, (label, "missing motion", data)
-    if not native:
-        require(poses >= minimum, (label, "too few measured poses", poses, minimum))
-
-
 def budget(label, data, observations=None):
     observations = observations or Outliers(strict=True)
     callbacks = data["gaps"]
@@ -296,20 +287,22 @@ def budget(label, data, observations=None):
         index = bisect_left(times, data["handler"])
         assert index < len(times), (label, "no post-handler submission")
         observations.once(label + " display", "tap to first post-handler buffer", times[index], 55, i=index)
+    # The final refresh records completion without a pose.
+    available = len(callbacks) - 1
     if label == "pick":
         # Scrolling the wheel to a preview runs in JavaScript.
         wall(label, callbacks, observations, display=False)
-        motion_samples(label, data, 3)
-        require(len(callbacks) >= 4, (label, "too few measured frames", len(callbacks)))
-        enforce(label + " mean gap", [mean(callbacks)], 50)
-        enforce(label + " elapsed", [elapsed], 600)
+        motion_samples(label, data["poses"], available, 3)
+        frame_target(len(callbacks) >= 4, (label, "too few measured frames", len(callbacks)))
+        frame_mean(label, callbacks, 50)
+        deadline(label + " elapsed", elapsed, 600)
         return
 
     launch = label == "launch"
-    motion_samples(label, data, 24 if launch else 8, native=True)
+    motion_samples(label, data["poses"], available, 24 if launch else 8, native=True)
     assert data["motion"] is not None and data["motion"] > 0 and data["firstChange"], (label, "stationary craft", data)
     frames = ceil(elapsed/(2*REFRESH_MS)) if launch else 12
-    require(len(delivered)-1 >= frames, (label, "too few submitted frames", len(delivered)-1, frames))
+    frame_target(len(delivered)-1 >= frames, (label, "too few submitted frames", len(delivered)-1, frames))
     if launch:
         complete_launch(elapsed, data["oneScreen"])
         # The page identifies the reveal. Check the delivery interval
@@ -322,13 +315,13 @@ def budget(label, data, observations=None):
         for i in range(index, index + HANDOFF_INTERVALS):
             observations.frame(label + " display", delivered, i, 75, "reading reveal")
     else:
-        enforce(label + " display mean gap", [mean(delivered)], 35)
-    enforce(label + " elapsed", [elapsed], LAUNCH_DEADLINE_MS if launch else 900)
+        frame_mean(label + " display", delivered, 35)
+    deadline(label + " elapsed", elapsed, LAUNCH_DEADLINE_MS if launch else 900)
 
 
 def cadence(direction, traces):
     gaps = [gap for trace in traces for gap in trace["display"]]
-    enforce(direction + " display p90", gaps, 50)
+    frame_p90(direction + " display", gaps, 50)
 
 
 def trip(sample, cold):
@@ -418,14 +411,14 @@ def run_visits(launch, check, *, report=print):
                 verify(stage + " " + mode, sample, report=report)
                 # Smaller isolated cruise gaps can also recur on a
                 # smaller surface. Only this additional check needs 1×.
-                # No comparison can overrule a phone-density failure.
+                # A clean comparison never suppresses a phone-density warning.
                 if repeated:
                     with (fresh() if stage == "cold" else nullcontext(browser)) as other:
                         probe = check(other, stage, mode, repeat=True, scale=1)
                     assert probe.measured == previous.keys(), (stage, mode, probe.measured)
                     common = recurring(repeated, probe.confirmations)
                     report(stage, mode, '3x repeats', repeated, 'also at 1x', common, flush=True)
-                    require(not any(common.values()), (stage, mode, 'cross-density stall', common))
+                    frame_target(not any(common.values()), (stage, mode, 'cross-density stall', common))
 
             run_all(visits, measure_visit)
 

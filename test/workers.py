@@ -377,10 +377,11 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
 def check_timing_policy():
     from load import check, controls, LIMIT_BYTES
     from outliers import Outliers, verify
-    from performance import frame_work, wheel_budget
+    from performance import deadline, frame_p90, frame_work, motion_samples, wheel_budget
     with patch.dict(sys.modules, {'PIL': SimpleNamespace(Image=None, ImageChops=None),
                                   'playwright.sync_api': SimpleNamespace(sync_playwright=None)}):
-        from mobile import budget
+        from mobile import budget, wall
+        from firefox import budget as firefox_budget
 
     def late():
         check('chrome', 'Atlas', 9000, 1200, 400_000, True)
@@ -391,6 +392,27 @@ def check_timing_policy():
             trace.frame('open', [81], 0, 80)
             return trace
         verify('example', sample, report=lambda *a, **kw: None)
+
+    def wheel_pair():
+        # First cold Bifrost opening on the EPYC 7763, then a fresh visit.
+        # Neither individual gap reaches 45 ms. The adjacent pair recurs.
+        starts = iter(([3.2, 31.4, 37.7], [2.1, 32.5, 36.0]))
+        def sample():
+            trace = Outliers()
+            wall('open', next(starts) + [25]*18, trace)
+            return trace
+        verify('cold bifrost', sample, report=lambda *a, **kw: None)
+        assert not list(starts)
+
+    def sparse(draw):
+        intervals = [draw]*11
+        return dict(gaps=intervals, display=intervals, cpu=[2]*11,
+                    poses=10, motion=draw, firstChange=1)
+
+    # One missed deadline in an otherwise fast series is invisible at p90.
+    def boundary(delay):
+        draws = [(delay + i*17)*1000 for i in range(24)]
+        wheel_budget('boundary', 0, draws, draws[-1]+17000)
 
     # Eight real draws across a complete close, including a 197 ms gap.
     # A short series alone does not establish dropped frames.
@@ -406,10 +428,11 @@ def check_timing_policy():
             data['display'] = [200]+[17]*6
         budget('open', data, Outliers())
 
-    def rejects(operation):
+    def rejects(operation, reason=None):
         try:
             operation()
-        except AssertionError:
+        except AssertionError as error:
+            assert reason is None or reason in str(error), (reason, error)
             return
         raise AssertionError(f'Unexpected success for {operation}')
 
@@ -419,18 +442,36 @@ def check_timing_policy():
         log = StringIO()
         with patch.dict(os.environ, GITHUB_ACTIONS=str(hosted).lower()), redirect_stderr(log):
             with measurements():
-                for overrun in (late, slow, closing, repeat, lambda: frame_work('test', [31])):
+                wheel_pair()
+                repeat()
+                budget('open', sparse(42), Outliers())
+                firefox_budget('open', sparse(42), Outliers())
+                motion_samples("launch", 31, 31, 32, native=True)
+                rejects(lambda: motion_samples("launch", 30, 31, 32, native=True))
+                rejects(lambda: motion_samples("launch", 31, 40, 32, native=True))
+                rejects(lambda: motion_samples("launch", 1, 1, 32, native=True))
+                boundary(119.9)
+                frame_p90("switch", [51]*48, 50)
+                for overrun, reason in [
+                    (late, 'first byte'), (slow, 'worst gap'), (closing, 'severe wall stall'),
+                    (lambda: boundary(120), 'severe wall stall'),
+                    (lambda: frame_work('test', [30]), 'stalled thread'),
+                    (lambda: deadline('launch', 1601, 1600), 'launch'),
+                    (lambda: frame_p90('pan', [17]*47+[120], 35), 'severe wall stall'),
+                ]:
                     if hosted:
-                        rejects(overrun)
+                        rejects(overrun, reason)
                     else:
                         overrun()
                 rejects(lambda: slow(1))
                 rejects(lambda: slow(missing=True))
                 # The same late observation with continuous delivery
                 # should never reject native motion or trigger a replay.
+                before = log.tell()
                 budget('open', dict(gaps=[200]+[17]*6, display=[16]*18+[14],
                                     cpu=[2]*7, poses=6, motion=200, firstChange=1))
-                rejects(lambda: closing(losses=0))
+                assert log.tell() == before
+                rejects(lambda: closing(losses=0), 'incomplete draw evidence')
                 rejects(lambda: closing(times=[]))
                 rejects(lambda: closing(times=frames[::-1]))
                 rejects(lambda: frame_work('test', [None]))
@@ -441,10 +482,16 @@ def check_timing_policy():
                 with measurements(enabled=False):
                     controls()
                     rejects(late)
+                    rejects(wheel_pair, "consecutive gaps")
             rejects(late)
             warnings = log.getvalue()
+            for issue in ('cold bifrost', 'consecutive gaps', 'recurring wall miss',
+                          'too few submitted frames', 'too few Firefox draws',
+                          'display mean gap', 'draw p90', 'switch p90'):
+                assert any(issue in line and line.startswith('::warning ' if hosted else PREFIX)
+                           for line in warnings.splitlines()), (issue, warnings)
             if hosted:
-                assert not warnings, warnings
+                assert 'stalled thread' not in warnings and 'first byte' not in warnings, warnings
             else:
                 for issue in ('first byte', 'navigation to content', 'worst gap', 'too few submitted frames',
                               'stalled thread', 'recurring wall miss', 'too few draws'):

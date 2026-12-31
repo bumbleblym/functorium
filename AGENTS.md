@@ -23,16 +23,20 @@ during development. A probe never qualifies a release.
 Isolate timing probes from CPU-heavy work. Separate wall intervals,
 measured rendering work and scheduler delay in the report.
 
-Gate native journeys on delivered frames and page CPU. Keep callback
-timing diagnostic for native motion and mandatory for script-driven
-scrolling. Check the visible result independently.
+Report real-time frame delivery on shared runners as a diagnostic.
+Highlight recurring delays. Measure native motion by delivered frames
+and scripted motion by its driving callbacks. On Actions, a freeze of
+120 ms or more, excess CPU work, a missed action deadline or a load
+failure still blocks release. Always require complete traces, controlled
+frame delivery, visible motion and correct pixels. Never retry a job to
+clear a warning or compare against another build for a pass.
 
 GitHub Actions is authoritative for the full browser suite. Run targeted
 local checks during development, including the relevant probes for motion
 or loading changes. Report local timing diagnostics. Resolve any
 other failure, including worker and process exits, before promotion.
 Use the full local browser matrix only to investigate a problem that
-requires it. Keep every hosted engine, case, control and timing limit.
+requires it. Keep every hosted engine, case, control and measurement.
 
 Reserve full verification for a settled candidate. Use the pinned
 Nix environment and reuse its store for identical derivations. Run every

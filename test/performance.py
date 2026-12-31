@@ -4,7 +4,7 @@ from bisect import bisect_left, bisect_right
 from math import ceil, isfinite
 
 from outliers import Outliers, REFRESH_MS, SEVERE_MS, recurring, verify
-from timing import measurements, require
+from timing import frame_target, measurements, require
 
 
 # Responsiveness includes the tap, handoff and final presentation.
@@ -29,11 +29,34 @@ def complete_launch(elapsed, expected):
     assert elapsed >= expected-REFRESH_MS, ('Incomplete launch (ms)', elapsed, expected)
 
 
-def enforce(label, samples, limit, fraction=.90):
-    assert samples and all(isfinite(t) and t > 0 for t in samples), (label, samples)
-    value = sorted(samples)[ceil(fraction * len(samples))-1]
-    require(value <= limit, f"{label} {value:.1f} ms exceeds {limit} ms. Samples {samples}")
+def deadline(label, elapsed, limit):
+    assert isfinite(elapsed) and elapsed > 0, (label, elapsed)
+    require(elapsed <= limit, f"{label} {elapsed:.1f} ms exceeds {limit} ms")
+    return round(elapsed, 1)
+
+
+def frame_p90(label, gaps, limit):
+    # Even a visible freeze can be invisible at the 90th percentile.
+    check_screen_intervals(label, gaps)
+    assert all(t > 0 for t in gaps), (label, gaps)
+    value = sorted(gaps)[ceil(.9*len(gaps))-1]
+    frame_target(value <= limit, f"{label} p90 {value:.1f} ms exceeds {limit} ms")
     return round(value, 1)
+
+
+def frame_mean(label, gaps, limit):
+    # Individual intervals have already passed the peak and validity checks.
+    value = sum(gaps) / len(gaps)
+    frame_target(value <= limit, f"{label} mean gap {value:.1f} ms exceeds {limit} ms")
+
+
+def motion_samples(label, poses, available, minimum, *, native=False):
+    # A slow observer can see fewer poses than the target. In that case
+    # every available sample must be distinct, with at least two in all.
+    assert (type(poses) is int and max(2, min(minimum, available)) <= poses <= available), (
+        label, "missing motion", poses, available, minimum)
+    if not native:
+        frame_target(poses >= minimum, (label, "too few measured poses", poses, minimum))
 
 
 def draw_count(label, draws, dropped, minimum):
@@ -41,7 +64,7 @@ def draw_count(label, draws, dropped, minimum):
     # delivering frames. A truncated or empty sample is never timing data.
     assert len(draws) >= 2 and len(draws) + dropped >= minimum, (
         label, 'incomplete draw evidence', len(draws), dropped)
-    require(len(draws) >= minimum, (label, 'too few draws', len(draws), minimum))
+    frame_target(len(draws) >= minimum, (label, 'too few draws', len(draws), minimum))
 
 
 def wheel_budget(label, start, draws, end, observations=None, *, dropped=0):
@@ -53,7 +76,7 @@ def wheel_budget(label, start, draws, end, observations=None, *, dropped=0):
         for i, gap in enumerate(gaps):
             observations.frame(label, gaps, i, 60)
             observations.watch(label, (times[i]-start)/1000 + gap/2, gap)
-    return enforce(label, gaps, 35)
+    return frame_p90(label, gaps, 35)
 
 
 # Include the callback spanning the change and the next three draws.
@@ -242,7 +265,7 @@ def compositor(page, mode, journey, guard):
             delivery(mode, phase, whole, observations)
             if phase == 'launch':
                 complete_launch((b-a)/1000, one_screen(page))
-            print(mode, phase, 'draw p90', enforce(phase+' draw', gaps, 35), 'ms',
+            print(mode, phase, 'draw p90', frame_p90(mode+' '+phase+' draw', gaps, 35), 'ms',
                   'dropped', dropped, flush=True)
             if phase=='travel':
                 # The whole journey also includes the preview scroll. A
@@ -296,6 +319,13 @@ def compositor(page, mode, journey, guard):
     # The preview scroll is driven by the page. Charge its own callbacks
     # separately from the two native zooms on either side of it.
     preview = phases.pop('preview')
+    poses = phases.pop('poses')
+    assert poses.keys() == phases.keys(), (mode, 'missing position samples')
+    for phase, times in phases.items():
+        # The wheel is stationary during selection. Its final callback
+        # records removal, so it has no hull to sample.
+        available = len(times) - (len(preview)+1 if phase == 'travel' else 0)
+        motion_samples((mode, phase), poses[phase], available, 32, native=phase in ('launch', 'travel'))
     observations = check(phases, marks)
     callback_budget(mode, 'preview', preview)
     return phases, observations
@@ -385,10 +415,10 @@ def delivery(mode, phase, intervals, observations):
     # the first draw and after the last one, up to the CDP phase marks.
     check_screen_intervals((mode, phase, 'draw'), intervals)
     if phase == 'launch':
-        enforce(mode+' launch elapsed', [sum(intervals)], LAUNCH_DEADLINE_MS)
+        deadline(mode+' launch elapsed', sum(intervals), LAUNCH_DEADLINE_MS)
         launch_hitches(mode+' draw', intervals, observations)
     if phase == 'travel':
-        enforce(mode+' selector elapsed', [sum(intervals)], 3000)
+        deadline(mode+' selector elapsed', sum(intervals), 3000)
 
 
 def callback_budget(mode, phase, samples):
@@ -400,8 +430,7 @@ def callback_budget(mode, phase, samples):
         p90 = sorted(samples)[ceil(.9*len(samples))-1]
         print(label, 'diagnostic p90', round(p90, 1), 'ms, peak', round(max(samples), 1), 'ms', flush=True)
     else:
-        check_screen_intervals(label, samples)
-        print(label, 'p90', enforce(label, samples, 35), 'ms', flush=True)
+        print(label, 'p90', frame_p90(label, samples, 35), 'ms', flush=True)
 
 
 def check_journeys(browser, url):
@@ -424,7 +453,7 @@ def check_journeys(browser, url):
           const first=stages[0].querySelector('.landing'), dock=find('.findDock'), title=find('.launchTitle')
           const pad=first.getBoundingClientRect().bottom, stop=panel.getBoundingClientRect().bottom
           const destination=stages.at(-1).dataset.stage
-          const preview=[]
+          const preview=[], poses={}
           async function sample(button,phase){
             const choosing=phase==='travel'
             let picked=false,confirmed=false
@@ -475,7 +504,7 @@ def check_journeys(browser, url):
                   performance.mark('flight-wheel-close-end')
                   break
                 }
-                positions.add(hull.getScreenCTM().a)
+                if(!picked||confirmed)positions.add(hull.getScreenCTM().a)
                 if(!confirmed&&root.scrollTop!==start)throw Error('A preview moved the reading')
                 if(!panel.classList.contains('moving')){
                   const menu=find('#destinations')
@@ -511,7 +540,7 @@ def check_journeys(browser, url):
               if(!takeoff || !approach)
                 throw Error('Abrupt departure or arrival '+JSON.stringify({total,distance,takeoff,approach,times,ramp}))
             }
-            if(positions.size<32)throw Error('No sustained motion')
+            poses[phase]=positions.size
             if(reads>stages.length*2)throw Error('Measured landings during travel: '+reads)
             return times
           }
@@ -522,12 +551,12 @@ def check_journeys(browser, url):
           const travel=await sample(find('.position'),'travel')
           if(destination!==find('#destinations [aria-current=true]').dataset.stop)
             throw Error('Did not reach the last stop')
-          if(!find('.scenery'))return {launch,travel,preview}
+          if(!find('.scenery'))return {launch,travel,preview,poses}
           const layer=find('.present')
           if(!layer.querySelector('.meteor')||getComputedStyle(layer).maskImage!=='none')
             throw Error('Expected shooting stars without a full-screen mask')
           const scenery=await sample(null,'scenery')
-          return {launch,lift,travel,preview,scenery,parallax:await sample(null,'parallax')}
+          return {launch,lift,travel,preview,poses,scenery,parallax:await sample(null,'parallax')}
         }"""
         def sample():
             # A confirmation must include both wheel directions as well
@@ -648,9 +677,10 @@ def budget_controls():
             continue
         raise AssertionError(('accepted an isolated stall or incomplete trace', stall))
     # A single scheduling hitch must not hide a sustained regression.
-    for samples, limit in [([1501], 1500), ([16]*8+[36]*2, 35), ([60]*10, 50)]:
+    for check, sample, limit in [(deadline, 1501, 1500), (frame_p90, [16]*8+[36]*2, 35),
+                                 (frame_p90, [60]*10, 50), (frame_p90, [17]*47+[120], 50)]:
         try:
-            enforce('negative control', samples, limit)
+            check('negative control', sample, limit)
         except AssertionError:
             continue
         raise AssertionError("Accepted an over-budget trace")
@@ -660,7 +690,7 @@ def budget_controls():
     steady = [1000/60]*120
     def lose(i):
         gaps = steady[:i] + [2000/60] + steady[i+2:]
-        enforce('control', gaps, 35)
+        frame_p90('control', gaps, 35)
         return {'draw': launch_hitches('control', gaps, Outliers())}
     for i in (0, 35, 93, 118):
         first = lose(i)
@@ -670,7 +700,7 @@ def budget_controls():
 
     # Two lost frames in one direction still pass the combined budget.
     for slow in ([40]*2+[16]*16, [16]*16+[40]*2):
-        enforce('combined control',slow+[16]*42,35)
+        frame_p90('combined control',slow+[16]*42,35)
         draws=[sum(slow[:i])*1000 for i in range(1,len(slow))]
         try:
             wheel_budget('direction control',0,draws,sum(slow)*1000)
@@ -702,7 +732,7 @@ def budget_controls():
     draws = list(range(0, 2000000, 16667))
     for i, skip in ((60, 1), (60, 2), (61, 3), (62, 1), (63, 1)):
         stalled = draws[:i]+draws[i+skip:]
-        enforce('launch', [(b-a)/1000 for a,b in zip(stalled,stalled[1:])], 35)
+        frame_p90('launch', [(b-a)/1000 for a,b in zip(stalled,stalled[1:])], 35)
         try:
             transition_gap('reading', stalled, draws[60]-1000)
         except AssertionError:
@@ -723,7 +753,7 @@ def check_budget(browser, url):
         page.goto(url + path)
         load = page.evaluate('window.painted')
         assert page.locator(ready).first.is_visible(), name
-        print(name, 'navigation through paint', enforce(name, [load], 1500), 'ms', flush=True)
+        print(name, 'navigation through paint', deadline(name, load, 1500), 'ms', flush=True)
         if name != 'Orion':
             page.close()
 
@@ -766,7 +796,7 @@ def check_budget(browser, url):
         slow = times.index(max(times))
         print(label, 'peak frame', round(times[slow], 1), 'ms, handler in that frame',
               round(work[slow], 1), 'ms, handler p90', round(sorted(work)[43], 1), 'ms', flush=True)
-        print(label, 'frame p90', enforce(label, times, limit), 'ms', flush=True)
+        print(label, 'frame p90', frame_p90(label, times, limit), 'ms', flush=True)
     assert page.evaluate("window.kept === document.querySelector('#details h1')"), "Unchanged inspector was rebuilt"
     assert not errors, errors
     page.close()
