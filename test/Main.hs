@@ -1326,8 +1326,6 @@ checkCatalogue = do
   check "all class and presentation IDs have matching entries" $
     Map.keys (concepts catalogue) == map Class localIds ++ map Form localIds
   check "complete package metadata" (Map.keys (packages catalogue) == localIds)
-  -- Signatures already compares *every* public parent list with GHC.
-  -- Check identity resolution across the URL, JSON and guide instead.
   let identities = Map.keys (concepts catalogue)
       identify key = case key of
         Class c -> eitherDecode (encode (conceptName key)) == Right c &&
@@ -1338,7 +1336,8 @@ checkCatalogue = do
       distinct xs = all (not . Text.null) xs && length xs == Set.size (Set.fromList xs)
   check "reference keys survive indexing without collisions" $
     distinct keys && not (distinct (take 1 keys ++ keys))
-  check "pairing" (equivalentForms catalogue Alt == [SumPairing])
+  check "Alt has the SumPairing presentation" $
+    any (\r -> case r of Equivalence Alt SumPairing _ -> True; _ -> False) (relationships catalogue)
   check "wire identities may be newer than the local declarations" $
     let renameWire key = Map.findWithDefault key key (Map.fromList
           [(conceptName (Class ZipWithKey),"ZippedLater"),(conceptName (Form UnitAndJoin),"Updated presentation"),

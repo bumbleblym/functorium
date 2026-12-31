@@ -91,11 +91,22 @@ checkAtlas witnesses = do
   (nodes,edges,tables,parents) <- either fail pure (parseEither readAtlas (toJSON (C.atlas C.catalogue)))
   let rows = concatMap snd tables
       ids = map fst tables
-      complete xs = sort xs == sort (map S.sliceId universe) && Set.size (Set.fromList xs) == length xs
-  unless (complete ids && not (complete (drop 1 ids)) &&
-          not (complete (take 1 ids ++ drop 1 (reverse ids)))) $
-    fail "Every slice needs one distinct route"
-  methods <- fmap concat $ forM D.declarations $ \d ->
+  expect "slice routes" (map S.sliceId universe) ids
+  unless (Set.size (Set.fromList ids) == length ids) (fail "Duplicate slice route")
+  -- D.declarations and the atlas share the original reading. Reify the
+  -- inventory separately so that losing a whole method or a quantified
+  -- parent in that reading cannot make both projections agree.
+  let parentShape n args (TH.ForallT bs [] t) = parentShape (n + length bs) args t
+      parentShape n args (TH.AppT t _) = parentShape n (args+1) t
+      parentShape n args (TH.ConT c) = pure (c,n,args)
+      parentShape _ _ t = fail ("Unexpected superclass " ++ TH.pprint t)
+  methods <- fmap concat $ forM D.declarations $ \d -> do
+    TH.ClassI (TH.ClassD supers _ _ _ members) _ <- TH.reify (D.classNameGHC d)
+    shapes <- mapM (parentShape 0 0) supers
+    let ownerLabel = show (D.classNameGHC d)
+    expect ("superclasses of " ++ ownerLabel) shapes
+      [(D.classNameGHC (D.declaration c),length bs,length xs) | D.Super bs c xs <- D.parents d]
+    expect ("method names of " ++ ownerLabel) [m | TH.SigD m _ <- members] [m | D.MethodDecl m _ <- D.methods d]
     forM (D.methods d) $ \(D.MethodDecl m _) -> do
       TH.ClassOpI n ty owner <- TH.reify m
       let cls = D.classId d
