@@ -1,8 +1,8 @@
 // An index, not a second book. A view can group a claim with its tests,
 // but it must never assign their best outcome to the claim itself.
 import { catalogue as c, entries, lawAddress, lawReadings, pinLink } from './data.js'
-import { proposalClaims, candidates, proposed } from './hierarchy.js'
-import { prose, sentence, list, evidenceText } from './markup.js'
+import { modelLabel, proposalClaims, candidates, proposed } from './hierarchy.js'
+import { prose, numerals, sentence, list, evidenceText } from './markup.js'
 import { locate, prerequisites } from './model.js'
 import findings from './frontier.json' with { type: 'json' }
 
@@ -149,7 +149,7 @@ export function result(address) {
   const byReason=Map.groupBy(rows.filter(t=>t.judgement),t=>t.judgement.label+"\n"+t.judgement.reason)
   const dispositions=Array.from(byReason.values(),ts=>{
     const {label,reason}=ts[0].judgement
-    return sentence(label)+' '+sentence(reason)+' This applies to '+list([...new Set(ts.map(t=>t.instance))])+'.'
+    return 'The generic test gives the verdict “'+label+'”. '+sentence(reason)+' This applies to '+list([...new Set(ts.map(t=>t.instance))])+'.'
   })
   const summary=evidenceText(holds.size,carriers(names))
   return {names,passes:holds.size,rows,dispositions,summary,
@@ -158,7 +158,7 @@ export function result(address) {
 
 function modelTest(t) {
   const observation=t.result==='Counterexample'?'differs':t.result==='Vacuous'?'cannot distinguish the sides':'agrees'
-  return {text:'The '+(t.role==='Contrast'?'contrast':'witness')+' '+t.model+' '+observation+' on the tested domain.',code:t.domain}
+  return {text:'The '+(t.role==='Contrast'?'contrast':'witness')+' '+modelLabel(t.model)+' '+observation+' on the tested domain.',inputs:t.domain}
 }
 
 function evidence(n,r) {
@@ -253,9 +253,10 @@ function* findingsOnly(){
     const review=findings.review.counterexamples[address.join('/')]
     if(!review)throw Error('Missing finding introduction for '+address)
     yield {id:'law/'+address.join('/'),kind:'Law',subject,...review,
-      formula:law(...address).equation,status:'Checked',novel:!prior.length,prior,related:prior.length?[]:readings,
+      formula:law(...address).equation,status:'Checked',novel:!prior.length,prior,related:prior.length?[]:readings.length||!entries[subject]?readings:
+        [[entries[subject].mod+' '+entries[subject].version,entries[subject].url]],
       text:review.lead,contribution:summary,stance:'Contradicting',lawName:name,
-      checks:dispositions.map(text=>({text})),examples}
+      checks:dispositions.map(text=>({text:text.replace('calls fail _ = mzero a popular definition','describes returning mzero from fail as a popular definition')})),examples}
   }
   for(const n of notes.values())if(n.place.kind==='erratum')yield note(n.slug)
   for(const {id,owner,name,entry,link} of corrections()){
@@ -265,14 +266,14 @@ function* findingsOnly(){
       before:entry.equation,formula:entry.printed,source:link,
       known:'The '+owner+' documentation states the original law.',
       contribution:'Functorium proposes a correction to the '+owner+' documentation.',
-      text:entry.reasons.filter(r=>r.kind==='erratum').map(r=>r.contents).join(' ')}
+      text:entry.reasons.filter(r=>r.kind==='erratum').map(r=>numerals(r.contents)).join(' ')}
   }
 }
 
 function locateRow(r){
   const erratum=r.kind.endsWith('Erratum')
   const pages=erratum?['errata']:['mondrian','bifrost']
-  const lines=[...r.proofs??[],...(r.checks??[]).map(t=>[t.text,t.domain,t.code].filter(Boolean).join(' '))]
+  const lines=[...r.proofs??[],...(r.checks??[]).map(t=>[t.text,t.domain,t.inputs,t.code].filter(Boolean).join(' '))]
   return {...r,lines,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
     stance:r.stance??(erratum?'Contradicting':r.novel?'Novel':'Restating'),href:orion(r.subject)}
 }

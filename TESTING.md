@@ -179,7 +179,11 @@ together. A route should survive selection, navigation and reload.
 Check the rendered result and the address. Open Polaris from Frontier and
 from its Bifrost milestone, and check that the reader can return to the view.
 The [count walk](test/count-pages.mjs) checks number agreement across
-rendered prose and accessible labels.
+rendered prose and accessible labels. It distinguishes literal quantities
+in the published copy from inflected counts issued by the renderer.
+Inspect each view for spelled quantities, internal shorthand, separator
+chains and inline equations. Check a finding’s title and linked attribution
+before comparing it with the [reviewed readings](test/reviewed.mjs).
 
 Exercise both sides of layout changes, on phone and desktop and in both
 themes. Check painted bounds, accessible names, focus and pointer

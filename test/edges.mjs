@@ -79,10 +79,10 @@ function checkComparison(pair,html){
     ...endpoints.map(op=>[op.operationName,op.signature]),
     ...endpoints.map(op=>[op.unitName,op.unitSignature])
   ],'mislabelled comparison')
-  const trip=html.includes('<table><thead><tr><th>g . f = id')
+  const trip=html.includes('<table><thead><tr><th><pre>g . f = id')
   assert.equal(trip,pair.reversed,'misplaced round trip')
   if(trip){
-    const body=html.split('f . g = id</th>')[1].split('</table>')[0]
+    const body=html.split('f . g = id</pre></th>')[1].split('</table>')[0]
     const rows=[...body.matchAll(/<tr><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)]
       .map(([,s,r,label])=>[s==='Yes',r==='Yes',label])
     assert.deepEqual(rows.sort(),roundTripCases.toSorted())

@@ -19,6 +19,18 @@ export const prose = {
   }
 }
 
+// Published observations are immutable. Apply the house style to our
+// explanations, never to a source quotation, a method name or a law term.
+const digits = {two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10}
+export const numerals = text => text
+  .replace('supplies one after', 'supplies this identity after')
+  .replace('distinguish the two without','distinguish these definitions without')
+  .replace('the one assigned after', 'the index assigned after')
+  .replace('The product unit is the point of a functor, generalising singleton insertion and repetition.',
+    'The product unit inserts a value into the functor, as singleton insertion and repetition do.')
+  .replace(/\bone(?= (?:branch|index|key|position|step|total value)\b)|(?<=\b(?:at most|exactly|at least|Identity have) )one\b/g,'1')
+  .replace(/\b(?:two|three|four|five|six|seven|eight|nine|ten)\b/gi,word=>digits[word.toLowerCase()])
+
 const conjunction=new Intl.ListFormat('en',{style:'long',type:'conjunction'})
 export const list=names=>conjunction.format(names)
 export const sentence=s=>/[.!?]$/u.test(s.trim())?s.trim():s.trim()+'.'
@@ -57,11 +69,17 @@ export const esc = value => String(value)
 export const referenceText = text => esc(text).replace(/\((https:\/\/[^\s()&]+)\)/g,
   (_,url)=>'(<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+url+'</a>)')
 
+export function testDomain(domain) {
+  if (domain.includes(' = ')) return '<small>The test uses the following input.</small><pre>'+esc(domain)+'</pre>'
+  const phrase = domain.replace(/^(All|Every|Equal-length|Nonempty|Twice|Lists|Triples)\b/,s=>s.toLowerCase())
+  return '<small>The test covers '+esc(sentence(phrase))+'</small>'
+}
+
 export function domainDetails(axes) {
   if (!axes) return ''
   const sizes = axes.map(d=>d.length)
-  return '<details class="domain"><summary>Inputs · '+sizes.join(' × ')+'</summary>'+
-    axes.map(d=>'<pre>'+esc(d.length?d.join(' · '):'∅')+'</pre>').join('')+'</details>'
+  return '<details class="domain"><summary>Inputs ('+sizes.join(' × ')+')</summary>'+
+    axes.map(d=>'<pre>'+esc(d.length?d.join('\n'):'∅')+'</pre>').join('')+'</details>'
 }
 
 export const classLabel = id => esc(id).replace(/(?=With[A-Z])|(?<=\.)/g, '<wbr>')

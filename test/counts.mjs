@@ -14,6 +14,21 @@ function install(strict) {
     phrases.get(n).add(phrase)
     return phrase
   }
+  // Only literal quantities in the site can be authored. Dynamic counts
+  // still have to carry the marker of their individual inflection call.
+  const authored=new Map()
+  for(const phrase of /*authored*/[]){
+    const key=phrase.match(/^\d+ \w+/)[0]
+    const [n,word,...more]=phrase.split(/[- ]/)
+    // A number can be a value (4 and 6), or govern a compound
+    // (2 optional numbers). Do not admit a literal solely on its origin.
+    if(!/^(and|or|at|on|by|into|with|in|from|to|as|are|can|give|the|has|using|that|repeated)$/.test(word)){
+      const agrees=head=>inflect(head,+n)===head
+      if(!agrees(word) && (+n===1 || !more.some(agrees)))continue
+    }
+    if(!authored.has(key))authored.set(key,[])
+    authored.get(key).push(phrase)
+  }
   const labels=['aria-label','aria-description','aria-valuetext','aria-placeholder','aria-roledescription',
     'aria-braillelabel','aria-brailleroledescription','title','placeholder','alt','label','value']
   const errors=new Map()
@@ -23,6 +38,18 @@ function install(strict) {
     const message=(route||location.hash)+' · '+where+' · '+problem+' · '+sample
     errors.set(problem,message)
     if(!strict)console.error('Count audit: '+message)
+  }
+  function editorial(node){
+    if(!strict || node.closest('pre,blockquote,q,svg,.lawQuote,.result'))return
+    const text=node.textContent.replace(/\s+/g,' ')
+    const fault=(why,s)=>report(node.localName,why+' '+s[0],text.slice(Math.max(0,s.index-33),s.index+55))
+    for(const [why,re] of [
+      ['Spelled quantity',/\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|sixteen)\b/gi],
+      ['Spelled unit count',/(?<![.\w])one (?!(?:another|at a time|comes from|operation and then))(?=\w)|\bOne (?=(?:value|operation|position|index|input|list|choice|pair|setting)s?\b)/g],
+      ['Internal term',/\b(?:overlay|first success|the point|a point in)\b/gi],
+      ['Inline equation',/ (?:=|≡|::) /g],
+      ['Separator',/ · /g]
+    ])for(const s of text.matchAll(re))fault(why,s)
   }
   function inspect(where,words,element){
     // The spoken shortcut is a key, even when its name is a digit.
@@ -41,6 +68,11 @@ function install(strict) {
     for(const item of copy.matchAll(/(?<![\w.])(\d+)\s+(\p{L}+)\b/gu)) {
       const i=item.index
       if(i<skip)continue
+      if(/^\d{4}-\d{2}-\d{2}$/.test(copy.slice(i-8,i+2)))continue
+      if(authored.get(item[0])?.some(p=>{
+        const fragment=copy.slice(i,i+p.length+8).replace(/\|([A-Z]\w*)\|/g,'$1')
+        return fragment.startsWith(p) && !/[\p{L}]/u.test(fragment[p.length]??'')
+      }))continue
       if(!strict){
         const phrase=Array.from(phrases.get(item[1])??[]).find(p=>copy.startsWith(p,i)&&!/[\p{L}]/u.test(copy[i+p.length]??''))
         if(phrase){skip=i+phrase.length;continue}
@@ -57,11 +89,13 @@ function install(strict) {
       if(node.nodeType===Node.TEXT_NODE){words.push(node.data);return}
       if(node.nodeType!==Node.ELEMENT_NODE||node.localName==='script'||node.localName==='style')return
       const tag=node.localName,block=blocks.test(tag)
+      if(strict && node.matches('p,h1,h2,h3,h4,h5,th,td,dd,dt,li,small,.prior,.claim,.findingText summary,article label') && !node.querySelector('pre,blockquote,q,li,p')) editorial(node)
       if(block)words.push('|')
       const start=words.length
       if(node.hasAttributes())for(const attr of node.attributes)
         if(labels.includes(attr.localName))inspect(tag+'@'+attr.localName,attr.value,node)
       for(let el=node.firstChild;el;el=el.nextSibling)visit(el)
+      if(tag==='small' && node.parentElement?.localName==='summary')words.splice(start,0,'|')
       if(tag==='pre'||tag==='code'){
         // Literal Haskell results can't be rewritten. Verify agreement in
         // returned strings, and keep argument syntax distinct from prose.

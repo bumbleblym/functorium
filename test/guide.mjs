@@ -102,9 +102,51 @@ assert.match(guide.snippets.Crosswalk1, /crosswalk1 :: Semialign f => .*\bt a ->
 for (const {className} of vertices) {
   const s = guide.studies[className]
   assert(s.interpretation.startsWith(className+' '),s.interpretation)
-  for (const text of [s.interpretation,s.construction,s.boundary,s.unitNote,s.unitBoundary,
+  for (const value of [{sentence:s.interpretation},s.construction,s.boundary,s.unitNote,s.unitBoundary,
     ...s.conversions.flatMap(c=>[c.assumptions,c.proof])]) {
+    const text = value.sentence
     assert.match(text,/^[A-Z].*\.$/)
     assert.doesNotMatch(text,/first success|a point in| = | → | · |\(\)/)
   }
 }
+
+// The type substitutions depend on the input and output of the
+// construction. Its compiled definition alone cannot explain them.
+const specialisation = {
+  coproduct: 'a = F x\nb = F y\nc = F (x ⋆ y)',
+  projections: 'a = F (x ⋆ y)\nb = F x\nc = F y',
+  eliminator: 't = F (x ⋆ y)\na = F x\nb = F y',
+  split: 'split h p q = contramap h (split id p q)',
+  branch: 'route h p q = contramap h (route id p q)',
+}
+const boundary = {
+  Unalt: 'a = ()\nb = Void\nIdentity (Left ()) :: Identity (Either a b)',
+  Undivise: 'a = ()\nb = Void\nOp (absurd . snd) :: Op Void (a,b)',
+  SumApply: 'a = ()\nb = Void\nLeft (Identity ()) :: Either (Identity a) (Identity b)',
+  SumDecide: 'a = Void\nb = ()\nLeft (Op id) :: Either (Op Void a) (Op Void b)',
+}
+const parametricity = 'k x l r = either l r (k x Left Right)'
+function readEquations(html) {
+  return [...html.matchAll(/<div class="guideEquation"><p>(.*?)<\/p><div class="snippet">.*?<pre>(.*?)<\/pre>/gs)]
+    .map(([,sentence,code])=>[sentence,code].map(s=>s.replace(/<[^>]*>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>')))
+}
+function checkEquations(op,html) {
+  const study = guide.studies[op.className]
+  const rows = readEquations(html)
+  const equations = rows.map(([,code])=>code)
+  const inverse = 'back . forth = id\nforth . back = id'
+  assert(html.includes('<pre>'+inverse+'</pre>'), 'Missing round-trip laws')
+  for (const c of study.conversions) {
+    if (specialisation[c.code]) assert(equations.includes(specialisation[c.code]), 'Missing '+c.code+' equation')
+    if (c.code==='eliminator') assert(rows.some(([s,e])=>/parametricity/i.test(s)&&e===parametricity),'Missing parametricity law')
+    assert(c.assumptions.equation || c.proof.equation, 'Missing equation for '+c.code)
+  }
+  if (boundary[op.className]) assert(equations.includes(boundary[op.className]), 'Missing boundary for '+op.className)
+  const explanations = [study.construction,study.boundary,study.unitNote,study.unitBoundary,
+    ...study.conversions.flatMap(c=>[c.assumptions,c.proof])]
+  assert.deepEqual(rows,explanations.filter(e=>e.equation).map(e=>[e.sentence,e.equation]))
+}
+for(const op of vertices) checkEquations(op,renderStudy(op))
+const elimination = vertices.find(v=>v.className==='SumUnalt')
+const missingLaw = renderStudy(elimination).replace('>k x l r = either l r (k x ', '>k x l r = ')
+assert.throws(()=>checkEquations(elimination,missingLaw),/Missing parametricity law/)

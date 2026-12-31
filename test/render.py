@@ -33,6 +33,20 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
+@cache
+def authored_quantities():
+    # An unmarked numeral must come from a literal in the shipped copy.
+    # Keep the next words to distinguish e.g. "2 list elements" from "2 list".
+    phrases = set()
+    for pattern in ("*.js", "*.json", "*.html"):
+        for path in Path("dist").glob(pattern):
+            source = path.read_text().replace("`", "")
+            words = "zero one two three four five six seven eight nine ten".split()
+            source = re.sub(r"\b(?:" + "|".join(words[1:]) + r")\b", lambda m: str(words.index(m[0])), source)
+            phrases.update(re.findall(r"(?<![\w.])\d+ [a-zA-Z]+(?:[- ][a-zA-Z]+){0,3}", source))
+    return json.dumps(sorted(phrases)).encode()
+
+
 class AuditedSite(Quiet):
     # Parser-inserted modules execute in document order. An init script
     # awaiting import() could finish after app.js had issued its first counts.
@@ -44,7 +58,8 @@ class AuditedSite(Quiet):
             path = path / "index.html"
         if path.suffix != ".html" or not path.is_file():
             return super().do_GET()
-        html = path.read_bytes().replace(b"<head>", b"<head>" + self.audit, 1)
+        html = path.read_bytes().replace(b"<head>", b"<head>" + self.audit.replace(
+            b"/*authored*/[]", authored_quantities()), 1)
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(html)))
@@ -2004,7 +2019,7 @@ def check_title(browser,url):
     assert abs(sample()[0]-first[0])<.01
     handle.press('Enter')
     page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
-    assert sample()[0]>opened[0] and page.get_by_role('heading',name='Apply pairs results from two inputs.',exact=True).count()==1
+    assert sample()[0]>opened[0] and page.get_by_role('heading',name='Apply pairs results from both inputs.',exact=True).count()==1
     assert handle.get_attribute('aria-description') is None
     assert page.locator('#formula').aria_snapshot().count('F a × F b → F (a × b)')==1
     assert page.locator('#structureName').evaluate("""el=>{
@@ -2185,7 +2200,7 @@ def check_disclosures(browser,url):
           return focus <= s.parentElement.querySelector('a').getBoundingClientRect().top
         }"""), (w,h)
         work = 'Applicative programming with effects'
-        credit = 'Conor McBride & Ross Paterson (2008) · Section 7'
+        credit = 'Conor McBride & Ross Paterson (2008), Section 7'
         href = 'https://doi.org/10.1017/S0956796807006326'
         paper = page.get_by_role('link',name=work)
         assert paper.get_attribute('href')==href and credit in paper.text_content(), work
@@ -3472,10 +3487,10 @@ def check_atlas(browser, root):
                     assert failed.count() == 1 and 'Fails' in failed.inner_text()
                 else:
                     failed = page.locator('#details .instance').filter(has_text=name)
-                    assert "Law violation. This instance breaks " + law + "." in failed.text_content()
+                    assert "This instance breaks " + law.replace(" · ", " — ") + "." in failed.text_content()
                 assert "Law violation" in observed and backing[t["support"]] in observed, (t["support"], observed)
                 if t["scope"]["kind"] == "genericProbe":
-                    assert "Generic test. Refuted instance." in observed
+                    assert "The generic test gives the verdict “Refuted instance”." in observed
                 assert "Bounded search" in verdict.locator('.tested').inner_text()
         # Exercise a refuted conjecture with an independent finite success.
         mixed = next((r, heads) for r, rule, _, _, heads in data["lawAssessment"]
@@ -3986,7 +4001,7 @@ def check_hierarchy(browser, url):
         assert "By laws" in proposal.locator(":scope > summary").inner_text()
         assert page.evaluate("async ()=>(await import('./data.js')).catalogue.hierarchy.projection.ruleChanges") == {}
         assert "Counterexample" not in proposal.locator(":scope > summary").inner_text()
-        for name, role in [("Store · Applicative","Contrast"), ("Env","Witness")]:
+        for name, role in [("Store (Applicative)","Contrast"), ("Env","Witness")]:
             model = proposal.locator(".modelResult").filter(has=page.get_by_text(name,exact=True))
             assert model.is_visible() and model.locator("strong").inner_text() == "Checked"
             assert role in model.inner_text() and "supports the proposal" in model.inner_text()

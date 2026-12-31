@@ -105,12 +105,12 @@ analyse label (Domain bound shapes _) observe g = do
       force v@(Thrown _) = pure v
       force v@(View cut tag xs) = evaluate (length xs `seq` cut `seq` T.length tag `seq` v)
       summary (View cut tag xs) = T.unwords [tag,"positions =",shown (length xs) <> (if cut then "+" else "")]
-      summary (Thrown msg) = "exception · " <> msg
+      summary (Thrown msg) = "exception: " <> msg
       prefix (View True _ _) = True
       prefix _ = False
       labels (View cut tag xs) = View cut tag <$> mapM describe xs
       labels (Thrown msg) = pure (Thrown msg)
-      output (Thrown msg) = "exception · " <> msg
+      output (Thrown msg) = "exception: " <> msg
       output (View cut tag xs) = T.unwords [tag,shown (length xs) <> (if cut then "+" else ""),T.intercalate " " xs]
       compareOne (Sides _ _ x y,Supply _ _ ss _) = do
         l <- inspect x
@@ -133,7 +133,7 @@ analyse label (Domain bound shapes _) observe g = do
       let bad = find (maybe False (const True) . snd) results >>= snd
           identifier = T.intercalate "/" ["positions",T.pack (show (lawOwner ref)),lawName ref,label]
           failure (k,input,a,b) = (k,Observation (LawSubject ref) key
-            (label <> " · skeleton indices and sizes " <> input) identifier a b GenericProbe)
+            ("For " <> label <> ", each pair gives the shape index and the number of positions.\n" <> input) identifier a b GenericProbe)
       pure (Run ref key domain (length results) (length (filter fst results)) (failure <$> bad))
   where shown :: Show b => b -> Text
         shown = T.pack . show

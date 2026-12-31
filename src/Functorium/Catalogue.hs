@@ -68,7 +68,7 @@ catalogue = Catalogue
           , laws = canonical
           , instances = []
           , example = Example "fmap length (Just \"Haskell\")\n-- Just 7" ""
-          , detail = "The operator <$> is the infix spelling of fmap. A Functor alone cannot combine two independent contexts."
+          , detail = "The operator <$> is the infix spelling of fmap. A Functor alone cannot combine 2 independent contexts."
           })
       )
     , ( classEntry Apply
@@ -79,7 +79,7 @@ catalogue = Catalogue
           , Note ["IO"] "This instance performs actions in sequence."
           ] (\canonical -> Documentation
           { operations = ["<.>"]
-          , description = "Apply a function in one context to a value in another. Both contexts must already exist."
+          , description = "Apply a function in 1 context to a value in another. Both contexts must already exist."
           , definition = ""
           , alternative = "You can define `liftF2` instead of `(<.>)`."
           , laws = canonical
@@ -113,7 +113,7 @@ catalogue = Catalogue
           , Note ["NonEmpty"] "Concatenation needs an empty list for an identity. NonEmpty has no such value."
           ] (\canonical -> Documentation
           { operations = ["<!>"]
-          , description = "Combine two alternatives of the same type with an associative choice."
+          , description = "Combine 2 alternatives of the same type with an associative choice."
           , definition = ""
           , alternative = ""
           , laws = canonical
@@ -142,7 +142,7 @@ catalogue = Catalogue
           [ Note ["Maybe"] "A missing value propagates as Nothing."
           , Note ["[]"] "This instance combines every possible result in list order."
           , Note ["IntMap"] "This instance combines values only at matching keys."
-          , Note ["NonEmpty"] "The result always has at least one element."
+          , Note ["NonEmpty"] "The result always has at least 1 element."
           , Note ["IO"] "This instance performs actions in sequence."
           ] (\canonical -> Documentation
           { operations = [">>-"]
@@ -152,7 +152,7 @@ catalogue = Catalogue
           , laws = canonical
           , instances = []
           , example = Example "[1,2] >>- (\\x -> [x, -x])\n-- [1,-1,2,-2]" "import Data.Functor.Bind"
-          , detail = "Like multiplication of a semigroup, join is associative. Here the operation combines two layers of the same functor by composition."
+          , detail = "Like multiplication of a semigroup, join is associative. Here the operation combines 2 layers of the same functor by composition."
           })
       )
     , ( classEntry Monad
@@ -236,10 +236,10 @@ catalogue = Catalogue
     , ( classEntry MonadZip
           [ Note ["[]"] "This instance zips to the length of the shorter list."
           , Note ["Maybe"] "A missing value propagates as Nothing."
-          , Note ["NonEmpty"] "This instance zips two nonempty lists."
+          , Note ["NonEmpty"] "This instance zips 2 nonempty lists."
           ] (\canonical -> Documentation
           { operations = ["mzip"]
-          , description = "Combine matching positions from two monadic structures."
+          , description = "Combine matching positions from 2 monadic structures."
           , definition = ""
           , alternative = "You can define `mzipWith` instead."
           , laws = canonical
@@ -249,25 +249,25 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Semigroup
-          [ Note ["[a]"] "This instance appends two lists."
+          [ Note ["[a]"] "This instance appends 2 lists."
           , Note ["NonEmpty a"] "This instance appends lists that must each have an element."
           , Note ["Sum a"] "Sum Int adds the wrapped numbers."
           , Note ["Ordering"] "This instance keeps the first non-EQ result."
           ] (\canonical -> Documentation
           { operations = ["<>"]
-          , description = "Combine two values of the same type. Grouping the operations does not affect the result."
+          , description = "Combine 2 values of the same type. Grouping the operations does not affect the result."
           , definition = ""
           , alternative = "You can define `sconcat` instead."
           , laws = canonical
           , instances = []
           , example = Example "\"type\" <> \"class\"\n-- \"typeclass\"" ""
-          , detail = "A semigroup can combine one or more values. A nonempty list has an associative append but no empty list of the same type."
+          , detail = "A semigroup can combine a nonempty collection of values. A nonempty list has an associative append but no empty list of the same type."
           })
       )
     , ( classEntry Monoid
           [ Note ["[a]"] "This instance uses the empty list."
-          , Note ["Sum a"] "For Sum Int, the identity for addition is zero."
-          , Note ["Product a"] "For Product Int, the identity for multiplication is one."
+          , Note ["Sum a"] "For Sum Int, the identity for addition is 0."
+          , Note ["Product a"] "For Product Int, the identity for multiplication is 1."
           , Note ["Ordering"] "EQ lets the next comparison decide."
           ] (\canonical -> Documentation
           { operations = ["mempty"]
@@ -282,7 +282,7 @@ catalogue = Catalogue
       )
     , ( presentation Semigroupal (\canonical -> Documentation
           { operations = ["pair"]
-          , description = "Pair the results of two existing computations. This presents Apply using products."
+          , description = "Pair the results of 2 existing computations. This presents Apply using products."
           , definition = "pair :: Apply f => f a -> f b -> f (a,b)\npair = liftF2 (,)"
           , alternative = "Equivalent interface: a Functor with `pair`."
           , laws =  canonical
@@ -343,7 +343,7 @@ catalogue = Catalogue
       )
     , ( presentation Join (\canonical -> Documentation
           { operations = ["join"]
-          , description = "Collapse two nested layers into one. This is semigroup multiplication under functor composition."
+          , description = "Collapse 2 nested layers into 1. This is semigroup multiplication under functor composition."
           , definition = "join :: Bind m => m (m a) -> m a\njoin x = x >>- id"
           , alternative = "Recover `m >>- k = join (fmap k m)`."
           , laws = canonical
@@ -374,9 +374,9 @@ catalogue = Catalogue
       )
     , ( classEntry Foldable
           [ Note ["[]"] "This instance combines elements from left to right."
-          , Note ["Maybe"] "This instance contributes zero or one value."
+          , Note ["Maybe"] "This instance contributes at most 1 value."
           , Note ["(,) a"] "This instance visits only the second position."
-          , Note ["NonEmpty"] "This instance visits at least one element."
+          , Note ["NonEmpty"] "This instance visits at least 1 element."
           ] (\canonical -> Documentation
           { operations = ["foldMap"]
           , description = "Summarize a structure by combining its elements in a consistent order."
@@ -389,8 +389,8 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Foldable1
-          [ Note ["NonEmpty"] "The result always has at least one element."
-          , Note ["Identity"] "This instance contains exactly one value."
+          [ Note ["NonEmpty"] "The result always has at least 1 element."
+          , Note ["Identity"] "This instance contains exactly 1 value."
           , Note ["(,) a"] "This instance visits only the second position."
           ] (\canonical -> Documentation
           { operations = ["foldMap1"]
@@ -420,12 +420,12 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Traversable1
-          [ Note ["NonEmpty"] "The result always has at least one element."
-          , Note ["Identity"] "This instance contains exactly one value."
+          [ Note ["NonEmpty"] "The result always has at least 1 element."
+          , Note ["Identity"] "This instance contains exactly 1 value."
           , Note ["(,) a"] "This instance visits only the second position."
           ] (\canonical -> Documentation
           { operations = ["traverse1"]
-          , description = "Traverse at least one element, so the effect only needs Apply."
+          , description = "Traverse at least 1 element, so the effect only needs Apply."
           , definition = ""
           , alternative = "You can define `sequence1` instead."
           , laws = canonical
@@ -439,13 +439,13 @@ catalogue = Catalogue
           , Note ["(,)"] "This instance uses both positions of a pair."
           ] (\canonical -> Documentation
           { operations = ["bimap"]
-          , description = "Map covariantly over both parameters of a two-argument type constructor."
+          , description = "Map covariantly over both parameters of a binary type constructor."
           , definition = ""
           , alternative = "Alternatively, define both `first` and `second`."
           , laws = canonical
           , instances = []
           , example = Example "bimap length (+1) (\"hi\", 3)\n-- (2,4)" "import Data.Bifunctor"
-          , detail = "Since base 4.18, fixing any first argument must give a Functor. Orion shows this quantified requirement with one edge."
+          , detail = "Since base 4.18, fixing any first argument must give a Functor. Orion shows this quantified requirement with 1 edge."
           })
       )
     , ( classEntry Bifoldable
@@ -479,8 +479,8 @@ catalogue = Catalogue
     , ( classEntry Extend
           [ Note ["[]"] "Each position sees the suffix starting there."
           , Note ["Maybe"] "There is no observation position in Nothing."
-          , Note ["Identity"] "This instance contains exactly one value."
-          , Note ["NonEmpty"] "The result always has at least one element."
+          , Note ["Identity"] "This instance contains exactly 1 value."
+          , Note ["NonEmpty"] "The result always has at least 1 element."
           ] (\canonical -> Documentation
           { operations = ["extended"]
           , description = "Compute a new result at each position by inspecting its surrounding context."
@@ -494,7 +494,7 @@ catalogue = Catalogue
       )
     , ( classEntry Comonad
           [ Note ["NonEmpty"] "This instance observes the head and extends over nonempty suffixes."
-          , Note ["Identity"] "This instance contains exactly one value."
+          , Note ["Identity"] "This instance contains exactly 1 value."
           , Note ["(,) a"] "This instance observes a value paired with a fixed environment."
           ] (\canonical -> Documentation
           { operations = ["extract", "extend"]
@@ -511,7 +511,7 @@ catalogue = Catalogue
           [ Note ["(->)"] "This instance works on ordinary functions."
           , Note ["Kleisli a"] "Kleisli arrows over Maybe can return Nothing."
           , Note ["Kleisli a"] "Over lists they can return any number of results."
-          , Note ["(,)"] "Composition retains the two outer endpoints."
+          , Note ["(,)"] "Composition retains the 2 outer endpoints."
           ] (\canonical -> Documentation
           { operations = ["o"]
           , description = "Compose arrows with matching endpoints. No identity arrow is required."
@@ -520,7 +520,7 @@ catalogue = Catalogue
           , laws = canonical
           , instances = []
           , example = Example "o (+1) (*2) 3\n-- 7" "import Data.Semigroupoid"
-          , detail = "A semigroupoid with one object behaves like a semigroup. A Kleisli arrow only needs Bind for composition."
+          , detail = "A semigroupoid with 1 object behaves like a semigroup. A Kleisli arrow only needs Bind for composition."
           })
       )
     , ( classEntry Category
@@ -544,7 +544,7 @@ catalogue = Catalogue
           , Note ["Kleisli a"] "Over lists they can return any number of results."
           ] (\canonical -> Documentation
           { operations = ["arr", "first"]
-          , description = "Embed functions into a category and run an arrow on one component of a pair."
+          , description = "Embed functions into a category and run an arrow on 1 component of a pair."
           , definition = ""
           , alternative = "You can replace `first` with `(***)`."
           , laws = canonical
@@ -627,8 +627,8 @@ catalogue = Catalogue
       )
     , ( classEntry Contravariant
           [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares two inputs."
-          , Note ["Equivalence"] "This instance checks whether two inputs are equivalent."
+          , Note ["Comparison"] "This instance compares 2 inputs."
+          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
           , Note ["Op a"] "This instance pre-composes a function whose result type is fixed."
           ] (\canonical -> Documentation
           { operations = ["contramap"]
@@ -643,11 +643,11 @@ catalogue = Catalogue
       )
     , ( classEntry Divise
           [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares two inputs."
-          , Note ["Equivalence"] "This instance checks whether two inputs are equivalent."
+          , Note ["Comparison"] "This instance compares 2 inputs."
+          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["divise"]
-          , description = "Split one input and feed both pieces to consumers. This is the contravariant counterpart of Apply."
+          , description = "Split 1 input and feed both pieces to consumers. This is the contravariant counterpart of Apply."
           , definition = ""
           , alternative = ""
           , laws = canonical
@@ -658,11 +658,11 @@ catalogue = Catalogue
       )
     , ( classEntry Divisible
           [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares two inputs."
-          , Note ["Equivalence"] "This instance checks whether two inputs are equivalent."
+          , Note ["Comparison"] "This instance compares 2 inputs."
+          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["divide", "conquer"]
-          , description = "Combine two consumers and provide a neutral consumer that ignores its input."
+          , description = "Combine 2 consumers and provide a neutral consumer that ignores its input."
           , definition = ""
           , alternative = ""
           , laws = canonical
@@ -673,11 +673,11 @@ catalogue = Catalogue
       )
     , ( classEntry Decide
           [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares two inputs."
-          , Note ["Equivalence"] "This instance checks whether two inputs are equivalent."
+          , Note ["Comparison"] "This instance compares 2 inputs."
+          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["decide"]
-          , description = "Route each input to one of two consumers. This is the contravariant counterpart of Alt."
+          , description = "Route each input to 1 of 2 consumers. This is the contravariant counterpart of Alt."
           , definition = ""
           , alternative = ""
           , laws = canonical
@@ -688,8 +688,8 @@ catalogue = Catalogue
       )
     , ( classEntry Conclude
           [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares two inputs."
-          , Note ["Equivalence"] "This instance checks whether two inputs are equivalent."
+          , Note ["Comparison"] "This instance compares 2 inputs."
+          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["conclude"]
           , description = "Give a consumer an impossible input as the identity for routing."
@@ -703,8 +703,8 @@ catalogue = Catalogue
       )
     , ( classEntry Decidable
           [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares two inputs."
-          , Note ["Equivalence"] "This instance checks whether two inputs are equivalent."
+          , Note ["Comparison"] "This instance compares 2 inputs."
+          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["choose", "lose"]
           , description = "Extend product consumers with a choice of branches and an impossible branch."
@@ -747,7 +747,7 @@ catalogue = Catalogue
         })
     , classEntry Choice [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["left'"]
-        , description = "Act on one branch of a sum."
+        , description = "Act on 1 branch of a sum."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "left' (+1) (Right True) :: Either Int Bool\n-- Right True" "import Data.Profunctor.Choice"
         , detail = "The unselected alternative passes through unchanged."
@@ -782,7 +782,7 @@ catalogue = Catalogue
         })
     , classEntry ProductProfunctor [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["***!"]
-        , description = "Run two processes side by side on paired inputs."
+        , description = "Run 2 processes side by side on paired inputs."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "((+1) ***! even) (3,2)\n-- (4,True)" "import Data.Profunctor.Product"
         , detail = "With a shared input, purePP and **** give the familiar applicative operations."
@@ -823,7 +823,7 @@ catalogue = Catalogue
     , Equivalence Alt SumPairing
         "Natural associative choice, with branching obtained by tagging each side."
     , Equivalence Plus SumUnit
-        "Natural associative choice and a natural two-sided zero, specialized to Void."
+        "Natural associative choice and a natural zero on both sides, specialized to Void."
     , Equivalence Bind Join
         "Natural associative join, with Apply agreeing with the induced bind."
     , Equivalence Monad UnitAndJoin
@@ -841,7 +841,7 @@ catalogue = Catalogue
     , Conceptual Analogy (Class Monoid) (Form UnitAndJoin)
         "A monoid under functor composition."
     , Conceptual Analogy (Class Profunctor) (Class Bifunctor)
-        "Two parameters with different variance patterns."
+        "2 parameters with different variance patterns."
     , Conceptual Analogy (Class Profunctor) (Class Contravariant)
         "The first parameter varies contravariantly."
     ]
@@ -856,11 +856,11 @@ catalogue = Catalogue
     , Comparison (Class Bind) (Class Monad)
         "Bind supports dependent sequencing. Monad also has pure, so a computation can return a new value without borrowing an existing context."
     , Comparison (Class Apply) (Class Alt)
-        "Apply combines two different results. Alt combines alternatives of the same result type. For lists this is the difference between a Cartesian product and concatenation."
+        "Apply combines 2 different results. Alt combines alternatives of the same result type. For lists this is the difference between a Cartesian product and concatenation."
     , Comparison (Class Plus) (Class Alternative)
         "Plus only needs choice and an identity. Alternative also needs the product and unit supplied by Applicative. IntMap has Plus without Alternative."
     , Comparison (Class Functor) (Class Apply)
-        "Functor changes the result of one computation. Apply can combine two computations even if neither contains a pure value to start with."
+        "Functor changes the result of 1 computation. Apply can combine 2 computations even if neither contains a pure value to start with."
     , Comparison (Class Semigroup) (Class Monoid)
         "Monoid adds an identity to an associative operation. NonEmpty has associative append, but no identity."
     , Comparison (Class Apply) (Form Semigroupal)
@@ -874,7 +874,7 @@ catalogue = Catalogue
     , Comparison (Class Bind) (Form Join)
         "Recover `join m = m >>- id`. Conversely `m >>- k = join (fmap k m)`. The multiplication here is associative under functor composition."
     , Comparison (Class Monad) (Form UnitAndJoin)
-        "The monoidal unit is pure. The multiplication is join. Binding first maps a function returning another context and then joins the two layers."
+        "The monoidal unit is pure. The multiplication is join. Binding first maps a function returning another context and then joins the 2 layers."
     , Comparison (Class Alt) (Class Alternative)
         "Alt gives choice alone over a Functor. Alternative also has an empty choice and an Applicative superclass."
     , Comparison (Form Semigroupal) (Form Monoidal)
@@ -882,9 +882,9 @@ catalogue = Catalogue
     , Comparison (Class Apply) (Class Bind)
         "Apply combines independent inputs. Bind lets the second computation depend on the first result. Neither requires pure."
     , Comparison (Class Foldable) (Class Foldable1)
-        "A possibly empty structure needs a Monoid for foldMap. With at least one element, foldMap1 can use a Semigroup."
+        "A possibly empty structure needs a Monoid for foldMap. With at least 1 element, foldMap1 can use a Semigroup."
     , Comparison (Class Traversable) (Class Traversable1)
-        "Traversable1 guarantees at least one position. No pure is needed to rebuild an empty shape, so Apply suffices."
+        "Traversable1 guarantees at least 1 position. No pure is needed to rebuild an empty shape, so Apply suffices."
     , Comparison (Class Extend) (Class Comonad)
         "Extend permits inspection at every position. Comonad also singles out a value with extract. Lists allow extension, but only nonempty lists always have a head."
     , Comparison (Class Semigroupoid) (Class Category)

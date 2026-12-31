@@ -22,21 +22,21 @@ entries =
         , instances = []
         , example = Example "invmap (+1) (subtract 1) (Just 4)\n-- Just 5"
                             "import Data.Functor.Invariant"
-        , detail = "A Functor or a Contravariant can supply one direction and ignore the other. The corresponding wrappers witness these constructions. Neither class declares Invariant as a superclass."
+        , detail = "A Functor or a Contravariant can supply 1 direction and ignore the other. The corresponding wrappers witness these constructions. Neither class declares Invariant as a superclass."
         })
     )
   , ( classEntry Inply
         [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["gathered"]
-        , description = "Pair two invariant structures so that the result can also be split."
+        , description = "Pair 2 invariant structures so that the result can also be split."
         , definition = ""
         , alternative = "Alternatively define `gather` with both a constructor and a splitter."
         , laws = canonical
         , instances = []
         , example = Example "unwrapFunctor (gathered (WrapFunctor (Just 2)) (WrapFunctor (Just 'x')))\n-- Just (2,'x')"
                             "import Data.Functor.Invariant (WrappedFunctor(..))\nimport Data.Functor.Invariant.Inplicative"
-        , detail = "The producer builds a pair. A consumer reads its two fields. Each map travels in the direction required by that part of the structure."
+        , detail = "The producer builds a pair. A consumer reads its 2 fields. Each map travels in the direction required by that part of the structure."
         })
     )
   , ( classEntry Inplicative
@@ -59,7 +59,7 @@ entries =
         { operations = ["swerved"]
         , description = "Choose between invariant branches with an explicit tag."
         , definition = ""
-        , alternative = "Alternatively define `swerve` with two injections and a case split."
+        , alternative = "Alternatively define `swerve` with 2 injections and a case split."
         , laws = canonical
         , instances = []
         , example = Example "unwrapFunctor (swerved (WrapFunctor (Just 1)) (WrapFunctor (Just 'x')))\n-- Just (Left 1)"
@@ -100,9 +100,9 @@ entries =
         , Note ["Maybe"] "Both projections have the same presence."
         ] (\canonical -> Documentation
         { operations = ["unzip"]
-        , description = "Project the two components of each pair without changing the outer shape."
+        , description = "Project the 2 components of each pair without changing the outer shape."
         , definition = ""
-        , alternative = "Alternatively define `unzipWith`. The helper `unzipDefault` uses two projections."
+        , alternative = "Alternatively define `unzipWith`. The helper `unzipDefault` uses 2 projections."
         , laws = canonical
         , instances = []
         , example = Example "Z.unzip [(1,'a'),(2,'b')]\n-- ([1,2],\"ab\")"
@@ -175,14 +175,14 @@ entries =
         , Note ["IntMap"] "Keep each key on the sides that carry a value."
         ] (\canonical -> Documentation
         { operations = ["unalign"]
-        , description = "Recover the two contributions from tagged positions."
+        , description = "Recover the 2 contributions from tagged positions."
         , definition = ""
         , alternative = "Alternatively define `unalignWith`."
         , laws = canonical
         , instances = []
         , example = Example "unalign (IntMap.singleton 7 (These 2 'a'))\n-- (fromList [(7,2)],fromList [(7,'a')])"
                             "import Data.Align\nimport Data.These (These(..))\nimport qualified Data.IntMap as IntMap"
-        , detail = "A key tagged This or That appears on one side. A key tagged These appears in both maps. The keys keep the contributions at their original positions."
+        , detail = "A key tagged This or That appears on 1 side. A key tagged These appears in both maps. The keys keep the contributions at their original positions."
         })
     )
   , ( classEntry Crosswalk
@@ -201,7 +201,7 @@ entries =
         })
     )
   , ( classEntry Keyed
-        [ Note ["[]"] "Keys are zero-based Int positions."
+        [ Note ["[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["mapWithKey"]
         , description = "Give a mapping function both the key and the value at each position."
@@ -218,7 +218,7 @@ entries =
         [ Note ["[]"] "The length is the smaller input length."
         ] (\canonical -> Documentation
         { operations = ["zip"]
-        , description = "Combine two containers at matching positions."
+        , description = "Combine 2 containers at matching positions."
         , definition = ""
         , alternative = "Alternatively define `zipWith`."
         , laws = canonical
@@ -229,7 +229,7 @@ entries =
         })
     )
   , ( classEntry ZipWithKey
-        [ Note ["[]"] "Keys are zero-based Int positions."
+        [ Note ["[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["zipWithKey"]
         , description = "Use the common key while combining matching values."
@@ -243,7 +243,7 @@ entries =
         })
     )
   , ( classEntry Lookup
-        [ Note ["[]"] "Keys are zero-based Int positions."
+        [ Note ["[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["lookup"]
         , description = "Look up a key and report absence explicitly."
@@ -257,7 +257,7 @@ entries =
         })
     )
   , ( classEntry Indexable
-        [ Note ["[]"] "Keys are zero-based Int positions."
+        [ Note ["[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["index"]
         , description = "Read an element at a key known to be present."
@@ -271,10 +271,10 @@ entries =
         })
     )
   , ( classEntry Adjustable
-        [ Note ["[]"] "Keys are zero-based Int positions."
+        [ Note ["[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["adjust"]
-        , description = "Change an existing value at one key."
+        , description = "Change an existing value at 1 key."
         , definition = ""
         , alternative = ""
         , laws = canonical
@@ -285,7 +285,7 @@ entries =
         })
     )
   , ( classEntry FoldableWithKey
-        [ Note ["[]"] "Keys are zero-based Int positions."
+        [ Note ["[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["foldMapWithKey"]
         , description = "Fold a structure with access to its keys."
@@ -313,7 +313,7 @@ entries =
         })
     )
   , ( classEntry TraversableWithKey
-        [ Note ["[]"] "Keys are zero-based Int positions."
+        [ Note ["[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["traverseWithKey"]
         , description = "Traverse a shape with effects that can inspect each key."
@@ -330,7 +330,7 @@ entries =
         [ Note ["NonEmpty"] "There is always a first position, with key 0."
         ] (\canonical -> Documentation
         { operations = ["traverseWithKey1"]
-        , description = "Traverse at least one keyed position with an Apply effect."
+        , description = "Traverse at least 1 keyed position with an Apply effect."
         , definition = ""
         , alternative = ""
         , laws = canonical
@@ -341,7 +341,7 @@ entries =
         })
     )
   , ( classEntry FunctorWithIndex
-        [ Note ["Int", "[]"] "Keys are zero-based Int positions."
+        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["imap"]
         , description = "Map values with an index determined by the container."
@@ -351,11 +351,11 @@ entries =
         , instances = []
         , example = Example "imap (,) \"ab\"\n-- [(0,'a'),(1,'b')]"
                             "import Data.Functor.WithIndex"
-        , detail = "The functional dependency fixes one index type per functor. This is a distinct interface from Keyed in Data.Key."
+        , detail = "The functional dependency fixes 1 index type per functor. This is a distinct interface from Keyed in Data.Key."
         })
     )
   , ( classEntry FoldableWithIndex
-        [ Note ["Int", "[]"] "Keys are zero-based Int positions."
+        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["ifoldMap"]
         , description = "Combine contributions that depend on each element’s index."
@@ -369,7 +369,7 @@ entries =
         })
     )
   , ( classEntry TraversableWithIndex
-        [ Note ["Int", "[]"] "Keys are zero-based Int positions."
+        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["itraverse"]
         , description = "Traverse an indexed shape and rebuild it inside an effect."
@@ -383,7 +383,7 @@ entries =
         })
     )
   , ( classEntry SemialignWithIndex
-        [ Note ["Int", "[]"] "Keys are zero-based Int positions."
+        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["ialignWith"]
         , description = "Handle a union of shapes with access to the output position."
@@ -397,21 +397,21 @@ entries =
         })
     )
   , ( classEntry ZipWithIndex
-        [ Note ["Int", "[]"] "Keys are zero-based Int positions."
+        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["izipWith"]
-        , description = "Use an index to combine values in the overlap of two structures."
+        , description = "Use an index to combine values in the overlap of 2 structures."
         , definition = ""
         , alternative = ""
         , laws = canonical
         , instances = []
         , example = Example "izipWith (\\i x y -> i+x+y) [1,2] [3,4]\n-- [4,7]"
                             "import Data.Semialign.Indexed"
-        , detail = "The indexed analogue of Data.Zip.zipWith uses only positions shared by the two inputs."
+        , detail = "The indexed analogue of Data.Zip.zipWith uses only positions shared by the 2 inputs."
         })
     )
   , ( classEntry RepeatWithIndex
-        [ Note ["Int", "[]"] "Keys are zero-based Int positions."
+        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["irepeat"]
         , description = "Construct a full shape by computing a value at each index."
@@ -450,11 +450,11 @@ entries =
         , instances = []
         , example = Example "wither (\\n -> Just (if odd n then Just n else Nothing)) [1..4]\n-- Just [1,3]"
                             "import Witherable"
-        , detail = "The outer effect governs the traversal as a whole. The inner Maybe governs the fate of one element."
+        , detail = "The outer effect governs the traversal as a whole. The inner Maybe governs the fate of 1 element."
         })
     )
   , ( classEntry FilterableWithIndex
-        [ Note ["Int", "[]"] "Keys are zero-based Int positions."
+        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["imapMaybe"]
         , description = "Let an element’s original index influence whether it survives."
@@ -468,7 +468,7 @@ entries =
         })
     )
   , ( classEntry WitherableWithIndex
-        [ Note ["Int", "[]"] "Keys are zero-based Int positions."
+        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["iwither"]
         , description = "Filter an indexed traversal inside an applicative effect."
@@ -483,7 +483,7 @@ entries =
     )
   , ( classEntry Distributive
         [ Note ["(->) a"] "Evaluate every function in the same environment."
-        , Note ["Identity"] "Move the one available slot outside."
+        , Note ["Identity"] "Move the sole available slot outside."
         ] (\canonical -> Documentation
         { operations = ["distribute"]
         , description = "Move a functor of fixed-shape structures inside that shape."
@@ -498,7 +498,7 @@ entries =
     )
   , ( classEntry Representable
         [ Note ["(->) a"] "The function’s input type serves as its index."
-        , Note ["Identity"] "There is one position, indexed by ()."
+        , Note ["Identity"] "There is 1 position, indexed by ()."
         ] (\canonical -> Documentation
         { operations = ["tabulate", "index"]
         , description = "Describe a functor as a table indexed by a fixed type."
@@ -522,7 +522,7 @@ entries =
         , instances = []
         , example = Example "leftAdjunct (\\(r,x) -> r+x) 2 3\n-- 5"
                             "import Data.Functor.Adjunction"
-        , detail = "The two constraints use different functors. The adjunction for products and functions gives currying with the arguments exchanged."
+        , detail = "The 2 constraints use different functors. The adjunction for products and functions gives currying with the arguments exchanged."
         })
     )
   , ( classEntry ContraRepresentable
@@ -544,7 +544,7 @@ entries =
         [ Note ["Predicate", "Predicate"] "Transposition exchanges the arguments of a Boolean relation."
         ] (\canonical -> Documentation
         { operations = ["unit", "counit"]
-        , description = "Exchange the arguments of a relation expressed by two contravariant functors."
+        , description = "Exchange the arguments of a relation expressed by 2 contravariant functors."
         , definition = ""
         , alternative = "Alternatively define `leftAdjunct` and `rightAdjunct`."
         , laws = canonical
@@ -627,7 +627,7 @@ links =
   , Conceptual Analogy (Class Inalt) (Class Decide)
       "A consuming choice inspects the tag to route an input."
   , Conceptual Analogy (Class Zip) (Class KeyZip)
-      "Both combine matching positions. The two packages declare different parents."
+      "Both combine matching positions. The 2 packages declare different parents."
   , Conceptual Analogy (Class Representable) (Class ContraRepresentable)
       "A fixed type can describe an input position or an output observation."
   , Conceptual Analogy (Class Adjunction) (Class ContraAdjunction)
@@ -639,7 +639,7 @@ links =
   , Conceptual Analogy (Class Distributive) (Class Traversable)
       "They move a context across a shape in opposite directions under different constraints."
   , Conceptual Analogy (Class Apply) (Class Unzip)
-      "One combines two inputs and the other projects an existing pair. No inverse law is implied."
+      "The first combines 2 inputs and the other projects an existing pair. No inverse law is implied."
   , Conceptual Analogy (Class Filterable) (Class Unalign)
-      "Filtering each tag can recover the two contributions for suitable shapes."
+      "Filtering each tag can recover the 2 contributions for suitable shapes."
   ]

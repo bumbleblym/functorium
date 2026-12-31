@@ -1,6 +1,6 @@
 import { catalogue, entries, lawAddress, atlas, operations, operationsOf, providersOf, slices } from './data.js'
 import { byId, charts } from './space.js'
-import { prose, classLabel, esc, highlight, lawMarkup, sentence, list } from './markup.js'
+import { prose, testDomain, classLabel, esc, highlight, lawMarkup, sentence, list } from './markup.js'
 import { icon } from './icons.js'
 
 const link = id => `<button class="tag" data-go="${esc(id)}">${classLabel(id)}</button>`
@@ -38,7 +38,7 @@ export function lawEvidence({law, claim, witness, status, instance}) {
   const assessment = {
     Checked: 'holds on all tested inputs',
     Counterexample: 'fails in the following example',
-    Vacuous: 'has only one tested input, so the check cannot distinguish alternatives',
+    Vacuous: 'has a single tested input, so the check cannot distinguish alternatives',
     Open: 'has no recorded result here',
     Sampled: 'agrees on the sample',
     Proved: 'has a proof',
@@ -48,7 +48,7 @@ export function lawEvidence({law, claim, witness, status, instance}) {
   const result = witness && status === 'Counterexample'
     ? '<pre>'+esc(witness.input.replaceAll(' · ', '\n'))+'\n'+esc(witness.left+' ≠ '+witness.right)+'</pre>'
     : witness ? '<p>The check covers '+esc(sentence(witness.input.replace(/^(Every|The) /,c=>c.toLowerCase())))+'</p>' : ''
-  return `<div class="opEvidence"><p>For <b class="typ">${esc(instance)}</b>, the law “${esc(law.lawName)}” ${assessment}.</p>
+  return `<div class="opEvidence"><p>For <b class="typ">${esc(instance)}</b>, the law “${esc(law.lawName.replaceAll(' · ',' — '))}” ${assessment}.</p>
     <pre class="law">${esc(claim)}</pre>${result}
     ${witness?.support?.contents ? '<blockquote>'+esc(witness.support.contents)+'</blockquote>' : ''}</div>`
 }
@@ -79,14 +79,14 @@ export function neighbourhood(op, system) {
   add(op.mirror,'Polarity mirror')
   add(other.id,'Converse')
   const rows = [...labels].map(([id,names]) =>
-    '<div>' + esc(names.join(' · ')) + cellLink(id) + '</div>')
-  return `<p>A neighbour changes one setting. A polarity mirror reverses the direction of mapping, as when a producer becomes a consumer. A converse reverses the operation’s arrow.</p>
+    '<div>' + esc(list(names)) + cellLink(id) + '</div>')
+  return `<p>A neighbour changes a single setting. A polarity mirror reverses the direction of mapping, as when a producer becomes a consumer. A converse reverses the operation’s arrow.</p>
     <div class="neighbours">${rows.join('')}</div>
     <h4>Reversing the arrow does not guarantee an inverse</h4>
     <p>A round trip runs both operations in succession. A strong pair restores the input in either order, both for the main operation and for its unit and counit.</p>
     <p>${strong.length ? 'Both round trips hold for '+esc(list(strong.map(i=>i.title)))+' at both types.'
       : partial.length ? 'Both pairing checks passed on the tested inputs for '+esc(list(partial.map(i=>i.title)))+'. The unit checks include a single possible value, which cannot distinguish alternatives.'
-      : 'The catalogue records no example where all four round trips hold.'}</p>
+      : 'The catalogue records no example where all 4 round trips hold.'}</p>
     <pre>${esc(op.unitName)} ↔ ${esc(other.unitName)}</pre>
     <button data-trips="${other.id}">Compare ${op.className} and ${other.className} ${icon('compare')}</button>`
 }
@@ -161,7 +161,7 @@ export function tableView(slice, cls, selected) {
       'For example, the Lax operation applies each function in a list to each argument in a second list.'],
     strengths: ['Strength moves a fixed input inside a functor',
       'For example, product strength pairs a fixed value with each element of a list.'],
-    distributive: ['Exchanging two functors depends on the constraints on each',
+    distributive: ['Exchanging 2 functors depends on the constraints on each',
       'For example, traverse can turn a list of optional values into an optional list using Applicative.'],
     fixed: ['A functor can exchange data with a fixed type, a list or a function',
       'For example, tabulate builds a structure from a lookup function. Indexing the structure recovers the function.'],
@@ -204,7 +204,7 @@ const methodPicker = (side,ids,value)=>picker(side+' method',side,ids.map(id=>
   [id,id+(members[id].count?' · '+members[id].count:'')]),value)
 const lawTitle = r => {
   const [id,name]=lawAddress(r)
-  return `the ${esc(id)} law “${esc(name)}”`
+  return `the ${esc(id)} law “${esc(name.replaceAll(' · ',' — '))}”`
 }
 const lengthsByMethod = {'+':'sum', '×':'product', min:'minimum', max:'maximum'}
 
@@ -220,7 +220,7 @@ export function answer(a,b,bag) {
   const checks=(p.runs??[]).map(k=>{
     const rows=[...catalogue.slots.get(k).results].map(([name,t])=>
       `<tr><th scope="row">${esc(name.replace(' · ', ', '))}</th><td>${t.result==='Counterexample'
-        ? 'A counterexample was found.' : 'The check passed.'}</td><td>${esc(t.domain)}</td></tr>`)
+        ? 'A counterexample was found.' : 'The check passed.'}</td><td>${testDomain(t.domain)}</td></tr>`)
     return `<table><caption>Checks for ${esc(k)}</caption><thead><tr><th>Instance</th><th>Result</th><th>Inputs</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
   })
   const questions=[...(p.instances??[]),...(bag?.parameters??[]).filter(t=>t.to===a || t.to===b)]
@@ -245,7 +245,7 @@ function pairControls(xs,ys,bag,a,b) {
   const others=ys.filter(k=>k!==a)
   if (!others.includes(b)) b=others[0]
   return `<div class="slotPicks">${methodPicker('First',xs,a)}${others.length?methodPicker('Second',others,b):''}</div>
-    <div aria-live="polite">${b?answer(a,b,bag):'Only one method matches the selection.'}</div>`
+    <div aria-live="polite">${b?answer(a,b,bag):'A single method matches the selection.'}</div>`
 }
 
 export function parallelReport(id) {

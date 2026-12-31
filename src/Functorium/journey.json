@@ -181,7 +181,7 @@
     {
       "id": "tesseract",
       "title": "Tesseract",
-      "summary": "Choosing how to combine inputs and outputs determines a binary operation and its unit. The two Atlas charts show the same choices from different angles.",
+      "summary": "Choosing how to combine inputs and outputs determines a binary operation and its unit. The 2 Atlas charts show the same choices from different angles.",
       "reached": true,
       "requires": [
         "foundry"
@@ -218,7 +218,7 @@
     {
       "id": "rosetta",
       "title": "Rosetta",
-      "summary": "Methods with different signatures can express the same operation. The Atlas groups them when it can turn one signature into the other and back.",
+      "summary": "Methods with different signatures can express the same operation. The Atlas groups them when it can convert each signature to the other.",
       "reached": true,
       "requires": [
         "tesseract"
@@ -1538,7 +1538,7 @@
     {
       "id": "menagerie",
       "title": "Menagerie",
-      "summary": "Two methods can have the same type and obey different laws. The Atlas tries each method in the same role.",
+      "summary": "2 methods can have the same type and obey different laws. The Atlas tries each method in the same role.",
       "reached": true,
       "requires": [
         "proving-ground",
@@ -1675,7 +1675,7 @@
     {
       "id": "watershed",
       "title": "Watershed",
-      "summary": "A type that meets one class’s requirements and fails another’s shows why the classes differ.",
+      "summary": "A type that satisfies the requirements of a class but fails those of another shows how the classes differ.",
       "reached": true,
       "requires": [
         "ledger"
@@ -1939,7 +1939,7 @@
     {
       "id": "polaris",
       "title": "Polaris",
-      "summary": "To change one thing, how little of Functorium do you need to understand?",
+      "summary": "How much of Functorium do you need to understand to change a single part?",
       "reached": true,
       "requires": [
         "star-chart"
@@ -1975,7 +1975,7 @@
     {
       "id": "twin-suns",
       "title": "Twin Suns",
-      "summary": "Can we pair operations that count repeated choices with ones that ignore repetition?",
+      "summary": "Which arithmetic operations have idempotent counterparts?",
       "reached": false,
       "requires": [
         "harbour"
@@ -2004,7 +2004,7 @@
     {
       "id": "bedrock",
       "title": "Bedrock",
-      "summary": "Can one rule about combining values explain laws that recur across several classes?",
+      "summary": "Which laws recur as instances of the same schema in a monoidal category?",
       "reached": false,
       "requires": [
         "codex",
@@ -2018,7 +2018,7 @@
     {
       "id": "compass-rose",
       "title": "Compass Rose",
-      "summary": "Can one account of positions explain both looking up a key and visiting an index?",
+      "summary": "Can the same structure explain keys, indices and positions?",
       "reached": false,
       "requires": [
         "sieve"
@@ -2030,7 +2030,7 @@
     {
       "id": "constellation",
       "title": "Constellation",
-      "summary": "Which groups of laws describe the same collection of types?",
+      "summary": "Which concepts emerge when we group types by the laws they satisfy?",
       "reached": false,
       "requires": [
         "sieve",
@@ -2082,7 +2082,7 @@
     {
       "id": "far-side",
       "title": "Far Side",
-      "summary": "Which laws can a search find for comonads and for functors that consume values or use them in both directions?",
+      "summary": "Which laws can a search find for comonads, contravariant functors and invariant functors?",
       "reached": false,
       "requires": [
         "echo"
@@ -2100,7 +2100,7 @@
     {
       "id": "beyond",
       "title": "Beyond",
-      "summary": "What changes when an operation maps both inputs and outputs, or takes a functor as its argument?",
+      "summary": "Which laws can a search find for profunctors and functors on functors?",
       "reached": false,
       "requires": [
         "far-side"
@@ -2110,39 +2110,39 @@
   ],
   "corners": {
     "id-product.id-sum": {
-      "fill": "Build an effectful pair from just one effect.",
+      "fill": "Build an effectful pair from just 1 effect.",
       "known": "A Left value has no b to contribute. A constant functor can ignore the payload.",
       "why": "Can a functor carry positions and still supply the missing half naturally?"
     },
     "dual-sum.id-sum": {
-      "fill": "Turn one of two consumers into a consumer of either input.",
+      "fill": "Turn either consumer into a consumer of both alternatives.",
       "known": "Contramapping a projection works for products. A sum can present the unhandled branch.",
       "why": "This asks how a consumer can decline an input it cannot handle."
     },
     "id-product.dual-product": {
-      "fill": "Separate a consumer of pairs into two consumers.",
+      "fill": "Separate a consumer of pairs into 2 consumers.",
       "known": "Feeding it just an a needs a b as well. No generic default is available.",
       "why": "A solution would identify when a joint test contains independent tests."
     },
     "id-product.dual-sum": {
-      "fill": "Recover just one consumer from a consumer of pairs.",
+      "fill": "Recover just 1 consumer from a consumer of pairs.",
       "known": "Choosing a side still leaves the other argument missing. The unit would have to turn a consumer of unit values into a value of Void.",
-      "why": "Do the unit and the binary operation force the carrier to be empty?"
+      "why": "Do the unit and the binary operation force the input type to be empty?"
     },
     "id-sum.dual-sum": {
-      "fill": "Select one branch of a consumer of alternatives.",
+      "fill": "Select 1 branch of a consumer of alternatives.",
       "known": "Contramapping the injections gives both consumers. The unit would have to produce a value of Void from a consumer of Void.",
       "why": "Which choices of branch respect both unit laws?"
     },
     "dual-product.dual-sum": {
-      "fill": "Select one effectful projection of a pair.",
+      "fill": "Select 1 effectful projection of a pair.",
       "known": "Mapping fst or snd is easy. A total unit would have to produce a value of Void, which has no values.",
       "why": "The gap distinguishes a binary operation from a unital structure."
     },
     "dual-sum.dual-sum": {
-      "fill": "Choose one side for a whole effectful sum.",
+      "fill": "Choose 1 side for a whole effectful sum.",
       "known": "Identity works by inspecting the tag. A list can contain both tags, or neither.",
-      "why": "Which shapes always admit one coherent decision?"
+      "why": "Which shapes always admit 1 coherent decision?"
     }
   }
 }

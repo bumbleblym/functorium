@@ -18,7 +18,7 @@ function changes(pair, system) {
       <th scope="row">${esc(dim.label)}</th><td>${a}</td><td>${b}</td></tr>`
   })
   return `<h4>${label} view</h4>
-    <p>${delta.length===1 ? 'Only one coordinate differs' : prose.count(delta.length,'coordinate','differ')}.</p>
+    <p>${delta.length===1 ? 'Exactly 1 coordinate differs' : prose.count(delta.length,'coordinate','differ')}.</p>
     <table><thead><tr><th>Setting</th><th>${esc(pair.a.className)}</th><th>${esc(pair.b.className)}</th></tr></thead>
     <tbody>${rows.join('')}</tbody></table>`
 }
@@ -90,7 +90,7 @@ function roundTrips(pair) {
   if (!pair.reversed) return ''
   const [f, g] = pair.a.direction === 'Lax' ? [pair.a, pair.b] : [pair.b, pair.a]
   return (
-    '<h4>Reversing the type leaves two laws to check</h4>' +
+    '<h4>Reversing the type leaves 2 laws to check</h4>' +
     paragraph('A round trip applies one operation and then the other. To be inverses, they must restore every input in either order. Check each law for the main operations and again for the unit and counit.') +
     '<pre>f = '+esc(f.operationName)+'\ng = '+esc(g.operationName)+'</pre>' +
     '<pre>f = '+esc(f.unitName)+'\ng = '+esc(g.unitName)+'</pre>' +
@@ -99,7 +99,7 @@ function roundTrips(pair) {
           'The variances differ. A common underlying constructor with both actions is needed to compose the chosen implementations.',
         )
       : '') +
-    '<table><thead><tr><th>g . f = id</th><th>f . g = id</th><th>Requirement</th></tr></thead><tbody>' +
+    '<table><thead><tr><th><pre>g . f = id</pre></th><th><pre>f . g = id</pre></th><th>Requirement</th></tr></thead><tbody>' +
     roundTripCases
       .map(
         ([s, r, label]) =>
@@ -142,8 +142,8 @@ export function describe(pair, system) {
   const sameVariance = pair.a.variance === pair.b.variance
   const relationship =
     (sameDirection
-      ? 'Both operations regroup three inputs or outputs in the same direction. Check the unit laws with the combination of types chosen for each operation.'
-      : 'A lax operation combines and an oplax operation separates. Each has a law for regrouping three values and two laws for removing a unit.') +
+      ? 'Both operations regroup 3 inputs or outputs in the same direction. Check the unit laws with the combination of types chosen for each operation.'
+      : 'A lax operation combines and an oplax operation separates. Each has a law for regrouping 3 values and 2 laws for removing a unit.') +
     (sameVariance
       ? ' Both use the same direction of mapping.'
       : ' One maps results forward with fmap. The other adapts inputs by precomposition with contramap.')
@@ -170,7 +170,7 @@ export function describe(pair, system) {
     section('Other coordinate system', changes(pair, other)) +
     signatures(pair, true) +
     signatures(pair, false) +
-    '<p class="caveat">An edge marks a change in one setting. It implies no class relationship or guarantee that the operations undo one another.</p>' +
+    '<p class="caveat">An edge marks a change in a single setting. It implies no class relationship or guarantee that the operations undo one another.</p>' +
     section('Law comparison', paragraph(relationship)) +
     roundTrips(pair) +
     examples.map(interaction).join('') +

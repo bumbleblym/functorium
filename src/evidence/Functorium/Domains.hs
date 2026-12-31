@@ -129,7 +129,7 @@ tables :: [Bool -> Bool]
 tables = [\i -> if i then b else a | a <- bits, b <- bits]
 
 state :: (forall a. (Bool -> (a,Bool)) -> f a) -> (forall a. f a -> Bool -> (a,Bool)) -> IO (Domain f)
-state make run = pure $ Domain (Just "all four transitions from both Boolean starts")
+state make run = pure $ Domain (Just "all 4 transitions from both Boolean starts")
   [Skeleton 2 (\xs -> make (\i -> (xs !! fromEnum i,t i))) | t <- tables]
   (\v -> let (xs,ends) = unzip (map (run v) bits) in pure (View False (shown ends) xs))
 
@@ -145,7 +145,7 @@ effects = do
   logRef <- newIORef []
   let action (x:_) tokens = modifyIORef' logRef (++tokens) >> pure x
       action [] _ = error "Missing IO result"
-  pure $ Domain (Just "recorded IO traces over two events, length 0–1")
+  pure $ Domain (Just "recorded IO traces over 2 events, length 0–1")
     [Skeleton 1 (\xs -> action xs ts) | ts <- logs]
     (\v -> do
       writeIORef logRef []

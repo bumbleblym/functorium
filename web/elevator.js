@@ -3,14 +3,14 @@ import { questions } from './questions.js'
 import { catalogue } from './data.js'
 import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
-import { prose, esc } from './markup.js'
+import { prose, esc, testDomain, numerals } from './markup.js'
 import { icon } from './icons.js'
 import { statuses, dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, vessel, navigate, constellation, horizon, duration, ease } from './stations.js'
 
 export const floors=Object.keys(levelKinds)
 const subtitles=[
   'A carrier is the type used in a test. Lists and Maybe can give different answers.',
-  'One counterexample can rule out an equation.',
+  'A single counterexample can rule out an equation.',
   'Extra laws distinguish classes that offer the same operations.',
   'A requirement can follow from another or fail on a particular type.',
   'Operations with the same type can behave differently.'
@@ -56,9 +56,9 @@ function credits(row,byId) {
   if(!sources.length)sources.push([row.subject+' laws in Orion',row.href])
   const refs=(row.cites??[]).map(ref=>reference(ref,byId))
   const links=[...new Map(sources.map(src=>[src[1],src])).values()].map(anchor)
-  return (refs.length?'<details class="notes"><summary>Classes, laws and related claims</summary>'+
-      '<ul class="findingCites">'+refs.map(ref=>'<li>'+ref+'</li>').join('')+'</ul></details>':'')+
-    (links.length?'<footer class="sources"><b>Sources</b> '+links.join(', ')+'</footer>':'')
+  return '<div class="prior"><b>Known</b> '+inline(row.known)+' <span class="sources">'+links.join(', ')+'</span></div>'+
+    (refs.length?'<details class="notes"><summary>Classes, laws and related claims</summary>'+
+      '<ul class="findingCites">'+refs.map(ref=>'<li>'+ref+'</li>').join('')+'</ul></details>':'')
 }
 
 function relation({headers,rows}) {
@@ -73,8 +73,8 @@ function evidence(r){
   const derivation=proofs.length?'<ul>'+proofs.map(p=>'<li>'+block(p,'step')+'</li>').join('')+'</ul>':''
   const proof=derivation||sketch?'<details class="proof"><summary>'+(derivation?'Proof':'Proof sketch')+
     '</summary>'+para(sketch)+derivation+'</details>':''
-  const trials=checks.map(t=>'<li>'+inline(t.text)+(t.domain?'<small>'+inline(t.domain)+'</small>':'')+block(t.code?.replaceAll(' · ','\n'))+'</li>')
-  const cases=examples.map(t=>'<li>For '+esc(t.instance)+' the two sides differ.'+
+  const trials=checks.map(t=>'<li>'+inline(numerals(t.text))+(t.inputs?testDomain(t.inputs):'')+(t.domain?'<small>'+inline(t.domain)+'</small>':'')+block(t.code?.replaceAll(' · ','\n'))+'</li>')
+  const cases=examples.map(t=>'<li>For '+esc(t.instance)+' the results differ.'+
     block([t.input,'Left:  '+t.left,'Right: '+t.right].join('\n').replaceAll(' · ','\n'))+'</li>')
   return proof+(cases.length||trials.length?'<details class="checks"><summary>Evidence</summary><ul>'+
     [...cases,...trials].join('')+'</ul></details>':'')
@@ -85,9 +85,8 @@ function reading(r,byId){
   const definitions=(r.definitions??[]).map(d=>'<dt>'+inline(d.term)+'</dt><dd>'+inline(d.meaning)+block(d.example)+'</dd>')
   const context=(r.context??[]).map(para).join('')
   const equations=[...(r.equations??[]),...(r.statements??[])]
-  const prior=r.known?'<div class="prior"><b>Known</b> '+inline(r.known)+'</div>':''
   const own=r.contribution&&r.text!==r.contribution?
-    '<p class="contribution"><b>Here</b> '+inline(r.contribution)+'</p>':''
+    '<p class="contribution"><b>New</b> '+inline(r.contribution)+'</p>':''
   // Keep the contribution alongside the opening claim, even on a long card.
   const split=r.text.length>215?r.text.search(/[.!?] [A-Z]/):-1
   const [lead,detail]=split<0?[r.text,'']:[r.text.slice(0,split+1),r.text.slice(split+2)]
@@ -100,7 +99,7 @@ function reading(r,byId){
     equations.map(s=>block(s,'statement')).join('')+block(r.example)+
     '<small class="meaning">'+esc(meanings[r.status])+'</small>'+
     evidence(r)+(context?'<details class="notes"><summary>Further context</summary>'+context+'</details>':'')+
-    prior+credits(r,byId)
+    credits(r,byId)
 }
 
 function fold(r,byId){
@@ -151,7 +150,7 @@ const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'"
 // entrances, so they never enter the registry of filterable views.
 export function readingLinks(stops) {
   return stops.filter(m=>m.reading).map(m=>
-    `<a class="frontierReading" href="${esc(m.reading)}" title="${esc(m.introduced.join(' · '))}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/><path d="m5 5 1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>${esc(m.title)}</a>`).join('')
+    `<a class="frontierReading" href="${esc(m.reading)}" title="${esc(m.introduced.join(', '))}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/><path d="m5 5 1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>${esc(m.title)}</a>`).join('')
 }
 
 export function milestone(m,i,byId) {
@@ -166,7 +165,7 @@ export function milestone(m,i,byId) {
   })
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
     <h2>${stopName(m)}</h2><p>${esc(m.summary)}</p>
-    ${m.reached?`<p class="introduced">${topics.join(' · ')}</p>
+    ${m.reached?`<p class="introduced">${topics.join(', ')}</p>
       <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)}\u00a0↗︎</a>`:''}
     ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
@@ -197,7 +196,7 @@ const includes=(r,f)=>(!f.status||r.status===f.status)&&(matches(r,f)||r.childre
 
 export function launchSummary(walk,chosen){
   return (walk?prose.count(journey.milestones.length,'milestone'):prose.count(floors.length,'level'))+
-    ' · '+prose.count(chosen.length,'finding')+' · '+prose.count(chosen.filter(r=>r.novel).length,'novel finding')
+    ', '+prose.count(chosen.length,'finding')+', '+prose.count(chosen.filter(r=>r.novel).length,'novel finding')
 }
 export const findingTotal=(mode,n)=>prose.count(n,mode==='errata'?'correction':'finding')
 

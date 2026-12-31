@@ -1723,7 +1723,7 @@ for (const pair of [...atlas.parallel.mixed,...atlas.parallel.bags.flatMap(b=>b.
   assert(!html.includes('undefined'))
   if (pair.laws.length) assert(html.includes('<pre class="law">'))
   for (const run of pair.runs ?? []) for (const [,result] of catalogue.slots.get(run).results) {
-    assert(html.includes(esc(result.domain)))
+    assert(html.toLowerCase().includes(esc(result.domain).toLowerCase()))
     assert(html.includes(result.result==='Counterexample' ? 'A counterexample was found.' : 'The check passed.'))
   }
 }

@@ -12,6 +12,7 @@ module Functorium.Guide
 import Data.Aeson (ToJSON (..), Value, object, (.=))
 import Data.Char (isAlpha)
 import Data.List (nub)
+import Data.String (IsString (..))
 import qualified Data.Set as Set
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
@@ -48,7 +49,7 @@ instance ToJSON Reference where
   toJSON Retract = article "retract"
 
 article :: Text -> Value
-article title = object ["title" .= ("nLab · " <> title),
+article title = object ["title" .= ("nLab on " <> title),
   "url" .= ("https://ncatlab.org/nlab/show/" <> T.replace " " "+" title)]
 
 data Condition = Condition Text Text Text [Reference] deriving (Eq,Show)
@@ -89,7 +90,18 @@ conditions Oplax =
 -- Keep the qualified method separate from its presentation. A class can
 -- supply both the binary operation and its unit through different methods.
 data Subject = Method M.ClassId Text | Construction Text deriving (Eq,Show)
-data Correspondence = Correspondence Subject Text Text Text [Reference] deriving (Eq,Show)
+data Correspondence = Correspondence Subject Text Explanation Explanation [Reference] deriving (Eq,Show)
+
+-- Each displayed equation travels with the sentence that reads it.
+-- The compiled construction is separate from these mathematical claims.
+data Explanation = Prose Text | Equation Text Text deriving (Eq,Show)
+
+instance IsString Explanation where
+  fromString = Prose . T.pack
+
+instance ToJSON Explanation where
+  toJSON (Prose sentence) = object ["sentence" .= sentence]
+  toJSON (Equation sentence equation) = object ["sentence" .= sentence, "equation" .= equation]
 
 symbolic :: Text -> Bool
 symbolic = not . T.any isAlpha
@@ -100,7 +112,7 @@ instance ToJSON Correspondence where
      "proof" .= proof, "refs" .= map referenceId refs]
     where
       title (Construction text) = text
-      title (Method cls name) = M.conceptName (M.Class cls) <> " · " <>
+      title (Method cls name) = M.conceptName (M.Class cls) <> " uses " <>
         (if symbolic name then "(" <> name <> ")" else name)
 
 -- | Only a conversion of a method in this component may name it. Break
@@ -116,49 +128,61 @@ alternatives :: Operation -> [Correspondence]
 alternatives op = case toOperational op of
   Operational Product Positive Lax Product ->
     [ Correspondence (Method M.Apply "<.>") "pairing"
-      "Assume the Functor and Apply laws. Mapping over the two inputs must give the same result as mapping over the corresponding parts of each output pair."
+      (Equation "Assume the Functor and Apply laws. The operator *** applies the left function to the first component of a pair and the right function to the second. Naturality of pairing means that mapping over both inputs agrees with mapping over the corresponding parts of each pair."
+        "pair (fmap f u, fmap g v) = fmap (f *** g) (pair (u,v))")
       "Applying the function in each pair undoes pairing by application. In the other direction, move the pair constructor through the mapping step. Evaluation then restores the tuple."
       [Haddock M.Apply,ApplicativeProgrammingWithEffects]
     , Correspondence (Method M.Applicative "pure") "pure"
       "Applying a function before pure must agree with mapping it afterwards. To obtain an Applicative, also check associativity and both unit laws."
-      "Map a constant function over the injected unit to inject its result. At the unit type this function is the identity."
+      (Equation "Mapping a constant function over the injected unit gives the same result as injecting the constant. This follows from naturality of pure."
+        "fmap (const a) (pure ()) = pure a")
       [Haddock M.Applicative,ApplicativeProgrammingWithEffects] ]
   Operational Sum Positive Lax Product ->
     [ Correspondence (Method M.Alt "<!>") "choice"
-      "Mapping must commute with choice and with each branch of the tagged operation."
-      "Folding after tagging erases both tags. In the other direction, move Left and Right through the two branches and collapse the nested tags." [Haddock M.Alt,Natural]
+      (Equation "Mapping must commute with choice as shown below. The tagged operation must also be natural in each branch."
+        "fmap f (u <!> v) = fmap f u <!> fmap f v")
+      "Folding after tagging erases both tags. In the other direction, move Left and Right through both branches and collapse the nested tags." [Haddock M.Alt,Natural]
     , Correspondence (Method M.Plus "zero") "zero"
-      "Mapping over zero must give zero at the new type. Plus also requires zero to be an identity on both sides."
-      "Specialise zero to Void and map absurd. The mapping assumption restores zero at any type. At Void, absurd acts as the identity." [Haddock M.Plus] ]
+      (Equation "Mapping over the identity for choice must produce the identity at the new type. Plus requires the identity to work on both sides."
+        "fmap f zero = zero")
+      "Specialise the identity to Void and map absurd. Naturality restores the identity at any type. At Void, absurd acts as the identity." [Haddock M.Plus] ]
   Operational Product Negative Lax Product ->
     [ Correspondence (Method M.Divise "divise") "split"
-      "Assume the Contravariant laws. Splitting with a function must agree with using contramap to apply that function before a split by the identity."
+      (Equation "Assume the Contravariant laws. Splitting with h must agree with using contramap to apply h before a split by the identity."
+        "split h p q = contramap h (split id p q)")
       "Specialising the split to the identity recovers pairing. Precomposing with the original function recovers the original split." [Haddock M.Divise]
     , Correspondence (Method M.Divisible "conquer") "conquer"
-      "Precomposing conquer with any function must give conquer again. Adding it to either side of a split must leave the other consumer unchanged."
+      (Equation "Precomposing conquer with any function must give conquer again. Adding it to either side of a split must leave the other consumer unchanged."
+        "contramap h conquer = conquer")
       "Every input maps uniquely to the unit value. Precomposing with this map recovers conquer. At the unit type it is the identity." [Haddock M.Divisible] ]
   Operational Sum Negative Lax Product ->
     [ Correspondence (Method M.Decide "decide") "branch"
-      "Assume the Contravariant laws. Routing with a function must agree with using contramap to apply that function before routing by the identity."
+      (Equation "Assume the Contravariant laws. Routing with h must agree with using contramap to apply h before routing by the identity."
+        "route h p q = contramap h (route id p q)")
       "Specialising to the identity recovers the branch. Precomposing with the original function recovers the original routing choice." [Haddock M.Decide]
     , Correspondence (Method M.Conclude "conclude") "conclude"
-      "A function into Void rules out its input. Using it with conclude must agree with applying it by contramap before the consumer of Void. Decidable also requires Divisible."
+      (Equation "A function h into Void rules out its input. Using it with conclude must agree with applying it by contramap before the consumer of Void. Decidable also requires Divisible."
+        "conclude h = contramap h (conclude id)")
       "Using the identity function recovers the consumer of Void by the identity law for contramap. Precomposing with the given function recovers conclude by assumption." [Haddock M.Conclude,Haddock M.Decidable] ]
   _ -> case (direction op,codomain op) of
-    (Lax,_) -> [Correspondence (Construction "Two branches determine a function on Either") "coproduct"
-      "Use the two input types as the branches of Either. Both branches must produce the same result type."
+    (Lax,_) -> [Correspondence (Construction "The branches determine a function on Either") "coproduct"
+      (Equation "Use the input types as the branches a and b of Either. The common result c combines the element types inside F."
+        "a = F x\nb = F y\nc = F (x ⋆ y)")
       "Reassembling the branches returns the original result on both Left and Right. Conversely, applying the combined function to each tag selects its original branch." [Natural]]
-    (Oplax,Side _ Product) -> [Correspondence (Construction "Two projections determine a pair") "projections"
-      "Use the same input for both functions. Their results are the components of the output pair."
-      "Rebuilding a pair from its two components gives the same pair. Projecting each component from a rebuilt pair returns the corresponding function’s result." [Cartesian]]
-    _ -> [Correspondence (Construction "Two handlers can represent a choice") "eliminator"
-      "The caller supplies a handler for each branch of Either. The implementation must work uniformly for every result type the caller chooses."
-      "Using Left and Right as handlers recovers either constructor. In the other direction, uniformity in the result type forces the same branch and argument for every pair of handlers." [Natural]]
+    (Oplax,Side _ Product) -> [Correspondence (Construction "The projections determine a pair") "projections"
+      (Equation "Both functions take the same input type a. Their results b and c are the components of the output pair."
+        "a = F (x ⋆ y)\nb = F x\nc = F y")
+      "Rebuilding a pair from its components gives the same pair. Projecting each component from a rebuilt pair returns the corresponding function’s result." [Cartesian]]
+    _ -> [Correspondence (Construction "A choice can be represented by its branch handlers") "eliminator"
+      (Equation "The input type t applies F to the combined type. The caller supplies handlers for a and b. Their common result type is universally quantified, so the implementation must be parametric in it."
+        "t = F (x ⋆ y)\na = F x\nb = F y")
+      (Equation "Using Left and Right as handlers recovers the choice. Parametricity forces k to pass the same argument to the same branch for any handlers l and r. We can therefore recover the choice first and apply the handlers afterwards."
+        "k x l r = either l r (k x Left Right)") [Natural]]
 
 data Study = Study
-  { interpretation :: Text, construction :: Text, boundary :: Text
+  { interpretation :: Text, construction :: Explanation, boundary :: Explanation
   , mappingClass :: M.ClassId, operationClasses :: [M.ClassId]
-  , unitNote :: Text, unitBoundary :: Text, unitClasses :: [M.ClassId]
+  , unitNote :: Explanation, unitBoundary :: Explanation, unitClasses :: [M.ClassId]
   , unitCode :: Maybe Text, canonical :: Bool, coincidingMethods :: Map.Map M.ConceptId [Text]
   , sources :: [Reference], conversions :: [Correspondence]
   } deriving (Eq,Show)
@@ -173,91 +197,96 @@ instance ToJSON Study where
     , "coincidingMethods" .= coincidingMethods s
     , "refs" .= map referenceId (sources s), "conversions" .= conversions s ]
 
-binary :: Operational -> (Text,Text,Text)
+binary :: Operational -> (Text,Explanation,Explanation)
 binary (Operational x v z w) = case (w,z,v,x) of
   (Product,Lax,Positive,Product) ->
-    ("pairs results from two inputs.",
-     "Reader runs both functions in the same environment. For lists, Apply pairs each element of the first list with every element of the second, in order.",
+    ("pairs results from both inputs.",
+     "Reader runs both functions in the same environment. For lists, Apply forms the Cartesian product, taking each element of the first list with every element of the second in order.",
      "Lists can also pair elements at matching positions. Both pairings are associative. The Functor laws alone cannot choose between them.")
   (Product,Lax,Positive,Sum) ->
     ("tags each result with the side it came from.",
      "Use Left for the first input and Right for the second before choosing. Maybe keeps the first Just, falling back to the second input if the first is Nothing. Lists concatenate the tagged results.",
-     "Always taking the first input is associative. On a constant functor with two distinct values it cannot have a left identity.")
+     "Always taking the first input is associative. On a constant functor with distinct values it cannot have a left identity.")
   (Product,Lax,Negative,Product) ->
     ("feeds each part of a pair to its own consumer.",
-     "A consumer takes an input and produces a result. Predicate produces a Boolean, so the combined test can require both tests to pass. For Op, choose an associative way to combine the two results.",
-     "Accepting either test also works. Subtracting integer results fails because changing the grouping of three numbers can change the answer.")
+     "A consumer takes an input and produces a result. Predicate produces a Boolean, so the combined test can require both tests to pass. For Op, choose an associative way to combine both results.",
+     Equation "Boolean disjunction also gives an associative pairing. Subtracting integers fails associativity because regrouping changes the answer."
+       "(1 - 2) - 3 ≠ 1 - (2 - 3)")
   (Product,Lax,Negative,Sum) ->
     ("uses the Either tag to choose a consumer.",
      "A consumer takes an input and produces a result. Op wraps such a function. Use either to send a Left value to the first function and a Right value to the second. Predicate is the Boolean case.",
      "A constant functor can always keep the first result. With distinct constants, this choice has no left identity.")
   (Product,Oplax,Positive,Product) ->
-    ("splits paired results into two outputs.",
-     "Map fst and snd separately. If splitting commutes with mapping, the two counit laws below force these projections.",
-     "Pairing two Maybe inputs gives Nothing as soon as either input is Nothing. Splitting afterwards cannot restore the missing information.")
+    ("splits paired results into separate outputs.",
+     "Map fst and snd separately. If splitting commutes with mapping, the left and right counit laws force these projections.",
+     "Pairing Maybe inputs gives Nothing as soon as either input is Nothing. Splitting afterwards cannot restore the missing information.")
   (Product,Oplax,Positive,Sum) ->
     ("separates Left results from Right results.",
-     "Use mapMaybe from Filterable twice, keeping just one tag each time. Lists retain the order within each branch. Maybe returns Nothing on the missing side.",
-     "Identity cannot supply a value for a missing branch of type Void. Even when the other branch contains the unit value, there is no total result for the pair.")
+     "Use mapMaybe from Filterable twice, keeping a single tag each time. Lists retain the order within each branch. Maybe returns Nothing on the missing side.",
+     Equation "Identity can wrap a Left containing the unit value. Splitting it would require a value of Void in the second output."
+       "a = ()\nb = Void\nIdentity (Left ()) :: Identity (Either a b)")
   (Product,Oplax,Negative,Product) ->
     ("asks for a consumer of each part of a pair.",
      "A consumer takes an input and produces a result. Const ignores the input, so it can duplicate its stored value. A consumer that inspects both components may need a value for the missing partner.",
-     "Consider a function from pairs to Void where the first component is a unit value and the second has type Void. Returning the second component works. A function from the first component alone to Void cannot be total.")
+     Equation "Op wraps a function. Here the second projection gives a function from pairs to Void. Splitting would give a total function from the unit type alone to Void, which is impossible."
+       "a = ()\nb = Void\nOp (absurd . snd) :: Op Void (a,b)")
   (Product,Oplax,Negative,Sum) ->
     ("splits an Either consumer by branch.",
-     "A consumer takes an input and produces a result. Precompose it with Left and Right to obtain one consumer for each branch. For Predicate these are two Boolean tests.",
-     "For a constant Boolean result, always returning two False values commutes with mapping and repeated splitting. Either counit law fails on True.")
+     "A consumer takes an input and produces a result. Precompose it with Left and Right to obtain a consumer for each branch. For Predicate the results are Boolean tests.",
+     "For a constant Boolean functor, always returning False on both sides is natural and coassociative. Either counit law fails on True.")
   (Sum,Lax,Positive,Sum) ->
     ("moves the Either tag inside the functor.",
-     "Map Left or Right according to the input tag. If this operation commutes with mapping, the two unit laws force these choices.",
+     "Map Left or Right according to the input tag. If this operation commutes with mapping, the left and right unit laws force these choices.",
      "For Maybe, both tags on Nothing give Nothing. The original tag can be lost.")
   (Sum,Lax,Negative,Product) ->
-    ("feeds one part of a pair to a consumer.",
+    ("feeds a single component of a pair to a consumer.",
      "A consumer takes an input and produces a result. Give the left consumer the first component or the right consumer the second. A Predicate then ignores the other field.",
-     "Two tests that always pass give the same result whichever side was selected. The result cannot reveal the original tag.")
+     "If both tests always pass, the result is the same whichever side was selected. The result cannot reveal the original tag.")
   (Sum,Lax,Positive,Product) ->
-    ("asks for pairs given only one side.",
+    ("asks for pairs given only a single side.",
      "Const ignores the element type. Either input already holds the constant needed for the result, so dropping the tag suffices.",
-     "Identity cannot produce the missing component if it has type Void. The supplied component may be as simple as a unit value.")
+     Equation "The left branch can supply the unit value wrapped in Identity. The output pair would require a second component of type Void."
+       "a = ()\nb = Void\nLeft (Identity ()) :: Either (Identity a) (Identity b)")
   (Sum,Lax,Negative,Sum) ->
-    ("asks one consumer to handle either branch.",
+    ("asks a single consumer to handle either branch.",
      "A consumer takes an input and produces a result. Const can drop the tag and keep its stored value. A Predicate needs a policy for the other branch.",
-     "A function from Void to Void can return its input. Extending it to accept unit values from the other branch would require producing a value of Void.")
+     Equation "Op wraps a function. The identity function on Void handles the left branch. Extending it to the right branch would require producing a value of Void from the unit value."
+       "a = Void\nb = ()\nLeft (Op id) :: Either (Op Void a) (Op Void b)")
   (Sum,Oplax,Positive,Sum) ->
-    ("selects one branch of the tagged results.",
+    ("selects a branch of the tagged results.",
      "Identity exposes its tag directly. A nonempty list could keep only values with the first element’s tag. That choice still needs its own law checks.",
      "Maybe can contain Nothing even when its element type is Void. The proposed counit would have to produce a value of Void from Nothing.")
   (Sum,Oplax,Positive,Product) ->
-    ("keeps one side of the paired results.",
-     "Map fst and tag the result with Left, or map snd and use Right. Either fixed choice commutes with mapping and gives the same result under regrouping.",
+    ("keeps a single side of the paired results.",
+     "Map fst and tag the result with Left, or map snd and use Right. Either fixed choice is natural and coassociative.",
      "Identity can hold the unit value. No total function can turn that input into a value of Void.")
   (Sum,Oplax,Negative,Sum) ->
-    ("keeps a consumer for one branch of Either.",
-     "A consumer takes an input and produces a result. Restrict it to Left inputs and return the left test, or do the same for Right. Either fixed choice commutes with mapping and regrouping.",
+    ("keeps a consumer for a single branch of Either.",
+     "A consumer takes an input and produces a result. Restrict it to Left inputs and return the left test, or do the same for Right. Either fixed choice is natural and coassociative.",
      "A Predicate can test values of Void because it never receives a total input. No total counit can turn that test into a value of Void.")
   (Sum,Oplax,Negative,Product) ->
-    ("asks a pair consumer to handle one side.",
+    ("asks a pair consumer to handle a single side.",
      "A consumer takes an input and produces a result. Const ignores the input and can return its stored value tagged Left. Which nonconstant consumers can also satisfy the laws remains open here.",
      "Const can store the unit value. Tagging that value cannot turn it into a value of Void as the counit requires.")
 
-unitInfo :: Operational -> (Text,Text)
+unitInfo :: Operational -> (Explanation,Explanation)
 unitInfo (Operational x v Lax Product) = case (v,x) of
   (Positive,Product) -> ("A unit leaves the other input unchanged when paired with it, apart from the extra unit component. Applicative injects the unit value with pure. Monad requires return to agree with pure. Reader uses a constant function.",
     "Maybe allows Nothing or a Just containing the unit value. Only the latter is neutral because pairing with Nothing discards both inputs.")
-  (Positive,Sum) -> ("A unit leaves the other alternative unchanged. Plus supplies zero at Void. Alternative supplies empty alongside choice, repetition and Applicative. Agreement with Alt and Plus needs a separate check.",
+  (Positive,Sum) -> ("A unit leaves the other alternative unchanged. Plus supplies the identity for choice at Void. Alternative supplies empty alongside choice, repetition and Applicative. Agreement with Alt and Plus needs a separate check.",
     "Maybe uses Nothing. Identity would need a value of Void.")
   (Negative,Product) -> ("A unit is a consumer of the unit value that leaves the other consumer unchanged. Divisible supplies conquer for divide. Its compatibility with divise needs a separate check.",
-    "When two predicates must both pass, the neutral predicate always passes. A predicate that always fails would reject every pair.")
+    "When both predicates must pass, the neutral predicate always passes. A predicate that always fails would reject every pair.")
   (Negative,Sum) -> ("The neutral consumer handles the impossible branch of type Void. Conclude uses conclude with the identity function. Decidable adds choose and lose to Divisible. Their agreement with decide and conclude needs a separate check.",
-    "All total tests on Void agree because there are no inputs. A constant Boolean functor allows two distinct values even at Void.")
+    "All total tests on Void agree because there are no inputs. A constant Boolean functor permits both True and False even at Void.")
 unitInfo (Operational _ _ Lax Sum) =
-  ("Here the unit takes an input of type Void. There are no total inputs, so absurd gives the unique total function independently of the binary operation.",
+  ("The unit takes an input of type Void. There are no total inputs, so absurd gives the unique total function independently of the binary operation.",
    "For a constant Boolean functor, dropping the tag preserves the surviving value. Always returning False loses True and violates the unit laws.")
 unitInfo (Operational _ _ Oplax Product) =
   ("A counit removes the extra unit component after a split. The only total function to the unit type discards its input. Both counit laws still need checking.",
-   "Duplicating a stored Boolean works. Always producing two False values loses True.")
+   "Duplicating a stored Boolean works. Always producing False on both sides loses True.")
 unitInfo (Operational x v Oplax Sum) =
-  ("The counit must produce a value of Void. It exists and is unique exactly when there are no total inputs. A constant functor storing Void meets that condition. " <>
+  (Prose $ "The counit must produce a value of Void. It exists and is unique exactly when there are no total inputs. A constant functor storing Void meets that condition. " <>
     case (v,x) of
       (Positive,Sum) -> "Comonad supplies extract at Void. For Identity this unwraps the value."
       (Negative,Product) -> "Op can wrap a function from the unit type to Void. Evaluating it at the unit value gives a counit, although no such wrapped function is total."

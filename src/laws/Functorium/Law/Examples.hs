@@ -76,7 +76,7 @@ proposalTrials record =
             keywise Nothing y = choose Nothing y == y
             keywise x Nothing = choose x Nothing == x
             keywise x y = choose x y `elem` [x,y]
-        in record "class/Union" model "All pairs of partial Boolean endomorphisms and partial Booleans at one key" $
+        in record "class/Union" model "All pairs of partial Boolean endomorphisms and partial Booleans at 1 key" $
            checkDomain (axis functions `cross` axis functions `cross` axis options) $ \((x,y),z) ->
              keywise x y && equalSides (observe_Alt_RightDistributionWithApply
                (asFunction x) (asFunction y) (Candidate choose z))
@@ -124,14 +124,14 @@ proposalTrials record =
       products model pair =
         let inputs = axis (short bits)
             fs = [id,not,const False,const True]
-            run k = record k model "All Boolean lists of length at most two"
+            run k = record k model "All Boolean lists of length at most 2"
         in [run "slot/Product" $ checkDomain (inputs `cross` inputs) $ \(x,y) ->
               and [equalSides (observe_Product_Naturality pair f g x y) | f <- fs,g <- fs],
             run "class/ZipPair" $ checkDomain inputs (equalSides . observe_ZipPair_Diagonal pair)]
       nonempty xs = [a :| as | a <- xs, as <- []:map (:[]) xs]
       -- A distinct implementation transposes ragged rows by column.
       walks model order = record "class/Crosswalk1" model
-        "Nonempty Boolean rows and columns of lengths one and two" $
+        "Nonempty Boolean rows and columns of lengths 1–2" $
         checkInputs (nonempty (nonempty bits)) $ \rows ->
           -- Reverse both proposed operations. Their mutual equations
           -- still hold. Identity and the independent traversal detect it.
@@ -150,7 +150,7 @@ proposalTrials record =
       -- exactly the action its own identity applies to. Sequence the
       -- same ragged columns independently by transposing twice.
       composed = record "class/Crosswalk1" "Compose NonEmpty NonEmpty"
-        "Nonempty Boolean rows and both action outputs of length one or two" $
+        "Nonempty Boolean rows and both action outputs of length 1–2" $
         let outputs = axis (nonempty bits)
         in checkDomain (axis (nonempty (nonempty bits)) `cross` outputs `cross` outputs) $ \((rows,l),r) ->
           let x = Compose (Rows (Rows <$> rows))
@@ -270,7 +270,7 @@ observeBook = do
     , domainTable "singleton-tagged" "All tagged Booleans" (axis bits) (singleton . T.tagged)
     , domainTable "singleton-arg" "All Boolean keys and payloads" (axis bits `cross` axis bits)
         (fmap unArg . singleton . uncurry Arg)
-    , measuredTable Differs "singleton-many" "All two-position Boolean lists" (axis bits `cross` axis bits)
+    , measuredTable Differs "singleton-many" "All Boolean lists of length 2" (axis bits `cross` axis bits)
         (\(x,y) -> singleton (x :| [y])) ]
   more <- interactionCases
   -- Keep the complete bounded Cartesian experiment with the declared

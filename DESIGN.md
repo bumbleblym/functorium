@@ -92,7 +92,10 @@ In [Design](#design) · Previous [Interaction](#interaction) · Next [Evidence i
 [Articles](#articles) let a reader follow a sustained explanation.
 Keep the subject recognisable as the reader changes perspective.
 
-Lead with a claim in familiar terms. The first sentence should tell a
+Lead with a claim or a question, preserving its scope and standard
+terminology. Define a local term when introducing it. Write quantities
+as numerals. Keep names, quotations and program text faithful to their
+sources. The first sentence should tell a
 reader what changes in a concrete case. Put comparisons in tables,
 define their terms with examples, and keep equations and examples in
 code blocks. Distinguish class names, methods and laws. Give the result
@@ -150,8 +153,8 @@ In [View rules](#view-rules) · Previous [Gemini](#gemini) · Next [Articles](#a
 
 Lead with a finding. Group consequences and separating cases under it.
 Give each finding a short account of both the contribution and what
-was already known. Explain the status and name prior work after the
-content, with the edition in the link. Distinguish earlier results
+was already known. Label the contribution **New** and put the source
+links on the **Known** line, with the edition in the link. Distinguish earlier results
 from related work. Make a finding shareable and give it a path to the relevant
 class or operation.
 

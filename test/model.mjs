@@ -528,7 +528,7 @@ if (hasLayers) {
       assert.equal(equations('MonadZip'),'')
       assert.match(proposalDetails('MonadZip'),/No compatibility equations/)
       assert.match(proposalDetails('ComonadZip'),/natural pairing/)
-      assert.match(html,/Store · left focus/)
+      assert.match(html,/Store \(left focus\)/)
       {
         const split = id=>[...slots.get(id).results].filter(([,t])=>t.result==='Checked').map(([name])=>name).sort()
         assert.deepEqual(split('ComonadApply'),['Env','Identity','Traced'])

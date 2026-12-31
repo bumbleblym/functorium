@@ -1019,20 +1019,20 @@ export function setupOperations(update, openModal) {
     openModal(
       'notation',
       `
-    <div class="modalTop">${icon('book')}<h2>Each cube edge changes one setting</h2>
+    <div class="modalTop">${icon('book')}<h2>Each cube edge changes a single setting</h2>
       <button data-close class="iconBtn" aria-label="Close notation">${icon('close')}</button>
     </div>
     <div class="modalBody">
-      <p>Each corner represents an operation on two inputs or outputs, together with its unit or counit. For example, Apply pairs results. Its unit pairs with another input without changing that input’s values.</p>
-      <h3>Four settings determine a type</h3>
+      <p>Each corner represents an operation on 2 inputs or outputs, together with its unit or counit. For example, Apply pairs results. Its unit pairs with another input without changing that input’s values.</p>
+      <h3>4 settings determine a type</h3>
       <dl>
-        <dt>Product ×</dt><dd>A product holds both values in a pair. Its unit is the type with one value.</dd>
-        <dt>Sum +</dt><dd>A sum holds one value tagged Left or Right. Its unit is Void, the type with no total values.</dd>
+        <dt>Product ×</dt><dd>A product holds both values in a pair. Its unit is the type with a single value.</dd>
+        <dt>Sum +</dt><dd>A sum holds a single value tagged Left or Right. Its unit is Void, the type with no total values.</dd>
         <dt>Domain</dt><dd>This selects the product or sum inside the functor, such as a list of pairs.</dd>
         <dt>Codomain</dt><dd>This selects the product or sum outside the functor, such as a pair of lists.</dd>
         <dt>Orientation</dt><dd>Id keeps arrows. Dual reverses them.</dd>
         <dt>Variance</dt><dd>Matching orientations map results forward with fmap. Opposite orientations adapt inputs with contramap.</dd>
-        <dt>Lax</dt><dd>The arrow points to the combination inside the functor, as in pairing two lists.</dd>
+        <dt>Lax</dt><dd>The arrow points to the combination inside the functor, as in pairing 2 lists.</dd>
         <dt>Oplax</dt><dd>The arrow runs the other way, as in unzipping a list of pairs. A counit removes a unit after splitting.</dd>
       </dl>
       <h3>Names describe how the inputs fit together</h3>

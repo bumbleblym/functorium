@@ -94,23 +94,23 @@ policies = [ Policy "First success" (<!>), Policy "Last success" (flip (<!>))
 
 choiceModels :: [ChoiceModel]
 choiceModels =
-  [ChoiceModel name "All partial Boolean values at one key, testing Nothing as a unit"
+  [ChoiceModel name "All partial Boolean values at 1 key with Nothing as the unit"
     options op (Just Nothing) | Policy name op <- policies] ++
-  [ ChoiceModel "Lists" "All Boolean lists of at most one element" ([]:map (:[]) bits) (<!>) (Just [])
-  , ChoiceModel "Tagged" "Three free-band generators with Boolean payloads"
+  [ ChoiceModel "Lists" "All Boolean lists of at most 1 element" ([]:map (:[]) bits) (<!>) (Just [])
+  , ChoiceModel "Tagged" "3 free-band generators with Boolean payloads"
       [Tagged [t] b | t <- tags, b <- bits] (\(Tagged xs x) (Tagged ys _) -> Tagged (xs ++ ys) x) Nothing
-  , ChoiceModel "Capped" "All nonempty Boolean lists of length at most two"
+  , ChoiceModel "Capped" "All nonempty Boolean lists of length at most 2"
       [Capped (x :| xs) | x <- bits, xs <- []:map (:[]) bits]
       (\(Capped (x :| xs)) (Capped (y :| _)) -> Capped (x :| take 1 (xs ++ [y]))) Nothing
   , ChoiceModel "Either e" "All Boolean errors and successes" (map Left bits ++ map Right bits) (<!>) Nothing
   , ChoiceModel "Span" "All Boolean endpoints" [Span x y | x <- bits, y <- bits]
       (\(Span x _) (Span _ y) -> Span x y) Nothing
-  , ChoiceModel "Map k" "All partial Boolean maps on two keys" (map Map.fromList maps) (<!>) (Just Map.empty)
-  , ChoiceModel "IntMap" "All partial Boolean maps on two integer keys" (map IntMap.fromList maps) (<!>) (Just IntMap.empty)
-  , ChoiceModel "ZipList" "All Boolean lists up to length two"
+  , ChoiceModel "Map k" "All partial Boolean maps on 2 keys" (map Map.fromList maps) (<!>) (Just Map.empty)
+  , ChoiceModel "IntMap" "All partial Boolean maps with integer keys 0–1" (map IntMap.fromList maps) (<!>) (Just IntMap.empty)
+  , ChoiceModel "ZipList" "All Boolean lists up to length 2"
       [ZipList xs | n <- [0..2], xs <- sequence (replicate n bits)] (<|>) (Just (ZipList []))
-  , ChoiceModel "Cyclic" "All three moves with Boolean payloads" moves wins Nothing
-  , ChoiceModel "Optional cyclic" "Three moves with Boolean payloads and a unit" (map Optional (Nothing:map Just moves))
+  , ChoiceModel "Cyclic" "All 3 moves with Boolean payloads" moves wins Nothing
+  , ChoiceModel "Optional cyclic" "3 moves with Boolean payloads and a unit" (map Optional (Nothing:map Just moves))
       (\(Optional x) (Optional y) -> Optional (adjoin wins x y)) (Just (Optional Nothing))
   , ChoiceModel "Exclusive" "All optional Booleans with cancelling successes" options
       (\x y -> case (x,y) of (Just _,Just _) -> Nothing; _ -> x <!> y) (Just Nothing)
@@ -216,7 +216,7 @@ experiments record =
   , observe "class/SingletonShape" "nothing" "Nothing at Maybe Bool" [Nothing :: Maybe Bool] ((==1) . length)
   , observe "class/ZipRetract" "mzip" "Equal-length Boolean lists through length 3"
       [(a,b) | a <- lists, b <- lists, length a == length b] $ \(a,b) -> unzip (mzip a b) == (a,b)
-  , observe "class/ZipRetract" "cartesian" "One two-element Boolean list" [bits] $ \xs ->
+  , observe "class/ZipRetract" "cartesian" "a Boolean list of length 2" [bits] $ \xs ->
       unzip ((,) <$> xs <*> xs) == (xs,xs)
   , record "class/ZipAssociative" "pointwise" "Triples of Boolean lists through length 3"
       $ checkDomain (axis lists `cross` axis lists `cross` axis lists) $ \((a,b),c) ->
@@ -261,7 +261,7 @@ applicationModels compatible agree = concat
   , run "NonEmpty" "NonEmpty Boolean maps and arguments of lengths 1 to 3"
       (axis (nonempty maps) `cross` axis (nonempty bits))
       (\(p,q) -> (fmap fun p,q)) (==) [Application (Z.zipWith ($))]
-  , run "Tree" "Boolean leaves, chains of up to three nodes and binary forks"
+  , run "Tree" "Boolean leaves, chains of up to 3 nodes and binary forks"
       (axis (trees maps) `cross` axis (trees bits))
       (\(p,q) -> (fmap fun p,q)) (==) [Application (Z.zipWith ($))]
   , run "Identity" "All Boolean maps and arguments" basic

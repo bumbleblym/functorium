@@ -32,10 +32,13 @@ async()=>{
   // Deliberately change the live DOM. Each mutation must fail independently.
   const fixture=document.createElement('div')
   document.body.append(fixture)
-  fixture.innerHTML='<p>'+prose.count(2,'carrier head')+' · '+prose.count(1,'optional Boolean')+'</p>'
+  fixture.innerHTML='<p>'+prose.count(2,'carrier head')+' and '+prose.count(1,'optional Boolean')+'</p>'
   flush()
   check(!errors.size,Array.from(errors.values()).join('\n'))
-  for(const bad of ['all 1 shapes','2 new label','1 label agree','0 labels agrees',
+  for(const bad of ['<p>Four pairings of 2 lists.</p>','<table><tr><td>Choose one index</td></tr></table>',
+      '<section><p>A right overlay.</p></section>', '<li>All pairs · tested</li>',
+      '<p>Here <code>fmap id ≡ id</code>.</p>', '<p>Here fmap id = id.</p>',
+      'all 1 shapes','2 new label','1 label agree','0 labels agrees',
       'Try with 1 rows in the sample.', 'After 2 row, stop.', 'With 1 parallel pairs left',
       '<button aria-keyshortcuts="0" aria-label="Press 0 to fit. 1 rows"></button>',
       '<button><data value="0">1 rows</data> Foundry</button>',

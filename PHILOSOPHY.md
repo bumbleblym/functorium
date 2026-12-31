@@ -1,9 +1,9 @@
 # Structure
 
-To change one thing, how little of Functorium do you need to understand?
+To change a single thing, how little of Functorium do you need to understand?
 
 A **component** has a **contract**, a promise about what we can observe
-from outside. Functorium’s components together form one component,
+from outside. Functorium’s components together form a single component,
 Functorium itself. At any scale we can stop at a contract that answers
 our question.
 
@@ -17,7 +17,7 @@ our question.
 In [Structure](#structure) · Next [The procedure](#the-procedure)
 
 Here `∘` joins parts `a` and `b`, `observe` asks a question and `⊗` combines
-answers. Counting the words in two joined lists gives the same result
+answers. Counting the words in 2 joined lists gives the same result
 as adding their word counts.
 
 `observe (a ∘ b) ≠ observe a ⊗ observe b` means the answers differ.
@@ -67,15 +67,15 @@ and a test makes a promised observation.
 
 `contract (a ∘ b) = contract a ⊗ contract b` says the promises combine
 as the implementations do. Consider a [pipeline](ARCHITECTURE.md#pipeline)
-where a citation numbers lines from zero. It records the tenth line as 9.
-A link that counts from one lands on the ninth.
+where a citation numbers lines from 0. It records the tenth line as 9.
+A link that counts from 1 lands on the ninth.
 
 Checking that the link reaches the quote is an [integration test](TESTING.md#integration-tests).
 It earns its place only where separate contracts leave the outcome open.
 
 `intent (a ∘ b) = intent a ⊗ intent b` says the parts together serve
-the whole’s purpose. Suppose we want one definition per term. Two
-chapters can each meet that aim and leave the book with two definitions
+the whole’s purpose. Suppose we want 1 definition per term. 2
+chapters can each meet that aim and leave the book with 2 definitions
 of the same term.
 
 ## What keeps the fold sound
@@ -90,7 +90,7 @@ by name still works.
 
 **Dependency.** Parts rely only on one another’s contracts. If a printer
 and a checker each ask the other for a law, they form a cycle, a
-generative effect. Sharing one definition of the law, an **atom**,
+generative effect. Sharing a single definition of the law, an **atom**,
 breaks the cycle.
 
 **Sealing.** A parent combines its children’s contracts without opening
@@ -98,10 +98,10 @@ them. A view can ask a collection how many laws it holds. Counting
 storage slots could include empty ones.
 
 **Factoring.** The atom `These a b` names `a` and `b` once each. Expanding
-it into three alternatives repeats each type twice. The alternatives
+it into 3 alternatives repeats each type twice. The alternatives
 are `a` alone, `b` alone and both together.
 A hand-written contents list likewise repeats the headings. Deriving
-the list from the headings leaves one place to edit.
+the list from the headings leaves a single place to edit.
 
 **Roles.** A new address format calls for opposite conversions. A reader
 takes new input back to old (contravariance in `Reader`’s environment).

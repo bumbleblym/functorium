@@ -187,13 +187,37 @@ for(const [mapping,direction,classes,total] of axes.rows){
 // rows alone would miss a reversed comparison or a missing explanation.
 const all=rows.flatMap(row=>[row,...row.children])
 const indexById=new Map(rows.map(row=>[row.id,row]))
+// A predicate is a minimum structural check. The editorial review still
+// compares the meaning with the previous title, including open questions
+// outside the current set of independent cards.
+function checkTitle(title){
+  const predicate=/\b(?:can|cannot|must|is|are|has|have|needs?|does|forces?|depends|fails?|reconstruct|preserves?|requires?|counts?|locate|reduce|gives?|fixes|comes|implies|makes|recovers|exchanges|restores|admit|holds|reverses|belongs|share|loses|orders?|realises|reuses|forms|imply|turns|defines|enumerates|returns|samples|satisfies|absorbs|take|separate|throws|distributes|keeps|adds|exposes|state|contributes|changes|uses|acts|transposes|distinguishes|delegates|determines|suggests|obey)\b/
+  assert(/^(?:Can|Do|Does|Is|Are|How|What|When|Where|Why|Should|Which) .+\?$/.test(title) ||
+    predicate.test(title) && !title.endsWith('?'),'topic title: '+title)
+}
+for(const n of findings.notes)checkTitle(n.headline)
+assert.match(byNote.get('monadzip-assoc').headline,/^Should MonadZip require associativity of mzip\?$/)
+assert.match(byNote.get('crosswalk-composition').headline,/naturality and composition.*Crosswalk/)
+for(const phrase of ['force idempotence','imply regularity','Commutativity','oplax closure'])
+  assert(findings.notes.some(n=>n.headline.includes(phrase)),phrase)
+function checkDomain(s){
+  assert.match(s,/^(?:The|[A-Z].*, the) test [a-z].*[.!?]$/,'incomplete evidence label')
+  assert.doesNotMatch(s,/overlay|the point\b| · /i)
+}
+for(const {domain} of Object.values(findings.experiments))checkDomain(domain)
+assert.throws(()=>checkDomain('All triples of Boolean lists of length 0–3, right overlay'),/incomplete evidence/)
 function checkCard(row,html){
   const body=html.split('<details class="consequence"')[0]
   const at=s=>body.indexOf(s)
   assert(row.heading&&row.text&&row.contribution&&row.known,row.id)
   assert(at('<h2>')>=0 && at('<h2>')<at('<p>') && at('<p>')<at('class="contribution"'),row.id+' lead')
   assert(at('class="prior"')>at('class="meaning"')&&at('class="meaning"')>at('class="contribution"'),row.id+' credit')
-  assert(at('class="sources"')>at('class="prior"'),row.id+' sources')
+  checkTitle(text(body.match(/<h2>(.*?)<\/h2>/s)[1]))
+  assert.match(body,/<p class="contribution"><b>New<\/b> /,row.id+' new')
+  const known=body.match(/<div class="prior"><b>Known<\/b> (.*?)<\/div>/s)?.[1]??''
+  assert.match(known,/<span class="sources"><a [^>]*href="[^"]+"/,row.id+' sources')
+  for(const [,url] of [...row.prior??[],...row.related??[],...row.source?[row.source]:[]])
+    assert(known.includes('href="'+esc(url)+'"'),row.id+' unlinked source')
   if(row.status==='Argued')assert.match(body,/neither been checked nor proved/)
   if(row.table){
     assert(at('<table>')>at('class="contribution"')&&at('</table>')<at('class="prior"'),'missing table')
@@ -215,7 +239,10 @@ assert.deepEqual(orders.table.rows,[
 assert.match(orders.text,/appending.*incomparable/)
 assert.match(orders.known,/textbook/)
 assert.match(orders.contribution,/list operations/)
-for(const term of ['cycle','sample'])assert(orders.definitions.find(d=>d.term===term).example.includes(term))
+for(const term of ['cycle','sample'])assert(orders.definitions.find(d=>d.term===term).example.startsWith(term+' '))
+for(const [pattern,wrong,why] of [[/<h2>.*?<\/h2>/s,'<h2>List pairing</h2>',/topic title/],
+    ['<b>New</b>','<b>Here</b>',/new/],['<span class="sources">','</div><span class="sources">',/sources/]])
+  assert.throws(()=>checkCard(orders,standalone(orders).replace(pattern,wrong)),why)
 for(const [marker,why] of [['<table>','missing table'],['class="contribution"','lead'],['class="example"','lost example'],['class="sources"','sources']])
   assert.throws(()=>checkCard(orders,standalone(orders).replaceAll(marker,'')),new RegExp(why))
 const proof=all.find(r=>r.proofs?.length)

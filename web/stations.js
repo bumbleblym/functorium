@@ -102,7 +102,7 @@ export function moduleKey(levelKinds,label){
     <div><h2 id="keyHeading">Module key</h2>
     <button popovertarget="moduleKey" popovertargetaction="hide" aria-label="Close module key">×</button></div>
     <div class="moduleLegend"><section><h3>Hulls by level</h3>${groups}
-    </section><section><h3>Fitting · status</h3><ul>${statuses.map(k=>sample(k,fitting(k),'12 -14 34 28')).join('')}</ul>
+    </section><section><h3>Fitting by status</h3><ul>${statuses.map(k=>sample(k,fitting(k),'12 -14 34 28')).join('')}</ul>
     <ul class="discovery">${sample('Reproduces an earlier result',badge,'1 -37 34 26')}</ul>
     <p>Winged stations mark levels. Hulls identify kinds of findings.</p>
     <p>Corrections appear in Errata.</p></section></div></aside>`

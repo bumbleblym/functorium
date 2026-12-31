@@ -52,7 +52,7 @@ keyedInputs values = [Keyed (M.fromList [(k,v) | (k,Just v) <- zip "abc" vs]) |
 keyedTrials :: (forall f. Align f => (Bool -> f Bool) -> Keyed Bool -> f (Keyed Bool))
             -> [Experiment]
 keyedTrials walk =
-  [ observation "keyed-identity" ("Identity on " <> carrier) True xs $
+  [ observation "keyed-identity" ("The test checks the identity law for " <> carrier <> ".") True xs $
       \x -> walk Just x == if null x then Nothing else Just x
   ] ++ effects "maybe" "Maybe" opts ++ effects "list" "lists of length 0–2" lists
     ++ effects "map" "Map Bool" maps
@@ -65,9 +65,9 @@ keyedTrials walk =
     maps = [M.fromList [(k,v) | (k,Just v) <- zip bits vs] | vs <- sequence [opts,opts]]
     effects :: forall f. (Align f, Eq1 f, Show1 f) => Text -> Text -> [f Bool] -> [Experiment]
     effects key name fs =
-      [ observation ("keyed-empty-" <> key) ("Empty on " <> carrier <> " into " <> name) True xs $
+      [ observation ("keyed-empty-" <> key) ("The test checks the empty law for " <> carrier <> " with results in " <> name <> ".") True xs $
           \x -> walk (const (nil :: f Bool)) x == nil
-      , observation ("keyed-mapping-" <> key) ("Mapping on " <> carrier <> ", all actions into " <> name)
+      , observation ("keyed-mapping-" <> key) ("The test checks the mapping law for " <> carrier <> " with every action returning values in " <> name <> ".")
           True [(x,l,r) | x <- xs, (l,r) <- pairs fs] $
           \(x,l,r) -> let f b = if b then r else l in walk f x == sequenceL (f <$> x)
       ]
@@ -97,23 +97,23 @@ unpad (Padded x) = x
 auditCompose :: (Crosswalk t,Crosswalk u,Eq1 t,Eq1 u,Show1 t,Show1 u)
              => Text -> Text -> [Compose t u Bool] -> [Maybe Bool] -> [[Bool]] -> [M.Map Bool Bool] -> [Experiment]
 auditCompose suffix carrier xs opts lists maps =
-  [ observation ("compose-stock" <> suffix) ("Identity on stock " <> carrier) False xs (identityAt (crosswalk Just))
-  , observation ("compose-padded" <> suffix) ("Identity on padded " <> carrier) True xs
+  [ observation ("compose-stock" <> suffix) ("The test checks the identity law for the library instance of " <> carrier <> ".") False xs (identityAt (crosswalk Just))
+  , observation ("compose-padded" <> suffix) ("The test checks the identity law for " <> carrier <> " when empty rows are preserved.") True xs
       (identityAt (fmap unpad . crosswalk Just . Padded))
-  ] ++ effects "" "Maybe" opts ++ effects "-list" "list (length 0–2)" lists ++ effects "-map" "Map Bool" maps
+  ] ++ effects "" "a Maybe Bool" opts ++ effects "-list" "a Boolean list of length 0–2" lists ++ effects "-map" "a Map Bool Bool" maps
   where
     identityAt walk x = walk x == if null x then Nothing else Just x
     effects :: (Align f, Eq1 f, Show1 f) => Text -> Text -> [f Bool] -> [Experiment]
     effects key name fs =
       let cases = [(x,l,r) | x <- xs, (l,r) <- pairs fs]
-          domain = carrier <> ", all Boolean to " <> name <> " Boolean actions"
+          domain = carrier <> " with every action taking a Boolean to " <> name <> "."
           act l r b = if b then r else l
           padded g x = fmap unpad (crosswalk g (Padded x))
-      in [ observation ("compose-laws" <> suffix <> key) ("Empty and Mapping on padded " <> domain) True cases $
+      in [ observation ("compose-laws" <> suffix <> key) ("Keeping empty rows, the test checks the empty and mapping laws for " <> domain) True cases $
              \(x,l,r) -> let g = act l r
                              empty = const (nil `asTypeOf` l)
                          in padded empty x == nil && padded g x == fmap unpad (sequenceL (g <$> Padded x))
-         , observation ("compose-agree" <> suffix <> key) ("Stock agrees without empty rows on " <> domain) True
+         , observation ("compose-agree" <> suffix <> key) ("With no empty rows, the test compares the library and padded walks for " <> domain) True
              (filter (\(Compose rows,_,_) -> all (not . null) rows) cases) $
              \(x,l,r) -> padded (act l r) x == crosswalk (act l r) x
          ]
@@ -136,9 +136,9 @@ sparse key domain action columns =
           padded = unpad <$> crosswalk action (Padded x)
           output = [(stock,padded)]
           label = domain <> " with " <> carrier <> " rows"
-      in [ observation ("compose-columns-" <> prefix <> key) ("Contributors at both " <> label) True output $
+      in [ observation ("compose-columns-" <> prefix <> key) ("The test checks which rows contribute to both " <> label <> ".") True output $
              \(s,p) -> s == columns (rows [b,c]) (rows [c]) && p == columns x (rows [a,c])
-         , observation ("compose-difference-" <> prefix <> key) ("Stock vs padding at " <> label) False output (uncurry (==))
+         , observation ("compose-difference-" <> prefix <> key) ("The test compares the library walk with the walk preserving empty rows at both " <> label <> ".") False output (uncurry (==))
          ]
 
 data Experiment = Experiment Text Text Int (Maybe Text) Bool deriving (Show,Eq)
@@ -202,7 +202,7 @@ trials =
       units point v = (fst <$> Z.zip v (point ()))==v && (snd <$> Z.zip (point ()) v)==v
       maps = [M.fromList [(k,v) | (k,Just v)<-zip bits vs] | vs<-sequence [opts,opts]]
       nes = [x:|xs | x:xs<-ls]
-      sample k = observation k "Boolean lists of length 0–3" True ls
+      sample k = observation k "The test covers every Boolean list of length 0–3." True ls
       diag op x = fmap fst (op x x)==x
       success :: [(Text,Bool)]
       success = [("[]",all (diag Z.zip) ls), ("Maybe",all (diag Z.zip) opts),
@@ -221,18 +221,18 @@ trials =
       triple = [(x,y,z) | x<-grid,y<-grid,z<-grid]
       index n s = n `div` S.size s
       count n plus (a,b) = index n (meet a b)*index n (plus a b)==index n a*index n b
-      gridCase k e = observation k "All subgroup triples of the 2 × 2 periodic grid" e triple
-      contra k e f = observation k "All Boolean input pairs" e (pairs bits) (uncurry f)
+      gridCase k e = observation k "The test covers every triple of subgroups of the periodic grid of size 2 × 2." e triple
+      contra k e f = observation k "The test covers every pair of Boolean inputs." e (pairs bits) (uncurry f)
       dup x=(x,x)
       square op x = getOp (divise dup op op) x == getOp op x
       orders = [(a,b) | a<-[LT,EQ,GT],b<-[LT,EQ,GT]]
       lexicographic (a,b) = Comparison (\x y -> if x==y then EQ else if x then a else b)
   in
-  [ observation "map-unit" "All partial Boolean maps over Boolean keys, with a total point" True maps (units total)
-  , observation "map-partial-unit" "The same maps with a point missing True" False maps (units (M.singleton False))
-  , observation "cofree-old" "All pairs of nonempty Boolean chains through length three, recursive Apply" False
+  [ observation "map-unit" "For every partial map from Bool to Bool, the test inserts a value at both keys." True maps (units total)
+  , observation "map-partial-unit" "For every partial map from Bool to Bool, the test inserts a value at False but leaves True unassigned." False maps (units (M.singleton False))
+  , observation "cofree-old" "The test uses recursive application on every pair of nonempty Boolean chains of length up to 3." False
       (pairs nes) (\(a,b) -> let p=(,) <$> chain a; x=chain b in (p <.> x)==(p <*> x))
-  , observation "cofree-repair" "All triples of nonempty Boolean chains through length three, application by ap" True
+  , observation "cofree-repair" "The test uses ap on every triple of nonempty Boolean chains of length up to 3." True
       [(a,b,c) | a<-nes,b<-nes,c<-nes] (\(a,b,c) ->
         let p=(/=) <$> chain a; q=(==) <$> chain b; x=chain c
             u=Repaired p; v=Repaired q; w=Repaired x
@@ -240,30 +240,30 @@ trials =
            ((.) <$> u <.> v <.> w)==(u <.> (v <.> w)) &&
            (Repaired (chain a) <. w)==Repaired (chain a <* x) &&
            (u .> w)==Repaired (p *> x))
-  , observation "cofree-zip-identity" "Keep the monadic point and use zip as application" False nes
+  , observation "cofree-zip-identity" "The test uses pure from the monad and pairs matching positions to apply functions." False nes
       (\a -> (pure id <.> chain a)==chain a)
-  , observation "cofree-cartesian" "Does the repaired product multiply chain lengths?" False
+  , observation "cofree-cartesian" "The test checks whether application with ap multiplies the chain lengths." False
       (pairs nes) (\(a,b) -> let Repaired out = ((,) <$> Repaired (chain a)) <.> Repaired (chain b)
                            in length out == length a * length b)
-  , observation "join-lists" "Two ragged lists with the same flattened length" False
+  , observation "join-lists" "The test uses nested lists with different row lengths but equal lengths after flattening." False
       [([[1],[2,3]],[[4,5],[6]]) :: ([[Int]],[[Int]])]
       (\(x,y) -> mzip (concat x) (concat y) == concat (zipWith mzip x y))
-  , observation "extended-distribution" "All triples of Boolean lists of length 0–3, left overlay" True xs3 (\(x,y,z)->partial x y z)
-  , observation "align-overlay" "All pairs of Boolean lists of length 0–3" True (pairs ls) (\(x,y)->align x y==recon x y)
-  , observation "right-overlay-distribution" "All triples of Boolean lists of length 0–3, right overlay" False xs3
+  , observation "extended-distribution" "The test covers every triple of Boolean lists of length 0–3. At a shared position, choice keeps the left value." True xs3 (\(x,y,z)->partial x y z)
+  , observation "align-overlay" "The test covers every pair of Boolean lists of length 0–3." True (pairs ls) (\(x,y)->align x y==recon x y)
+  , observation "right-overlay-distribution" "The test covers every triple of Boolean lists of length 0–3. At a shared position, choice keeps the right value." False xs3
       (\(x,y,z)->let op=flip overlay in op x (fst <$> Z.zip y z) == (fst <$> Z.zip (op x y) (op x z)))
-  , observation "zip-append" "Boolean lists of length 0–3" False xs3
+  , observation "zip-append" "The test covers every triple of Boolean lists of length 0–3." False xs3
       (\(x,y,z)->Z.zip (x++y) z == Z.zip x z ++ Z.zip y z)
-  , observation "overlay-side" "All triples of Boolean lists of length 0–3" True xs3 (\(x,y,_)->overlay (overlay x y) x == overlay x y)
-  , observation "zip-diagonal" "All Boolean carriers up to three positions, maps on two keys" True success snd
+  , observation "overlay-side" "The test covers every triple of Boolean lists of length 0–3." True xs3 (\(x,y,_)->overlay (overlay x y) x == overlay x y)
+  , observation "zip-diagonal" "The test tries Boolean lists and sequences of length up to 3, optional Booleans and maps with Boolean keys." True success snd
   , sample "ziplist-application" (diag liftPair . ZipList)
-  , observation "optional-application" "All optional Booleans" True opts (diag liftPair)
-  , observation "list-application" "Boolean lists of length 0–3" False ls (diag liftPair)
+  , observation "optional-application" "The test covers every Maybe Bool." True opts (diag liftPair)
+  , observation "list-application" "The test covers every Boolean list of length 0–3." False ls (diag liftPair)
   , sample "ziplist-choice" (idem . ZipList)
-  , observation "optional-choice" "All optional Booleans" True opts idem
-  , observation "seq-choice" "Boolean sequences of length 0–3" False ls (idem . Seq.fromList)
-  , observation "list-choice" "Boolean lists of length 0–3" False ls idem
-  , observation "projection" "All triples of Boolean lists of length 0–3" True xs3
+  , observation "optional-choice" "The test covers every Maybe Bool." True opts idem
+  , observation "seq-choice" "The test covers every Boolean sequence of length 0–3." False ls (idem . Seq.fromList)
+  , observation "list-choice" "The test covers every Boolean list of length 0–3." False ls idem
+  , observation "projection" "The test covers every triple of Boolean lists of length 0–3." True xs3
       (\(x,y,z)->let op a _=a; extend f as=f as <$ as in
         op (op x y) z==op x (op y z) && extend length (extend reverse x)==extend (length . extend reverse) x &&
         (fmap fst (liftPair x y),fmap snd (liftPair x y))==unzip (liftPair x y))
@@ -276,20 +276,20 @@ trials =
     ++ sparse "map" "Map keys" (\b -> if b then total True else M.singleton False False)
          (\a b -> M.fromList [(False,a),(True,b)])
     ++
-  [ observation "nil-countermodel" "Both operations return nil on nonempty Boolean lists" True (drop 1 ls)
+  [ observation "nil-countermodel" "The test makes both operations return nil even on nonempty Boolean lists." True (drop 1 ls)
       (independent (\_ _ -> Nothing) False True)
-  , observation "nil-sequence" "Standard crosswalk with sequenceL constantly nil on nonempty Boolean lists" True (drop 1 ls)
+  , observation "nil-sequence" "The test uses the library crosswalk but makes sequenceL return nil even on nonempty Boolean lists." True (drop 1 ls)
       (independent crosswalk True False)
-  , observation "constant-shape" "Const (Sum Int) payloads 0–3" False [0..3::Int] (\n->let c = Const (Sum n) :: Const (Sum Int) Bool in diag liftPair c)
-  , observation "counts" "List lengths 0–24" True (pairs lens) (\(m,n)->
+  , observation "constant-shape" "The test puts each integer from 0 to 3 into Const (Sum Int)." False [0..3::Int] (\n->let c = Const (Sum n) :: Const (Sum Int) Bool in diag liftPair c)
+  , observation "counts" "The test covers every pair of list lengths from 0 to 24." True (pairs lens) (\(m,n)->
        let a=[1..m]; b=[1..n] in length (Z.zip a b)+length (align a b)==m+n && gcd m n*lcm m n==m*n)
-  , observation "strides" "All ordered length pairs (1–24) and every strided section" True (pairs pos) sections
-  , observation "eventual" "Every pair of transient lengths (0–3) and periods (1–4)" False (pairs periods)
+  , observation "strides" "The test tries every strided section for each ordered pair of lengths from 1 to 24." True (pairs pos) sections
+  , observation "eventual" "The test pairs eventually periodic sequences with initial lengths 0–3 and periods 1–4." False (pairs periods)
       (\((a,p),(b,q))->(min a b + gcd p q)*(max a b + lcm p q)==(a+p)*(b+q))
-  , observation "context-swap" "Boolean word contexts of length 0–3" False (pairs ls)
+  , observation "context-swap" "The test pairs all lists of Booleans of length 0–3 as contexts." False (pairs ls)
       (\(a,b)-> ((a,id) <@> (b,True)) == ((b,id) <@> (a,True)))
-  , observation "s3-count" "Every pair of subgroups of S₃" False (pairs s3) (count 6 generate)
-  , observation "grid-count" "Every subgroup pair of the 2 × 2 periodic grid" True (pairs grid) (count 4 join)
+  , observation "s3-count" "The test covers every pair of subgroups of S₃." False (pairs s3) (count 6 generate)
+  , observation "grid-count" "The test covers every pair of subgroups of the periodic grid of size 2 × 2." True (pairs grid) (count 4 join)
   , gridCase "grid-modular" True (\(a,b,c)->not (a `S.isSubsetOf` c) || join a (meet b c)==meet (join a b) c)
   , gridCase "grid-distributes" False (\(a,b,c)->meet a (join b c)==join (meet a b) (meet a c))
   , contra "predicate" True (\x _ ->let p=Predicate id in getPredicate (divise dup p p) x==x)
@@ -297,7 +297,7 @@ trials =
   , contra "comparison" True (\x y->let p=Comparison compare in getComparison (divise dup p p) x y==compare x y)
   , contra "op-max" True (\x _->square (Op (Max . fromEnum)) x)
   , contra "op-sum" False (\x _->square (Op (Sum . fromEnum)) x)
-  , observation "lexicographic" "All pairs of reflexive Boolean comparison tables, every input" True (pairs orders)
+  , observation "lexicographic" "The test tries every input for each pair of reflexive Boolean comparison tables." True (pairs orders)
       (\(a,b)->let p=lexicographic a; q=lexicographic b; ab=divise dup p q in
         all (\(x,y)->getComparison (divise dup ab p) x y==getComparison ab x y) (pairs bits))
   ]

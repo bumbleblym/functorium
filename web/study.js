@@ -1,11 +1,19 @@
 import guide from './guide.json' with { type: 'json' }
 import { icon } from './icons.js'
-import { classLabel, codeBlock, copyButton, esc, highlight } from './markup.js'
+import { classLabel, codeBlock, copyButton, esc, highlight, prose } from './markup.js'
 import { parallelReport, restatements, disagreements, neighbourhood, classSource } from './atlas.js'
 import { entries } from './data.js'
 
 export const studyFor = (op) => guide.studies[op.className]
-export const paragraph = (text) => '<p>' + esc(text) + '</p>'
+// A study and its side of a comparison use the same explanation.
+// Keep the equation next to its reading, distinct from compiled examples.
+export function paragraph(value) {
+  const { sentence, equation } = typeof value === 'string' ? { sentence: value } : value
+  const body = '<p>' + esc(sentence) + '</p>'
+  return equation
+    ? '<div class="guideEquation">' + body + codeBlock(equation, 'guide equation') + '</div>'
+    : body
+}
 export const section = (title, body) =>
   '<details><summary>' + esc(title) + '</summary><div>' + body + '</div></details>'
 export function refs(ids) {
@@ -113,19 +121,19 @@ export function renderStudy(op, system = 'operational') {
     '<p>Both routes in each diagram must give the same answer. Read the arrows from top to bottom. For example, naturality means that mapping before the operation agrees with mapping afterwards.</p>' +
     '<p>F stands for the type constructor, such as a list. A pair (×) has a single unit value. A choice (+) uses Either and has Void as its unit. The symbol ⋆ combines types inside F and ⊗ combines them outside F. Their units are I and J respectively.</p>' +
     paragraph(op.direction === 'Lax'
-      ? 'The operation μ combines two inputs and η introduces the unit.'
+      ? 'The operation μ combines both inputs and η introduces the unit.'
       : 'The operation δ splits the input and the counit ε removes a unit.') +
-    '<p>The arrow α regroups three inputs to the right. The arrows λ and ρ remove a left and a right unit respectively. The identity arrow leaves its input unchanged.</p>' +
+    '<p>The associator α regroups ' + prose.count(3, 'input') + ' to the right. The arrows λ and ρ remove a left and a right unit respectively. The identity arrow leaves its input unchanged.</p>' +
     paragraph(base === 'Functor'
       ? 'Use fmap to apply functions u and v or to change the grouping inside F.'
       : 'Use contramap with u and v running backwards. For Fα, Fλ and Fρ, use contramap with the inverse regrouping or unit map.') +
-    '<p>These laws assume total functions that treat type parameters uniformly and obey the mapping laws. Functions are equal if they agree on every input. Nontermination, seq or exceptions can change the results.</p>'
+    '<p>These laws assume total parametric functions and lawful mapping. Parametricity means treating type parameters uniformly. Extensional equality means that functions agree on every input. Nontermination, seq or exceptions can change the results.</p>'
   const key = section('How to read the laws', notation)
   const alternatives = s.conversions
     .map(
       (c) =>
         '<h4>' +
-        esc(c.title.replace(' · ', ' uses ')) +
+        esc(c.title) +
         '</h4>' +
         paragraph(c.assumptions) +
         snippet(c.code) +
@@ -164,7 +172,7 @@ export function renderStudy(op, system = 'operational') {
         (op.unitProviders.length || s.unitCode ? '' : paragraph('No class in the catalogue provides this ' + unitLabel(op).toLowerCase() + '.')) +
         '<h4>Boundary case</h4>' +
         paragraph(s.unitBoundary) +
-        '<h4>The two operations must agree</h4><p>Use the same mapping function in both diagrams. An independently chosen ' +
+        '<h4>Both operations must agree</h4><p>Use the same mapping function in both diagrams. An independently chosen ' +
         unitLabel(op).toLowerCase() +
         ' may violate these laws.</p>' +
         key + diagram(left) + diagram(right) +
@@ -173,7 +181,9 @@ export function renderStudy(op, system = 'operational') {
     section('Neighbours and strong pairs', '<div id="neighbourhood">' + neighbourhood(op, system) + '</div>') +
     section(
       'Alternative presentations',
-      '<p>Each pair of functions converts in both directions. Under the stated assumptions each conversion undoes the other. The examples use RankNTypes and have been tested on representative inputs.</p>' +
+      '<p>Call the conversions forth and back. Under the stated assumptions, applying them in either order returns the original input.</p>' +
+        '<pre>back . forth = id\nforth . back = id</pre>' +
+        '<p>The examples use RankNTypes and have been tested on representative inputs.</p>' +
         alternatives,
     ) +
     references(s.refs)

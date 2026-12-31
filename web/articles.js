@@ -1,9 +1,9 @@
 // The page renderers are independent of the browser's interaction state.
 import { icon } from './icons.js'
-import { prose, sentence, list, evidenceText, shapeRow, classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
+import { prose, numerals, sentence, list, evidenceText, shapeRow, classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
 import { operationTitle, compareMethods, operationDetails, provisionGraph } from './atlas.js'
 import { catalogue, separators, operations, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
-import { proposalClaim, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
+import { modelLabel, proposalClaim, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
 import { slotOf, childrenOf } from './model.js'
 
 // The noun stays on the handle when the sheet folds. Its predicate is
@@ -11,7 +11,7 @@ import { slotOf, childrenOf } from './model.js'
 const capabilities = {
   Adjunction: [
     'moves a functor across a function arrow',
-    'Taking a pair apart gives two arguments. The product and function functors are adjoint because you can reverse that change for any function on pairs.',
+    'Taking a pair apart gives 2 arguments. The product and function functors are adjoint because you can reverse that change for any function on pairs.',
   ],
   Adjustable: [
     'updates a value at an existing key',
@@ -22,8 +22,8 @@ const capabilities = {
     'Aligning a list with the empty list leaves every value on the other side.',
   ],
   Alt: [
-    'lets you regroup choices',
-    'You can choose among three lists in either grouping. Both give the same concatenation.',
+    'requires associativity of choice',
+    'You can choose among 3 lists in either grouping. Both give the same concatenation.',
   ],
   Alternative: [
     'adds choice and failure to Applicative',
@@ -31,7 +31,7 @@ const capabilities = {
   ],
   Applicative: [
     'combines independent effects',
-    'You can add two optional numbers without seeing either one first. The sum is missing if either number is missing.',
+    'You can add 2 optional numbers without seeing either value first. The sum is missing if either number is missing.',
   ],
   Apply: [
     'combines effects without needing pure',
@@ -55,14 +55,14 @@ const capabilities = {
   ],
   ArrowPlus: [
     'combines arrows as alternatives',
-    'Two searches on the same input can contribute results to one list.',
+    '2 searches on the same input can contribute results to 1 list.',
   ],
   ArrowZero: [
     'provides an arrow that always fails',
     'An arrow that returns an optional value can always return Nothing.',
   ],
   Bifoldable: [
-    'folds both parameters into one result',
+    'folds both parameters into 1 result',
     'You can render the number in a pair as text and append the accompanying string.',
   ],
   Bifunctor: [
@@ -71,26 +71,26 @@ const capabilities = {
   ],
   Bind: [
     'lets a result choose the next effect',
-    'A list computation can replace each number with the two choices of that number and its negative.',
+    'A list computation can replace each number with the 2 choices of that number and its negative.',
   ],
   Bitraversable: [
-    'visits both parameters with one effect',
-    'A pair of optional values becomes one optional pair when both values are present.',
+    'visits both parameters with 1 effect',
+    'A pair of optional values becomes 1 optional pair when both values are present.',
   ],
   Category: [
     'adds identities to composition',
     'An identity arrow can run before or after a function without changing its result.',
   ],
   Choice: [
-    'acts on one branch of Either',
+    'acts on 1 branch of Either',
     'An operation on Left values passes every Right value through unchanged.',
   ],
   Closed: [
-    'passes one input to both sides',
-    'A function that increments a number can act on the result of a whole family of functions, one argument at a time.',
+    'passes 1 input to both sides',
+    'If a function returns a number, you can increment its result at every input.',
   ],
   Cochoice: [
-    'feeds one branch back into the input',
+    'feeds 1 branch back into the input',
     'An operation can keep returning an intermediate Right value until it produces a final Left value.',
   ],
   Comonad: [
@@ -115,10 +115,10 @@ const capabilities = {
   ],
   Conclude: [
     'adds an impossible branch to Decide',
-    'When one branch takes a value of the empty type Void, every defined input goes to the other branch.',
+    'When 1 branch takes a value of the empty type Void, every defined input goes to the other branch.',
   ],
   'Contra.Adjunction': [
-    'exchanges two inputs to a relation',
+    'exchanges 2 inputs to a relation',
     'A Boolean relation can fix either argument first and turn the other into an input to a predicate.',
   ],
   'Contra.Representable': [
@@ -130,8 +130,8 @@ const capabilities = {
     'Taking the length of a string turns a test for even numbers into a test for even-length strings.',
   ],
   Costrong: [
-    'feeds one output of a pair back as input',
-    'One component of a pair can supply feedback while the other carries the result.',
+    'feeds 1 output of a pair back as input',
+    'A component of a pair can supply feedback while the other carries the result.',
   ],
   Crosswalk: [
     'can transpose rows of different lengths',
@@ -139,23 +139,23 @@ const capabilities = {
   ],
   Decidable: [
     'lets a consumer handle either branch',
-    'One predicate can test numbers for evenness and another can test strings for emptiness. An Either tag selects the test.',
+    'A predicate can test numbers for evenness and another can test strings for emptiness. An Either tag selects the test.',
   ],
   Decide: [
-    'routes an input to one of two consumers',
+    'routes an input to either of 2 consumers',
     'The Either tag chooses which predicate receives the input. The other predicate need never run.',
   ],
   Distributive: [
     'moves a fixed shape outside a functor',
-    'A list of functions becomes one function returning a list. Each function sees the same input.',
+    'A list of functions becomes 1 function returning a list. Each function sees the same input.',
   ],
   Divise: [
-    'splits an input between two consumers',
-    'One predicate can check the first number of a pair and a second predicate can check the other.',
+    'splits an input between 2 consumers',
+    'A predicate can check the first number of a pair and a second predicate can check the other.',
   ],
   Divisible: [
     'adds a consumer that ignores its input',
-    'A predicate that always accepts leaves the other test unchanged when the two tests are combined.',
+    'A predicate that always accepts leaves the other test unchanged when the 2 tests are combined.',
   ],
   Extend: [
     'lets each position see its surroundings',
@@ -203,7 +203,7 @@ const capabilities = {
   ],
   Indexable: [
     'reads a value at a known key',
-    'List indices start at zero. Reading beyond the last element can fail.',
+    'List indices start at 0. Reading beyond the last element can fail.',
   ],
   Inplicative: [
     'can supply a constant',
@@ -215,7 +215,7 @@ const capabilities = {
   ],
   Inply: [
     'pairs values in both directions',
-    'A producer can build a pair while a consumer can split it into its two fields.',
+    'A producer can build a pair while a consumer can split it into its 2 fields.',
   ],
   Internative: [
     'combines pairing with choice',
@@ -226,7 +226,7 @@ const capabilities = {
     'A type that both reads and writes a value needs conversions in both directions.',
   ],
   Join: [
-    'flattens two layers into one',
+    'flattens 2 layers into 1',
     'Flattening a list of lists concatenates the inner lists in order.',
   ],
   'Key.Zip': [
@@ -246,7 +246,7 @@ const capabilities = {
     'A function on numbers can act inside Maybe while leaving a missing value alone.',
   ],
   Monad: [
-    'lets one result determine what runs next',
+    'lets 1 result determine what runs next',
     'A computation can read a number and decide whether to return half of it or fail.',
   ],
   MonadFail: [
@@ -259,7 +259,7 @@ const capabilities = {
   ],
   MonadPlus: [
     'combines sequencing with choice',
-    'A list computation can reject the odd numbers by giving each one no results.',
+    'A list computation can reject the odd numbers by returning no results for each odd number.',
   ],
   MonadZip: [
     'pairs matching positions in a monad',
@@ -271,15 +271,15 @@ const capabilities = {
   ],
   Monoidal: [
     'expresses Applicative with pairs and a unit',
-    'A single effect carrying the unit value can supply any constant. Pairing combines two effects.',
+    'A single effect carrying the unit value can supply any constant. Pairing combines 2 effects.',
   ],
   Plus: [
     'adds an empty choice to Alt',
     'Choosing the empty list on either side of another list leaves that list unchanged.',
   ],
   ProductProfunctor: [
-    'runs two processes on a pair',
-    'Two functions can transform the two components of a pair independently.',
+    'runs 2 processes on a pair',
+    '2 functions can transform the 2 components of a pair independently.',
   ],
   Profunctor: [
     'adapts inputs and outputs in opposite directions',
@@ -291,7 +291,7 @@ const capabilities = {
   ],
   RepeatWithIndex: [
     'computes a value for each position',
-    'A list can hold the square of each successive index, starting at zero.',
+    'A list can hold the square of each successive index, starting at 0.',
   ],
   Representable: [
     'expresses a functor as a lookup table',
@@ -306,8 +306,8 @@ const capabilities = {
     'The combining function sees the output index and which inputs contributed values there.',
   ],
   Semigroup: [
-    'lets you regroup combinations',
-    'Appending three strings gives the same result whichever two neighbours you join first.',
+    'requires associativity of combination',
+    'Appending 3 strings gives the same result whichever 2 neighbours you join first.',
   ],
   Semigroupal: [
     'expresses Apply by pairing results',
@@ -315,10 +315,10 @@ const capabilities = {
   ],
   Semigroupoid: [
     'composes arrows without requiring identities',
-    'Two arrows compose when the first output type matches the second input type.',
+    '2 arrows compose when the first output type matches the second input type.',
   ],
   Strong: [
-    'passes one part of a pair through unchanged',
+    'passes 1 part of a pair through unchanged',
     'A process on numbers can act on a number paired with a Boolean and leave the Boolean alone.',
   ],
   'Sum pairing': [
@@ -350,24 +350,24 @@ const capabilities = {
     'On maps, each effect can inspect the original key. The rebuilt map retains those keys.',
   ],
   TraversableWithKey1: [
-    'visits at least one key',
+    'visits at least 1 key',
     'The first key supplies an effect. Apply can combine it with the effects at further keys.',
   ],
   Traversing: [
     'lifts a process through a traversal',
-    'A process that increments one number can act on every number in a list.',
+    'A process that increments 1 number can act on every number in a list.',
   ],
   Unalign: [
     'splits tagged values by their source',
-    'A shared key returns to both maps. A key from one side returns only to that side.',
+    'A shared key returns to both maps. A key from just the left or right returns only to that side.',
   ],
   'Unit & join': [
     'expresses Monad by injection and flattening',
-    'The unit puts a value into a context. Flattening removes one layer of nesting.',
+    'The unit puts a value into a context. Flattening removes 1 layer of nesting.',
   ],
   Unzip: [
     'separates pairs without losing positions',
-    'A list of pairs yields two lists, each as long as the original.',
+    'A list of pairs yields 2 lists, each as long as the original.',
   ],
   Witherable: [
     'can drop values during a traversal',
@@ -379,11 +379,11 @@ const capabilities = {
   ],
   Zip: [
     'keeps positions shared by both inputs',
-    'Two lists yield as many pairs as the shorter list has elements.',
+    '2 lists yield as many pairs as the shorter list has elements.',
   ],
   ZipWithIndex: [
     'uses the index at each shared position',
-    'A combining function can add two list elements and their shared offset.',
+    'A combining function can add 2 list elements and their shared offset.',
   ],
   ZipWithKey: [
     'uses the key at each shared position',
@@ -426,7 +426,7 @@ const captions = {
 }
 function annotation(id,text) {
   const code = [...text.matchAll(/`([^`]+)`/g)].map(m=>m[1]).filter(x=>x.includes(' ') && x!=='f a')
-  if(!code.length) return '<p class="note">'+fmt(text)+'</p>'
+  if(!code.length) return '<p class="note">'+fmt(text.replaceAll(' · ', ', '))+'</p>'
   const caption = captions[id] ?? text.replace(/`[^`]+`/g,'the expression below')
   return '<p class="note">'+esc(caption)+'</p><pre>'+esc(code.join('\n'))+'</pre>'
 }
@@ -458,7 +458,7 @@ function presentationSwitch(id) {
   const link=structuralLinks.find(r=>r.kind==='equivalence' && r.from===slot)
   return '<div class="forms segment" role="group" aria-label="Presentation">'+[slot,form].map(name=>
     '<button data-go="'+esc(name)+'" aria-pressed="'+(id===name)+'">'+esc(name)+'</button>'
-  ).join('')+'</div>'+(id===form?'<p class="note">'+esc(link.reason)+'</p>':'')
+  ).join('')+'</div>'+(id===form?'<p class="note">'+esc(link.reason.replaceAll(' · ', ', '))+'</p>':'')
 }
 function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag" data-go="'+esc(id)+'"><span>'+classLabel(id)+'</span></button>'}
 function crumb(d){
@@ -487,7 +487,11 @@ const sections = [
 export function reasonsMarkup(reasons) {
   const labels = {restated:'Context',notation:'Notation',formalised:'Formalisation',
     erratum:'Erratum',interpretation:'Interpretation'}
-  return reasons.map(r => '<p>'+labels[r.kind]+' — '+esc(sentence(r.contents))+'</p>').join('')
+  return reasons.map(r => {
+    const label = labels[r.kind]+' — '
+    if (r.contents.includes(' = ')) return '<p>'+label+'the source and book use these forms.</p><pre>'+esc(r.contents)+'</pre>'
+    return '<p>'+label+esc(numerals(sentence(r.contents)))+'</p>'
+  }).join('')
 }
 
 function lawText(owner,law) {
@@ -530,26 +534,26 @@ export function readingBody(readings) {
     return address(location) + ' · ' + pkg + ' ' + version
   }
   function detail({ kind, contents }) {
-    if (kind === 'written') return lawAddress(contents).join(' · ')
+    if (kind === 'written') return lawAddress(contents).join(' — ').replaceAll(' · ',' — ')
     if (kind === 'proposes') return 'Hierarchy proposal'
     const [who, why] = contents
     if (kind === 'refers') return 'See ' + address(who) + '. ' + why
-    return (kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' · ' +
+    return (kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' — ' +
       (who === 'InstanceSpecific' ? 'Instance specific' : who) + '. ' + why
   }
   function note(correction) {
     if (!correction || correction.kind === 'equivalenceSign') return ''
     const label = { restated: 'Context', notation: 'Notation', transcription: 'Transcription', formalised: 'Formalisation' }
     const why = Array.isArray(correction.contents) ? correction.contents[0] : correction.contents
-    return `<p>${label[correction.kind] ?? 'Correction'} · ${esc(why ?? correction)}</p>`
+    return `<p>${label[correction.kind] ?? 'Correction'} — ${esc(why ?? correction)}</p>`
   }
   function item({ disposition, correction, reasons, wording, printed }) {
     const [target,why] = disposition.kind === 'refers' ? disposition.contents : []
     const link = target?.kind === 'documentTarget' ? [address(target),edition(target.contents)?.[1] ?? target.contents.url] : target && targetLink(target)
-    const at = target?.at ? ' · ' + target.at.kind + ' ' + target.at.contents : ''
+    const at = target?.at ? ', ' + target.at.kind + ' ' + target.at.contents : ''
     const reference = link
-      ? `<cite><a href="${esc(link[1])}" target="_blank" rel="noopener noreferrer">${esc(link[0]+at)}${icon('external')}</a></cite> · ${esc(why)}`
-      : esc(detail(disposition)+at)
+      ? `<cite><a href="${esc(link[1])}" target="_blank" rel="noopener noreferrer">${esc((link[0]+at).replaceAll(' · ', ', '))}${icon('external')}</a></cite>. ${esc(numerals(why))}`
+      : esc(numerals(detail(disposition)+at).replaceAll(' · ', ', '))
     return `<p>${reference}</p>` + (printed ? '<pre>'+esc(printed)+'</pre>' : '') +
       qualification(wording) + (reasons ? reasonsMarkup(reasons) : note(correction))
   }
@@ -565,7 +569,7 @@ export function readingBody(readings) {
     if (!key) return ''
     const [name,url] = key
     return '<p><a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
-      esc(name) + icon('external') + '</a></p>'
+      esc(name.replaceAll(' · ',', ')) + icon('external') + '</a></p>'
   }
   return readings.map(({source,entries}) => '<details><summary>' + esc(label(source)) + '</summary>' +
     (entries.some(e => e.pin) ? '' : locator(source)) +
@@ -592,7 +596,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     return `<aside class="lawSource"><b>${coverage[s.coverage]}</b>` +
       `<blockquote>${excerpt}</blockquote>` +
       `<cite>${section ? `<a href="${esc(target)}" target="_blank" rel="noopener">${label}</a>` : label}</cite>` +
-      s.notes.map(n => `<p>${esc(n)}</p>`).join('') +
+      s.notes.map(n => `<p>${esc(numerals(n))}</p>`).join('') +
       (exceptions.length ? '<details><summary>Methods without equations</summary>' +
         exceptions.map(([name,reason]) => `<p><code>${esc(name)}</code> ${esc(reason)}</p>`).join('') +
         '</details>' : '') + '</aside>'
@@ -629,20 +633,25 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
       Refuted:'A counterexample rules out this equation in general.',
       Conjecture:'Functorium asks whether this extra equation holds.',
     }
+    function inputMarkup({scope,input}) {
+      const split = scope?.evaluatedInputs && input.indexOf('\n')
+      return split>0
+        ? '<p>'+esc(input.slice(0,split))+'</p><pre><code>'+esc(input.slice(split+1))+'</code></pre>'
+        : '<pre><code>'+esc(input)+'</code></pre>'
+    }
     const example = ({instance,input,left,right,outcome,support,supportId,binds,judgement,scope:trial,result}) => {
       const agrees = outcome==='Agrees'
       const finding = agrees ? {
         Checked:'Both sides agree throughout the tested domain.',
         Sampled:'Both sides agree in this example.',
         Vacuous:'This example has no distinct inputs to compare.',
-      }[result] : (binds ?? scope === 'Required') ? 'Law violation.' : 'Counterexample.'
+      }[result] : (binds ?? scope === 'Required') ? 'The verdict is “Law violation”.' : 'This example refutes the equation.'
       const reason = support?.kind==='byQuotation' ? 'The test uses the example in the source.' :
         support ? '<q>'+referenceText(sentence(support.contents))+'</q>' : ''
-      return `<li data-support="${esc(supportId)}"><b>${finding}</b> <code>${esc(instance)}</code>` +
-        '<pre><code>'+esc(input)+'</code></pre>' +
+      return `<li data-support="${esc(supportId)}">The test uses <code>${esc(instance)}</code>. <b>${finding}</b>` + inputMarkup({scope:trial,input}) +
         (trial?.evaluatedInputs ? '<p>'+prose.count(esc(right),'comparison','agree',esc(left))+'.</p>'+domainDetails(trial.axes) :
           `<pre><code>${esc(left)} ${agrees ? '=' : '≠'} ${esc(right)}</code></pre>`) +
-        (judgement ? '<p>Generic test. '+esc(judgement.label)+'. '+esc(judgement.reason).replace('calls fail _ = mzero a popular definition.',
+        (judgement ? '<p>The generic test gives the verdict “'+esc(judgement.label)+'”. '+esc(numerals(judgement.reason)).replace('calls fail _ = mzero a popular definition.',
           'describes this common definition.</p><pre>fail _ = mzero</pre><p>')+'</p>' : '') +
         (reason ? '<p>'+reason+'</p>' : '')+'</li>'
     }
@@ -653,8 +662,8 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
         Untested:'Has no test',Passed:supportLabels[level],
       }[finding]
       const detail = rows.find(t=>t.instance===instance && t.result===level)
-      return `<li data-finding="${esc(finding)}"><b>${esc(label)}</b> for <code>${esc(instance)}</code>.` +
-        (detail ? '<pre>'+esc(detail.input)+'</pre>' : '') + '</li>'
+      return `<li data-finding="${esc(finding)}">The verdict for <code>${esc(instance)}</code> is “<b>${esc(label)}</b>”.` +
+        (detail ? inputMarkup(detail) : '') + '</li>'
     })
     const failures = rows.filter(r => r.outcome === 'Differs')
     const matches = rows.filter(r => r.outcome === 'Agrees')
@@ -662,14 +671,14 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
     const failed = carriers.filter(t=>t.finding==='Falsified').map(t=>t.instance)
     const finding = passed.length||failed.length ? '<p>'+esc(evidenceText(passed.length,failed))+'</p>' : ''
     const [why,equation] = statement?.replace('A pairing preserves a point when pairing two pointed values points to their pair.',
-      'A point inserts a value into a context, as pure does for Maybe. Pairing two inserted values should give the same result as inserting their pair.').split('simplifies to ') ?? []
-    const rationale = why ? '<p>'+esc(sentence(why+(equation?'has this simpler form':'')))+'</p>'+
+      'A point inserts a value into a context, as pure does for Maybe. Pairing 2 inserted values should give the same result as inserting their pair.').split('simplifies to ') ?? []
+    const rationale = why ? '<p>'+esc(numerals(sentence(why+(equation?'has this simpler form':''))))+'</p>'+
       (equation?'<pre>'+esc(equation.replace(/\.$/,''))+'</pre>':'') : ''
     return `<div class="verdict" data-verdict="${scope}" data-assessment="${esc(name)}">${labels[scope]}` +
       (named ? '<p>The source names ' + list(named.map(n => '<code>'+esc(n)+'</code>')) + '.</p>' : '') +
       rationale + finding + lawText(set ?? id,law) +
       (reports.length ? '<ul class="reports">'+reports.map(({instance,status}) =>
-        '<li><b>'+esc(status)+'</b> for <code>'+esc(instance)+'</code>'+(pkg?' in '+esc(pkg)+' '+esc(version):'')+'.</li>').join('')+'</ul>' : '') +
+        '<li>The status for <code>'+esc(instance)+'</code>'+(pkg?' in '+esc(pkg)+' '+esc(version):'')+' is “<b>'+esc(status)+'</b>”.</li>').join('')+'</ul>' : '') +
       (results.length ? '<ul class="carrierResults">'+results.join('')+'</ul>' : '') +
       (failures.length ? '<ul>' + failures.map(example).join('') + '</ul>' : '') +
       (tested == null ? '' : '<p class="tested">Bounded search covered ' +
@@ -691,7 +700,7 @@ function instanceList({instances,cases,credits}) {
    const broken = cases.filter(row => row.outcome === 'Differs' && (row.instance === name || (!row.supportId && name.endsWith(' => '+row.instance))))
    return [name, [description && esc(description),...new Set(broken.map(row => {
      const law = lawAddress(row.law)[1]
-     return ((row.binds ?? credits[law].verdict === 'Required') ? 'Law violation. This instance breaks ' : 'This instance is a counterexample to ') + esc(law)+'.'
+     return ((row.binds ?? credits[law].verdict === 'Required') ? 'This instance breaks ' : 'This instance is a counterexample to ') + esc(law.replaceAll(' · ',' — '))+'.'
    }))].filter(Boolean).join(' ')]
  })
  const annotated = rows.filter(([, description]) => description)
@@ -783,7 +792,7 @@ function overview(a,b){
       const code = [...text.matchAll(/`([^`]+)`/g)].map(m=>m[1])
       return conversions[x]+'<pre>'+esc(code.join('\n'))+'</pre>'
     }
-    return fmt(text)
+    return fmt(text.replaceAll(' · ', ', '))
   }
   for(const [x,y] of [[a,b],[b,a]]) {
     if(entries[y].parents.includes(x))return esc(y+' '+capability(entries[y])+'. '+x+' '+capability(entries[x])+'.')
@@ -798,7 +807,7 @@ export function showGap({from,to,head,missing,models,notCompared}) {
      '<pre>'+esc(from)+'\n'+esc(to)+'</pre><p>For <code>'+esc(head.join(' '))+
      '</code>'+(notCompared?', the comparison skips this pair ('+esc(notCompared)+').':
        ', the first context does not supply <code>'+esc(missing.join(', '))+'</code>.')+'</p>'+
-     models.map(m=>'<p>'+esc(m.level)+' on <code>'+esc(m.model)+'</code>. '+esc(m.reason)+
+     models.map(m=>'<p><code>'+esc(modelLabel(m.model))+'</code> has evidence level “'+esc(m.level)+'”. '+esc(numerals(m.reason))+
        '</p><details><summary>Evidence reference</summary><code>'+esc(m.id)+'</code></details>').join('')+'</div>'
  }
 
@@ -813,7 +822,7 @@ export function compareContexts(a,b) {
  })).join('')
  if (!confirmed.length && !details) return ''
  return '<section class="contextGaps"><h2>'+(confirmed.length?'These instance constraints differ':'Some instance constraints need closer inspection')+'</h2>'+
-   '<p>An instance context lists the constraints before the double arrow. For example, a pair may need a Semigroup for Apply and a Monoid for Applicative. A concrete type that can meet one requirement without meeting the other confirms the difference.</p>'+
+   '<p>An instance context lists the constraints before the double arrow. For example, a pair may need a Semigroup for Apply and a Monoid for Applicative. A concrete type that can meet the first requirement without meeting the other confirms the difference.</p>'+
    confirmed.map(showGap).join('')+
    '<p>Functorium matches the type variables in both declarations and follows declared superclasses. The comparison omits instance resolution and quantified constraints.</p>'+
    details+'</section>'
@@ -847,10 +856,10 @@ export function guideArticle(){
  '<h3>Proposals keep the same positions</h3><p>Switch layers without moving the classes. Choose a class to inspect each arrow and its previous level. Dimmed, struck-through names are proposed removals. Optics arrows mean “works as”.</p>'+
  '<p>Short dashes mark proposals. Longer dashes mark shared operation types, alternating dashes mark mapped laws, and heavy lines mark support for a named interpretation. An example can disprove agreement in another model.</p>'+
  '<h3>Frontier traces findings to their evidence</h3><p>Start with a type that supplies the operations, called a carrier. For instance, lists support both pairing and choice. Travel upwards to compare methods with the same type. Select the lift or the star path to jump. A Reproduces badge links to a source that already states the result. Related work covers part of it. A checked result applies to the displayed inputs. An argued result has a reasoned explanation. It has neither a check nor a proof. Open a finding’s level number to share it. Errata pairs the readings with their corrections, and Bifrost places open questions beside the milestones they await.</p>'+
- '<h3>Atlas groups operations by type</h3><p>A slice groups operations with a common type pattern, such as combining two inputs. Choose a slice from the menu. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers in Orion. Matching types can have different implementations.</p>'+
+ '<h3>Atlas groups operations by type</h3><p>A slice groups operations with a common type pattern, such as combining 2 inputs. Choose a slice from the menu. A solid underline on the cube marks a supplied operation. A dotted underline marks a unit alone. Select an operation to highlight its providers in Orion. Matching types can have different implementations.</p>'+
  '<h3>Classes belong to pages and libraries</h3><p>Pages group classes by the kind of their parameter. Branches frame operation families, including inherited methods. Highlighted labels are members. Outlines mark their prerequisites. Use Libraries to filter the Haskell hierarchy by package. Faint dashed outlines mark filtered classes. A selected path keeps its prerequisites visible across packages.</p>'+
- '<h3>Two interfaces can describe the same class</h3><p>A presentation expresses a class through other operations. For example, pairing and a unit express Applicative. Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Gemini include both forms and classes.</p>'+
+ '<h3>2 interfaces can describe the same class</h3><p>A presentation expresses a class through other operations. For example, pairing and a unit express Applicative. Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Gemini include both forms and classes.</p>'+
  '<h3>The URL keeps your selection</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
- '<h3>Each law points to its source</h3><p>Each module name opens its own Haddock documentation. Definitions show one minimal implementation path with alternatives below it. Presentations are derived interfaces. A structural law describes one operation. A coherence law asks two ways of doing something to agree. Equality means equal results on every input. Examples show expected results in GHCi.</p>'+
+ '<h3>Each law points to its source</h3><p>Each module name opens its own Haddock documentation. Definitions show 1 minimal implementation path with alternatives below it. Presentations are derived interfaces. A structural law describes 1 operation. A coherence law asks 2 ways of doing something to agree. Equality means equal results on every input. Examples show expected results in GHCi.</p>'+
  '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+icon('external')+'</a>').join('')+'</div></div>';
 }

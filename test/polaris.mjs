@@ -78,7 +78,7 @@ function factoring(html) {
   assert(passage)
   const [atom, expansion]=visible(passage[1]).split('. ')
   assert.match(atom,/These a b.*a and b once each/)
-  assert.match(expansion,/expand.*three alternatives.*repeat.*twice/i,'Attribute repetition to the expansion')
+  assert.match(expansion,/expand.*3 alternatives.*repeat.*twice/i,'Attribute repetition to the expansion')
 }
 factoring(page)
 const ambiguous=page.replace(/Expanding [^.]*twice\./,'Its cases repeat each type twice.')
