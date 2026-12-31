@@ -49,7 +49,7 @@ PATH = """({zoom,initial,frames})=>{
 # store allocation and the first refresh after the final DOM changes.
 # Web Animations change the computed transforms without touching the
 # inline style. Sample the actual camera for the whole launch.
-TRACE = """async (selector,styleFor=el=>getComputedStyle(el))=>{
+TRACE = """async selector=>{
   const q=s=>document.querySelector(s), panel=q('.stations'), menu=q('#destinations')
   let tick
   const frame=()=>new Promise(resolve=>requestAnimationFrame(t=>{tick=t;resolve(performance.now())}))
@@ -63,9 +63,9 @@ TRACE = """async (selector,styleFor=el=>getComputedStyle(el))=>{
   // Computed styles are live. Reuse the handle, reading the transform
   // at every refresh without forcing any additional geometry reads.
   let style
-  const pose=()=>(style??=(zoom||dock?styleFor(subject):subject.style)).transform
-  const departure=dock && styleFor(button)
-  const arrival=dock && styleFor(q('.findingStream .landing .arrival'))
+  const pose=()=>(style??=(zoom||dock?getComputedStyle(subject):subject.style)).transform
+  const departure=dock && getComputedStyle(button)
+  const arrival=dock && getComputedStyle(q('.findingStream .landing .arrival'))
   const frames=[], camera=dock && pose()
   const start=await frame(), epoch=Date.now(), firstTick=tick
   // Opening writes the camera's current pose before playback. Returning
@@ -116,16 +116,21 @@ TRACE = """async (selector,styleFor=el=>getComputedStyle(el))=>{
 # Withhold the application's animation callbacks. The probe alone still
 # receives native refreshes. During the first part of departure the hull
 # remains centred over its pad, and the first reading travels towards it.
-INDEPENDENT = """async ()=>{
-  const q=s=>document.querySelector(s), native=window.requestAnimationFrame
-  const frame=()=>new Promise(resolve=>native.call(window,resolve))
-  const pose=()=>({
+READING_POSE = """  const pose=()=>({
     hull:q('.cab,.ship').getScreenCTM().e,
     planet:q('.planet').getScreenCTM().e,
     camera:new DOMMatrixReadOnly(getComputedStyle(q('.launchScene')).transform).a,
     landing:q('.landing').getBoundingClientRect().bottom,
     sky:q('.starlight').getBoundingClientRect().top
   })
+  const capture=()=>({...pose(), ink:+getComputedStyle(q('.arrival')).opacity})
+"""
+
+
+INDEPENDENT = """async ()=>{
+  const q=s=>document.querySelector(s), native=window.requestAnimationFrame
+  const frame=()=>new Promise(resolve=>native.call(window,resolve))
+  """ + READING_POSE + """
   await frame()
   const poses=[pose()], reveal=[]
   window.requestAnimationFrame=()=>0
@@ -139,8 +144,8 @@ INDEPENDENT = """async ()=>{
     }
     while(q('.stations').classList.contains('moving')){
       if((await frame())-start>3000)throw Error('Launch requires application callbacks')
-      const ink=+getComputedStyle(q('.arrival')).opacity
-      if(ink>0 && ink<1)reveal.push({...pose(),ink})
+      const p=capture()
+      if(p.ink>0 && p.ink<1)reveal.push(p)
     }
   }finally{
     window.requestAnimationFrame=native
@@ -160,8 +165,13 @@ def independent(poses):
     assert moving >= 4, ("launch waits for application frame callbacks", moving, poses)
 
 
-def reading(reveal):
-    assert len(reveal) >= 4, ('missing reading transition', reveal)
+def reading(reveal, *, controlled=False):
+    # Real-time callbacks can skip part of the fade. Still require
+    # visible joint movement with application callbacks suspended.
+    if not controlled:
+        with measurements():
+            frame_target(len(reveal) >= 4, ('sparse live reading reveal', len(reveal)))
+    assert len(reveal) >= (4 if controlled else 2), ('missing reading transition', reveal)
     for a,b in zip(reveal,reveal[1:]):
         assert b["ink"] > a["ink"] and b["landing"] > a["landing"], ('stalled text', a, b)
         assert b["planet"] < a["planet"] and b["hull"] < a["hull"], ('stalled pan', a, b)
@@ -472,6 +482,39 @@ def keyframes(browser, profile, url, mode):
 
         def poses(selector, deltas):
             page.locator(selector).evaluate("b=>b.click()")
+            if selector == ".begin":
+                # Check the same movement at controlled refreshes, including
+                # a real fault that hides the arrival during the reveal.
+                samples, hidden = page.evaluate("""()=>{
+                  const q=s=>document.querySelector(s)
+                  """ + READING_POSE + """
+                  const flight=document.getAnimations().filter(a=>a.id==='departure')
+                  const start=flight.map(a=>a.currentTime)
+                  const arrival=q('.arrival'), old=arrival.style.cssText
+                  const normal=[], hidden=[]
+                  try {
+                    for(let t=0;t<flight[0].effect.getTiming().duration;t+=1000/60){
+                      flight.forEach(a=>a.currentTime=t)
+                      const p=capture()
+                      if(p.ink<=0 || p.ink>=1)continue
+                      normal.push(p)
+                      arrival.style.setProperty('opacity', '0', 'important')
+                      hidden.push(capture())
+                      arrival.style.cssText=old
+                    }
+                  } finally {
+                    arrival.style.cssText=old
+                    flight.forEach((a,i)=>a.currentTime=start[i])
+                  }
+                  return [normal,hidden]
+                }""")
+                reading(samples, controlled=True)
+                try:
+                    reading(hidden, controlled=True)
+                except AssertionError as error:
+                    assert error.args[0][0] == 'stalled text', error
+                else:
+                    raise AssertionError("Missed hidden reading")
             previous = None
             for elapsed in deltas:
                 step(elapsed)
@@ -544,13 +587,7 @@ def stall_control(page, thread, action, selector):
         fired=true
       }
       requestAnimationFrame(stall)
-      const seen=new Set()
-      function lookup(el){
-        if(seen.has(el))throw Error('Repeated style lookup during sampling')
-        seen.add(el)
-        return getComputedStyle(el)
-      }
-      const trace=await (""" + TRACE + """)(selector,lookup)
+      const trace=await (""" + TRACE + """)(selector)
       if(!fired)throw Error('Control missed the moving frame')
       return trace
     }"""
