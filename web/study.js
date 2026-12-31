@@ -23,7 +23,7 @@ export function refs(ids) {
       .map((id) => {
         const r = guide.references[id]
         const entry = entries[r.class ?? r.paper]
-        const name = r.class ? classSource(r.class) : r.paper ? entry.mod : r.title
+        const name = r.class ? classSource(r.class) : r.paper ? entry.mod.replaceAll(' · ', ', ') : r.title
         return (
           '<a target="_blank" rel="noopener noreferrer" href="' +
           esc(r.url ?? entry.url) +

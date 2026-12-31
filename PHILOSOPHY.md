@@ -119,4 +119,4 @@ the list from the headings leaves a single place to edit.
 takes new input back to old (contravariance in `Reader`’s environment).
 A writer converts old output to new (covariance in `Writer`’s output).
 An editor needs both directions (invariance in the state passed through
-`State`). Missing one can leave an address readable but impossible to save.
+`State`). Omitting either conversion can leave an address readable but impossible to save.
