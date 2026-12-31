@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {polaris} from '../polaris.mjs'
 
+const visible=s=>s.replace(/<[^>]*>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
 const source=readFileSync('PHILOSOPHY.md','utf8')
 const page=readFileSync('dist/polaris.html','utf8')
 
@@ -20,7 +21,6 @@ assert(polaris(source+'\nAnother paragraph.').includes('<p>Another paragraph.</p
 function checkArticle(markdown,html) {
   const body=html.slice(html.indexOf('<section '),html.lastIndexOf('</section>')+10)
   const blocks=markdown.trim().split(/\n\s*\n/).map(p=>p.replace(/\s+/g,' '))
-  const visible=s=>s.replace(/<[^>]*>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
   let owner
   const expected=blocks.map(block=>{
     if(block.startsWith('#')){
@@ -70,3 +70,16 @@ for(const broken of [
   page.replace(/href="#[^"]+"/,'href="#missing"'),
   page.replace(/href="https:[^"]+"/,'href="https://example.org"')
 ])assert.throws(()=>checkArticle(source,broken),assert.AssertionError)
+
+// Faithful rendering alone would also reproduce a misleading original.
+// Keep the repetition with the expansion, outside the atom's sentence.
+function factoring(html) {
+  const passage=html.match(/<p><strong>Factoring\.<\/strong>(.*?)<\/p>/s)
+  assert(passage)
+  const [atom, expansion]=visible(passage[1]).split('. ')
+  assert.match(atom,/These a b.*a and b once each/)
+  assert.match(expansion,/expand.*three alternatives.*repeat.*twice/i,'Attribute repetition to the expansion')
+}
+factoring(page)
+const ambiguous=page.replace(/Expanding [^.]*twice\./,'Its cases repeat each type twice.')
+assert.throws(()=>factoring(ambiguous),/Attribute repetition to the expansion/)
