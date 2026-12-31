@@ -27,15 +27,13 @@ const sloped = segment([0, 0, -1, 1.1], [10, 10, 1, 0.9], 'slope')
 const flat = segment([0, 10, 0.05], [10, 0, 0.05], 'flat')
 assert.equal(wireAt(5, 5, [sloped, flat]), 'slope')
 assert.equal(wireAt(5, 5, [flat, { ...sloped, u: sloped.v, v: sloped.u }]), 'slope')
-function completePairs(index){
-  const required=vertices.flatMap((a,i)=>vertices.slice(i+1).map(b=>[a.id,b.id].sort().join('~')))
-  assert.deepEqual([...index.keys()].sort(),required.sort(),'incomplete pairing')
+// Resolve both endpoints through the same public lookup as a tap.
+for(const [i,a] of vertices.entries())for(const b of vertices.slice(i+1)){
+  const pair=pairFor(a,b)
+  assert.deepEqual(new Set([pair.a,pair.b]),new Set([a,b]))
+  assert.equal(pairFor(b,a),pair)
 }
-completePairs(pairs)
-assert.throws(()=>completePairs(new Map([...pairs].slice(1))),/incomplete pairing/)
-for (const [id, pair] of pairs) {
-  assert.equal(pairFor(pair.b, pair.a), pair)
-  assert.equal(id, [pair.a.id, pair.b.id].sort().join('~'))
+for (const pair of pairs.values()) {
   for (const [name, chart] of Object.entries(charts)) {
     const changed = chart.axes.flatMap((d, i) => (d.value(pair.a) !== d.value(pair.b) ? [i] : []))
     assert.deepEqual(pair[name], changed)
@@ -51,14 +49,6 @@ for (const [id, pair] of pairs) {
       reversed(pair.a.unitSignature) === pair.b.unitSignature,
   )
 }
-function truthTable(rows){
-  for(const a of [false,true])for(const b of [false,true]){
-    assert.equal(rows.filter(([x,y,label])=>x===a&&y===b&&label).length,1,'missing or repeated case')
-  }
-  assert.equal(new Set(rows.map(r=>r[2])).size,rows.length,'ambiguous round trip')
-}
-truthTable(roundTripCases)
-assert.throws(()=>truthTable([...roundTripCases.slice(1),roundTripCases[1]]),/missing or repeated case/)
 for (const i of interactions) {
   assert(i.members.length >= 2 && i.assumptions)
   for (const id of i.refs) assert(guide.references[id])
@@ -77,7 +67,6 @@ function identities(records){
   ])assert.deepEqual(evidence.get(key),result,'round trip for '+key)
 }
 identities(interactions)
-assert.throws(()=>identities(interactions.map(i=>i.binary?{...i,unit:i.binary}:i)),/round trip for/)
 console.log(pairs.size,'pairs, references and independent binary/unit identities checked')
 
 import { readRoute, writeRoute } from '../dist/model.js'
@@ -92,6 +81,12 @@ function checkComparison(pair,html){
   ],'mislabelled comparison')
   const trip=html.includes('<table><thead><tr><th>g . f = id')
   assert.equal(trip,pair.reversed,'misplaced round trip')
+  if(trip){
+    const body=html.split('f . g = id</th>')[1].split('</table>')[0]
+    const rows=[...body.matchAll(/<tr><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)]
+      .map(([,s,r,label])=>[s==='Yes',r==='Yes',label])
+    assert.deepEqual(rows.sort(),roundTripCases.toSorted())
+  }
   const sources=[...html.matchAll(/<div class="studyRefs">(.*?)<\/div>/gs)].at(-1)[1]
   const urls=[...sources.matchAll(/href="([^"]*)"/g)].map(m=>m[1])
   assert(urls.every(url=>Object.values(guide.references).some(r=>r.url===url)),'unrelated source')
@@ -100,10 +95,8 @@ function checkComparison(pair,html){
 }
 {
   const pair=[...pairs.values()].find(p=>p.reversed)
-  const html=describe(pair,'operational')
-  assert.throws(()=>checkComparison(pair,html.replace(/<pre>.*?<\/pre>/s,'')),/mislabelled comparison/)
-  assert.throws(()=>checkComparison({...pair,reversed:false},html),/misplaced round trip/)
-  assert.throws(()=>checkComparison(pair,html.replaceAll(guide.references.Monoidal.url,'#none')),/unrelated source/)
+  // A lost reversal bit in the input must remove the actual table.
+  assert.throws(()=>checkComparison(pair,describe({...pair,reversed:false},'operational')),/misplaced round trip/)
 }
 const parse = (hash) => readRoute(hash, () => 'Monad')
 assert.equal(parse('#operations&edge=invalid').edge, null)

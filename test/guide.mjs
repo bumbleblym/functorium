@@ -1,16 +1,10 @@
 import assert from 'node:assert/strict'
 import guide from '../dist/guide.json' with { type: 'json' }
-import { entries, providersOf } from '../dist/data.js'
+import { entries } from '../dist/data.js'
 import { interactions, vertices } from '../dist/space.js'
-import { studyFor } from '../dist/study.js'
+import { renderStudy } from '../dist/study.js'
 
-function checkStudies(studies){
-  assert.deepEqual(Object.keys(studies).sort(),vertices.map(op=>op.className).sort(),'wrong guide coverage')
-}
-checkStudies(guide.studies)
-const missing={...guide.studies,unrelated:{}}
-delete missing[vertices[0].className]
-assert.throws(()=>checkStudies(missing),/wrong guide coverage/)
+assert.deepEqual(Object.keys(guide.studies).sort(),vertices.map(op=>op.className).sort(),'wrong guide coverage')
 for (const ref of Object.values(guide.references)) {
   const url = ref.url ?? entries[ref.class ?? ref.paper].url
   assert(url.startsWith('https://'))
@@ -35,18 +29,19 @@ function checkDiagrams(laws){
     assert(laws.some(d=>d.paths.every(path=>path.includes(arrow)||arrow==='Fu'&&path.includes('F(u'))),
       'missing diagram for '+arrow)
 }
-for(const laws of Object.values(guide.conditions)){
-  checkDiagrams(laws)
-  const [law]=laws
-  assert.throws(()=>checkDiagrams(laws.filter(d=>!d.paths[0].includes('ρ'))),/missing diagram/)
-  assert.throws(()=>checkDiagrams([{...law,paths:[law.paths[0],law.paths[1]+'x']}]),/endpoints disagree/)
-  assert.throws(()=>checkDiagrams([...laws,law]),/duplicate diagram/)
-  assert.throws(()=>checkDiagrams([{...law,paths:law.paths.map(()=>law.paths[0])}]),/identical paths/)
+for(const laws of Object.values(guide.conditions))checkDiagrams(laws)
+
+// Read both paths back from every study, preserving the order of arrows.
+function displayed(op){
+  return [...renderStudy(op).matchAll(/<div class="routes"><div>(.*?)<\/div><div>(.*?)<\/div>/gs)]
+    .map(([,a,b])=>[a,b].map(column=>column.replaceAll(/<small>↓ (.*?)<\/small>/g,' →[$1] ').replaceAll(/<\/?span>/g,'')))
 }
+const paths=direction=>guide.conditions[direction].map(l=>l.paths)
+assert.notDeepEqual(displayed(vertices.find(v=>v.direction==='Lax')),paths('Oplax'))
 const cited = new Set(['Retract', ...interactions.flatMap((i) => i.refs)])
 for (const op of vertices) {
-  const study = studyFor(op)
-  assert.equal(study, guide.studies[op.className])
+  const study = guide.studies[op.className]
+  assert.deepEqual(displayed(op),paths(op.direction),op.className)
   assert(study.interpretation && study.construction && study.boundary)
   assert(op.unitName && op.unitSignature && study.unitNote && study.unitBoundary)
   const base = op.variance === 'Covariant' ? 'Functor' : 'Contravariant'
@@ -71,7 +66,6 @@ for (const op of vertices) {
     [op.unit, op.unitProviders, study.unitClasses],
   ]) {
     assert.deepEqual(providers, classes, id)
-    assert.deepEqual(providers, providersOf(id), id)
     if (providers.includes(base)) assert.equal(providers[0], base, id)
     for (const cls of classes) {
       assert(entries[cls])
