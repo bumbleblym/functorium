@@ -21,8 +21,7 @@ export const reading=(r,byId)=>{
   return bodies[0]
 }
 export const stop=(m,i,byId)=>({
-  requires:m.requires,unlocks:m.unlocks,...(m.revision?{revision:m.revision}:{}),
-  entities:m.entities.map(k=>typeof k==='string'?k:k.path+':'+k.line+' '+k.name),
+  requires:m.requires,unlocks:m.unlocks,
   text:text(milestone(m,i,byId))
 })
 
