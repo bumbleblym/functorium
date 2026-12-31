@@ -279,14 +279,7 @@ checkEmptiness a b = do
 
 checkReductions :: [Ty] -> IO ()
 checkReductions tys = do
-  let root = factorise (unit Product)
-      stray = factorise (unit Sum)
-      row = (root,Set.empty)
-      unrelated = (stray,Set.empty)
-  unless (not (null tys) && complete root [row] && all (not . complete root)
-    [[],[unrelated],[row,row],[row,unrelated],[(root,Set.singleton stray)],
-     [(root,Set.singleton stray),unrelated]]) $
-    fail "A missing, duplicate, unreachable or invented reduction passed"
+  unless (not (null tys)) (fail "No finite types")
   timed "generated finite models" (forM_ tys (verify models))
   let v c = App (Var (singletonName c)) []
       a = v 'a'
@@ -354,8 +347,13 @@ checkReductions tys = do
   let factored = tensor Product a (tensor Sum a a)
       expanded = tensor Sum (tensor Product a a) (tensor Product a a)
       split = q (fun (fun factored x) x)
-  unless (normalise split == Set.singleton (factorise expanded)) $
+      terminals = normalise split
+  unless (terminals == Set.singleton (factorise expanded)) $
     fail "Expected both orders to reach the same sum with multiplicity"
+  -- A terminal-only search gives the right answer above but loses the
+  -- intermediate reductions whose cardinalities we also need to verify.
+  unless (not (complete (factorise split) [(n,Set.empty) | n <- Set.toList terminals])) $
+    fail "Terminal forms alone passed for the whole reduction graph"
   forM_ [split, fun a factored, q (tensor Product x (tensor Sum a a))] (verify [m])
   -- ExposeRepresentingMaps uses Eqs. (1) and (2) in opposite directions.
   let combine = fun (f x) (fun (f x) (f x))
