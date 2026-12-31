@@ -463,7 +463,8 @@ function presentationSwitch(id) {
 function tag(id,reason=''){return '<button title="'+esc(reason)+'" class="tag" data-go="'+esc(id)+'"><span>'+classLabel(id)+'</span></button>'}
 function crumb(d){
  const label=d.paper?'Read the paper':d.kind === 'presentation'?'Based on '+d.mod:d.mod+' '+d.version
- const credit=d.paper?' title="'+esc(d.mod)+'" aria-label="Read the paper, '+esc(d.mod)+'"':''
+ const title=d.paper && esc(d.mod.replaceAll(' · ', ', '))
+ const credit=d.paper?' title="'+title+'" aria-label="Read the paper, '+title+'"':''
  return '<div class="crumb"><span class="pkg">'+(d.pkg ?? d.kind)+'</span>'+
    '<a target="_blank" rel="noopener noreferrer" href="'+esc(d.url)+'"'+credit+'><span>'+classLabel(label)+'</span>'+icon('external')+'</a></div>'
 }

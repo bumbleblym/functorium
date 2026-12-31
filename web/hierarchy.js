@@ -298,7 +298,9 @@ export function proposalDetails(id,article) {
     family.agreements.map(t=>'<p>For <code>'+esc(t.carrier)+'</code>, '+prose.count(t.counts[1],'comparison','agree',t.counts[0])+
       '.</p>'+testDomain(t.domain)).join('') : ''
   function source({text,dated,publication,replacements,requires,mapping}) {
-    const credit = publication ? link(publication.url,publication.title+(publication.at?', '+publication.at:'')) : 'Functorium'
+    const location = publication?.at
+    const title = publication?.title.replaceAll(' · ', ', ')
+    const credit = publication ? link(publication.url,title+(location && !title.endsWith(location)?', '+location:'')) : 'Functorium'
     const pair = mapping?.map(ref=>esc(ref.lawOwner.class+'’s “'+ref.lawName+'” law'))
     const snippet = text.match(/\b(?:zip|choose) :: .*? -> f (?:\(a, b\)|a)(?= needs| combines)/)?.[0]
     const body = publication ? '<pre>'+esc(text)+'</pre>' :

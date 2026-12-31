@@ -40,7 +40,7 @@ function install(strict) {
     if(!strict)console.error('Count audit: '+message)
   }
   function editorial(node){
-    if(!strict || node.closest('pre,blockquote,q,svg,.lawQuote,.result'))return
+    if(!strict || node.closest('pre,blockquote,q,svg,.lawQuote,.result,.neighbours,.index'))return
     const text=node.textContent.replace(/\s+/g,' ')
     const fault=(why,s)=>report(node.localName,why+' '+s[0],text.slice(Math.max(0,s.index-33),s.index+55))
     for(const [why,re] of [
@@ -69,14 +69,14 @@ function install(strict) {
       const i=item.index
       if(i<skip)continue
       if(/^\d{4}-\d{2}-\d{2}$/.test(copy.slice(i-8,i+2)))continue
-      if(authored.get(item[0])?.some(p=>{
-        const fragment=copy.slice(i,i+p.length+8).replace(/\|([A-Z]\w*)\|/g,'$1')
-        return fragment.startsWith(p) && !/[\p{L}]/u.test(fragment[p.length]??'')
-      }))continue
       if(!strict){
         const phrase=Array.from(phrases.get(item[1])??[]).find(p=>copy.startsWith(p,i)&&!/[\p{L}]/u.test(copy[i+p.length]??''))
         if(phrase){skip=i+phrase.length;continue}
       }
+      if(authored.get(item[0])?.some(p=>{
+        const fragment=copy.slice(i,i+p.length+8).replace(/\|([A-Z]\w*)\|/g,'$1')
+        return fragment.startsWith(p) && !/[\p{L}]/u.test(fragment[p.length]??'')
+      }))continue
       report(where,'Unmarked '+item[0],copy.slice(Math.max(0,i-26),i+44))
     }
   }

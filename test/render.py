@@ -3589,7 +3589,7 @@ def check_atlas(browser, root):
                 paper_text = paper.inner_text()
                 assert paper_text.count('section 2.4') == 3
                 for law in ['Naturality', 'Identity', 'Composition']:
-                    assert 'Traversable · ' + law in paper_text
+                    assert 'Traversable — ' + law in paper_text
             else:
                 audit.locator('details').first.locator('summary').click()
                 assert 'No law stated here.' in audit.inner_text()
@@ -6611,10 +6611,11 @@ def check_corners(page, url):
 def check_counts(page):
     report = page.evaluate(Path('test/count-pages.mjs').read_text())
     assert all(report[k] for k in ('issued', 'quotes', 'articles', 'comparisons')) and not report['errors'], report
-    fresh_document(page, urljoin(page.url, 'licences.html'))
-    page.wait_for_function("() => !!window.countAudit")
-    errors = page.evaluate("() => {countAudit.flush(); return [...countAudit.errors.values()]}")
-    assert not errors, errors
+    for article in ('licences.html', 'polaris.html'):
+        fresh_document(page, urljoin(page.url, article))
+        page.wait_for_function("() => !!window.countAudit")
+        errors = page.evaluate("() => {countAudit.flush(); return [...countAudit.errors.values()]}")
+        assert not errors, (article, errors)
     print('Verified', report['issued'], 'count calls in the browser', flush=True)
 
 

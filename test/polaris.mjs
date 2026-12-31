@@ -30,7 +30,7 @@ function checkArticle(markdown,html) {
     return [owner,block.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replaceAll('**','').replaceAll('`','')]
   })
   const actual=[],ids=new Set(),stack=[]
-  for(const [,id,end,level,title,text] of body.matchAll(/<section id="([^"]+)"[^>]*>|<(\/section)>|<h([2-4]) [^>]+>([^<]+)<\/h\3>|<p\b[^>]*>(.*?)<\/p>/gs)){
+  for(const [,id,end,level,title,tag,text] of body.matchAll(/<section id="([^"]+)"[^>]*>|<(\/section)>|<h([2-4]) [^>]+>([^<]+)<\/h\3>|<(p|pre)\b[^>]*>(.*?)<\/\5>/gs)){
     if(id){
       assert(!ids.has(id))
       ids.add(id)
@@ -43,6 +43,7 @@ function checkArticle(markdown,html) {
       actual.push('#'.repeat(stack.length)+' '+title)
     }else{
       assert(stack.length)
+      if(/ (?:=|→) /.test(visible(text)))assert.equal(tag,'pre','inline equation')
       actual.push([stack.at(-1),visible(text)])
     }
   }
@@ -64,6 +65,7 @@ checkArticle(source,page)
 const bare='# Whole\n\nA question.\n\n## Part\n\nIn [Whole](#whole)\n\nDetail.'
 assert.throws(()=>checkArticle(bare,polaris(bare)),/summary before navigation/)
 for(const broken of [
+  page.replace('<pre>', '<p>').replace('</pre>', '</p>'),
   page.replace(/<section ([^>]+)>/, '<section $1><p>Extra material</p>'),
   page.replace(/<h3 .*?<\/h3>/,''),
   page.replace('<h3 ','</section><h3 '),

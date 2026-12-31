@@ -12,9 +12,11 @@ our question.
 
 ## Understanding
 
-`observe (a ∘ b) = observe a ⊗ observe b` means the parts’ combined answers match what we observe in the whole.
+The parts’ combined answers match what we observe in the whole.
 
 In [Structure](#structure) · Next [The procedure](#the-procedure)
+
+`observe (a ∘ b) = observe a ⊗ observe b`
 
 Here `∘` joins parts `a` and `b`, `observe` asks a question and `⊗` combines
 answers. Counting the words in 2 joined lists gives the same result
@@ -35,9 +37,11 @@ homomorphism, a map that preserves composition.
 
 ## The procedure
 
-`understand = fold . map understand . unfold` means we open only the branches we need and combine their answers.
+We open only the branches we need and combine their answers.
 
 In [Structure](#structure) · Previous [Understanding](#understanding) · Next [Components](#components)
+
+`understand = fold . map understand . unfold`
 
 The dot joins steps from right to left. `unfold` reveals a part’s children,
 `map understand` repeats the procedure for each and `fold` combines their
@@ -52,9 +56,11 @@ the program linking it and an agent correcting the link.
 
 ## Components
 
-`implementation → contract → intent` takes us from how a component works to why it exists.
+A component’s contract connects how it works to why it exists.
 
 In [Structure](#structure) · Previous [The procedure](#the-procedure) · Next [What keeps the fold sound](#what-keeps-the-fold-sound)
+
+`implementation → contract → intent`
 
 The implementation is everything inside, the component’s volume. It
 **satisfies** the contract, the surface we can check. The contract
@@ -65,16 +71,22 @@ The contract is the specification in this triad. A single document
 can state both intent and contract. In code, a type states a contract
 and a test makes a promised observation.
 
-`contract (a ∘ b) = contract a ⊗ contract b` says the promises combine
-as the implementations do. Consider a [pipeline](ARCHITECTURE.md#pipeline)
+The promises combine as the implementations do.
+
+`contract (a ∘ b) = contract a ⊗ contract b`
+
+Consider a [pipeline](ARCHITECTURE.md#pipeline)
 where a citation numbers lines from 0. It records the tenth line as 9.
-A link that counts from 1 lands on the ninth.
+If the link counts from 1, it lands on line 9.
 
 Checking that the link reaches the quote is an [integration test](TESTING.md#integration-tests).
 It earns its place only where separate contracts leave the outcome open.
 
-`intent (a ∘ b) = intent a ⊗ intent b` says the parts together serve
-the whole’s purpose. Suppose we want 1 definition per term. 2
+The parts together serve the whole’s purpose.
+
+`intent (a ∘ b) = intent a ⊗ intent b`
+
+Suppose we want 1 definition per term. 2
 chapters can each meet that aim and leave the book with 2 definitions
 of the same term.
 
