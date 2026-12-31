@@ -132,7 +132,7 @@ JOURNEY = """window.journeyProbe=()=>{
     // begins with the next scroll, sampled separately in leaveGantry.
     if(ship){
       const burn=path.findIndex(p=>p.thrust>0)
-      await liftOff(path,settled,burn,(path[settled].altitude+final.altitude)/2,seek)
+      await shipFade(path,settled,burn,(path[settled].altitude+final.altitude)/2,seek)
     }
   }
   function gradual(path){
@@ -142,7 +142,7 @@ JOURNEY = """window.journeyProbe=()=>{
         throw Error('Sudden or reversed fade')
     }
   }
-  async function liftOff(path,settled,departure,halfway,seek){
+  async function shipFade(path,settled,departure,halfway,seek){
     if(path.at(-1).surface!==0)throw Error('Planet still visible after lift-off')
     const middle=path.findIndex(p=>p.altitude>=halfway)
     if(departure<=settled)throw Error('Missing departure after zoom')
@@ -171,33 +171,39 @@ JOURNEY = """window.journeyProbe=()=>{
   }
 
   async function leaveGantry(){
-    const gantry=q('.gantry'), start=root.scrollTop, horizon=point(planet)[1]
-    const distance=innerHeight-horizon, path=[]
-    async function seek(i){
-      root.scrollTop=start-distance*i/12
-      await new Promise(repaint)
+    const gantry=q('.gantry'), start=root.scrollTop
+    const gap=()=>gantry.getBoundingClientRect().top-vehicle.getBoundingClientRect().bottom
+    const docked=gap()
+    // Scroll past the top of the gantry, the last part to leave the screen.
+    const step=(innerHeight-gantry.getBoundingClientRect().top)/12
+    function attached(){
+      const [x,y]=point(planet), [gx,gy]=point(gantry)
+      if(Math.hypot(x-gx,y-gy)>=1)throw Error('Gantry detached from surface')
+      if(alpha(planet)!==1 || alpha(gantry)!==1)throw Error('Faded during scroll')
+      // The cab also moves in the viewport. Measure their separation,
+      // allowing for the docking threshold and fractional screen pixels.
+      if(Math.abs(gap()-docked-(start-root.scrollTop))>3)
+        throw Error('Gantry did not recede with the scroll')
     }
-    // Measure the horizon's travel to the screen edge. The gantry must
-    // stay on the surface as the carriage separates and on the return.
     async function sample(i){
-      await seek(i)
-      const frame=scene(), [x,y]=point(planet)
-      function attached(){
-        const [gx,gy]=point(gantry)
-        if(Math.hypot(x-gx,y-gy)>=1 || frame.surface!==alpha(gantry))
-          throw Error('Gantry detached from surface')
-      }
+      root.scrollTop=start-step*i
+      await new Promise(repaint)
       attached()
-      if(i===0)reject('Gantry detached',()=>change(gantry,'opacity',0,attached))
-      const gap=gantry.getBoundingClientRect().top-vehicle.getBoundingClientRect().bottom
-      return {...frame,altitude:y,gap}
+      return {...scene(),gap:gap()}
     }
-    for(let i=0;i<=14;i++)path.push(await sample(i))
+    const path=[]
+    for(let i=0;i<=14;i++){
+      path.push(await sample(i))
+      if(i===0)reject('Faded during scroll',()=>change(gantry,'opacity',0,attached))
+      // Reproduce both fading together while still perfectly aligned.
+      if(i===6)reject('Faded during scroll',()=>change(planet,'opacity',.5,
+        ()=>change(gantry,'opacity',.5,attached)))
+    }
     gradual(path)
-    const release=path.findIndex(p=>p.gap>10)
-    await liftOff(path,0,release,horizon+distance/2,seek)
-    for(const i of [6,0])if((await sample(i)).surface!==path[i].surface)
-      throw Error('Planet failed to return with gantry')
+    if(!path.slice(1,6).some(p=>p.gap>10))throw Error('Cab still docked at half travel')
+    if(gantry.getBoundingClientRect().top<innerHeight || point(planet)[1]<innerHeight)
+      throw Error('Gantry and planet did not scroll off screen')
+    for(const i of [6,0])await sample(i)
   }
 
   // Advance the application's passive details with its native effects.
