@@ -16,6 +16,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { catalogue as data, entries, pairings, structuralLinks } from './dist/data.js'
+import { parentIndex } from './dist/laws.js'
 import layouts from './dist/orion.json' with { type: 'json' }
 import { retired } from "./dist/hierarchy.js"
 import { nodeW, nodeH } from './dist/graph.js'
@@ -73,16 +74,25 @@ function checkParents(nodes) {
   const checked=new Set()
   function visit(id,path){
     if(checked.has(id))return
-    assert(nodes[id],'unknown parent '+id)
+    assert(nodes.has(id),'unknown parent '+id)
     assert(!path.has(id),'Superclass cycle at '+id)
     path.add(id)
-    for(const parent of nodes[id].parents)visit(parent,path)
+    for(const parent of nodes.get(id))visit(parent,path)
     path.delete(id)
     checked.add(id)
   }
-  for(const id of Object.keys(nodes))visit(id,new Set())
+  for(const id of nodes.keys())visit(id,new Set())
 }
-checkParents(entries)
+checkParents(new Map(Object.entries(entries).map(([id,entry]) => [id,entry.parents])))
+{
+  // Feed bad declarations to the same projection that populates class pages.
+  const { subclass, superclass } = parents[0]
+  const project = edge => parentIndex(concepts, [...parents, edge])
+  const missing = project({subclass, superclass:'UnknownParent'})
+  const cycle = project({subclass:superclass, superclass:subclass})
+  assert.throws(() => checkParents(missing), /unknown parent UnknownParent/)
+  assert.throws(() => checkParents(cycle), /Superclass cycle at /)
+}
 
 const links = new Set(),
   visited = new Set()

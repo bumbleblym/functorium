@@ -1,5 +1,5 @@
 // Adapt the portable catalogue to the existing graph and inspector.
-import { projectCatalogue, ownerId } from './laws.js'
+import { projectCatalogue, ownerId, parentIndex } from './laws.js'
 import { unpackViews } from './columns.js'
 import views from './views.json' with { type: 'json' }
 
@@ -168,6 +168,7 @@ export const declarations = atlas.superclasses
 // Keep quantified constraints in class headers and in the downloaded atlas.
 // A class slot stands for the class on its own variables.
 export const classParents = declarations.filter(edge => edge.classParent)
+const parents = parentIndex(concepts, classParents)
 
 function moduleUrl(id) {
   const c = concepts[id]
@@ -187,7 +188,7 @@ for (const [id, c] of Object.entries(concepts)) {
     pkg: c.package,
     mod: source?.citation ? citationTitle(source.citation,source.location) : c.module ?? source.title ?? source.id,
     url: source?.citation ? edition(source.citation)[1] : source?.citation?.url ?? source?.url ?? moduleUrl(source?.id ?? id),
-    parents: [],
+    parents: parents.get(id),
     description: c.description,
     def: c.definition,
     alt: c.alternative,
@@ -206,8 +207,6 @@ for (const [id, c] of Object.entries(concepts)) {
     detail: c.detail,
   }
 }
-
-for (const { subclass, superclass } of classParents) entries[subclass].parents.push(superclass)
 
 for (const r of relationships) {
   switch (r.kind) {

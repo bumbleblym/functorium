@@ -4,6 +4,14 @@ export function projectCatalogue(data) {
   return projectViews(sourceViews(data))
 }
 
+// The method scope and the hierarchy must start at the same direct parents.
+// Keep roots in the index so a missing declaration is distinct from a root.
+export function parentIndex(concepts, classParents) {
+  const parents = new Map(Object.keys(concepts).map(id => [id, []]))
+  for (const { subclass, superclass } of classParents) parents.get(subclass).push(superclass)
+  return parents
+}
+
 export function projectViews(data) {
 
   const {symbols,blocks,contexts,quotations,claims:facts,modules,works,observations,articles} = data.lawBook
@@ -15,11 +23,11 @@ export function projectViews(data) {
   const unread = new Map(data.lawBook.pending)
   const docs = new Map(works.map(d => [d.documentId,d]))
   const scoped = new Map()
-  const parents = data.atlas.superclasses.filter(e => e.classParent)
+  const parents = parentIndex(concepts, data.atlas.superclasses.filter(e => e.classParent))
   const methods = id => {
     if (!scoped.has(id)) scoped.set(id, new Set([
       ...declarations.get(id),
-      ...parents.filter(e => e.subclass === id).flatMap(e => [...methods(e.superclass)]),
+      ...parents.get(id).flatMap(parent => [...methods(parent)]),
     ]))
     return scoped.get(id)
   }
