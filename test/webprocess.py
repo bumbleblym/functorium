@@ -58,7 +58,14 @@ def accounting(process, machine, hz):
     return cpu * 1000 / hz, steal * 1000 / hz
 
 
-def measure(path, action, *, renderer=None):
+def native_costs(trace, samples, totals):
+    # Keep the page thread's precise scheduler clocks separate from the
+    # whole-process counters, which include parallel raster work.
+    start, gaps = trace["start"], trace["display"]
+    return list(zip(costs(samples, start, gaps), costs(totals, start, gaps), strict=True))
+
+
+def measure(path, action, *, renderer=None, delivery=None):
     # Poll outside the page. A per-refresh Playwright round trip would
     # itself become part of the foreground rendering workload.
     done, ready = Event(), Event()
@@ -109,6 +116,12 @@ def measure(path, action, *, renderer=None):
     if renderer is not None:
         # Native draws and page callbacks need not share frame boundaries.
         trace["drawCosts"] = list(costs(samples, trace["start"], trace["display"]))
-    assert max(cpu)>0 and min(cpu)>=0 and min(wait)>=0, ("bad Web process samples", rows)
+    assert max(cpu)>0 and min(cpu)>=0 and min(wait)>=0, ("bad Web process samples", cpu, wait)
     work, steal = zip(*costs(totals, trace["start"], trace["gaps"]))
-    return dict(trace, cpu=cpu, wait=wait, work=work, steal=steal)
+    trace.update(cpu=cpu, wait=wait, work=work, steal=steal)
+    if delivery is not None:
+        # Decode only after sampling stops. Reading the trace must never
+        # compete with the browser during a measured interval.
+        trace["display"] = delivery(trace)
+        trace["nativeCosts"] = native_costs(trace, samples, totals)
+    return trace

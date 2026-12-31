@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import re
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
@@ -76,6 +77,29 @@ def controls():
             continue
         raise AssertionError(('accepted incomplete display trace', invalid))
 
+    # Exercise the wrapper as well as the decoder. A cold confirmation
+    # must write its own trace and leave the original stream intact.
+    class Engine:
+        executable_path = "/bin/sh"
+
+        @contextmanager
+        def launch(self, *, executable_path, env):
+            path = Path(env["WPE_LOG"])
+            assert path.parent.parent == Path("/dev/shm"), "synchronous WPE logging on disk"
+            assert env["WAYLAND_DEBUG"] == "server" and not path.exists()
+            subprocess.run([executable_path, "-c", 'echo "$1" >&2', "webkit",
+                            "\n".join(lines)], env=env, check=True)
+            yield path
+
+    screen = Display(Engine())
+    with screen.launch(env={}) as original:
+        with screen.launch(env={}) as other:
+            assert screen.log == other != original
+            assert list(submissions(other.read_text().splitlines(), 4294965, 80)) == at
+        assert screen.log == original and not other.exists()
+        assert list(submissions(original.read_text().splitlines(), 4294965, 80)) == at
+    assert screen.log is None and not original.exists()
+
 
 class Display:
     def __init__(self, engine):
@@ -87,8 +111,10 @@ class Display:
         # Playwright normally consumes browser stderr. Write the protocol
         # directly to a private file so Python never polls inside a frame.
         previous = self.log
-        with TemporaryDirectory() as tmp:
-            log = Path(tmp) / 'display.log'
+        # Wayland writes synchronously during delivery. Keep those writes
+        # off disk. Only the launcher needs an executable filesystem.
+        with TemporaryDirectory() as tmp, TemporaryDirectory(dir="/dev/shm") as logs:
+            log = Path(logs) / 'display.log'
             self.log = log
             script = Path(tmp) / 'webkit'
             script.write_text('#!/bin/sh\nexec "$WPE_BROWSER" "$@" 2>> "$WPE_LOG"\n')

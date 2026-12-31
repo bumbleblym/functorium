@@ -16,7 +16,7 @@ import display
 from outliers import REFRESH_MS, Outliers, recurring, verify, controls as outlier_controls
 from performance import HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, complete_launch, enforce, frame_work, one_screen
 from timing import measurements, require
-from webprocess import accounting, costs, measure, page_thread
+from webprocess import accounting, costs, measure, native_costs, page_thread
 from render import site, sync_playwright
 
 
@@ -520,6 +520,20 @@ def isolation_control():
     drift([6, 4, None, 8])
     drift([4, 6, None, 10], fails=False)
 
+    # The first and third native starts from the hosted regression agree.
+    # The clean intervening visit cannot erase the first observation.
+    starts = iter([46.0, 24.2, 48.2])
+    def delayed_start():
+        obs = Outliers()
+        wall("launch", [next(starts)] + [17]*(LAUNCH_FRAMES-1), obs)
+        return obs
+    try:
+        verify("cold launch", delayed_start, report=lambda *a, **kw: None)
+    except AssertionError as failure:
+        assert "recurring wall stall" in str(failure) and not list(starts), failure
+    else:
+        raise AssertionError("accepted repeated late first buffers")
+
     # Recurring pauses count at phone density even with an idle
     # page thread and a flawless low-resolution comparison.
     def contrast(action, at, stall, low=17):
@@ -662,6 +676,11 @@ def controls():
                       "cpu 10 20 30 40 50 60 70 4 16 17", 250) == (80,16)
     assert list(costs([(0,0,0),(10,4,2),(70,64,2),(90,64,6)],5,[5,60,10])) == [
         (2,1),(60,0),(0,2)]
+    # The slow buffer starts between callbacks. Charging it the first
+    # callback's CPU would hide the work after that callback returned.
+    example = dict(start=0, gaps=[10, 30], display=[5, 35])
+    assert native_costs(example, [(0,0,0),(10,4,2),(40,10,4)], [(0,0,0),(40,80,0)]) == [
+        ((2,1),(10,0)), ((8,3),(70,0))]
     def record(gaps, *, callbacks=None):
         callbacks = gaps if callbacks is None else callbacks
         return dict(gaps=callbacks, display=gaps, cpu=[2]*len(callbacks), poses=len(callbacks)-1,
@@ -911,9 +930,17 @@ def visit(page, url, mode, stage, repeat, scale, screen):
     thread = page_thread()
 
     def sample(name, selector):
-        trace = measure(thread, lambda: page.evaluate(TRACE, selector))
+        label = f"{stage} {mode} {name}"
+        trace = measure(thread, lambda: page.evaluate(TRACE, selector),
+                        delivery=None if name == "idle" else lambda row: screen.report(label, row))
         if name != "idle":
-            trace["display"] = screen.report(f"{stage} {mode} {name}", trace)
+            buffers = trace["display"]
+            peak = buffers.index(max(buffers))
+            for i in dict.fromkeys([0, peak]):
+                (cpu, wait), (work, steal) = trace["nativeCosts"][i]
+                print(f"{label} WPE interval {i} {buffers[i]:.1f}ms, page CPU {cpu:.1f}ms, "
+                      f"runnable wait {wait:.1f}ms, whole web process ~{work:.0f} CPU ms, "
+                      f"machine steal ~{steal:.0f} CPU ms", flush=True)
         gaps = trace["gaps"]
         p90 = sorted(gaps)[ceil(.9*len(gaps))-1]
         motion = "" if trace["motion"] is None else f"motion={trace['motion']}ms zoomTick={trace['firstChange']} "

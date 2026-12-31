@@ -1638,8 +1638,12 @@ during motion. A cold failure must survive a successful warm run.
 Compare the callback wall intervals with the animation clock, the
 sampled movement, and the buffers submitted to WPE's Wayland server.
 The server log records a commit with an attached buffer once, even
-when several frame callbacks are requested. A delivery can occur
-between callbacks during native motion. A submitted buffer does not
+when several frame callbacks are requested. Keep synchronous Wayland
+logging in a fresh memory-backed directory per browser, separate from
+the empty shader caches. Read it after sampling stops. Report page CPU,
+runnable wait and whole-process work for the first and longest delivery
+intervals using the native boundaries. A delivery can occur between
+callbacks during native motion. A submitted buffer does not
 certify changed pixels or physical display on a phone. Keep the
 independent pixel checks and the cold, wall and CPU limits.
 
