@@ -76,6 +76,11 @@ def tree(path, text):
                 opening = opening[1:]  # One opening line may summarise the branch.
             if not opening or opening[0] != expected:
                 raise ValueError(f"{path}: {child} should start with {expected} or a summary followed by it")
+    if path == Path("README.md"):
+        # Readers can land directly on either half of the release commands.
+        for section in ("Linux checks", "Pages publication"):
+            if "](AGENTS.md#deliver-the-release)" not in " ".join(bodies.get(section, [])):
+                raise ValueError(f"{path}: {section} must link to the release rules in AGENTS.md")
     return anchors
 
 

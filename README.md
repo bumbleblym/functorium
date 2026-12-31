@@ -233,16 +233,16 @@ exec python3 -B test/browsers.py ../browser-logs --chrome google-chrome
 In [Verification](#verification) · Previous [Browser checks](#browser-checks)
 
 For individual builds use `nix build` for the packaged site and
-`nix flake check` for the current system's flake checks. To focus the
-supervisor on one component, use a clean checkout and a fresh log path.
+`nix flake check` for the current system's flake checks. To check one
+component, give the Linux supervisor a new log path.
 
 ```sh
 python3 -B test/linux.py --arch X64 --component core --logs ../core-logs
 ```
 
-For a release, start from a clean checkout after review. Capture the
-commit once and create a separate worktree. Keep this shell for
-[Pages publication](#pages-publication).
+For release rules, see [Deliver the release](AGENTS.md#deliver-the-release).
+The [local workflow](TESTING.md#local-linux-workflow) and
+[Pages publication](#pages-publication) share these shell variables.
 
 ```sh
 rev=$(git rev-parse --verify HEAD)
@@ -251,9 +251,7 @@ tree="$verification/candidate"
 git worktree add --detach "$tree" "$rev"
 ```
 
-Start the full [local workflow](TESTING.md#local-linux-workflow) in a
-disposable subshell and launch the hosted candidate immediately. Keep
-the log directory outside the worktree.
+Start the local checks in the background.
 
 ```sh
 (
@@ -269,7 +267,6 @@ In [Commands](#commands) · Previous [Verification](#verification)
 
 [Catalogue publication](#catalogue-publication) creates a pinned download.
 [Pages publication](#pages-publication) builds the site from it.
-See [Deliver the release](AGENTS.md#deliver-the-release) for the release rules.
 
 #### Catalogue publication
 
@@ -329,28 +326,25 @@ Delete that branch at the same revision with
 git push --force-with-lease="refs/heads/probe/$probe:$probe" origin ":refs/heads/probe/$probe"
 ```
 
-Use the revision saved in [Linux checks](#linux-checks) for the
-hosted candidate. Wait for both runs.
+In the shell from [Linux checks](#linux-checks), submit the hosted
+candidate and wait for the local checks.
 
 ```sh
 git push origin "$rev:refs/heads/candidate/$rev"
 wait "$linux_pid"
 ```
 
-Require a successful exit and inspect `$verification/linux/result.json`
-and both branch results. Check that the recorded candidate, the revision
-in `$tree/result/share/functorium/revision.txt` and the hosted commit all
-match `$rev`. Only after all [release gates](TESTING.md#release-gates)
-pass, fast-forward main to start deployment.
+Before promoting the candidate, follow
+[Deliver the release](AGENTS.md#deliver-the-release).
+The push to main starts deployment.
 
 ```sh
 git push origin "$rev:refs/heads/main"
 ```
 
-Compare all deployed files with `$tree/result/share/functorium` and
-check the affected behaviour live. After confirming the
-[served revision](https://bumbleblym.github.io/functorium/revision.txt),
-remove the candidate branch and worktree. Keep the verification logs.
+The local site is in `$tree/result/share/functorium`. The cleanup
+command checks the [served revision](https://bumbleblym.github.io/functorium/revision.txt)
+before removing the candidate branch and worktree.
 
 ```sh
 test "$(curl -fsSL https://bumbleblym.github.io/functorium/revision.txt)" = "$rev" &&
