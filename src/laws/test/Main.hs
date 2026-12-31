@@ -151,7 +151,7 @@ main = do
     (fail "Each local entry needs its own observation pin")
   let proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day Nothing Nothing ())
       intro = proposal "2002-01-01" (Introduce "A" "first")
-      first = intro { observed = (observed intro) { obsBasis = Just (DesignNotes "Record.md#notes") } }
+      first = intro { observed = (observed intro) { obsBasis = Just DesignNotes } }
       reference day = proposal day (ParentsOf "B" ["A"])
       dated day = checkHistory [reference day,first]
   unless (isLeft (checkHistory [intro]) && dated "2002-01-01" == Right () && isLeft (dated "2001-12-31") &&

@@ -86,7 +86,8 @@ const milestoneStar=reached=>`<svg class="milestoneStar" viewBox="-12 -12 24 24"
 const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'">'+day.format(new Date(date))+'</time>':'')
 
 export function milestone(m,i,byId) {
-  const topics=[...(m.introduced??[]).map(esc),...(m.views??[]).map(view=>
+  const topics=[...(m.introduced??[]).map(topic=>
+    m.reading?'<a href="'+esc(m.reading)+'">'+esc(topic)+'</a>':esc(topic)),...(m.views??[]).map(view=>
     '<a href="'+esc(link(view))+'">'+esc(findingViews[view])+'</a>')]
   const notes=m.unlocks.filter(id=>!byId.has(id)).map(k=>{
     const {heading,href,text}=citation(k)

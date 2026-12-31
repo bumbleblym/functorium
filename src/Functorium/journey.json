@@ -1940,6 +1940,47 @@
       ]
     },
     {
+      "id": "polaris",
+      "title": "Polaris",
+      "summary": "Follow one idea from a passage to a judgement and a view. The same principles guide the code, the documents and the pipeline.",
+      "reached": true,
+      "requires": [
+        "star-chart"
+      ],
+      "unlocks": [],
+      "first": {
+        "path": "web/index.html",
+        "marker": "id=\"polaris\""
+      },
+      "introduced": [
+        "Philosophy"
+      ],
+      "reading": "polaris.html",
+      "revision": "5228fe7c551f5d49055796987f68657395e0b842",
+      "date": "2026-12-31",
+      "changed": [
+        "build.mjs",
+        "check.mjs",
+        "dev.mjs",
+        "flake.nix",
+        "test/accessibility.mjs",
+        "test/polaris.mjs",
+        "test/render.py",
+        "web/index.html",
+        "web/polaris.css",
+        "web/polaris.js",
+        "web/style.css"
+      ],
+      "entities": {
+        "web/polaris.js": {
+          "inline": 3,
+          "structure": 14,
+          "section": 41,
+          "polaris": 53
+        }
+      }
+    },
+    {
       "id": "twin-suns",
       "title": "Twin Suns",
       "summary": "Pair arithmetic operations with their idempotent counterparts.",

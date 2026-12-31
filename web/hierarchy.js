@@ -249,7 +249,7 @@ export function proposalDetails(id,article) {
   function provenance({basis:{kind,contents},date}) {
     return kind==='firstCommit'
       ? 'First recorded '+esc(date)+' · '+link(repo+'commit/'+contents,contents.slice(0,7))
-      : 'Proposed by '+esc(date)+' · '+link(repo+'blob/main/'+contents,'Design notes')
+      : 'Proposed by '+esc(date)+' · '+link(repo+'blob/main/REFERENCES.md#personal-notes','Personal notes')
   }
   return `<section class="proposalList">${introduction?`<small>${provenance(introduction)}</small>`:''}
     <h2>${esc(candidates.get(id)?.kind ?? 'Proposed hierarchy')}</h2>

@@ -83,7 +83,8 @@ const raw = sourceViews(wire)
   for (const kind of ['firstCommit','designNotes']) {
     const entry = f=>own(f).find(x=>x.basis?.kind===kind)
     corrupt(f=>delete entry(f).basis)
-    corrupt(f=>delete entry(f).basis.contents)
+    if (kind==='firstCommit') corrupt(f=>delete entry(f).basis.contents)
+    else corrupt(f=>{entry(f).basis.contents='invented address'})
   }
   // A correction to an entry that introduced a class replaces the
   // parental claim, preserving the original date and source of the name.

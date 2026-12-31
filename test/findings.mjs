@@ -465,6 +465,26 @@ function checkFlight(plan){
   assert.equal(bearing([-800,-400,0]),2)
 }
 checkFlight(journey)
+function checkReading(stops) {
+  const href='href="polaris.html"'
+  const readings=stops.filter(m=>m.reading)
+  assert(readings.some(m=>m.reached && m.title==='Polaris' &&
+    milestone(m,stops.indexOf(m),new Map(rows.map(r=>[r.id,r]))).includes('<a '+href+'>Philosophy</a>')),
+    'Missing Bifrost link to Polaris')
+}
+checkReading(journey.milestones)
+assert.throws(()=>checkReading(journey.milestones.map(m=>m.reading?{...m,reading:'missing.html'}:m)),/Bifrost link/)
+for (const {basis,date,conclusions} of lawBook.statements) {
+  if (!basis) continue
+  const id=conclusions.find(d=>d.kind==='proposes' && d.contents.kind==='introduce').contents.contents[0]
+  const html=proposalDetails(id,()=>'')
+  if (basis.kind==='designNotes') {
+    assert(html.includes('Proposed by '+date) && html.includes('/REFERENCES.md#personal-notes"'),id)
+  } else {
+    assert(html.includes('First recorded '+date) && html.includes('/commit/'+basis.contents),id)
+  }
+}
+
 function auditRoad(plan){
   const seen=new Set(),placed=new Set()
   const byId=new Map(rows.map(r=>[r.id,r]))

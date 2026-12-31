@@ -129,8 +129,9 @@ export function sourceViews(data) {
   }
   for (const {basis,conclusions} of statements) {
     if (conclusions.some(d=>d.kind==='proposes' && d.contents.kind==='introduce') &&
-        !(typeof basis?.contents==='string' && ['designNotes','firstCommit'].includes(basis.kind)))
-      throw Error('Missing introduction link')
+        !(basis?.kind==='designNotes' && !Object.hasOwn(basis,'contents') ||
+          basis?.kind==='firstCommit' && typeof basis.contents==='string'))
+      throw Error('Invalid introduction basis')
   }
   return {...data,candidates,conflicts,reports,lawBook:{...book,modules,works,statements:statements.filter(s=>s.conclusions.length),claims,quotations,observations,pending}}
 }

@@ -42,7 +42,7 @@ import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, pa
 -- projections. Only the publisher supplies versions for release-relative pins.
 -- A design date is a terminus ante quem. A repository date is the
 -- author date of the linked first statement, even after a rename.
-data IntroductionBasis = FirstCommit Text | DesignNotes Text deriving (Eq,Ord,Show,Generic)
+data IntroductionBasis = FirstCommit Text | DesignNotes deriving (Eq,Ord,Show,Generic)
 instance ToJSON IntroductionBasis where toJSON = genericToJSON opts
 instance FromJSON IntroductionBasis where parseJSON = genericParseJSON opts
 data Dated p = Dated { obsDate :: Text, obsBasis :: Maybe IntroductionBasis, obsSupersedes :: Maybe Int, obsEntry :: p }
@@ -437,7 +437,7 @@ checkHistory entries' = do
   forM_ entries' $ \(EditorialStatement _ cs (Dated day basis _ _)) -> do
     let valid = case ([p | Proposes p@Introduce{} <- toList cs],basis) of
           ([_],Just (FirstCommit sha)) -> Text.length sha == 40 && Text.all isHexDigit sha
-          ([_],Just (DesignNotes note)) -> nonblank note && ".md#" `Text.isInfixOf` note
+          ([_],Just DesignNotes) -> True
           ([],Nothing) -> True
           _ -> False
     unless valid (Left "An introduction needs its own date and basis")

@@ -30,6 +30,9 @@ function verify(previous,next) {
 
 const [archive,current]=process.argv.slice(2)
 const previous=log(JSON.parse(JSON.parse(readFileSync(archive))['catalogue.json']))
+// A personal observation has a date and a basis. Older exports also
+// stored the address of a redundant summary table in every such entry.
+for (const {basis} of previous) if (basis?.kind==='designNotes') delete basis.contents
 const next=log(JSON.parse(readFileSync(current)))
 verify(previous,next)
 function reject(change) {
@@ -38,6 +41,8 @@ function reject(change) {
   assert.throws(()=>verify(previous,copy),/Published entry|Truncated/)
 }
 reject(xs=>xs.shift())
+reject(xs=>xs.find(x=>x.basis?.kind==='designNotes').basis={kind:'firstCommit',contents:'0'.repeat(40)})
+reject(xs=>xs.find(x=>x.basis?.kind==='designNotes').date='1900-01-01')
 reject(xs=>xs[0].entry.quotationTextAt+=' changed')
 reject(xs=>xs[0].date='1900-01-01')
 const parent=xs=>xs.slice(0,previous.length).flatMap(e=>e.claims)

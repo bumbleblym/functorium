@@ -15577,7 +15577,7 @@
         },
         {
           "date": "2026-12-27",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "ComonadZip needs only a natural pairing. The compatibility equations require no Apply dictionary. Apply the same two compatibility laws to zipWith ($). This is the pointwise structure of Uustalu and Vene, The Essence of Dataflow Programming (https://doi.org/10.1007/11575467_2).",
             "attributions": [
@@ -15599,7 +15599,7 @@
         },
         {
           "date": "2026-12-25",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "ZipRetract names information preservation. On equal shapes, unzipping after zip recovers both inputs. No associativity is assumed.",
             "attributions": [
@@ -15614,7 +15614,7 @@
         },
         {
           "date": "2026-12-25",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "ZipAssociative adds associativity to retraction. The same zip gives application, as for ZipList and list mzip.",
             "attributions": [
@@ -15633,7 +15633,7 @@
         },
         {
           "date": "2026-12-25",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "ZipIsomorphism adds zip after unzip as the inverse law on equal shapes. The implication back to retraction assumes polynomial functors.",
             "attributions": [
@@ -16782,7 +16782,7 @@
         },
         {
           "date": "2026-12-27",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "A pointed functor adds a natural point to mapping. It traverses an empty shape without having to combine effects. Adding application gives Applicative.",
             "attributions": [
@@ -17129,7 +17129,7 @@
         },
         {
           "date": "2026-12-27",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Join preserves the application supplied by Bind. With a monad’s own application this is commutativity. Bind already entails Apply, so a second direct arrow would be redundant.",
             "attributions": [
@@ -17167,7 +17167,7 @@
         },
         {
           "date": "2026-12-27",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Join preserves a separately supplied pairing. Pair the two outer layers, zip the inner ones and flatten. No unit, retraction, alignment or associativity of the zip is needed. Pairing every two optional values to Nothing preserves join and loses even two present values.",
             "attributions": [
@@ -17209,7 +17209,7 @@
         },
         {
           "date": "2026-12-27",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Align the effects of a nonempty shape without nil. The first position supplies an effect. Each further position merges with it using Semialign. This is the nonempty counterpart of Crosswalk, as Traversable1 is of Traversable. An empty shape could not produce an effect for Const Void. Whenever nil is available the result must agree with crosswalk. Reversing both operations preserves their mutual equations but breaks this agreement.",
             "attributions": [
@@ -17259,7 +17259,7 @@
         },
         {
           "date": "2026-12-18",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Branch distributes application over a choice of functions.",
             "attributions": [
@@ -17274,7 +17274,7 @@
         },
         {
           "date": "2026-12-18",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Fallback keeps a pure success in preference to the next choice.",
             "attributions": [
@@ -17289,7 +17289,7 @@
         },
         {
           "date": "2026-12-18",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Union combines choices key by key, keeping positions found on either side.",
             "attributions": [
@@ -17304,7 +17304,7 @@
         },
         {
           "date": "2026-12-14",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "A value of an affine shape has at most one position.",
             "attributions": [
@@ -17319,7 +17319,7 @@
         },
         {
           "date": "2026-12-14",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "A value of a singleton shape has exactly one position.",
             "attributions": [
@@ -17334,7 +17334,7 @@
         },
         {
           "date": "2026-12-14",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "A phantom functor ignores its parameter.",
             "attributions": [
@@ -17349,7 +17349,7 @@
         },
         {
           "date": "2026-12-18",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Total lookup supplies a value for every possible key.",
             "attributions": [
@@ -17364,7 +17364,7 @@
         },
         {
           "date": "2026-12-23",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Repeating the same choice changes nothing.",
             "attributions": [
@@ -17379,7 +17379,7 @@
         },
         {
           "date": "2026-12-23",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Between two occurrences of the same choice, a further occurrence of it can be erased.",
             "attributions": [
@@ -17394,7 +17394,7 @@
         },
         {
           "date": "2026-12-23",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Require both idempotence and regularity.",
             "attributions": [
@@ -17409,7 +17409,7 @@
         },
         {
           "date": "2026-12-23",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "A repeated earlier choice on the right is redundant.",
             "attributions": [
@@ -17884,7 +17884,7 @@
         },
         {
           "date": "2026-12-28",
-          "basis": {"kind": "designNotes", "contents": "DESIGN.md#proposal-chronology"},
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Product supplies a natural pairing. Mapping over its result gives invariant gather, ignoring the inverse. Both cartesian application and pointwise zip on lists preserve independent maps.",
             "attributions": [
@@ -18907,10 +18907,7 @@
         },
         {
           "date": "2026-12-28",
-          "basis": {
-            "kind": "designNotes",
-            "contents": "DESIGN.md#proposal-chronology"
-          },
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "A pairing compatible with join can discard both arguments. This witnesses the general join and fails diagonal recovery at Just True.",
             "attributions": [
@@ -19013,10 +19010,7 @@
         },
         {
           "date": "2026-12-28",
-          "basis": {
-            "kind": "designNotes",
-            "contents": "DESIGN.md#proposal-chronology"
-          },
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "A comonad can have a compatible pairing independently of its origin. Extraction preserves it and duplication distributes over it. Application after mapping the pair constructor and pairing followed by evaluation are the two presentations.",
             "attributions": [
@@ -19428,10 +19422,7 @@
         {
           "date": "2026-12-28T09:01:00Z",
           "supersedes": 288,
-          "basis": {
-            "kind": "designNotes",
-            "contents": "DESIGN.md#proposal-chronology"
-          },
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "One inserts a value. The product unit is the point of a functor, generalising singleton insertion and repetition.",
             "attributions": [
@@ -19493,10 +19484,7 @@
         },
         {
           "date": "2026-12-28",
-          "basis": {
-            "kind": "designNotes",
-            "contents": "DESIGN.md#proposal-chronology"
-          },
+          "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "Zero gives a choice identity with no argument. Rejection at Void supplies one after eliminating the impossible value.",
             "attributions": [

@@ -40,20 +40,14 @@ def introduced_at(commit):
 
 
 def verify_basis(name, date, basis, aliases):
-    source = basis['contents']
+    # Personal notes supply an upper bound, with no repository event.
+    if basis == {'kind': 'designNotes'}:
+        return
     if basis['kind'] == 'firstCommit':
-        day, added = introduced_at(source)
+        day, added = introduced_at(basis['contents'])
         if day == date and any(aliases.get(n, n) == name for n in added):
             return
-    elif basis['kind'] == 'designNotes':
-        file, anchor = source.split('#')
-        section = False
-        for line in Path(file).read_text().splitlines():
-            if line.startswith('#'):
-                section = line.lstrip('# ').lower().replace(' ', '-') == anchor
-            if section and date in line:
-                return
-    raise ValueError(f'Unverified introduction of {name} on {date} at {source}')
+    raise ValueError(f'Unverified introduction of {name} on {date} at {basis}')
 
 
 def check_bases():

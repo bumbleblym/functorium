@@ -23,5 +23,6 @@
   "ignition": 21,
   "echo": 22,
   "far-side": 23,
-  "beyond": 24
+  "beyond": 24,
+  "polaris": 25
 }
