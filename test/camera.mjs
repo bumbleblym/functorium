@@ -505,8 +505,8 @@ function checkFit(fit) {
   assert.equal(fit({ ...phone, zoom:2, pose:poses[5] }),normal,'zoom moves corners')
 }
 checkFit(defaultInnerScale)
-assert.throws(()=>checkFit(()=>defaults.inner),/do not adapt/)
-assert.throws(()=>checkFit(v=>defaultInnerScale(v)*(v.zoom??1)),/zoom moves/)
+assert.throws(()=>checkFit(()=>defaultInnerScale(phone)),/do not adapt/)
+assert.throws(()=>checkFit(v=>defaultInnerScale({...v,width:v.width/(v.zoom??1)})),/zoom moves/)
 
 // Switching the nested focus never moves a corner or drops a hit target.
 for (const pose of poses) {
@@ -550,11 +550,8 @@ function checkLabels(place){
   }
 }
 checkLabels(labelPosition)
-assert.throws(()=>checkLabels((x,y)=>({x,y})),/does not follow/)
-assert.throws(()=>checkLabels((x,y,...args)=>{
-  const point=labelPosition(x,y,...args)
-  return x>0 && !args[0]?{...point,x:point.x+10}:point
-}),/label jump/)
+assert.throws(()=>checkLabels((x,y,_,__,w,h)=>labelPosition(x,y,x,y,w,h)),/does not follow/)
+assert.throws(()=>checkLabels((x,y,...args)=>labelPosition(Math.round(x),Math.round(y),...args)),/label jump/)
 {
   const tip = (x, depth, visibility = 1) => ({ name: { x, y: 0 }, width: 40, height: 15, visibility, depth })
   const back = tip(0, -10)

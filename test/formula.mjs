@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { expressions, orbit, phase } from '../dist/formula.js'
-import { vertices } from '../dist/space.js'
+import { vertices, byId } from '../dist/space.js'
 
 function checkExpression(op,shown) {
   const name = op.className
@@ -11,9 +11,8 @@ function checkExpression(op,shown) {
 }
 
 for(const op of vertices){
-  const shown=expressions(op)
-  checkExpression(op,shown)
-  assert.throws(()=>checkExpression(op,shown.toReversed()),assert.AssertionError)
+  checkExpression(op,expressions(op))
+  assert.throws(()=>checkExpression(op,expressions(byId.get(op.converse))),assert.AssertionError)
 }
 function checkOrbit(sample){
   for (let step = 0; step < 2; step++) {
@@ -43,8 +42,7 @@ function checkOrbit(sample){
   }
 }
 checkOrbit(orbit)
-assert.throws(()=>checkOrbit(t=>orbit(t).map(p=>({...p,x:0}))),assert.AssertionError)
-assert.throws(()=>checkOrbit(t=>orbit(t).map(p=>({...p,opacity:1}))),assert.AssertionError)
+assert.throws(()=>checkOrbit(t=>orbit(Math.floor(t))),assert.AssertionError)
 
 // A second tap during a step adds zero instantaneous displacement and velocity.
 for (const period of [2, 8]) {

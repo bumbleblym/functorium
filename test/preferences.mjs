@@ -56,18 +56,18 @@ for (const bad of [
   '{"version":1,"settings":{"__proto__":{}}}',
 ])
   assert.throws(() => readSettings(bad))
-// A gradual change of tint keeps the themes distinct even halfway.
+// Check background brightness throughout the tint transition.
 function checkTint(tint) {
   for (let i=0;i<=100;i++) {
     const t=i/100, dark=tint(false,t), light=tint(true,t)
-    assert(dark>=0 && dark<.5 && light>.5 && light<=1,'lost contrast')
+    assert(dark>=0 && dark<.5 && light>.5 && light<=1,'themes indistinguishable')
     assert(Math.abs(dark+light-1)<1e-10)
     if(i)assert(dark>tint(false,t-.01) && dark-tint(false,t-.01)<.01,'abrupt or missing tint')
   }
 }
 checkTint(canvasBrightness)
-assert.throws(()=>checkTint(()=>.5),/lost contrast/)
-assert.throws(()=>checkTint(light=>Number(light)),/missing tint/)
+assert.throws(()=>checkTint((_,t)=>canvasBrightness(false,t)),/themes indistinguishable/)
+assert.throws(()=>checkTint(light=>canvasBrightness(light,0)),/missing tint/)
 for (const light of [true, false]) {
   for (const source of fields.light.options) {
     const prefs = { ...defaults, light: source, shading: 30 }
