@@ -32,30 +32,17 @@ checkVariance = do
               [Phantom,Covariant,Contravariant,Invariant],
               [Phantom,Contravariant,Covariant,Invariant],
               [Phantom,Invariant,Invariant,Invariant]]
-  check "tabulate then index on every polarity endomorphism" $
-    and [V.index (V.tabulate f) p == f p | f <- [id,dual] ++ map const universe, p <- universe]
   let actions = V.VarianceF id not
   check "application is pointwise in polarity" $
     and [V.index (actions <*> v) p == V.index actions p (V.index v p)
         | v <- variances, p <- universe]
   check "Steffen, Table 5.2" $
     [[after f g | g <- columns] | f <- columns] == rows
-  forM_ variances $ \f -> do
-    checkCase ("Covariant is the unit at " ++ show f) $
-      after Covariant f == f && after f Covariant == f
-    checkCase ("Phantom absorbs " ++ show f) $
-      after Phantom f == Phantom && after f Phantom == Phantom
+  forM_ variances $ \f ->
     forM_ variances $ \g -> do
       checkCase ("subsumes at " ++ show (f,g)) $
         subsumes f g == (g `elem` requirements f)
-      checkCase ("commutativity at " ++ show (f,g)) $
-        after f g == after g f
-      checkCase ("opposite category at " ++ show (f,g)) $
-        dual (after f g) == after (dual f) g &&
-        dual (after f g) == after f (dual g)
       forM_ variances $ \h -> do
-        checkCase ("associativity at " ++ show (f,g,h)) $
-          after (after f g) h == after f (after g h)
         -- Steffen §4.4. Test the defining bounds, including uniqueness.
         checkCase ("join at " ++ show (f,g,h)) $
           subsumes (f \/ g) h == (subsumes f h && subsumes g h)

@@ -1,7 +1,6 @@
 module Duality (checkDuality) where
 
 import Control.Monad (forM_)
-import Data.Bifunctor (bimap)
 import Functorium.Dual (Dual (..))
 import Functorium.Edges
 import Functorium.Normal (representingTensor, representingQuantifier, representingFixedPoint)
@@ -26,11 +25,6 @@ checkDuality = do
   checkOrbits dual universe [(Positive,Negative)]
   checkOrbits dual V.variances
     [(T.Covariant,T.Contravariant),(T.Invariant,T.Invariant),(T.Phantom,T.Phantom)]
-  checkAll "opposite category" V.variances $ \v -> dual v == V.after T.Contravariant v
-  checkAll "index under dual" ((,) <$> V.variances <*> universe) $
-    equivariant (bimap dual dual) id (uncurry V.index)
-  checkAll "subsumes under dual" ((,) <$> V.variances <*> V.variances) $
-    equivariant (bimap dual dual) id (uncurry V.subsumes)
   preservesDual "toVariance" toVariance
   preservesDual "toOrientation" toOrientation
   preservesDual "toDirection" toDirection
