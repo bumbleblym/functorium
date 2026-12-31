@@ -178,6 +178,12 @@ async function staleProjection() {
     const op=compact.atlas.operations.find(op=>op.id===initialPoint.operation)
     op.signature=op.name
     compact.atlas.slices.find(s=>s.rows?.length).rows.pop()
+    // Model a publisher joining the labels by transposed coordinates.
+    // Keep every cell in place and run the faulty publication through the reader.
+    for (const cell of compact.atlas.slices.find(s=>s.id==='cube').cells) {
+      const [domain,codomain] = cell.id.split('.')
+      cell.className = byId.get(codomain+'.'+domain).className
+    }
     return await import('../dist/data.js?stale')
   } finally {
     compact.atlas=saved
@@ -307,7 +313,29 @@ for (const i of interactions) {
       assert(owners.some(c=>c.instances.some(row=>row.type===evidence.instance)))
     }
 }
-assert.equal(vertices.length, downloads.length)
+// Read cells in publication order. Categorical rows are codomains and
+// columns are domains, independent of the operational naming algorithm.
+{
+  const sides = ['Id','Dual'].flatMap(orientation =>
+    ['Product','Sum'].map(tensor => ({orientation,tensor})))
+  const rows = {
+    Id: ['Apply','Alt','Divise','Decide'],
+    Dual: ['Undivise','Undecide','Unapply','Unalt'],
+  }
+  const expected = sides.flatMap(codomain => sides.map((domain,column) => {
+    const prefix = codomain.tensor === 'Sum' ? 'Sum' : ''
+    return [domain,codomain,prefix + rows[codomain.orientation][column]]
+  }))
+  function checkOrder(cells, source) {
+    const actual = cells.map(({domain,codomain,className}) => [domain,codomain,className])
+    assert.deepEqual(actual, expected, source+' structural names in categorical order')
+  }
+  checkOrder(wire.atlas.slices.find(s=>s.id==='cube').cells, 'catalogue')
+  checkOrder(downloads, 'operations')
+  checkOrder(vertices, 'Atlas')
+  assert.throws(()=>checkOrder(stale.slices.get('cube').cells, 'Atlas'), /structural names/)
+}
+
 // The publication hash binds names and signatures. Compare each displayed
 // component to its published identity, including aliases from other cells.
 function checkComponents(index){
