@@ -16,7 +16,7 @@ In [Architecture](#architecture) · Next [Core](#core)
 
 [Sources](#sources) supply the [Record](#record). [Judgements](#judgements)
 attach to its entries. [Interpretation](#interpretation) takes both to
-[Views](#views), following [Pipeline in Philosophy](PHILOSOPHY.md#pipeline).
+[Views](#views).
 
 The stages are append-only with respect to their inputs. A downstream
 stage can add a result at an address in the preceding stage. It cannot
@@ -56,10 +56,10 @@ judgement recoverable.
 
 In [Pipeline](#pipeline) · Previous [Judgements](#judgements) · Next [Views](#views)
 
-For a fixed edition, interpreting the record and
-judgements is pure. For example, the support for an edge can change
-when a law acquires a counterexample. Only the observation and its
-assessment need to be added. The edge's support can be recomputed.
+Interpretation is a pure function of the record and judgements. Its
+results are never written back into either input. For example, a new
+counterexample adds an observation and its assessment. Each view can
+then recompute the support for an edge.
 
 ### Views
 

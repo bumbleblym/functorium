@@ -1,7 +1,8 @@
 # Testing
 
 [Independent checks](#independent-checks) show that a change can fail for
-the intended reason. [Component checks](#component-checks) test contracts
+the intended reason. [Integration tests](#integration-tests) observe
+parts working together. [Component checks](#component-checks) test contracts
 along the [Pipeline](ARCHITECTURE.md#pipeline). [Browser checks](#browser-checks)
 test what reaches a reader. The [Release workflow](#release-workflow)
 ties those results to the bytes served by Pages. See
@@ -9,7 +10,7 @@ ties those results to the bytes served by Pages. See
 
 ## Independent checks
 
-In [Testing](#testing) · Next [Component checks](#component-checks)
+In [Testing](#testing) · Next [Integration tests](#integration-tests)
 
 A useful check names the decision, its basis and the assumptions it
 cannot test. Specify an admitted input and its exact result independently
@@ -21,17 +22,28 @@ as well.
 Test at the first boundary that can distinguish the defect. Change a
 declaration, hide a real target on the page or interrupt a worker.
 Changing a saved verdict leaves the decision that produced it untested.
-An integration check adds evidence when it observes something new, such
-as whether a valid route actually reveals the selected operation.
 
 Derive the cases from the domain. For a closed set of rules, exhaustive
 matching exposes a new rule without examples. For an unbounded domain,
 state what a sample can distinguish. A successful sample leaves the
 general claim open.
 
+## Integration tests
+
+In [Testing](#testing) · Previous [Independent checks](#independent-checks) · Next [Component checks](#component-checks)
+
+An integration test observes a combination whose behaviour the separate
+contracts leave open. Shared state or resources, timing, order and the
+handoff of one component's output to another can all introduce such a gap.
+
+For example, a route can decode to the right selection and a chart can
+draw that selection in isolation. Follow the route while the chart is
+loading. A late response from the previous chart could still hide the
+selection. An assertion on the address alone would miss that failure.
+
 ## Component checks
 
-In [Testing](#testing) · Previous [Independent checks](#independent-checks) · Next [Browser checks](#browser-checks)
+In [Testing](#testing) · Previous [Integration tests](#integration-tests) · Next [Browser checks](#browser-checks)
 
 Each boundary has an independent source of expectations. Compare
 [Types and reductions](#types-and-reductions) with the theory,
@@ -143,9 +155,9 @@ first. For a release comparison, removing a rename should expose the
 old and new identities separately. For a hierarchy, an extra path
 through a diamond tests whether a direct edge is redundant.
 
-Check the tree specified by [Documents](PHILOSOPHY.md#documents) by
-following its index and its parent and sibling links. Resolve destinations
-in the actual files. Compare the built Polaris tree with
+Derive the document tree from heading depths. Follow each index and
+the links to parents and neighbours. Resolve destinations in the
+actual files. Compare the built Polaris tree with
 [Philosophy](PHILOSOPHY.md) so that a lost section, a changed quotation
 or a stale link can be found before a browser visit.
 
@@ -293,18 +305,17 @@ In [Release workflow](#release-workflow) · Previous [Local Linux workflow](#loc
 **Everywhere**, require functional correctness, complete coverage and
 traces, cold isolation, visible motion, pixel checks, every controlled
 compositor refresh, asset integrity and byte limits. A failed control,
-timeout or process failure blocks a release.
+timeout or process failure blocks a release. Real-time cadence, frame
+counts, means, percentiles and shorter delivery gaps are diagnostic.
+Report recurring misses. A warning alone cannot block release. Keep
+every sample. Neither a retry nor a comparison with another build can
+clear a failure.
 
 **On GitHub Actions**, also enforce load and action deadlines, page CPU
 limits and the severe stall limit on every live sample, including press
 feedback. These measurements are diagnostic locally. The full browser
 suite is authoritative on Actions. It runs against the candidate's
 Pages archive.
-
-**On every host**, real-time cadence, frame counts, means, percentiles
-and shorter delivery gaps are diagnostic. Report recurring misses.
-A warning alone cannot block release. Keep every sample. Neither a
-retry nor a comparison with another build can clear a failure.
 
 Promotion requires successful full local Linux verification and the
 complete hosted gate on the same revision. Actions can attest only to

@@ -10,8 +10,9 @@ In [Working on Functorium](#working-on-functorium) · Next [Check the change](#c
 
 Inspect remote main and read [Structure](PHILOSOPHY.md#structure) first.
 Identify the contract each change affects. Preserve existing decisions
-unless the user changes them. Follow [Documents](PHILOSOPHY.md#documents)
-when updating that contract.
+unless the user changes them. Locate the document that owns the contract
+in [Project documents](README.md#project-documents). State it there and
+link to it elsewhere.
 
 Work in parallel by default. Give independent parts to parallel agents
 when available, in separate Git worktrees from the same inspected main.
@@ -19,9 +20,9 @@ Assign one owner per shared file or generated output. Keep unrelated
 changes separate and each commit buildable. Integrate in dependency order
 on a linear history. Resolve overlaps and review the integrated diff.
 
-Aim for 20–30 minutes from inspection through the live check. Reserve most
-of that window for overlapping verification and promotion. Report overruns
-and their causes. Keep every gate even when the work takes longer.
+We value a short feedback loop. A 20–30 minute iteration from inspection
+to the live check is a useful benchmark. Keep every gate and explain
+where the time went when a release takes longer.
 
 ## Check the change
 
@@ -33,8 +34,16 @@ fix using [Independent checks](TESTING.md#independent-checks). When removing
 a test, explain in the commit body what it missed, duplicated or needlessly
 constrained.
 
+Preserve existing planet and module reservations, including retired
+ones. Allocate a planet for each new milestone and a module for each
+new finding or change of kind or status. Review the resulting
+[Journey changes](README.md#journeys) together.
+
 For a catalogue change verify the predecessor, then include the reviewed
 output and matching pin as specified in [Publication](README.md#publication).
+Publish the reviewed catalogue and compare the download with the local
+payload before running a hosted candidate that uses it.
+
 For a UI change run the affected [Browser checks](TESTING.md#browser-checks)
 and the count walk on the integrated site. Repeat affected checks after
 late changes. Run relevant load and motion probes away from CPU-heavy work.

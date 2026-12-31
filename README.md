@@ -145,26 +145,24 @@ edition in the site.
 
 In [Commands](#commands) · Previous [Law review](#law-review) · Next [Verification](#verification)
 
-For a newly reached milestone, record the file and marker of its
-first appearance in [the journey](src/Functorium/journey.json).
-With that appearance in the first-parent history, refresh the index
-before building the catalogue.
+[The journey](src/Functorium/journey.json) identifies each reached
+milestone by the file and marker of its first appearance. Refresh the
+index from first-parent history with
 
 ```sh
 python3 -B test/predecessor.py --index
 ```
 
-Reserve new planets for milestones and new modules for findings or
-changes of kind or status. Run the relevant allocation in the web shell
-with the matching export. Keep existing reservations.
+In the web shell, these commands allocate planets and modules from the
+pinned export. [Check the change](AGENTS.md#check-the-change) explains
+when to allocate them.
 
 ```sh
 node build.mjs --planets
 node build.mjs --modules
 ```
 
-For an intentional editorial or design change, regenerate the review
-against the built site. Inspect and commit the changes together.
+Generate and inspect the review of the built site with
 
 ```sh
 npm run build
@@ -176,9 +174,10 @@ git diff -- src/Functorium/journey.json web/planets.json web/modules.json test/r
 
 In [Commands](#commands) · Previous [Journeys](#journeys) · Next [Publication](#publication)
 
-Use [Browser checks](#browser-checks) for a change to the built site
-and [Linux checks](#linux-checks) for the local release run.
-[Testing](TESTING.md) explains what each result establishes.
+[Browser checks](#browser-checks) exercise the site.
+[Linux checks](#linux-checks) run the local release workflow.
+See [AGENTS](AGENTS.md#check-the-change) for which checks to run and
+[Testing](TESTING.md) for what each result establishes.
 
 #### Browser checks
 
@@ -196,8 +195,7 @@ python3 -m pip install -r test/requirements.txt
 python3 -m playwright install chromium firefox webkit
 ```
 
-List the available groups and exercise the affected ones together
-with the count walk. For example, to cover the journey controls, run
+List the groups, run a selection and check a Chrome viewport with
 
 ```sh
 python3 -B test/render.py --help
@@ -205,15 +203,14 @@ python3 -B test/render.py chromium --group counts --group frontier_controls
 python3 test/browser.py --viewport 390x844 google-chrome
 ```
 
-Run focused motion and loading probes separately on an idle host.
+The WebKit motion and load probes also run individually.
 
 ```sh
 python3 -B test/mobile.py
 python3 -B test/load.py webkit
 ```
 
-For a full local browser investigation only, use a disposable shell
-with the environment activated and a fresh log directory.
+The full browser supervisor takes a new log directory and a Chrome executable.
 
 ```sh
 exec python3 -B test/browsers.py ../browser-logs --chrome google-chrome
@@ -231,10 +228,8 @@ supervisor on one component, use a clean checkout and a fresh log path.
 python3 -B test/linux.py --arch X64 --component core --logs ../core-logs
 ```
 
-For a settled candidate, start the full local run in a disposable shell
-alongside [Pages publication](#pages-publication). Replace `REV` with the
-commit ID and use a fresh directory outside the checkout. Check the
-process exit and the final `result.json` there.
+The combined run writes its final `result.json` in the new log directory.
+Replace `REV` with the commit ID.
 
 ```sh
 exec python3 -B test/linux.py --arch both --logs ../check-REV
@@ -244,9 +239,9 @@ exec python3 -B test/linux.py --arch both --logs ../check-REV
 
 In [Commands](#commands) · Previous [Verification](#verification)
 
-Only changes to the exported data need [Catalogue publication](#catalogue-publication).
-[Pages publication](#pages-publication) uses an existing download.
-Follow [Release workflow](TESTING.md#release-workflow) for the gates.
+[Catalogue publication](#catalogue-publication) creates a pinned download.
+[Pages publication](#pages-publication) builds the site from it.
+See [Deliver the release](AGENTS.md#deliver-the-release) for the release rules.
 
 #### Catalogue publication
 
@@ -267,9 +262,8 @@ nix-store --add-fixed sha256 "$payload"
 git diff -- published
 ```
 
-Commit both reviewed pins with the catalogue change. After local
-checks, verify the predecessor and publish a lightweight tag on that
-commit.
+On the commit containing the catalogue change and its pins, check the
+predecessor and publish the lightweight tag with
 
 ```sh
 python3 -B test/predecessor.py
@@ -293,38 +287,35 @@ cmp "$payload" "$download/export.json"
 
 In [Publication](#publication) · Previous [Catalogue publication](#catalogue-publication)
 
-For WebKit timing changes, send a clean development commit to the
-[hosted probe](.github/workflows/probe.yml). Keep this separate from candidate verification.
+The [hosted WebKit probe](.github/workflows/probe.yml) runs on a temporary
+branch named after the development commit.
 
 ```sh
 rev=$(git rev-parse HEAD)
 git push origin "$rev:refs/heads/probe/$rev"
 ```
 
-After inspecting the reports, delete the probe branch only at that revision.
+Delete that branch at the same revision with
 
 ```sh
 git push --force-with-lease="refs/heads/probe/$rev:$rev" origin ":refs/heads/probe/$rev"
 ```
 
-With a clean, settled commit, start the hosted candidate at the same
-time as [Linux checks](#linux-checks).
+Start the hosted candidate for the current commit with
 
 ```sh
 rev=$(git rev-parse HEAD)
 git push origin "$rev:refs/heads/candidate/$rev"
 ```
 
-After both gates pass on that revision and the remote base is still
-the inspected main, fast-forward main.
+The fast-forward to main starts the deployment workflow.
 
 ```sh
 git push origin "$rev:refs/heads/main"
 ```
 
-Verify the deployed files against the tested site and confirm the
-[served revision](https://bumbleblym.github.io/functorium/revision.txt).
-Remove the temporary branch only while it still points at that commit.
+Compare the [served revision](https://bumbleblym.github.io/functorium/revision.txt)
+and delete the corresponding candidate branch with
 
 ```sh
 test "$(curl -fsSL https://bumbleblym.github.io/functorium/revision.txt)" = "$rev" &&
