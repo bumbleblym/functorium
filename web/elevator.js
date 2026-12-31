@@ -612,6 +612,10 @@ export function showFrontier(root,{mode,finding}){
       [exhaust,'--thrust',p=>Math.min(1,p.flight*12)])
     else fixed.push([cable,'opacity',p=>1-p.ascent*.58])
 
+    // A fractional landing can be one scroll pixel short. Finish the
+    // scroll timeline where the direct camera reaches the first stop.
+    // Otherwise a nearly finished native effect masks its settled style.
+    const scrollSpan=()=>h-1
     // Use the same projected geometry with the document clock on
     // departure and the last screen of the scroll timeline on return.
     function prepareFlight(left){
@@ -635,7 +639,7 @@ export function showFrontier(root,{mode,finding}){
       if(typeof ScrollTimeline!=='undefined'&&'rangeStart' in Animation.prototype&&h>0&&maximum>=h){
         const timeline=new ScrollTimeline({source:root})
         const reverse=knots(x=>1-x)
-        const rangeStart=100*(1-h/maximum)+'%'
+        const rangeStart=100*(1-scrollSpan()/maximum)+'%'
         linked=scene.map(([el,...track])=>el.animate(keyframes(reverse,...track),
           {timeline,rangeStart,id:'return'}))
       }
@@ -709,7 +713,7 @@ export function showFrontier(root,{mode,finding}){
       const altitude=maximum-y
       // The final empty screen sits above the last article.
       const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
-      const t=departing??(altitude>=h-1?1:Math.max(0,altitude/h))
+      const t=departing??Math.min(1,Math.max(0,altitude/scrollSpan()))
       const previousPose=pose
       if(launch!==t)pose=lens.at(t)
       const {ascent,zoom,flight}=pose

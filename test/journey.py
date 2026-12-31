@@ -122,8 +122,17 @@ JOURNEY = """window.journeyProbe=()=>{
   async function sequence(path,seek){
     const ship=vehicle.matches('.ship')
     const final=path.at(-1)
-    if(path[0].surface!==1 || path[0].ink!==0 || final.ink!==1 || (!ship && final.surface!==1))
-      throw Error('Wrong ink at the ends of the launch')
+    function endpoints(first,last){
+      if(first.surface!==1 || first.ink!==0 || last.ink!==1 || (!ship && last.surface!==1))
+        throw Error('Wrong ink at the ends of the launch '+JSON.stringify({ship,first,last}))
+    }
+    endpoints(path[0],final)
+    if(seek){
+      // Even a subpixel miss on the scroll clock must not leave an
+      // almost opaque reading composited over the destination.
+      const short=change(reading.querySelector('.arrival'),'opacity',.999998,scene)
+      reject('Wrong ink',()=>endpoints(path[0],short))
+    }
     gradual(path)
     const peak=Math.max(...path.map(p=>p.zoom))
     const settled=path.findIndex(p=>peak-p.zoom<1)
