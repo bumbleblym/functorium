@@ -12,12 +12,12 @@ JOURNEY = """window.journeyProbe=()=>{
     // The wheel can intercept hit tests. The column beneath it should
     // still span the entire sky, within the viewport and scroll clips.
     const column=stream.getBoundingClientRect(), sky=panel.getBoundingClientRect()
-    let left=0, top=0, right=innerWidth, bottom=innerHeight
+    let left=0, top=0, right=innerWidth, bottom=innerHeight, clipped=false
     for(let el=stream;el;el=el.parentElement){
       const s=getComputedStyle(el)
       if(s.display==='none'||s.visibility!=='visible'||s.contentVisibility==='hidden'||
-          +s.opacity!==1||s.filter!=='none'||s.maskImage!=='none'||
-          s.clipPath!=='none'||s.clip!=='auto')return false
+          +s.opacity!==1||filterAlpha(s)<1)return false
+      if(s.clipPath!=='none'||s.clip!=='auto')clipped=true
       if(s.overflowX==='visible'&&s.overflowY==='visible')continue
       const box=el.getBoundingClientRect()
       if(s.overflowX!=='visible'){
@@ -28,6 +28,13 @@ JOURNEY = """window.journeyProbe=()=>{
         top=Math.max(top,box.top+el.clientTop)
         bottom=Math.min(bottom,box.top+el.clientTop+el.clientHeight)
       }
+    }
+    // A clip may be harmless. Probe both ends and the centre of the
+    // actual column under any overlays, including the wheel.
+    if(clipped){
+      const x=column.left+column.width/2
+      for(const y of [sky.top+2,sky.top+sky.height/2,sky.bottom-2])
+        if(!document.elementsFromPoint(x,y).includes(stream))return false
     }
     // A fractional scroll offset can round to either side of an edge.
     return column.width>1 && sky.height>1 &&
@@ -75,7 +82,10 @@ JOURNEY = """window.journeyProbe=()=>{
   }
   function controls(){
     const still=pose()
+    change(stream,'clip-path','inset(0)',pose)
+    change(stream,'filter','opacity(100%)',pose)
     for(const [el,key,value] of [[stream,'opacity','0'],[stream,'translate','120vw 0'],
+      [stream,'filter','brightness(1) opacity(0)'],
       [stream,'translate','0 110%'],[stream,'clip-path','inset(100%)'],
       [stream.parentElement,'clip-path','inset(100%)']])
       reject('Hidden reading stream',()=>change(el,key,value,pose))
@@ -85,13 +95,19 @@ JOURNEY = """window.journeyProbe=()=>{
     }
   }
 
+  function filterAlpha(style){
+    if(style.filter==='none')return 1
+    let k=1
+    for(const [,n,pct] of style.filter.matchAll(/opacity\\(([.0-9]+)(%?)\\)/g))
+      k*=Number(n)/(pct?100:1)
+    return k
+  }
   function alpha(el){
     let a=1
     for(;el;el=el.parentElement){
       const s=getComputedStyle(el)
       if(s.visibility!=='visible'||s.display==='none')return 0
-      a*=+s.opacity
-      if(s.filter.startsWith('opacity('))a*=parseFloat(s.filter.slice(8))
+      a*=s.opacity*filterAlpha(s)
     }
     return a
   }
