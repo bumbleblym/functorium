@@ -5,7 +5,7 @@ import Data.Functor.Identity (Identity(..))
 import Data.Functor.Compose (Compose(..))
 import Data.Functor.Const (Const (..))
 import qualified Functorium.Constructions as C
-import Data.List (nub)
+import Data.List (transpose)
 import Functorium.Declarations
 import Functorium.ProposalEvidence
 import qualified Functorium.Slots as S
@@ -25,10 +25,15 @@ main = do
   -- A walk that samples one action ignores both the keys and their values.
   unless (not (E.validate (E.keyedTrials (\f x -> x <$ f False))))
     (fail "An invalid outer walk passed before composition")
-  let table f = [f n m | n <- S.axis,m <- S.axis]
-  unless (map (S.classify . table) [(*),(+),min,max,const] ==
-    [Just S.Times,Just S.Plus,Just S.Minimum,Just S.Maximum,Nothing] &&
-    S.classify (drop 1 (table min)) == Nothing)
+  -- Obtain counts from actual list operations. Left projection and
+  -- pairing each list only with itself must not identify a count law.
+  let lists = [replicate n () | n <- S.axis]
+      countsFor op = [length (op xs ys) | xs <- lists, ys <- lists]
+      productSize = countsFor (\xs ys -> (,) <$> xs <*> ys)
+      aligned = countsFor (\xs ys -> transpose [xs,ys])
+  unless (map S.classify [productSize,countsFor (++),countsFor zip,aligned,
+                         countsFor const,[length (zip xs xs) | xs <- lists]] ==
+    [Just S.Times,Just S.Plus,Just S.Minimum,Just S.Maximum,Nothing,Nothing])
     (fail "Count functions must identify a unique complete table")
   let singleton = checkInputs [False,False] not
       rejected = checkInputs [False,False,True] not
@@ -82,20 +87,9 @@ main = do
   unless (affineHolds (affine f) && not (affineHolds Just) &&
           not (affineHolds (either (const Nothing) (affine f . Right))))
     (fail "Affine traversal must preserve the empty shape and visit every occupied position")
-  -- Audit each declaration here. The catalogue suite independently
-  -- checks how GHC declarations project to public classes and edges.
-  let unique xs = nub xs == xs
-      coherent ds = not (null ds) && unique ids && all valid ds
-        where
-          ids = map classId ds
-          valid d = unique [m | MethodDecl m _ <- methods d] &&
-                    all (\(Super _ c _) -> c `elem` ids) (parents d) &&
-                    checkDeclaration d == Right ()
-      -- Break different fields on real declarations, preserving all
-      -- other rows. An omitted superclass argument must fail kinding.
-      corrupt transform = map transform declarations
-      duplicate d = d {methods = methods d ++ take 1 (methods d)}
+  -- The atlas audit compares the full method and parent inventories
+  -- with GHC. Here test the kind checker on real applied constraints.
+  let valid d = checkDeclaration d == Right ()
       unapply d = d {parents = [Super bs c [] | Super bs c _ <- parents d]}
-  unless (coherent declarations && all (not . coherent)
-           [[], declarations ++ take 1 declarations, corrupt duplicate, corrupt unapply])
-    (fail "Missing, repeated or ill-kinded declarations")
+  unless (all valid declarations && any (not . valid . unapply) declarations)
+    (fail "Declaration kind checking missed a superclass application")
