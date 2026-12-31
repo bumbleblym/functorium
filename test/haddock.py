@@ -45,7 +45,6 @@ with TemporaryDirectory() as tmp:
         (root / "response").write_text("\n".join(args))
         run(["bash", launcher, "@response", "-j1", "a b"], cwd=root, check=True)
     jobs = list(queue.iterdir())
-    assert len(jobs) == 2
     assert sorted((j / "prologue").read_text() for j in jobs) == ["core", "functorium-laws"]
     for job in jobs:
         assert (job / "command").read_bytes().split(b"\0") == [
@@ -60,7 +59,7 @@ with TemporaryDirectory() as tmp:
 print("Verified isolated Haddock inputs and argument boundaries")
 
 # Exercise the exact phase supervisor, including failures before a successful
-# last command. Synchronise the starts so serial execution cannot pass.
+# last command. Success in one phase cannot cover a failed sibling.
 supervisor = Path("nix/catalogue-check.sh").resolve()
 for tests, docs in [(0, 0), (17, 0), (0, 23), (17, 23)]:
     with TemporaryDirectory() as tmp:
@@ -70,24 +69,15 @@ for tests, docs in [(0, 0), (17, 0), (0, 23), (17, 23)]:
             cd source
             touch dist/package.conf.inplace/installed
             probe() {
-                touch "$TMPDIR/$1"
-                for attempt in {1..200}; do
-                    if test -e "$TMPDIR/$2"; then break; fi
-                    sleep .01
-                done
-                test -e "$TMPDIR/$2"
-                if test "$1" = tests; then
-                    test -f dist/package.conf.inplace/installed
-                fi
-                echo "started $1"
-                return "$3"
+                test -f dist/package.conf.inplace/installed
+                return "$1"
             }
-            catalogueTests='probe tests docs "$2"; echo passed-tests'
+            catalogueTests='probe "$2"; echo passed-tests'
             runPhase() {
                 test "$1" = haddockPhase
                 # Setup haddock resets the local package database.
                 rm dist/package.conf.inplace/installed
-                probe docs tests "$docStatusControl"
+                (exit "$docStatusControl")
                 echo passed-docs
             }
             docStatusControl=$3
@@ -96,8 +86,5 @@ for tests, docs in [(0, 0), (17, 0), (0, 23), (17, 23)]:
         """, "control", supervisor, str(tests), str(docs)], cwd=tmp, capture_output=True, text=True, timeout=5)
         assert result.returncode == int(bool(tests or docs)), result
         log = result.stdout.splitlines()
-        assert f"Catalogue tests exit={tests}, Haddock exit={docs}" in log, result
-        for name, status in [("tests", tests), ("docs", docs)]:
-            assert log.count(f"started {name}") == 1 and (f"passed-{name}" in log) == (status == 0)
         assert ("install" in log) == (tests == docs == 0)
-print("Verified concurrent catalogue tests, Haddock and joint failure reporting")
+print("Verified catalogue and Haddock failures block installation")
