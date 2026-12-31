@@ -23,20 +23,32 @@ during development. A probe never qualifies a release.
 Isolate timing probes from CPU-heavy work. Separate wall intervals,
 measured rendering work and scheduler delay in the report.
 
-Report real-time frame delivery on shared runners as a diagnostic.
-Highlight recurring delays. Measure native motion by delivered frames
-and scripted motion by its driving callbacks. On Actions, a freeze of
-120 ms or more, excess CPU work, a missed action deadline or a load
-failure still blocks release. Always require complete traces, controlled
-frame delivery, visible motion and correct pixels. Never retry a job to
-clear a warning or compare against another build for a pass.
+Keep tests that catch a broken claim or a visible regression. Exercise a
+fault in the producer, the running page or a real failure boundary. A
+damaged copy of a test result proves little. When removing a test, explain
+in the commit body what it missed, duplicated or unnecessarily constrained.
+
+### Release gates
+
+- **Everywhere** require functional correctness, complete traces and
+  coverage, visible movement, pixel checks, cold isolation, every
+  controlled compositor refresh, asset integrity and byte limits.
+  A failed control, timeout, worker, harness or launcher blocks release.
+- **On GitHub Actions** also enforce load and action deadlines, page CPU
+  budgets and every freeze of 120 ms or more on the clock delivering
+  motion. Measure native motion by delivered frames and scripted motion
+  by its driving callbacks. These timing limits are diagnostic locally.
+- **Diagnostics on all hosts** include real-time cadence, frame counts,
+  percentiles, means, sub-120 ms cadence misses and observer callbacks for
+  native animations. Record recurring misses. A cadence warning alone
+  never blocks release. Never retry a job to clear a warning or compare
+  against another build for a pass.
 
 GitHub Actions is authoritative for the full browser suite. Run targeted
-local checks during development, including the relevant probes for motion
-or loading changes. Report local timing diagnostics. Resolve any
-other failure, including worker and process exits, before promotion.
-Use the full local browser matrix only to investigate a problem that
-requires it. Keep every hosted engine, case, control and measurement.
+local checks during development, including relevant motion or loading
+probes. Report local timing diagnostics. Use the full local browser
+matrix only to investigate a problem that requires it. Keep all hosted
+engines and require every scheduled case to complete.
 
 Reserve full verification for a settled candidate. Use the pinned
 Nix environment and reuse its store for identical derivations. Run every

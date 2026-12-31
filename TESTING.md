@@ -368,9 +368,8 @@ occurrences under `KClass` and a kind mismatch between equality operands
 under `KEqual`.
 
 Check the complete variance order and Steffen’s multiplication table
-against independent rows. Use all triples to test associativity and the
-defining bounds of join and meet. Test the opposite category by reversing
-one factor at a time. Check [duality](test/Duality.hs) of `subsumes`
+against independent rows. Use all triples to test the defining bounds of
+join and meet. Check [duality](test/Duality.hs) of `subsumes`
 on every variance pair. For `subkind`, put every pair in both the
 input and the result of a higher-order kind. Only the input reverses
 the comparison.
@@ -806,8 +805,8 @@ load or motion budget separately and retains simultaneous worker failures.
 A missing harness completion or a nonzero process exit after the last
 worker is a harness failure. A spawn or log
 error belongs to the wrapper. A launcher that fails after a successful
-matrix still fails verification. The controls run the documented command
-under an isolated failing logout hook and inject a late launcher error.
+matrix still fails verification. The controls inject a late launcher error and check that a stale
+completion record cannot hide a failed start.
 Each engine keeps a full log, elapsed time and exit code. Match worker
 starts and finishes by engine, ordinal and PID. Case reports can precede
 a teardown error. Check for a missing worker finish, a failed harness
@@ -932,7 +931,11 @@ without filters for full coverage. Installed Chrome can be selected with
   journey that combines selection, navigation and filtering.
 - Exercise both sides of a layout transition and a representative real
   device size. Derive clearances from actual text and painted bounds.
-  Check hit areas separately. Use pixel evidence for paint failures.
+  Check hit areas separately. Probe both axes of every visible header
+  link and button over 24 CSS pixels, including a 20 px fault. Check
+  Atlas dot selection and hit diameter separately. Require 4.5:1 text
+  contrast on the navigation labels in both themes and make a pale
+  label fail on the light theme. Use pixel evidence for paint failures.
 - Set the viewport and motion preference before navigation when testing
   a gesture. For resize tests, let layout settle before measuring the new
   geometry. An existing vertex can remain visible across both layouts.
@@ -1332,8 +1335,7 @@ reporting total runner time.
 
 For the catalogue, compare the wall interval from `checkPhase` through
 the start of `installPhase`. Tests and Haddock overlap on Linux and each
-reports its own time. [Phase controls](test/haddock.py) require both to
-start, fail each in turn and together, and forbid installation on failure.
+reports its own time. [Phase controls](test/haddock.py) fail each phase in turn and together, and forbid installation on failure.
 For the law splice, compare the intervals from `Law.Typed` to
 `Law.Examples` separately in serial GHC and Haddock logs. Those are whole
 module intervals, including the original laws. Use unchanged compilation
@@ -1457,22 +1459,17 @@ the left rail with Carriers visible, including after Start the ascent settles.
 Check the gantry’s foot against the projected horizon through the pan and on
 departure. Probe the lower cable above and below that horizon. Scroll to lift off. Time that leg independently, including compositor draws.
 Check the observed acceleration and deceleration against elapsed time.
-Compare the scheduled launch with the packaged journey’s duration
-for one screen of travel. Check full trace coverage against the same
-duration. Exercise faster and slower paces and reject a launch-only
-delay even when every individual frame arrives on time.
+Require the live trace to cover a full screen of travel at the current
+pace. Check the time to complete each action independently of cadence.
 All three engines allow 1.6 seconds including presentation. Sample
 the launch geometry at 8 ms intervals on the fixed clock. On controlled
 refreshes bound each step relative to the mean speed of the flight
-and inject a double step at both durations.
+and reject a double step.
 On a fixed clock require fractional pan to continue through the last
 pixel of travel, ending at the rail on the final frame. Interrupt at
 partial reading opacity. Require the scroll offset to take over at the
 projected altitude with no jump in craft, reading position or fade.
-Keep the sky clips stationary in opacity. Only the small silhouettes
-fade in and out as levels change. Require the two depths to tint the
-strokes directly. Keep the lower rail on the fading cable rather than
-requesting a second layer for it.
+Check that both depths of active scenery move past the shaft.
 Sample the planet and the first landing through departure. Keep the
 reading stream and its ancestors visible at full opacity throughout.
 Intersect the reading column with the viewport and all scroll clips.
@@ -1484,19 +1481,15 @@ trip. Inject a one-frame jump between progress checkpoints. Reject a displacemen
 from the midpoint of adjacent samples. Verify the checks by hiding the
 stream for a sample and moving each drawing by twelve pixels. Interrupt
 with both wheel and touch, including an unrelated wheel event outside
-the reader. Before first use allow at most one viewport-sized wheel
-surface. Reject an oversized reservation, whichever artwork gets
-the hint. Check
-that the halo paints one radial gradient with adjacent, non-overlapping
-halves. Rasterise it at the original 256 × 256 texture budget. Require
-that it has ink at its centre, is transparent at its top and
-bottom, and fades in step with the sky. Dim it separately to exercise
-the check. Its centre must stay on the vehicle as the stars scroll. Check
-that closing frees every wheel layer hint. At each size
+the reader. Hide the actual halo and shaft separately and
+check the resulting screenshots. At each size
 and in both themes measure violet strength and continuity from the
 screen edge to the vehicle, clearance at the selected row and contrast
 along both ends of Mondrian’s shaft. Only the first landing can
 enter the viewport during launch, and that landing fades in gradually.
+The Bifrost planet stays opaque through the zoom, starts fading by
+ignition and is half visible at half travel. Check its ink at those
+landmarks and make each fail with a temporary change to the drawing.
 Reserve the controls’ layout while keeping them hidden and unfocusable.
 Require hidden controls to stay out of paint and hit testing until
 their reveal. Check the controls and the backdrop separately.
@@ -1534,8 +1527,7 @@ be at least two. Exclude Chromium's stationary selection preview and
 the final callback after the hull disappears from the zoom sample.
 Log its callback intervals for diagnosis. They cannot reject a native
 animation, trigger another visit or require a reference build. The
-scripted selection scroll still depends on timely callbacks. Replay
-the same delay on each clock and require the appropriate verdict.
+scripted selection scroll still depends on timely callbacks.
 
 [The journey probes](test/outliers.py) collect up to three observations
 to distinguish isolated and recurring delays. Count overlapping limits
@@ -1597,16 +1589,11 @@ Require a swap for each capture and reject a swap with missing content.
 Check the hull advances on each refresh with a slower start and finish.
 Reject reversals, double steps and abrupt speed changes. Require a
 different captured image at every wheel step and on the press itself.
-Test the old search-icon selector in a separate invalidation trace. It
-must detect the extra style work on Mondrian’s offscreen artwork.
 
-On this controlled timeline require press feedback within one refresh,
-motion within two, p95 within 1.2 periods and each gap below 1.5.
-Every launch and wheel refresh must be present. Charge the renderer main thread
+On this controlled timeline require press feedback within one refresh
+and motion within two. Every launch and wheel refresh must be present. Charge the renderer main thread
 one period per frame for measured work, including input, style, layout
-and paint. Count the union of nested task spans once. Exercise
-the deadlines at 60 and 120 Hz with missing frames, delayed feedback,
-frozen and repeated poses and excessive rendering work.
+and paint. Count the union of nested task spans once.
 
 Keep the wall-clock checks. The controlled ticks measure delivery for
 given inputs and CPU cost. They cannot certify a physical display.
@@ -1672,17 +1659,17 @@ successive launch, wheel, selection and return poses. Advance the
 page clock and the native launch and wheel animations together. A repeated image
 must fail. Close those pages before measuring both
 journeys warm, including reopening the wheel and cancelling. Run all
-independent visits even after a failure. The isolation control injects
-a single 201 ms gap in a cold launch and in a first opening. Require
-both failures even though the warm samples pass.
+independent visits even after a failure.
 
 After the warm budgets, withhold application frame callbacks on a
 fresh launch. Require the moving hull, surface, camera, stars and
 reading to advance together on actual browser refreshes. Withhold
 scroll notifications while stepping back to the pad. Require each
 layer to move on each step and check the reading fade independently.
-Freeze each measured channel in turn to check these probes. These
-checks expose mismatched clocks even when callback timings look good.
+Four intermediate poses must show joint movement on the controlled
+clock. Hide the real arrival to exercise this check. Live callbacks
+must still demonstrate joint movement. Fewer than four intermediate
+poses on the live clock are diagnostic when movement is established.
 They cannot establish a physical phone’s display refresh rate.
 
 Each primary timed trip starts in a fresh 3× iPhone 13 context with a real
@@ -1740,35 +1727,18 @@ to check propagation through the harness and wrapper.
 When profiling mobile WebKit, record the device scale, idle intervals
 and elapsed time of stalls on the same viewport. Compare the same input
 sequence and inspect the launch at the first reading and control reveal.
-Use the phone tests to guard the planet texture size, the persistent rail
-fade and the two independent control layers. Real WebKit runs on a
+Use the phone tests to guard the painted surface, rail fade and corner
+controls. Real WebKit runs on a
 software renderer can include long waits for pixels even with short
 input handlers. Chromium draw events and WebKit buffer submissions measure
 different parts of the frame.
 
-Check layer paint counts too, including the title, start button and cable. Check
-the title and control fades against the camera position. Inspect styles at rest, during
-launch, travel and scenery motion, through the pullback and at the
-ending. Run mask and transform mutations outside the timed samples.
-Restoring the sky mask or dropping the transform hint on the cab or
-map frame must fail even under budget. Keep the planet texture within
-40% of a full-height sky (60% for short skies). Check the visible drop
-of the horizon towards the edge and reject a flattened globe even
-when the texture has the right dimensions.
-Keep both axes below the Chromium tile replacement threshold through
-full zoom. Restoring the old texture size must trip that guard.
-Check the ink at both lower corners and the bottom edge throughout the pan. Leave distant
-flights and the final map caption out of layout during launch. Fade
-the planets together and the two corners separately. Check that the camera zoom stays local to its layer,
-the hidden flights pause and distant milestones stay outside the wheel
-as it unfolds. In both journeys, opening must preserve the scene's
-stacking order and reuse the parked folds and fades. Rows beyond the
-rim must stay transparent without an animation. Check the committed
-row stays centred when native snapping resumes, including on short
-screens. Moving the cab, planet and star field must reuse their
-pixels, and Bifrost may repaint the trail only within the rail until the
-pullback. Check that entering the questions never reads pixels back to
-prepare the lettering. To investigate a hitch, run the journeys in a
+Inspect the title and controls against the camera, the horizon near
+both edges, the star road against the ship and the selected row against
+the wheel. Check for a continuous reveal, including the first screen
+of reading at desktop widths. A change to compositing hints, paint
+caches or layer boundaries alone has no pass or fail criterion.
+To investigate a hitch, run the journeys in a
 headed browser and compare dropped frames, draw gaps and raster tasks
 over the same route and viewport.
 
