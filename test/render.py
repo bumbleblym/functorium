@@ -5157,7 +5157,7 @@ def findings_journey(browser, url, w, h):
             }
             frames.push(frame)
           }
-          monitor.sequence(frames)
+          await monitor.sequence(frames)
           root.scrollTop=base
           await new Promise(repaint)
         }""")
@@ -6164,17 +6164,7 @@ def leave_gantry(page):
         p.closest('#frontier')===document.activeElement
     }"""
     assert panel.evaluate(docked)
-    root=page.locator('#frontier')
-    start=root.evaluate("e=>e.scrollTop")
-    root.evaluate("e=>e.scrollTop-=e.querySelector('.stations').offsetHeight/4")
-    page.wait_for_function("""()=>{
-      const box=s=>document.querySelector(s).getBoundingClientRect()
-      const point=s=>new DOMPoint().matrixTransform(document.querySelector(s).getScreenCTM())
-      const foot=point('.gantry'),horizon=point('.planet')
-      return box('.cab').bottom+10<box('.gantry').top &&
-        Math.hypot(foot.x-horizon.x,foot.y-horizon.y)<1
-    }""")
-    root.evaluate("async(e,y)=>{e.scrollTop=y;await new Promise(repaint)}",start)
+    page.evaluate('()=>journeyProbe().leaveGantry()')
     assert panel.evaluate(docked)
 
 

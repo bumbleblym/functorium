@@ -1496,7 +1496,10 @@ their reveal. Check the controls and the backdrop separately.
 Check that Bifrost fades its prepared, cropped planet directly, with no
 filter on the camera or the planet. Check gradual fading between the
 two endpoints and measure effective opacity through all ancestors.
-Mondrian’s planet stays opaque.
+Mondrian’s planet and gantry stay opaque through Carriers. Sample the
+scroll that lifts the cab away from them. Apply the same departure and
+half-travel checks and faults to both journeys. Require the gantry to
+follow the planet in position and opacity, including on the way back.
 Compare painted pixels with and without the planet at both lower corners
 and below the dock to catch clipping by the scrollport or the controls.
 Repeat in both orientations with phone safe areas and a hard clip on

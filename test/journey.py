@@ -119,48 +119,90 @@ JOURNEY = """window.journeyProbe=()=>{
       altitude:reading.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom,
       surface:alpha(planet),thrust:alpha(q('.exhaust')),ink:alpha(reading.querySelector('.arrival'))}
   }
-  function sequence(path,seek){
+  async function sequence(path,seek){
     const ship=vehicle.matches('.ship')
     const final=path.at(-1)
-    if(path[0].surface!==1 || path[0].ink!==0 || final.surface!==(ship?0:1) || final.ink!==1)
+    if(path[0].surface!==1 || path[0].ink!==0 || final.ink!==1 || (!ship && final.surface!==1))
       throw Error('Wrong ink at the ends of the launch')
+    gradual(path)
+    const peak=Math.max(...path.map(p=>p.zoom))
+    const settled=path.findIndex(p=>peak-p.zoom<1)
+    if(settled<=0)throw Error('Missing launch zoom')
+    // Start leaves the cab docked through Carriers. Its lift-off
+    // begins with the next scroll, sampled separately in leaveGantry.
+    if(ship){
+      const burn=path.findIndex(p=>p.thrust>0)
+      await liftOff(path,settled,burn,(path[settled].altitude+final.altitude)/2,seek)
+    }
+  }
+  function gradual(path){
     for(let i=1;i<path.length;i++){
       const fade=path[i-1].surface-path[i].surface, reveal=path[i].ink-path[i-1].ink
       if(!(0<=fade && fade<.29 && 0<=reveal && reveal<.29))
         throw Error('Sudden or reversed fade')
     }
-    if(!ship)return
-    const peak=Math.max(...path.map(p=>p.zoom))
-    const settled=path.findIndex(p=>peak-p.zoom<1)
-    const burn=path.findIndex(p=>p.thrust>0)
-    if(settled<=0 || burn<=settled)throw Error('Lift-off before zoom')
-    const halfway=(path[settled].altitude+final.altitude)/2
+  }
+  async function liftOff(path,settled,departure,halfway,seek){
+    if(path.at(-1).surface!==0)throw Error('Planet still visible after lift-off')
     const middle=path.findIndex(p=>p.altitude>=halfway)
-    if(middle<=burn)throw Error('No travel after ignition')
+    if(departure<=settled)throw Error('Missing departure after zoom')
+    if(middle<=departure)throw Error('Vehicle still docked at half travel')
     const a=path[middle-1], b=path[middle]
     const fraction=(halfway-a.altitude)/(b.altitude-a.altitude)
     // Interpolate only between the two samples straddling half travel.
-    function landmarks(docked,ignition,left,right){
-      if(docked.surface<.99)throw Error('Planet faded before the lens settled')
-      if(!(ignition.surface<.99 && ignition.surface>.5))
-        throw Error('Planet must be fading by first thrust')
+    function landmarks(docked,start,left,right){
+      if(docked.surface<.99)throw Error('Planet faded while docked')
+      if(!(start.surface<.99 && start.surface>.5))
+        throw Error('Planet must be fading at departure')
       const ink=left.surface+fraction*(right.surface-left.surface)
       if(!(Math.abs(ink-.5)<.06))throw Error('Expected half ink midway through lift-off: '+ink)
     }
-    landmarks(path[settled],path[burn],a,b)
+    landmarks(path[settled],path[departure],a,b)
     if(!seek)return
-    function fault(i,opacity){
-      seek(i)
+    async function fault(i,opacity){
+      await seek(i)
       return change(planet,'opacity',opacity,scene)
     }
-    reject('before the lens settled',()=>landmarks(fault(settled,.7),path[burn],a,b))
-    reject('by first thrust',()=>landmarks(path[settled],fault(burn,1),a,b))
-    reject('half ink',()=>landmarks(path[settled],path[burn],fault(middle-1,.8),fault(middle,.8)))
+    const early=await fault(settled,.7), held=await fault(departure,1)
+    const left=await fault(middle-1,.8), right=await fault(middle,.8)
+    reject('while docked',()=>landmarks(early,path[departure],a,b))
+    reject('at departure',()=>landmarks(path[settled],held,a,b))
+    reject('half ink',()=>landmarks(path[settled],path[departure],left,right))
+  }
+
+  async function leaveGantry(){
+    const gantry=q('.gantry'), start=root.scrollTop, horizon=point(planet)[1]
+    const distance=innerHeight-horizon, path=[]
+    async function seek(i){
+      root.scrollTop=start-distance*i/12
+      await new Promise(repaint)
+    }
+    // Measure the horizon's travel to the screen edge. The gantry must
+    // stay on the surface as the carriage separates and on the return.
+    async function sample(i){
+      await seek(i)
+      const frame=scene(), [x,y]=point(planet)
+      function attached(){
+        const [gx,gy]=point(gantry)
+        if(Math.hypot(x-gx,y-gy)>=1 || frame.surface!==alpha(gantry))
+          throw Error('Gantry detached from surface')
+      }
+      attached()
+      if(i===0)reject('Gantry detached',()=>change(gantry,'opacity',0,attached))
+      const gap=gantry.getBoundingClientRect().top-vehicle.getBoundingClientRect().bottom
+      return {...frame,altitude:y,gap}
+    }
+    for(let i=0;i<=14;i++)path.push(await sample(i))
+    gradual(path)
+    const release=path.findIndex(p=>p.gap>10)
+    await liftOff(path,0,release,horizon+distance/2,seek)
+    for(const i of [6,0])if((await sample(i)).surface!==path[i].surface)
+      throw Error('Planet failed to return with gantry')
   }
 
   // Advance the application's passive details with its native effects.
   // Simulate each frame at every tested width, including desktop.
-  function scan(){
+  async function scan(){
     const request=window.requestAnimationFrame, queue=[]
     try{
       window.requestAnimationFrame=fn=>queue.push(fn)
@@ -183,7 +225,7 @@ JOURNEY = """window.journeyProbe=()=>{
           try{reject('Hidden reading stream',scene)}finally{style.remove()}
         }
       }
-      sequence(path,i=>seek(duration*i/steps))
+      await sequence(path,i=>seek(duration*i/steps))
       seek(0)
       root.dispatchEvent(new Event('touchstart'))
     }finally{window.requestAnimationFrame=request}
@@ -251,7 +293,7 @@ JOURNEY = """window.journeyProbe=()=>{
     }finally{animations.forEach((a,i)=>a.currentTime=times[i])}
     check('wheel',frames)
   }
-  return {pose,check,controls,change,trip,trace,wheel,requireStream,alpha,scene,sequence,scan}
+  return {pose,check,controls,change,trip,trace,wheel,requireStream,alpha,scene,sequence,scan,leaveGantry}
 }"""
 
 

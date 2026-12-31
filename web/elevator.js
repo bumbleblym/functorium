@@ -772,6 +772,11 @@ export function showFrontier(root,{mode,finding}){
         const release=Math.max(0,altitude-h-1)
         frame.style.visibility=gantry.style.visibility=release>h?'hidden':''
         if(release<=h){
+          // Stay opaque through Carriers. Fade both as the gantry
+          // recedes from the cab to the bottom of the screen.
+          const clearance=h+inset-craft.y-zoom*lens.foot*size
+          const progress=Math.min(1,release/Math.max(1,clearance))
+          surface.style.opacity=gantry.style.opacity=1-smoothStep(progress)
           gantry.style.translate=`-50% ${release/(zoom*size)}px`
           const horizon=(centre+lens.foot*size+release/zoom)+'px'
           if(direct)surface.style.translate=`0 ${horizon}`
