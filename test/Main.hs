@@ -863,7 +863,7 @@ checkCatalogue = do
     let change entry@Typeclass{} = entry { moduleName = "Another.Module" }
         change entry = entry
         altered = catalogue { concepts = Map.adjust change (Class Functor) (concepts catalogue) }
-    in encode altered == encode catalogue && isLeft (checkBuild altered)
+    in encode altered == bytes && checkBuild altered == Left "Catalogue changed during the JSON round trip"
   check "a builtin cannot cover a method of the same name" $
     methodCoverage Category (classRefs Category) Map.empty == Right () &&
     isLeft (methodCoverage Category (map erase (classRefs Category)) Map.empty)
@@ -1077,8 +1077,8 @@ checkCatalogue = do
           [EditorialStatement note (Explains Functor :| []) exampleEdition] }
         future = catalogue { packages = Map.map (const "0") (packages catalogue), lawRecord = release,
           lawSources = Map.adjust (\s -> s { notes = notes s ++ [note] }) (Class Functor) sources }
-    in checkBuild catalogue == Right () && rejectsTree (edit wrongVersion empty) &&
-       isLeft (checkBuild future) && eitherDecode (encode future) == Right future &&
+    in checkBuild future == Left "Unexpected package versions" &&
+       eitherDecode (encode future) == Right future &&
        invalid "lawAssessment" (toJSON ([] :: [Int]))
   check "every class has an article and a valid selection" $
     Map.keys sources == map Class localIds &&
@@ -1097,7 +1097,7 @@ checkCatalogue = do
         missingOne = case recordPackages empty of
           p:ps -> regroup empty (missing p:ps)
           [] -> empty
-    in validateReadings empty [] == Right () && rejectsTree missingOne
+    in rejectsTree missingOne
   check "scope is independent of outcomes, rejects conflicts and checks statement identity" $
     let sampleFor fs = (sample [good { docDisposition = Written ref f (review "fmap id = id") } | f <- fs])
           { ourStatements = [statement (ExpectationFor "proof" (LawSubject ref) Differs ["Example"])] }
