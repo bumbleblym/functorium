@@ -240,11 +240,27 @@ supervisor on one component, use a clean checkout and a fresh log path.
 python3 -B test/linux.py --arch X64 --component core --logs ../core-logs
 ```
 
-The combined run writes its final `result.json` in the new log directory.
-Replace `REV` with the commit ID.
+For a release, start from a clean checkout after review. Capture the
+commit once and create a separate worktree. Keep this shell for
+[Pages publication](#pages-publication).
 
 ```sh
-exec python3 -B test/linux.py --arch both --logs ../check-REV
+rev=$(git rev-parse --verify HEAD)
+verification=$(mktemp -d)
+tree="$verification/candidate"
+git worktree add --detach "$tree" "$rev"
+```
+
+Start the full [local workflow](TESTING.md#local-linux-workflow) in a
+disposable subshell and launch the hosted candidate immediately. Keep
+the log directory outside the worktree.
+
+```sh
+(
+  cd "$tree" || exit 1
+  exec python3 -B test/linux.py --arch both --candidate "$rev" --logs "$verification/linux"
+) >"$verification/linux.log" 2>&1 &
+linux_pid=$!
 ```
 
 ### Publication
@@ -303,35 +319,43 @@ The [hosted WebKit probe](.github/workflows/probe.yml) runs on a temporary
 branch named after the development commit.
 
 ```sh
-rev=$(git rev-parse HEAD)
-git push origin "$rev:refs/heads/probe/$rev"
+probe=$(git rev-parse HEAD)
+git push origin "$probe:refs/heads/probe/$probe"
 ```
 
 Delete that branch at the same revision with
 
 ```sh
-git push --force-with-lease="refs/heads/probe/$rev:$rev" origin ":refs/heads/probe/$rev"
+git push --force-with-lease="refs/heads/probe/$probe:$probe" origin ":refs/heads/probe/$probe"
 ```
 
-Start the hosted candidate for the current commit with
+Use the revision saved in [Linux checks](#linux-checks) for the
+hosted candidate. Wait for both runs.
 
 ```sh
-rev=$(git rev-parse HEAD)
 git push origin "$rev:refs/heads/candidate/$rev"
+wait "$linux_pid"
 ```
 
-The fast-forward to main starts the deployment workflow.
+Require a successful exit and inspect `$verification/linux/result.json`
+and both branch results. Check that the recorded candidate, the revision
+in `$tree/result/share/functorium/revision.txt` and the hosted commit all
+match `$rev`. Only after all [release gates](TESTING.md#release-gates)
+pass, fast-forward main to start deployment.
 
 ```sh
 git push origin "$rev:refs/heads/main"
 ```
 
-Compare the [served revision](https://bumbleblym.github.io/functorium/revision.txt)
-and delete the corresponding candidate branch with
+Compare all deployed files with `$tree/result/share/functorium` and
+check the affected behaviour live. After confirming the
+[served revision](https://bumbleblym.github.io/functorium/revision.txt),
+remove the candidate branch and worktree. Keep the verification logs.
 
 ```sh
 test "$(curl -fsSL https://bumbleblym.github.io/functorium/revision.txt)" = "$rev" &&
-  git push --force-with-lease="refs/heads/candidate/$rev:$rev" origin ":refs/heads/candidate/$rev"
+  git push --force-with-lease="refs/heads/candidate/$rev:$rev" origin ":refs/heads/candidate/$rev" &&
+  git worktree remove "$tree"
 ```
 
 ## Licence

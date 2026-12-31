@@ -313,9 +313,19 @@ functional matrix nor deployment and produces no promotable archive.
 
 In [Release workflow](#release-workflow) · Previous [Hosted probe](#hosted-probe) · Next [Release gates](#release-gates)
 
-The [Linux supervisor](test/linux.py) verifies a clean revision and
-checks it again after each branch. Locally both schedules use the host
-toolchain. Hosted jobs provide the independent architecture results.
+For a release, capture the reviewed commit once. Run the
+[Linux supervisor](test/linux.py) in a clean, detached Git worktree
+at that exact revision, with logs outside it. The `--candidate` option
+requires the complete local schedule, checks the checkout before any
+build, and identifies the candidate in the result. Keep the existing
+revision, lock and clean-tree checks after each branch. A later edit
+in the development checkout cannot change the candidate's inputs.
+
+Use the same commit ID for the hosted candidate, promotion and live
+comparison. If a fix is needed, leave running checks undisturbed and
+verify the next candidate in its own worktree. Keep generated files
+local to each worktree. Locally both schedules use the host toolchain.
+Hosted jobs provide the independent architecture results.
 The flake defines the check inventory. The
 [dependency check](test/components.py) detects when a shared component
 would build under a different derivation.
@@ -353,9 +363,10 @@ suite is authoritative on Actions. It runs against the candidate's
 Pages archive.
 
 Promotion requires successful full local Linux verification and the
-complete hosted gate on the same revision. Actions can attest only to
-the hosted half. Both Linux architectures and every scheduled browser
-must pass. macOS runs independently of Pages.
+complete hosted gate on the same revision. Match the candidate ID in
+the local result to the hosted commit and the packaged revision.
+Actions can attest only to the hosted half. Both Linux architectures
+and every scheduled browser must pass. macOS runs independently of Pages.
 
 ### Promotion
 

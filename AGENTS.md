@@ -61,11 +61,14 @@ Reserve a full local browser matrix for problems that require it.
 
 In [Working on Functorium](#working-on-functorium) · Previous [Check the change](#check-the-change)
 
-Freeze the clean integrated commit after focused checks and review.
-Follow the [Release workflow](TESTING.md#release-workflow). Start the full
-[Local Linux workflow](TESTING.md#local-linux-workflow) and hosted candidate
-verification together for that commit. Use a disposable shell with `exec`
-for local verification. Keep the logs and inspect the final `result.json`.
+Freeze one clean integrated commit after focused checks and review.
+Follow the [Release workflow](TESTING.md#release-workflow). Start full
+[Linux checks](README.md#linux-checks) in a separate detached worktree
+with `--candidate` and push that same commit for hosted verification
+in parallel. Keep the worktree untouched through the live comparison.
+Use another worktree for fixes, even after a candidate has failed.
+Keep the logs and check the candidate ID, both branches and their
+exit statuses in the final `result.json` before promotion.
 
 Apply the [Release gates](TESTING.md#release-gates) before fast-forwarding
 main. Diagnose failures from the logs before trying a fix. Never rerun

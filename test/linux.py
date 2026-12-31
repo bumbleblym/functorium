@@ -34,7 +34,7 @@ class Run:
         print(name, record, flush=True)
         return record.get("status") == 0 and "wrapper" not in record
 
-    def finish(self, report=None):
+    def finish(self, report=None, *, candidate=None):
         failures = {}
         for name, record in self.records.items():
             if "wrapper" in record or "status" not in record:
@@ -45,6 +45,8 @@ class Run:
             failures["wrapper"] = "no tasks"
         summary = dict(tasks=self.records, failures=failures,
                        seconds=round(time.monotonic() - self.started, 3))
+        if candidate is not None:
+            summary["candidate"] = candidate
         (self.directory / "result.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(self.directory, json.dumps(summary), flush=True)
         if report:
@@ -203,6 +205,22 @@ def local_plan(component):
     return (("ARM64", component), ("X64", component or "site-recheck"))
 
 
+def verify_candidate(revision, checkout=Path(".")):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=checkout, text=True).strip()
+
+    if git("rev-parse", "HEAD") != revision:
+        raise ValueError("Candidate revision does not match HEAD")
+    local, common, branch = git("rev-parse", "--path-format=absolute", "--git-dir",
+                                "--git-common-dir", "--abbrev-ref", "HEAD").splitlines()
+    if local == common:
+        raise ValueError("Use a separate linked worktree for candidate verification")
+    if branch != "HEAD":
+        raise ValueError("Candidate worktree must be detached")
+    if git("status", "--porcelain"):
+        raise ValueError("Candidate worktree must be clean")
+
+
 def check_revision(run, branch, head):
     if subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() != head:
         run.records[branch]["wrapper"] = "revision changed during verification"
@@ -214,7 +232,15 @@ def main():
     parser.add_argument("--site-controls", action="store_true")
     parser.add_argument("--component")
     parser.add_argument("--arch", choices=["X64", "ARM64", "both"], default=os.getenv("RUNNER_ARCH", "both"))
+    parser.add_argument("--candidate", metavar="SHA", help="verify a frozen release in its own worktree")
     args = parser.parse_args()
+    if args.candidate is not None:
+        if args.arch != "both" or args.component or args.site_controls:
+            parser.error("--candidate requires the complete --arch both workflow")
+        try:
+            verify_candidate(args.candidate)
+        except ValueError as error:
+            parser.error(str(error))
     root = args.logs
     if root:
         root.mkdir(parents=True)
@@ -227,7 +253,7 @@ def main():
         return run.finish()
     outer = Run(root)
     if args.arch == "both":
-        head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        head = args.candidate or subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         for arch, component in local_plan(args.component):
             choose = ["--component", component] if component else []
             outer.task(arch, sys.executable, "-B", __file__, "--arch", arch, "--logs", str(root / arch), *choose)
@@ -238,7 +264,7 @@ def main():
             check_revision(outer, arch, head)
     else:
         verify(outer, args.arch, args.component)
-    return outer.finish(os.getenv("GITHUB_STEP_SUMMARY"))
+    return outer.finish(os.getenv("GITHUB_STEP_SUMMARY"), candidate=args.candidate)
 
 
 if __name__ == "__main__":

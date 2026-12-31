@@ -1,14 +1,17 @@
 """Fault controls use small commands, never start a second Nix build."""
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import redirect_stdout
+from contextlib import chdir, redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
 import platform
 import tempfile
+import subprocess
+from unittest import TestCase
+from unittest.mock import patch
 
-from linux import Run, verify, inventory, local_plan, check_revision
+from linux import Run, verify, inventory, local_plan, check_revision, verify_candidate, main
 
 checks = inventory(platform.machine() + "-linux")
 extra = dict(lane="native", requires=["laws"], rebuild="extra")
@@ -31,6 +34,47 @@ def check(path):
     assert failures.pop("wrapper/changed-checkout") == "revision changed during verification"
     assert failures == {"X64": 2, "ARM64": 7, "wrapper-compare": 1,
                         "wrapper/interrupted": "missing completion"}, failures
+
+
+def check_isolation(path):
+    # Run against real Git metadata without changing the developer's checkout.
+    dev, frozen = path / "dev", path / "frozen"
+    dev.mkdir()
+
+    def git(*args):
+        return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                                        *args], cwd=dev, text=True).strip()
+
+    git("init", "-q")
+    git("commit", "-qm", "candidate", "--allow-empty")
+    revision = git("rev-parse", "HEAD")
+    git("worktree", "add", "-q", "--detach", str(frozen), revision)
+    git("commit", "-qm", "next", "--allow-empty")
+    later = git("rev-parse", "HEAD")
+    (dev / "editing").touch()
+    verify_candidate(revision, frozen)
+    reject = TestCase().assertRaisesRegex
+    # A clean tree at another revision used to pass. Exercise the CLI so
+    # skipping the identity check or accepting a partial schedule fails here.
+    for expected, extra, reason in ((later, [], "revision"), (revision, ["--component", "core"], "complete")):
+        args = ["linux.py", "--arch", "both", "--candidate", expected, *extra]
+        errors = io.StringIO()
+        with chdir(frozen), patch("sys.argv", args), redirect_stderr(errors), patch.object(Run, "task") as task:
+            with TestCase().assertRaises(SystemExit):
+                main()
+            assert reason in errors.getvalue(), errors.getvalue()
+            task.assert_not_called()
+    (frozen / "editing").touch()
+    with reject(ValueError, "clean"):
+        verify_candidate(revision, frozen)
+    (frozen / "editing").unlink()
+    git("-C", str(frozen), "switch", "-qc", "editable")
+    with reject(ValueError, "detached"):
+        verify_candidate(revision, frozen)
+    git("switch", "-q", "--detach")
+    (dev / "editing").unlink()
+    with reject(ValueError, "linked"):
+        verify_candidate(later, dev)
 
 
 def native(path, arch, failures, component="native"):
@@ -137,6 +181,7 @@ def check_local_plan(path):
 with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     root = Path(tmp)
     check(root)
+    check_isolation(root)
     check_local_plan(root)
     native(root, "X64", {})
     native(root, "ARM64", {})
