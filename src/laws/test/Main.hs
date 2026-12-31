@@ -74,11 +74,17 @@ main = do
       validated = evidence lawCases
   unless (agrees validated (decisions termsByRef bookRecord lawCases))
     (fail "Law decisions lost an observation or its counterexample")
-  (failedLaw,carrier):_ <- pure [(r,h) | (r,h,True) <- lawOutcomes]
-  let editLevels f = M.adjust (\d -> d {carrierLevels = f (carrierLevels d)}) failedLaw <$> validated
-      hidden = editLevels (M.insert carrier (ByType,SampleOnly))
-      missing = editLevels (M.delete carrier)
-  unless (not (agrees hidden hidden || agrees missing missing))
+  -- Recompute the projection after losing a run or reporting a passing
+  -- sample in its place. Pick a head without a separate documented result.
+  (failedLaw,carrier):_ <- pure [(r,h) | (r,h,True) <- lawOutcomes,
+                                M.notMember h (carrierLevels (base M.! r))]
+  let thisCarrier o = caseSubject o == LawSubject failedLaw && caseInstance o == carrier
+      remaining = filter (not . thisCarrier) lawCases
+      pass = Observation (LawSubject failedLaw) carrier "input" "ref" "1" "1" Sampled
+      recompute = decisions termsByRef bookRecord
+  Right missing <- pure (recompute remaining)
+  Right hidden <- pure (recompute (pass:remaining))
+  unless (not (agrees (Right hidden) (Right hidden) || agrees (Right missing) (Right missing)))
     (fail "Matching decisions concealed an observed failure")
   unless (evidence (lawCases ++ [t]) == Left "Duplicate observation")
     (fail "Duplicate observation key lost during indexing")
