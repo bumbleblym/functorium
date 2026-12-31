@@ -22,12 +22,14 @@ function attach(view) {
 function diagrams() {
   return loading ??= import('./workspace.js').then(attach)
 }
-// Commit a route only when its renderer is available. In particular a
-// slow first visit from Frontier cannot undo Back or a newer selection.
+// Leave the current view visible while transferring the next. Neither
+// direction of travel can undo Back or a newer selection.
 function enter(next,commit){
   requested=next
-  if(workspace || findingViews[next.mode])return commit()
-  return diagrams().then(()=>{ if(requested===next)return commit() })
+  const reading=findingViews[next.mode]
+  if(reading?frontierView:workspace)return commit()
+  const pending=reading?loadFrontier():diagrams()
+  return pending.then(()=>{ if(requested===next)return commit() })
 }
 function update(change,replace=false) {
   const old=state
@@ -735,7 +737,10 @@ function showSlice(id, before){
  if(!projections) fadingTitle=$('#sliceName').animate([{opacity:0},{opacity:1}],timing)
 }
 let frontierView, frontierAssets
-function readingAssets(view=import('./elevator.js')) {
+function readingAssets(view) {
+ // A direct reading has a static entry. On a later visit start the data
+ // alongside the renderer instead of waiting through its import chain.
+ const data=view?null:import('./frontier.json',{with:{type:'json'}})
  const styles=new Promise((resolve,reject)=>{
    const sheet=document.createElement('link')
    sheet.rel='stylesheet'
@@ -746,18 +751,24 @@ function readingAssets(view=import('./elevator.js')) {
  })
  // The first layout measures the shaft and controls. Wait for both
  // the renderer and its styles, even when following a direct link.
- return Promise.all([view,styles])
+ return Promise.all([view??import('./elevator.js'),styles,data])
 }
-function readFrontier(route){
+// Start the module graph and stylesheet on pointer or keyboard intent.
+// The active route stays in charge until the reader actually navigates.
+function prepareFrontier(){
+ if(frontierAssets)return
+ frontierAssets=readingAssets()
+ // A failed speculative load must not leave the tab permanently busy.
+ frontierAssets.catch(()=>{frontierAssets=null})
+}
+$('#toFrontier').addEventListener('pointerenter',prepareFrontier)
+$('#toFrontier').addEventListener('focus',prepareFrontier)
+function loadFrontier(){
  const root=$('#frontier')
- if(frontierView)return frontierView.showFrontier(root,route)
  root.setAttribute('aria-busy','true')
- frontierAssets ??= readingAssets()
- return frontierAssets.then(([view])=>{
-   frontierView=view
-   // A slow response must never replace a newer route or selection.
-   if(route===state)view.showFrontier(root,route)
- }).finally(()=>root.removeAttribute('aria-busy'))
+ prepareFrontier()
+ return frontierAssets.then(([view])=>{frontierView=view})
+   .finally(()=>root.removeAttribute('aria-busy'))
 }
 
 // Keep the last mounted hierarchy across tab switches. A new operation,
@@ -811,7 +822,7 @@ function render(old){
    if(!same)showDetails()
    mounted={state,lastOperation}
    setDrawer()
- }else if(reading)return readFrontier(state)
+ }else if(reading)frontierView.showFrontier(frontier,state)
  else renderGemini()
 }
 $('#slice').innerHTML=[...slices.values()].map(s=>

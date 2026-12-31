@@ -339,11 +339,20 @@ function pressFeedback(button){
 export function leaveFrontier(root){
   root._dismissWheel?.()
   root._endFlight?.()
-  root.onclick=root.onkeydown=root.onscroll=null
   root._viewSize?.disconnect()
+  root.querySelector('.moduleKey:popover-open')?.hidePopover()
 }
 
 export function showFrontier(root,{mode,finding}){
+  // The inactive reader stays mounted. Only a different route replaces
+  // its articles, filters, disclosures and scene.
+  const previous=root._reading
+  if(previous?.mode===mode && previous.finding===finding){
+    previous.resume?.()
+    return
+  }
+  root.onclick=root.onkeydown=root.onscroll=null
+  const mounted=root._reading={mode,finding}
   const all=inventory()
   const list=all.filter(r=>r.pages.includes(mode))
   const byId=new Map(all.map(r=>[r.id,r]))
@@ -481,7 +490,8 @@ export function showFrontier(root,{mode,finding}){
       root.scrollTop=0
       root._viewSize?.disconnect()
       root._viewSize=new ResizeObserver(fit)
-      root._viewSize.observe(head)
+      mounted.resume=()=>root._viewSize.observe(head)
+      mounted.resume()
       return
     }
     const wheelFrame=prepareWheel(panel,menu,picker,walk)
@@ -919,9 +929,7 @@ export function showFrontier(root,{mode,finding}){
     const interrupt=e=>{
       if((departure||animation!==undefined)&&e.target instanceof Node&&root.contains(e.target))stop()
     }
-    window.addEventListener('wheel',interrupt,{passive:true})
-    root.addEventListener('touchstart',interrupt,{passive:true})
-    root._endFlight=()=>{
+    function suspend(){
       window.removeEventListener('wheel',interrupt)
       root.removeEventListener('touchstart',interrupt)
       stop()
@@ -1039,14 +1047,24 @@ export function showFrontier(root,{mode,finding}){
     // callback would leave the ship a frame behind direct manipulation.
     // Ignore the browser clamping scrollTop before ResizeObserver
     // can project the previous position into the resized viewport.
-    root.onscroll=()=>{if(!animation&&!departure&&viewport===root.clientHeight)follow()}
+    root.onscroll=()=>{if(!root.hidden&&!animation&&!departure&&viewport===root.clientHeight)follow()}
     root._viewSize?.disconnect()
     root._viewSize=new ResizeObserver(measure)
-    root._viewSize.observe(root)
-    root._viewSize.observe(head)
-    root._viewSize.observe(panel)
-    root._viewSize.observe(stream)
-    for(const section of sections)root._viewSize.observe(section)
+    function observe(){
+      window.addEventListener('wheel',interrupt,{passive:true})
+      root.addEventListener('touchstart',interrupt,{passive:true})
+      root._endFlight=suspend
+      for(const element of [root,head,panel,stream,...sections])root._viewSize.observe(element)
+    }
+    mounted.resume=()=>{
+      observe()
+      // Reopen at the launch pad as on first entry. Reuse the existing
+      // scroll effects unless a resize or disclosure changed the route.
+      launch=0
+      for(const effect of linked)effect.play()
+      measure()
+    }
+    observe()
     if(edit){
       const stage=empty?stopIndex:!values.search?origin:undefined
       const landing=sections.find(s=>+s.dataset.stage===stage)

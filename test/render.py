@@ -232,6 +232,24 @@ def check_appearance(browser, url):
     reading.locator('#nodes .node:not(.offstage)').first.wait_for()
     for path in drawings:
         assert requested.count(urljoin(url,path))==1, path
+    # Network caching alone leaves thousands of elements to parse and
+    # lay out again. Follow the same route back and check actual node identity.
+    assert reading.evaluate("""async()=>{
+      const {navigate}=await import('./app.js')
+      const root=document.querySelector('#frontier')
+      await navigate('#frontier=mondrian')
+      const cards=[...root.querySelectorAll('article')]
+      const station=root.querySelector('.stations')
+      const sky=document.querySelector('.planetCamera')
+      const detail=root.querySelector('article details')
+      detail.open=true
+      await navigate('#orion=functor')
+      await navigate('#frontier=mondrian')
+      return cards.length && cards.every(node=>root.contains(node)) &&
+        root.contains(station) && sky.isConnected && detail.open
+    }"""), 'Returning from Orion rebuilt the journey'
+    for path in ('elevator.js','frontier.json','findings.css'):
+        assert requested.count(urljoin(url,path))==1, ('reloaded reading',path)
     reading.close()
     # Discover the large JSON module with the document. A generic fetch
     # preload can start a second transfer when the module graph reaches it.
@@ -251,6 +269,7 @@ def check_appearance(browser, url):
       const reading=document.querySelector('#frontier')
       const loading=navigate('#frontier=mondrian')
       if(!reading.matches('[aria-busy=true]'))throw Error('No cold Frontier request')
+      if(document.querySelector('#operations').hidden)throw Error('Blank view during transfer')
       navigate('#atlas')
       await loading
       return reading.hidden && !reading.matches('[aria-busy]') &&
@@ -334,6 +353,24 @@ def check_appearance(browser, url):
     assert not page.evaluate("initialLight")
     page.locator("#theme").click()
     page.wait_for_selector("html.light #space.bright")
+    page.close()
+    # Keyboard intent can begin the transfer, but must never navigate.
+    # Use a new context so a cached stylesheet cannot mask a request.
+    page=browser.new_page(reduced_motion="reduce")
+    requests=[]
+    page.on("request", lambda request: requests.append(request.url))
+    page.goto(url)
+    with page.expect_request(urljoin(url,'frontier.json'),timeout=5000):
+        page.locator('#toFrontier').focus()
+    assert page.locator('#vertices .chosen').is_visible()
+    page.locator('#toFrontier').press('Enter')
+    page.locator('.mondrian .begin').wait_for()
+    for path in ('elevator.js','frontier.json','findings.css'):
+        assert requests.count(urljoin(url,path))==1, ('intent transfers',path,requests)
+    assert page.evaluate('''()=>{
+      const start=file=>performance.getEntriesByName(new URL(file,location).href)[0].startTime
+      return start("frontier.json")<=start("findings.js")
+    }'''), 'Reading transfer waited for the renderer imports'
     page.close()
     print("System appearance, overrides, tint and blocked storage passed")
 

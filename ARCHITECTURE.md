@@ -370,6 +370,15 @@ likewise defers both the journey code and its stylesheet. The shared
 navigation keeps its phone layout on either route. Load the requested
 styles before measuring the journey.
 
+Pointer entry or keyboard focus on Frontier can start fetching the
+renderer, stylesheet and reading together. Only navigation displays the
+result. Share the pending request across those paths. When the reader
+leaves Frontier for a diagram, suspend the flight, listeners and resize
+observer. Keep the last reading mounted, with its filters and open
+disclosures. Returning to the same journey starts at its launch pad
+and measures the retained layout at the current viewport size. Selecting
+a different journey or finding replaces that reading.
+
 A route names the selection shared across views. Layout, camera and
 temporary input state can change independently. A delayed result may
 only update the view that still requests it. The [View rules](DESIGN.md#view-rules)
