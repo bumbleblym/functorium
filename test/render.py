@@ -2660,9 +2660,38 @@ def check_switches(page):
             selected = group.locator("button[aria-pressed=true]")
             name = selected.get_attribute('aria-label')
             label = selected.locator('svg' if selector=='#projectionPicker' else ':scope > span').bounding_box()
-            for fraction in [.03, .5, .97]:
+            # The selected label can stay selected even when an overlay eats
+            # the click. Listen on the actual button, after capture handlers.
+            probe = selected.evaluate_handle("""button => {
+                let hits = 0
+                const record = event => { if (event.isTrusted) hits++ }
+                button.addEventListener('click', record)
+                return {
+                    read() { const n = hits; hits = 0; return n },
+                    stop() { button.removeEventListener('click', record) }
+                }
+            }""")
+
+            def click_label(fraction):
                 page.mouse.click(label["x"]+label["width"]*fraction,label["y"]+label["height"]/2)
                 assert selected.get_attribute('aria-label') == name, (width,name,fraction)
+                return probe.evaluate("p => p.read()")
+
+            if width == 320 and selector == "#projectionPicker":
+                blocker = page.evaluate_handle("""() => {
+                    const cover = document.body.appendChild(document.createElement('div'))
+                    cover.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:auto'
+                    return cover
+                }""")
+                try:
+                    assert click_label(.5) == 0, "control failed to block the selected button"
+                finally:
+                    blocker.evaluate("cover => cover.remove()")
+                    blocker.dispose()
+            for fraction in [.03, .5, .97]:
+                assert click_label(fraction) == 1, ("missed selected button",width,name,fraction)
+            probe.evaluate("p => p.stop()")
+            probe.dispose()
         assert page.locator('#operations').get_attribute('data-sheet')=='collapsed' or width>1000
     print("Switch hit areas, responsive captions, cancellation and complementary wipes passed")
 
