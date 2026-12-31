@@ -212,10 +212,10 @@ function untangle(row) {
 // Longest prerequisite chain gives the least possible rank of every
 // node. Intermediate vertices let non-adjacent ranks vote in the same
 // ordering sweeps as immediate neighbours. They never become labels.
-export function rankedLayout(slots, edges, compact, focus) {
+export function rankedLayout(slots, edges, compact, measure, focus) {
   const compare = (a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0
   const make = (id,w) => ({id,w,parents:[],children:[],x:0})
-  const nodes = new Map([...slots].sort().map(id => [id,make(id,nodeW(id))]))
+  const nodes = new Map([...slots].sort().map(id => [id,make(id,measure(id))]))
   const arcs = new Map()
   for (const {from,to} of edges) arcs.set(from+'/'+to,[nodes.get(from),nodes.get(to)])
   const vertices = [...nodes.values()]
@@ -382,7 +382,7 @@ export function unionLayout(page, compact) {
   if (!layouts.has(compact)) {
     const u = unionOf(page)
     const order = [...u.next,...[...u.old].filter(e=>retired.has(e.to))]
-    const graph = {id:page.id,...rankedLayout(u.slots,order,compact,page.start)}
+    const graph = {id:page.id,...rankedLayout(u.slots,order,compact,nodeW,page.start)}
     preparePaths(graph,[...new Map(u.edges.map(e=>[e.from+'/'+e.to,e])).values()],u)
     layouts.set(compact,graph)
   }

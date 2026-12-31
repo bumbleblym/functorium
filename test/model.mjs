@@ -120,16 +120,16 @@ for (const page of pages) {
 import { rankedLayout } from '../dist/graph.js'
 import layouts from '../dist/orion.json' with {type:'json'}
 const chain = [{from:'A',to:'B'},{from:'B',to:'C'}]
-const simple = rankedLayout(['B','C','A'], chain, false)
-assert.deepEqual(simple,rankedLayout(['A','C','B'],chain.toReversed(),false))
+const simple = rankedLayout(['B','C','A'], chain, false, nodeW)
+assert.deepEqual(simple,rankedLayout(['A','C','B'],chain.toReversed(),false,nodeW))
 assert(simple.coords.A[1]<simple.coords.B[1] && simple.coords.B[1]<simple.coords.C[1])
-assert.throws(()=>rankedLayout(['A','B','C'],[...chain,{from:'C',to:'A'}],true),/cycle/)
+assert.throws(()=>rankedLayout(['A','B','C'],[...chain,{from:'C',to:'A'}],true,nodeW),/cycle/)
 // A side branch can make the two arms unequal in degree and label width.
 const diamond = [['Peak','Left'],['Peak','RightArm'],['Left','Join'],['RightArm','Join'],
   ['Left','Side']].map(([from,to])=>({from,to}))
 const outer = [...diamond, {from:'RightArm',to:'OtherSide'}, {from:'Side',to:'End'},
   {from:'OtherSide',to:'End'}, {from:'Join',to:'End'}]
-const diagram = edges => rankedLayout([...new Set(edges.flatMap(e=>[e.from,e.to]))],edges,true)
+const diagram = edges => rankedLayout([...new Set(edges.flatMap(e=>[e.from,e.to]))],edges,true,nodeW)
 // Neighbour averages alone interleave two forks, crossing A → F and
 // B → E. A lies between B and C with E, D, F in the matching order.
 const forks = ['AD','AF','BD','BE','CF','FG','FI'].map(([from,to])=>({from,to}))

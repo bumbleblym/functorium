@@ -19,7 +19,7 @@ import { catalogue as data, entries, pairings, structuralLinks } from './dist/da
 import { parentIndex } from './dist/laws.js'
 import layouts from './dist/orion.json' with { type: 'json' }
 import { retired } from "./dist/hierarchy.js"
-import { nodeW, nodeH } from './dist/graph.js'
+import { nodeW, nodeH, rankedLayout, pathFor } from './dist/graph.js'
 import { pages, unionOf, graphLayer } from './dist/model.js'
 
 execFileSync(process.execPath, ['--check', 'dist/app.js'])
@@ -194,6 +194,42 @@ function separation(coords){
   for(const [i,[a,[x,y]]] of positions.entries())
     for(const [b,[u,v]] of positions.slice(i+1))
       assert(Math.abs(y-v)>=nodeH+16 || Math.abs(x-u)>=(nodeW(a)+nodeW(b))/2+10,a+' overlaps '+b)
+}
+{
+  // Lay out full labels with a faulty measure that sees only their initials.
+  // The independent clearance check must still use their displayed widths.
+  const row = measure => rankedLayout(['Functor','Contravariant'], [], false, measure).coords
+  separation(row(nodeW))
+  const crowded = row(id => nodeW(id[0]))
+  assert.throws(() => separation(crowded), / overlaps /)
+}
+{
+  // Route two parallel arrows. Sending one through the far lane takes it
+  // across its neighbour and back. Both SVG paths must remain valid alone.
+  const edges = [{from:'A',to:'C'}, {from:'B',to:'D'}]
+  const graph = rankedLayout(['A','B','C','D'], edges, false, nodeW)
+  function draw(layer, lane) {
+    const paths = new Map()
+    for (const edge of layer) {
+      const {from,to} = edge, key = from+'/'+to
+      let routing = graph
+      if (from==='B' && lane!==undefined) {
+        const [x,y] = graph.coords[from], [u,v] = graph.coords[to]
+        const waypoints = [[x,y+nodeH/2+1], [lane,(y+v)/2], [u,v-nodeH/2-3]]
+        routing = {...graph, boxes:[], pathsByPair:new Map([[key,waypoints]])}
+      }
+      const lines = []
+      checkWire(graph,edge,pathFor(routing,edge),lines)
+      paths.set(key,lines)
+    }
+    return paths
+  }
+  const diagonal = [{from:'A',to:'D'}, {from:'B',to:'C'}]
+  checkCrossings(diagonal,draw(diagonal)) // one crossing is legal
+  const near = graph.coords.B[0] > graph.coords.A[0] ? graph.w : 0
+  checkCrossings(edges,draw(edges,near))
+  const doubled = draw(edges,graph.w-near)
+  assert.throws(() => checkCrossings(edges,doubled), /A\/C crosses B\/D more than once/)
 }
 for (const page of pages) {
   const { edges } = graphLayer(page, { layer: 'current', hidden: new Set() })
