@@ -158,6 +158,15 @@ async()=>{
   check(comparisons===mixed.length+bags.reduce((n,b)=>n+b.pairs.length,0),'Missing parallel pairs')
   for(const frontier of Object.keys(findingViews)){
     await go({frontier})
+    const sources=all('#frontier article .prior .sources')
+    const inline=s=>getComputedStyle(s).display==='inline' &&
+      [...s.querySelectorAll('a')].every(a=>getComputedStyle(a).display==='inline')
+    check(sources.length && sources.every(inline),'Known sources left the text flow')
+    // Recreate the global column layout that detached credits and commas.
+    const first=sources[0]
+    first.style.display='flex'
+    check(!inline(first),'Missed stacked source links')
+    first.style.removeProperty('display')
     if(frontier==='bifrost'){
       const stops=all('#destinations button[data-stop]')
       check(stops.length===all('[data-milestone]').length&&$('#destinations [data-end]:first-child'),'Missing journey destination')

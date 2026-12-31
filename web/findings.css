@@ -371,6 +371,7 @@
  .moduleLegend .keyStation{height:22px}
 }
 .prior,.sources,.meaning,.consequence small{font-size:var(--font-sm);color:var(--muted)}
+.prior .sources{display:inline;margin:0}
 .findingCards :is(.prior,.sources,.contribution) b{color:var(--muted);font-size:var(--font-xs);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-right:.4em}
 .findingCards .contribution{font-size:var(--font-sm)}
 .findingCards .className{font-weight:600;color:var(--text)}

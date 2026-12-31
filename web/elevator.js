@@ -48,7 +48,7 @@ function reference(ref,byId){
 
 function anchor([label,url]){
   const title=label.replace(/ · (?:[a-zA-Z-]+ )?\d+(?:\.\d+)+(?: · L\d+)?$/,'').replaceAll(' · ', ', ')
-  return '<a class="findingSource" href="'+esc(url)+'" title="'+esc(label)+'">'+esc(title)+' ↗︎</a>'
+  return '<a class="findingSource" href="'+esc(url)+'" title="'+esc(label)+'">'+esc(title)+'\u00a0↗︎</a>'
 }
 
 function credits(row,byId) {
