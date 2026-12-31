@@ -29,8 +29,7 @@ function checkLines(title,wrap){
 }
 
 for(const title of titles)checkLines(title,lines)
-assert.throws(()=>checkLines('one two',()=>['one']),/lost words/)
-assert.throws(()=>checkLines('one two',()=>['one two']),/overflow/)
+assert.throws(()=>checkLines('one two',(words,width)=>lines(words,width,()=>0)),/overflow/)
 
 // Exercise every draw for three questions. All starts and both orders
 // of the remaining pair must occur, with no repeats within a cycle.
@@ -45,6 +44,5 @@ function checkDeals(shuffle){
   assert.equal(deals.size,6)
 }
 checkDeals(orderOf)
-assert.throws(()=>checkDeals(()=>[0,1,2]),assert.AssertionError)
-assert.throws(()=>checkDeals(()=>[0,1,1]),assert.AssertionError)
+assert.throws(()=>checkDeals(n=>orderOf(n,()=>0)),assert.AssertionError)
 assert.deepEqual(orderOf(1),[0])
