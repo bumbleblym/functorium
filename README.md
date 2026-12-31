@@ -195,6 +195,18 @@ python3 -m pip install -r test/requirements.txt
 python3 -m playwright install chromium firefox webkit
 ```
 
+Combine [focused checks](TESTING.md#focused-checks) for the behaviours
+affected by a change. Preview the commands with `--plan`. Run against the
+same built site without rebuilding it during the checks. The default
+Playwright engine is Chromium. Use `--engine webkit` or `--engine firefox`
+for engine-specific work. Put `--chrome` and its executable and flags last.
+
+```sh
+python3 -B test/focus.py text startup --group formula --plan
+python3 -B test/focus.py text startup --group formula --chrome google-chrome
+python3 -B test/focus.py motion --engine webkit --group frontier_controls
+```
+
 List the groups, run a selection and check a Chrome viewport with
 
 ```sh

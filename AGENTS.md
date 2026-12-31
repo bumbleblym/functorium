@@ -44,10 +44,17 @@ output and matching pin as specified in [Publication](README.md#publication).
 Publish the reviewed catalogue and compare the download with the local
 payload before running a hosted candidate that uses it.
 
-For a UI change run the affected [Browser checks](TESTING.md#browser-checks)
-and the count walk on the integrated site. Repeat affected checks after
-late changes. Run relevant load and motion probes away from CPU-heavy work.
+Choose [Focused checks](TESTING.md#focused-checks) by the behaviour readers
+can observe. Identify these when planning and revise the selection after
+each fix. Run them as their inputs settle, overlapping independent work.
+Reuse a result only for identical inputs. Check the integrated site,
+including the count walk for every UI change. Repeat the affected checks
+after late changes.
+
+Isolate timing probes from CPU-heavy work. Investigate every local timing
+warning before submission and record the evidence and any uncertainty.
 Use the [Hosted probe](TESTING.md#hosted-probe) during WebKit timing work.
+Keep local timing diagnostic and every other local check mandatory.
 Reserve a full local browser matrix for problems that require it.
 
 ## Deliver the release

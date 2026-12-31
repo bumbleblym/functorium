@@ -119,6 +119,7 @@ def check_budget_phases():
     with patch.dict(sys.modules, {'PIL': SimpleNamespace(Image=None, ImageChops=None),
                                   'playwright.sync_api': SimpleNamespace(sync_playwright=None)}):
         import render
+    check_focus(render)
 
     import browser
     with tempfile.TemporaryDirectory() as tmp:
@@ -192,6 +193,56 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
                 cause = diagnose(engine, 1, log)
                 assert ('budget failed' in cause) == bool(budget or load), cause
                 assert ('worker' in cause) == worker_error, cause
+
+
+def check_focus(render):
+    from focus import plan, run
+
+    # The previous sheet and startup regressions escaped narrower groups.
+    def selection(*changes, groups=()):
+        commands = list(plan(changes, groups, "chromium", 3, ["chrome-test"]))
+        *probes, ui = commands
+        assert ui[:2] == ["test/render.py", "chromium"]
+        names = [ui[i+1] for i, arg in enumerate(ui) if arg == "--group"]
+        assert len(names) == len(set(names)) and set(names) <= render.GROUPS.keys()
+        assert "counts" in names
+        return probes, set(names)
+
+    plain, text = selection("text")
+    assert not plain
+    assert {"coordinates", "sheets", "typography"} <= text
+    probes, startup = selection("startup")
+    assert {"appearance", "catalogue"} <= startup
+    assert any(c[0] == "test/browser.py" and c[-1] == "chrome-test" and "--viewport" not in c
+               for c in probes), probes
+    assert probes.count(["test/load.py", "webkit"]) == 1
+    assert ["test/load.py", "chromium"] in probes
+    assert not any(c[:2] == ["test/load.py", "chrome"] for c in probes)
+    assets, _ = selection("assets")
+    assert ["test/load.py", "chrome", "chrome-test"] in assets
+    assert ["test/load.py", "webkit"] in assets
+    cold = list(plan(["motion", "assets"], [], "webkit", 1, ["chrome-test"]))
+    assert cold[0] == ["test/mobile.py"] and cold.count(["test/load.py", "webkit"]) == 1
+    combined, ui = selection("startup", "assets", "text", "motion", groups=["sheets", "formula"])
+    assert combined[0] == ["test/performance.py"] and combined[1:] == probes
+    assert ui >= text | startup | {"formula"}
+    assert selection(groups=["branches"])[1] == {"counts", "branches"}
+
+    # A diagnostic survives a successful command. A real failure still
+    # reaches the caller and cannot suppress another independent check.
+    log = StringIO()
+    warn = ["-c", "print('Timing diagnostic: cold load')"]
+    with redirect_stdout(log):
+        run([warn])
+        assert "Review before submission" in log.getvalue() and "cold load" in log.getvalue()
+        try:
+            run([["-c", "raise SystemExit(7)"], warn])
+        except ExceptionGroup as errors:
+            failure, = errors.exceptions
+            assert failure.returncode == 7
+        else:
+            raise AssertionError("Focused check failure lost")
+    assert log.getvalue().count("Review before submission") == 2
 
 
 def check_load_start():

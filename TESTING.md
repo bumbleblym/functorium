@@ -259,15 +259,50 @@ points to a failure outside the completed work.
 
 In [Testing](#testing) · Previous [Browser checks](#browser-checks)
 
-Focused checks and the [Hosted probe](#hosted-probe) inform development.
+[Focused checks](#focused-checks) and the [Hosted probe](#hosted-probe)
+inform development.
 For a settled candidate, the [Local Linux workflow](#local-linux-workflow)
 and hosted CI run concurrently. [Release gates](#release-gates) determine
 eligibility for [Promotion](#promotion). [Interpreting timings](#interpreting-timings)
 keeps the cost of verification distinct from the work of the page.
 
+### Focused checks
+
+In [Release workflow](#release-workflow) · Next [Hosted probe](#hosted-probe)
+
+Select by what could break across views. A copy edit can move a control,
+and a bandwidth fix can change when a page becomes usable. Combine the
+applicable rows in the [browser command](README.md#browser-checks). It
+runs the count walk once and keeps all matching viewport and interaction
+cases within each selected group.
+
+| Behaviour at risk | Selection | What to inspect |
+|---|---|---|
+| Text length, labels or font metrics | `text` | Coordinates at every size, folded and expanded sheets, typography |
+| Initial route, module loading or navigation | `startup` | Content at window load, interrupted navigation, inspectors, native Chrome at all sizes and the asset checks |
+| Shared scripts, styles or catalogue payload | `assets` | Requests on first use, appearance, cold loads in WebKit, Chrome and the selected engine |
+| Animation or gesture timing | `motion` | The selected engine's motion probe before any other browser work |
+| A particular control or view | `--group` | Add its interaction groups, including both ends of a navigation change |
+
+For instance, a longer label in the shared catalogue needs both `text`
+and `assets`. An import change to fix that load adds `startup`. Choose
+the affected engine and add groups for any other affected behaviour.
+For a producer change also select the relevant [component checks](#component-checks).
+These selections only shorten feedback during development. The hosted
+browser matrix always tests the complete candidate.
+
+The [focused runner](test/focus.py) repeats local diagnostics at the end,
+even when another check fails. Inspect the original samples before pushing.
+For load, compare transferred bytes, request timing and time to visible
+content. For motion, compare page work with scheduling and delivery using
+[Interpreting timings](#interpreting-timings). Fix identifiable regressions
+and check the changed inputs. Record the affected view, measurement,
+likely cause and any unresolved risk. Keep unexplained variation visible
+and let the [release gates](#release-gates) decide eligibility.
+
 ### Hosted probe
 
-In [Release workflow](#release-workflow) · Next [Local Linux workflow](#local-linux-workflow)
+In [Release workflow](#release-workflow) · Previous [Focused checks](#focused-checks) · Next [Local Linux workflow](#local-linux-workflow)
 
 The [WebKit probe](.github/workflows/probe.yml) checks a clean development
 revision with the locked web build and release browser. It checks cold
