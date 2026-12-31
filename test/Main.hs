@@ -1363,21 +1363,23 @@ checkCatalogue = do
 
 checkOperations :: IO ()
 checkOperations = do
-  -- Independent categorical and operational domains. Dropping a point
-  -- or replacing it with a second copy cannot fake full coverage.
-  let sides = Side <$> universe <*> universe
-      complete ops = sort ops == sort (Operation <$> sides <*> sides)
+  -- Categorical order has one row per codomain. This table is independent
+  -- of the operational chart used to construct the names.
+  let sides = [Side Id Product, Side Id Sum, Side Dual Product, Side Dual Sum]
+      rowNames =
+        [ ["Apply","Alt","Divise","Decide"]
+        , ["SumApply","SumAlt","SumDivise","SumDecide"]
+        , ["Undivise","Undecide","Unapply","Unalt"]
+        , ["SumUndivise","SumUndecide","SumUnapply","SumUnalt"] ]
+      expected = [(Operation c d, n) | (d,row) <- zip sides rowNames, (c,n) <- zip sides row]
       distinguish by ops = length ops == Set.size (Set.fromList (map by ops))
-      named f ops = all (not . Text.null . f) ops && distinguish f ops
       arrows op = (variance op,signature op)
-      unique ops = named className ops && named operationName ops && distinguish arrows ops
-      missing = drop 1 binaryOperations
-      repeated = take 1 missing ++ missing
-  check "each combination of orientations and tensors exactly once" $
-    complete binaryOperations && not (complete missing) && not (complete repeated)
-  check "structural names and variance-qualified arrows distinguish operations" $
-    unique binaryOperations && not (unique repeated) &&
-    not (distinguish signature binaryOperations)
+  check "structural names at each coordinate in categorical order" $
+    [(op,className op) | op <- binaryOperations] == expected &&
+    and [Text.toUpper (Text.take 1 name) <> Text.drop 1 name == cls && name /= cls
+        | (op,cls) <- expected, let name = operationName op]
+  check "only variance-qualified arrows distinguish operations" $
+    distinguish arrows binaryOperations && not (distinguish signature binaryOperations)
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
   check "unit and tensor use the same domain and codomain" $
