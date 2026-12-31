@@ -1905,6 +1905,17 @@ def check_title(browser,url):
                   box('#drawing').toJSON(),box('#formulaArrow').x,
                   box('#formulaArrow').y-sheet.y,parseFloat(getComputedStyle($('#formula')).fontSize)]
         }""")
+    # A heading can look separated while its grid item covers the formula.
+    # Check the two boxes even in a focused sheet run, before opening it.
+    def clears_equation():
+        assert page.evaluate("""() => document.querySelector('#structureName').getBoundingClientRect().right + 3
+          <= document.querySelector('#equation').getBoundingClientRect().left""")
+    clears_equation()
+    name=page.locator('#structureName')
+    name.evaluate("el=>el.style.justifySelf='stretch'")
+    reject(clears_equation)
+    name.evaluate("el=>el.style.removeProperty('justify-self')")
+    clears_equation()
     first=sample()
     travel=page.evaluate("innerHeight-document.querySelector('#space').getBoundingClientRect().bottom")-first[3]
     assert first[0]>0 and first[5]==0 and handle.text_content()=='Apply',first
