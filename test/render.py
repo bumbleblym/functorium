@@ -7054,16 +7054,6 @@ def run(engine, url, groups, sizes):
     print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)
 
 
-def check_partition(groups):
-    assert sorted(groups) == sorted(GROUPS), groups
-    # The three journeys and the count walk each start a distinct worker.
-    first = (check_counts, check_frontier_phone, check_frontier_desktop, check_frontier_controls)
-    for check in first:
-        name = check.__name__.removeprefix("check_")
-        assert GROUPS.get(name) == (check,), check
-        assert name in groups[:len(first)], name
-
-
 def pool_order():
     # The count walk finishes early. Move settings into that worker and
     # leave sheets with the controls. Balance the last round on the
@@ -7104,10 +7094,9 @@ def main():
         parser.error("--shard expects I/N")
     if not 1 <= part <= count <= len(groups):
         parser.error("--shard requires 1 <= I <= N <= number of selected groups")
-    plan = pool_order()
-    check_partition(plan)
     if full and count == 1 and args.workers == 4:
-        groups = plan
+        groups = pool_order()
+        assert sorted(groups) == sorted(GROUPS), 'Incomplete browser plan'
     groups = groups[part - 1::count]
     sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
 

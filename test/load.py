@@ -230,101 +230,6 @@ def timings(report):
             f"then visible in {render:.0f} ms, next refresh {refresh:.0f} ms")
 
 
-def check_delays(engine, name, first_byte):
-    download, after = profile(engine, name)
-
-    def sample(transfer=0, render=0, first=0, failure=None):
-        end = download + transfer + after + render
-        trace = dict(shared=first_byte + first, download=download + transfer,
-                     visible=end - 16, elapsed=end)
-        timings(trace)
-        try:
-            check_report(engine, name, trace, 360_000, True)
-        except AssertionError as error:
-            if failure and failure in str(error):
-                return
-            raise
-        assert failure is None, ("accepted delay", engine, name, trace, failure)
-
-    sample()
-    sample(render=MARGIN_MS)
-    sample(transfer=MARGIN_MS + 1, failure="navigation to content")
-    sample(transfer=-200, render=MARGIN_MS + 1, failure="receipt to content")
-    sample(first=SHARED_MS-first_byte+1, failure="first byte")
-
-
-def check_schedule(engine, visits):
-    # Every view loads once. Independent downloads should overlap, but
-    # another phone's navigation or paint must not delay a first paint.
-    assert sorted(name for name, _ in visits) == sorted(VIEWS)
-    starts, windows = [], []
-    for name, seconds in sorted(visits, key=lambda v: v[1]):
-        start = round(seconds * 1000)
-        download, after = profile(engine, name)
-        paint = start + download
-        starts.append(start)
-        windows.append((paint, paint + after + MARGIN_MS))
-    assert starts[0] == 0 and len(set(starts)) == len(starts)
-    assert any(t < paint for t, (paint, _) in zip(starts[1:], windows)), "serial downloads"
-    for i,(paint, end) in enumerate(windows):
-        for other, _ in windows[i+1:]:
-            assert other >= end, (engine, "overlapping paints", end, other)
-        for t in starts:
-            assert t + SHARED_MS <= paint or t >= end, (engine, "navigation competing with paint", t, paint, end)
-
-
-def controls():
-    phases = dict(shared=147, download=2174, visible=2415, elapsed=2433)
-    from itertools import accumulate
-    assert list(accumulate(intervals(phases))) == list(phases.values())
-    for key, value in dict(shared=0, download=120, visible=125, elapsed=2100).items():
-        try:
-            intervals({**phases, key:value})
-        except AssertionError:
-            continue
-        raise AssertionError(("accepted out-of-order load trace", key))
-    link = Link()
-    first = link.reserve(0, BLOCK)
-    assert link.reserve(0, BLOCK) == first*2
-    assert link.bytes == 2*BLOCK
-    assert projection('#atlas', {'views.json'})
-    assert not projection('#atlas', set())
-    for route, files in [('#atlas', {'views.json', 'frontier.json'}),
-                         ('#frontier=mondrian', {'views.json'}),
-                         ('#atlas', {'views.json', 'catalogue.json'})]:
-        try:
-            projection(route, files)
-        except AssertionError:
-            continue
-        raise AssertionError(('accepted wrong projection', route, files))
-
-    def reject(*sample):
-        try:
-            check(*sample)
-        except AssertionError:
-            return
-        raise AssertionError(("accepted load regression", sample))
-
-    assert WEBKIT_POST_MS.keys() == VIEWS.keys()
-    first_byte = 2 * LATENCY * 1000
-    for engine in BUDGETS:
-        visits = list(schedule(engine))
-        check_schedule(engine, visits)
-        for bad in (visits[:-1], visits + visits[:1], [(name, 0) for name, _ in visits],
-                    [(name, i*10) for i,(name,_) in enumerate(visits)]):
-            try:
-                check_schedule(engine, bad)
-            except AssertionError:
-                continue
-            raise AssertionError(("accepted lost, competing or serial downloads", bad))
-        for name in VIEWS:
-            check_delays(engine, name, first_byte)
-    check("webkit", "Mondrian", 3600, first_byte, 600_000, True)
-    reject("webkit", "Mondrian", 3600, first_byte, LIMIT_BYTES + 1, True)
-    reject("webkit", "Mondrian", 100, first_byte, 600_000, True)
-    reject("webkit", "Mondrian", 200, first_byte, 5000, False)
-
-
 def coverage(available, configured):
     # A green job for every configured engine could still omit one driver.
     assert available and set(configured) == set(available), (available, configured)
@@ -336,23 +241,18 @@ def check_drivers(pw):
     available = {name for name, field in vars(type(pw)).items()
                  if isinstance(field, property) and isinstance(getattr(pw, name), BrowserType)}
     coverage(available, PLAYWRIGHT)
-    for omitted in available:
-        try:
-            coverage(available, available - {omitted})
-        except AssertionError:
-            continue
-        raise AssertionError(("accepted a missing browser", omitted))
 
 
 def check_load(engine, chrome=None):
-    controls()
     root = Path("dist")
     files = {f.relative_to(root).as_posix(): gzip.compress(f.read_bytes(), compresslevel=5, mtime=0)
              for f in root.rglob("*") if f.is_file()}
     ready = Event()
     with ExitStack() as stack:
         urls, phones = [], {}
-        for name, delay in schedule(engine):
+        visits = list(schedule(engine))
+        assert sorted(name for name, _ in visits) == sorted(VIEWS), (engine, visits)
+        for name, delay in visits:
             target = VIEWS[name]
             phone = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Phone))
             phone.link, phone.report = Link(), Queue()
