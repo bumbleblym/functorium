@@ -65,8 +65,7 @@ checkIsomorphism label xs ys f g = do
 -- is involutive too, so check the actual pairs and domain coverage.
 checkOrbits :: (Ord a, Show a) => (a -> a) -> [a] -> [(a,a)] -> IO ()
 checkOrbits f xs orbits = do
-  checkAll ("involution " ++ show orbits) xs (involutive f)
   let expected = orbits ++ [swap p | p@(x,y) <- orbits, x /= y]
       actual = [(x,f x) | x <- xs]
   checkCase ("expected " ++ show expected ++ ", got " ++ show actual) $
-    sort actual == sort expected
+    not (null xs) && sort actual == sort expected

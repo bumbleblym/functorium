@@ -16,13 +16,12 @@ main = do
   -- Quantify over the independent Boolean product. Testing only the
   -- exported list would let a missing variance validate its own image.
   let table = VarianceF <$> universe <*> universe
-      faithful values lookupAt =
-        sort values == sort table &&
+      faithful lookupAt =
         and [lookupAt v Positive == p && lookupAt v Negative == n &&
              tabulate (lookupAt v) == v && dual v == VarianceF n p
-            | v@(VarianceF p n) <- values]
-  unless (faithful variances index && not (faithful (drop 1 variances) index) &&
-          not (faithful variances (\v -> index v . dual)))
+            | v@(VarianceF p n) <- table]
+  unless (sort variances == sort table && faithful index &&
+          not (faithful (\v -> index v . dual)))
     (fail "Variance must preserve both directions exactly once")
   let x = Variable "x"
       a = singletonName 'a'
