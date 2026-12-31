@@ -1,5 +1,5 @@
-import { atlas } from './data.js'
-import { prose, esc } from './markup.js'
+import { lawEvidence } from './atlas.js'
+import { prose, esc, list } from './markup.js'
 import { edgeDepth } from './surfaces.js'
 import { charts, otherChart, interactions, roundTripCases, vertices, pairFor, byId } from './space.js'
 import { studyFor, lawsFor, unitLabel, classSources, refs, references, paragraph, section, snippet } from './study.js'
@@ -12,30 +12,15 @@ const axisName = (system, i) => charts[system].axes[i].label
 function changes(pair, system) {
   const label = system === 'operational' ? 'Operational' : 'Categorical'
   const delta = pair[system]
-  return (
-    '<h4>' +
-    label +
-    ' · ' +
-    (delta.length === 1 ? 'Adjacent' : prose.count(delta.length,'coordinate','differ')) +
-    '</h4>' +
-    charts[system].axes
-      .map((dim, i) => {
-        const a = dim.value(pair.a),
-          b = dim.value(pair.b)
-        return (
-          '<div class="changeRow ' +
-          (a === b ? '' : 'changed') +
-          '" data-dim="' +
-          i +
-          '"><span>' +
-          axisName(system, i) +
-          '</span><span>' +
-          (a === b ? a : a + ' → ' + b) +
-          '</span></div>'
-        )
-      })
-      .join('')
-  )
+  const rows = charts[system].axes.map((dim,i)=>{
+    const a=dim.value(pair.a), b=dim.value(pair.b)
+    return `<tr class="changeRow${a===b?'':' changed'}" data-dim="${i}">
+      <th scope="row">${esc(dim.label)}</th><td>${a}</td><td>${b}</td></tr>`
+  })
+  return `<h4>${label} view</h4>
+    <p>${delta.length===1 ? 'Only one coordinate differs' : prose.count(delta.length,'coordinate','differ')}.</p>
+    <table><thead><tr><th>Setting</th><th>${esc(pair.a.className)}</th><th>${esc(pair.b.className)}</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table>`
 }
 
 // The first arrow outside parentheses separates the input from the result.
@@ -105,18 +90,10 @@ function roundTrips(pair) {
   if (!pair.reversed) return ''
   const [f, g] = pair.a.direction === 'Lax' ? [pair.a, pair.b] : [pair.b, pair.a]
   return (
-    '<h4>Reversed signatures</h4>' +
-    paragraph(
-      'Take f = ' +
-        f.operationName +
-        ' and g = ' +
-        g.operationName +
-        '. For the unit and counit use f = ' +
-        f.unitName +
-        ' and g = ' +
-        g.unitName +
-        '. Check the two identities separately for each pair.',
-    ) +
+    '<h4>Reversing the type leaves two laws to check</h4>' +
+    paragraph('A round trip applies one operation and then the other. To be inverses, they must restore every input in either order. Check each law for the main operations and again for the unit and counit.') +
+    '<pre>f = '+esc(f.operationName)+'\ng = '+esc(g.operationName)+'</pre>' +
+    '<pre>f = '+esc(f.unitName)+'\ng = '+esc(g.unitName)+'</pre>' +
     (f.variance !== g.variance
       ? paragraph(
           'The variances differ. A common underlying constructor with both actions is needed to compose the chosen implementations.',
@@ -135,25 +112,25 @@ function roundTrips(pair) {
           '</td></tr>',
       )
       .join('') +
-    '</tbody></table><p>For f ∷ A → B and g ∷ B → A, a dash leaves that identity unconstrained. Having two operations alone does not establish either identity.</p>' +
-    refs(['Retract'])
+    '</tbody></table><p>A dash means the corresponding law is optional for that row.</p>'
   )
 }
 function interaction(i) {
-  const evidence = (e) => e.law ?
-    '<p><b>'+esc(e.instance+' · '+e.law.lawName)+'</b><br><code>'+esc(e.claim)+'</code><br>'+
-    '<strong>'+esc(e.status)+'</strong> '+esc(e.reason)+'</p>' :
-    '<p><code>' + esc(e.claim) + '</code> · <strong>' + esc(e.status) + '</strong><br>' + esc(atlas.statuses[e.status]) + ' ' + esc(e.reason) + '</p>'
   const trips = (label, t) =>
-    t ? '<h4>' + label + '</h4>' + evidence(t.section) + evidence(t.retraction) : ''
+    t ? '<h4>' + label + '</h4>' + lawEvidence(t.section) + lawEvidence(t.retraction) : ''
+  const results = [...i.laws, ...[i.binary,i.unit].flatMap(t=>t ? [t.section,t.retraction] : [])]
+  const failures = results.filter(e=>e.status==='Counterexample')
+  const title = failures.length ? 'At '+i.title+', '+prose.count(failures.length,'law','fail')
+    : results.some(e=>e.status==='Checked') ? 'The tested cases agree for '+i.title
+    : 'The laws for '+i.title+' remain open here'
   return section(
-    i.title,
+    title,
     paragraph(i.assumptions) +
-      i.laws.map(evidence).join('') +
+      i.laws.map(lawEvidence).join('') +
       trips('Operation', i.binary) +
       trips('Unit and counit', i.unit) +
       i.implementations.map(snippet).join('') +
-      refs(i.refs),
+      refs(classSources(i)),
   )
 }
 
@@ -165,13 +142,18 @@ export function describe(pair, system) {
   const sameVariance = pair.a.variance === pair.b.variance
   const relationship =
     (sameDirection
-      ? 'Both require the same direction of the associativity and unit diagrams. Substitute the indicated tensors and units separately.'
-      : 'Lax requires associativity and two unit laws. Oplax requires coassociativity and two counit laws. Neither enforces a round trip.') +
+      ? 'Both operations regroup three inputs or outputs in the same direction. Check the unit laws with the combination of types chosen for each operation.'
+      : 'A lax operation combines and an oplax operation separates. Each has a law for regrouping three values and two laws for removing a unit.') +
     (sameVariance
-      ? ' Both naturality squares use the same variance.'
-      : ' The naturality squares use opposite mapping actions. Reverse the underlying maps on the contravariant side.')
+      ? ' Both use the same direction of mapping.'
+      : ' One maps results forward with fmap. The other adapts inputs by precomposition with contramap.')
+  const settings = pair[system].map(i=>charts[system].axes[i].meaning)
+  const claim = pair.a.className+' and '+pair.b.className+(pair.reversed
+    ? ' have opposite arrows'
+    : ' differ in '+list(settings))
   return (
-    '<div class="opResult"><h1>Compare structures</h1><button class="outline" data-exit>Close</button></div>' +
+    '<div class="opResult"><h1>'+esc(claim)+'</h1><button class="outline" data-exit>Close</button></div>' +
+    paragraph(studyFor(pair.a).interpretation+' '+studyFor(pair.b).interpretation) +
     columns(
       pair,
       (op) =>
@@ -180,21 +162,16 @@ export function describe(pair, system) {
         '">' +
         op.className +
         ' ↗</button><small>' +
-        op.variance +
-        ' · ' +
-        op.direction +
+        (op.variance === 'Covariant' ? 'Maps results' : 'Adapts inputs') +
+        (op.direction === 'Lax' ? ' and combines' : ' and splits') +
         '</small>',
     ) +
     changes(pair, system) +
     section('Other coordinate system', changes(pair, other)) +
     signatures(pair, true) +
     signatures(pair, false) +
-    '<p class="caveat">An edge marks a change of one coordinate. It implies no class relationship or round trip.</p>' +
-    section(
-      'Law comparison',
-      paragraph(relationship) +
-        columns(pair, (op) => '<b>' + op.className + '</b>' + paragraph(studyFor(op).interpretation)),
-    ) +
+    '<p class="caveat">An edge marks a change in one setting. It implies no class relationship or guarantee that the operations undo one another.</p>' +
+    section('Law comparison', paragraph(relationship)) +
     roundTrips(pair) +
     examples.map(interaction).join('') +
     section(

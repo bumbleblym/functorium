@@ -25,8 +25,8 @@ assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 const domains=c.lawBook.shapeTrials.map(t=>text(shapeRow(t)))
 const slots=Object.values(c.atlas.parallel.slots).flatMap(s=>s.trials.map(t=>trialDomain(t.domain)))
 for(const labels of [domains,slots]){
-  assert(labels.some(row=>/ · all 1 shape\b/.test(row)))
-  assert(labels.some(row=>/ · all 2 shapes\b/.test(row)))
+  assert(labels.some(row=>/the test covers 1 shape\b/.test(row)))
+  assert(labels.some(row=>/the test covers all 2 shapes\b/.test(row)))
 }
 
 // Inspect the actual Orion paragraphs as well as the domain formatter.
@@ -105,7 +105,11 @@ for(const n of byNote.values()){
 }
 for(const [id,r] of Object.entries(relations)){
   if(r.model)expected.add('class/'+id)
-  else assert(['child','headline'].includes(byNote.get(id).place.kind))
+  else {
+    assert(byNote.has(id),id)
+    if (r.laws||r.modelsFor||r.trials||r.axes||r.positions)assert(['child','headline'].includes(byNote.get(id).place.kind))
+    assert(r.known && r.contribution,id)
+  }
   for(const ref of [...r.related??[],...r.reproduces??[]])assert(references[ref])
 }
 assert.deepEqual(new Set(Object.values(relations).flatMap(r=>[...r.related??[],...r.reproduces??[]])),new Set(Object.keys(references)))
@@ -160,7 +164,7 @@ for(const effect of ['list','map']){
   }
 }
 assert(point.lines.some(x=>x.includes('Compose NonEmpty NonEmpty')))
-assert(point.text.includes('crosswalk1 Just')&&point.lines.some(x=>x.includes('shape differs')))
+assert(point.equations.includes('crosswalk1 Just ≡ Just')&&point.lines.some(x=>x.includes('difference in shape')))
 assert(!find('note/shape-only')&&find('note/old-zip').children.some(c=>c.id==='note/shape-only'))
 assert.match(find('note/square-zero').example,/data Jet[\s\S]*liftA2 \(,\)/)
 assert([...Object.values(findings.derivations)].every(ps=>ps.some(s=>s.includes('∀'))))
@@ -169,7 +173,53 @@ assert(!find('note/io-units')&&!find('note/rediscovery'))
 assert(!find('note/monad-zip-edge')&&!find('note/unzip-edge'))
 assert(!find('note/left-regular'))
 assert(find('note/position-band').children.some(c=>c.id==='note/left-regular'))
-assert(find('note/cube').lines.every(x=>x.includes('parallel pairs')))
+const axes=find('note/cube').table
+const cells=atlas.slices.find(s=>s.id==='cube').cells
+assert.deepEqual(axes.rows.flatMap(([, ,classes])=>classes.split(', ')).sort(),cells.map(t=>t.className).sort())
+for(const [mapping,direction,classes,total] of axes.rows){
+  const group=cells.filter(t=>classes.split(', ').includes(t.className))
+  assert(group.every(t=>t.variance===mapping&&t.direction===direction))
+  const methods=group.flatMap(t=>t.methods)
+  assert.equal(+total,a.bags.flatMap(b=>b.pairs).filter(p=>[p.left,p.right].every(k=>methods.includes(k))).length)
+}
+
+// Inspect the published articles, including folded consequences. A count of
+// rows alone would miss a reversed comparison or a missing explanation.
+const all=rows.flatMap(row=>[row,...row.children])
+const indexById=new Map(rows.map(row=>[row.id,row]))
+function checkCard(row,html){
+  const body=html.split('<details class="consequence"')[0]
+  const at=s=>body.indexOf(s)
+  assert(row.heading&&row.text&&row.contribution&&row.known,row.id)
+  assert(at('<h2>')>=0 && at('<h2>')<at('<p>') && at('<p>')<at('class="contribution"'),row.id+' lead')
+  assert(at('class="prior"')>at('class="meaning"')&&at('class="meaning"')>at('class="contribution"'),row.id+' credit')
+  assert(at('class="sources"')>at('class="prior"'),row.id+' sources')
+  if(row.status==='Argued')assert.match(body,/neither been checked nor proved/)
+  if(row.table){
+    assert(at('<table>')>at('class="contribution"')&&at('</table>')<at('class="prior"'),'missing table')
+    assert.equal((body.match(/scope="row"/g)??[]).length,row.table.rows.length)
+    if(row.definitions.length)assert(at('<dl>')>at('</table>'))
+  }
+  if(row.proofs?.length||row.sketch)assert(body.includes('<details class="proof">'),'unfolded proof')
+  if(row.example)assert(body.includes('<pre class="example">'+esc(row.example)+'</pre>'),'lost example')
+  for(const d of row.definitions??[])assert(d.meaning&&d.example&&body.includes(esc(d.example)),row.id+' definition')
+  if(row.formula)assert(body.includes('<pre class="statement">'+esc(row.formula)+'</pre>'))
+}
+function standalone(r){return card({...r,children:[]},r.pages.at(-1),indexById)}
+for(const r of all)checkCard(r,standalone(r))
+const orders=all.find(r=>r.id==='note/divisibility')
+assert.deepEqual(orders.table.rows,[
+  ['Extension (≤)','zip, minimum 4','union, maximum 6'],
+  ['Divisibility (∣)','sample, gcd 2','cycle, lcm 12']
+])
+assert.match(orders.text,/appending.*incomparable/)
+assert.match(orders.known,/textbook/)
+assert.match(orders.contribution,/list operations/)
+for(const term of ['cycle','sample'])assert(orders.definitions.find(d=>d.term===term).example.includes(term))
+for(const [marker,why] of [['<table>','missing table'],['class="contribution"','lead'],['class="example"','lost example'],['class="sources"','sources']])
+  assert.throws(()=>checkCard(orders,standalone(orders).replaceAll(marker,'')),new RegExp(why))
+const proof=all.find(r=>r.proofs?.length)
+assert.throws(()=>checkCard(proof,standalone(proof).replace('class="proof"','class="proof" open')),/unfolded proof/)
 for(const {ref} of c.reports){
   const address=lawAddress(ref),summary=result(address)
   const key=JSON.stringify(address)

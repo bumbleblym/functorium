@@ -1,5 +1,6 @@
 import { glide, prepareWheel, stopWheel } from './transit.js'
 import { questions } from './questions.js'
+import { catalogue } from './data.js'
 import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc } from './markup.js'
@@ -7,41 +8,106 @@ import { icon } from './icons.js'
 import { statuses, dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, vessel, navigate, constellation, horizon, duration, ease } from './stations.js'
 
 export const floors=Object.keys(levelKinds)
-const subtitles=['What changes with the carrier','Where an equation fails','Where the laws split a class','Separators and implications','Axes, duals and families of operations']
+const subtitles=[
+  'A carrier is the type used in a test. Lists and Maybe can give different answers.',
+  'One counterexample can rule out an equation.',
+  'Extra laws distinguish classes that offer the same operations.',
+  'A requirement can follow from another or fail on a particular type.',
+  'Operations with the same type can behave differently.'
+]
 export const levelHeader=(i,climb=false)=>'<header>'+(climb?station(floors[i]):'')+'<small>Level '+i+'</small><h2>'+floors[i]+'</h2><p>'+subtitles[i]+'</p></header>'
 const link=(mode,finding)=>writeRoute({mode,finding})
-const inline=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
+const meanings={
+  Proved:'A checked derivation establishes this claim under the stated assumptions.',
+  Checked:'The result covers the cases tested here. Passing a test does not establish a general law.',
+  Argued:'The claim has a reasoned argument but has neither been checked nor proved.',
+  Conjectured:'The claim is a proposal that still needs an argument or a test.'
+}
+const methods=new Set(Object.values(catalogue.concepts).flatMap(c=>c.operations??[]))
+const inline=text=>esc(text).replace(/`([^`]+)`|\b([A-Za-z][\w']*)\b/g,(word,code,token)=>{
+  const name=code??token
+  return Object.hasOwn(catalogue.concepts,name)?'<strong class="className">'+name+'</strong>':
+    code||methods.has(name)&&/[a-z][A-Z]/.test(name)?'<code class="method">'+name+'</code>':word
+})
+const block=(code,kind='example')=>code?'<pre class="'+kind+'">'+esc(code)+'</pre>':''
+const para=text=>text?'<p>'+inline(text)+'</p>':''
 export { statuses }
 const labels={LawErratum:'Law correction',ClassErratum:'Class correction',LawClaim:'Law claim'}
 export const kindLabel=kind=>labels[kind]??kind
 export const moduleGuide=()=>moduleKey(levelKinds,kindLabel)
+
 function reference(ref,byId){
   const target=byId.get(ref)
   const entity=target??citation(ref)
   const href=target?link(target.pages[0],ref):entity.href
-  return '<a href="'+esc(href)+'">'+esc(entity.heading)+'</a>'
+  const [kind,owner,...tail]=ref.split('/')
+  const label=kind==='law'?'<em>'+esc(tail.join('/').replaceAll(' · ',' — '))+'</em> for '+inline(owner):
+    kind==='method'?'<code>'+esc(owner)+'</code>':inline(entity.heading)
+  return '<a href="'+esc(href)+'">'+label+'</a>'
 }
 
-const anchor=([label,url])=>'<a class="findingSource" href="'+esc(url)+'">'+esc(label)+' ↗︎</a>'
-function credits(row){
-  return (row.prior??[]).map(src=>'<div class="prior">Reproduces '+anchor(src)+'</div>').join('')+
-    (row.related??[]).map(src=>'<div class="related">Related work · '+anchor(src)+'</div>').join('')
+function anchor([label,url]){
+  const title=label.replace(/ · (?:[a-zA-Z-]+ )?\d+(?:\.\d+)+(?: · L\d+)?$/,'').replaceAll(' · ', ', ')
+  return '<a class="findingSource" href="'+esc(url)+'" title="'+esc(label)+'">'+esc(title)+' ↗︎</a>'
 }
-function evidence(row,byId) {
+
+function credits(row,byId) {
+  const sources=[...row.prior??[],...row.related??[],...row.source?[row.source]:[]]
+  if(!sources.length)sources.push([row.subject+' laws in Orion',row.href])
   const refs=(row.cites??[]).map(ref=>reference(ref,byId))
-  const lines=row.lines??[]
-  return (row.statements??[]).map(s=>'<pre class="statement">'+esc(s)+'</pre>').join('')+
-    (lines.length?'<ul>'+lines.map(s=>'<li>'+inline(s)+'</li>').join('')+'</ul>':'')+
-    (row.source?anchor(row.source):'')+
-    (refs.length?'<div class="findingCites">'+refs.join(' · ')+'</div>':'')
+  const links=[...new Map(sources.map(src=>[src[1],src])).values()].map(anchor)
+  return (refs.length?'<details class="notes"><summary>Classes, laws and related claims</summary>'+
+      '<ul class="findingCites">'+refs.map(ref=>'<li>'+ref+'</li>').join('')+'</ul></details>':'')+
+    (links.length?'<footer class="sources"><b>Sources</b> '+links.join(', ')+'</footer>':'')
 }
+
+function relation({headers,rows}) {
+  const th=(s,scope)=>'<th scope="'+scope+'">'+inline(s)+'</th>'
+  return '<div class="comparison"><table><thead><tr>'+headers.map(s=>th(s,'col')).join('')+
+    '</tr></thead><tbody>'+rows.map(([label,...values])=>'<tr>'+th(label,'row')+
+      values.map(s=>'<td>'+inline(s)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+}
+
+function evidence(r){
+  const {checks=[],proofs=[],examples=[],sketch}=r
+  const derivation=proofs.length?'<ul>'+proofs.map(p=>'<li>'+block(p,'step')+'</li>').join('')+'</ul>':''
+  const proof=derivation||sketch?'<details class="proof"><summary>'+(derivation?'Proof':'Proof sketch')+
+    '</summary>'+para(sketch)+derivation+'</details>':''
+  const trials=checks.map(t=>'<li>'+inline(t.text)+(t.domain?'<small>'+inline(t.domain)+'</small>':'')+block(t.code?.replaceAll(' · ','\n'))+'</li>')
+  const cases=examples.map(t=>'<li>For '+esc(t.instance)+' the two sides differ.'+
+    block([t.input,'Left:  '+t.left,'Right: '+t.right].join('\n').replaceAll(' · ','\n'))+'</li>')
+  return proof+(cases.length||trials.length?'<details class="checks"><summary>Evidence</summary><ul>'+
+    [...cases,...trials].join('')+'</ul></details>':'')
+}
+
+// A single reading order serves findings, their consequences and corrections.
+function reading(r,byId){
+  const definitions=(r.definitions??[]).map(d=>'<dt>'+inline(d.term)+'</dt><dd>'+inline(d.meaning)+block(d.example)+'</dd>')
+  const context=(r.context??[]).map(para).join('')
+  const equations=[...(r.equations??[]),...(r.statements??[])]
+  const prior=r.known?'<div class="prior"><b>Known</b> '+inline(r.known)+'</div>':''
+  const own=r.contribution&&r.text!==r.contribution?
+    '<p class="contribution"><b>Here</b> '+inline(r.contribution)+'</p>':''
+  // Keep the contribution alongside the opening claim, even on a long card.
+  const split=r.text.length>215?r.text.search(/[.!?] [A-Z]/):-1
+  const [lead,detail]=split<0?[r.text,'']:[r.text.slice(0,split+1),r.text.slice(split+2)]
+  return para(lead)+own+
+    (r.table?relation(r.table):'')+
+    (definitions.length?'<dl>'+definitions.join('')+'</dl>':'')+
+    para(detail)+
+    (r.before?'<div class="original">As published<blockquote>'+block(r.before,'quotation')+'</blockquote></div>':'')+
+    (r.formula?'<div class="written">'+(r.before?'Proposed correction to ':'')+'<em>'+esc(r.lawName.replaceAll(' · ',' — '))+'</em>'+block(r.formula,'statement')+'</div>':'')+
+    equations.map(s=>block(s,'statement')).join('')+block(r.example)+
+    '<small class="meaning">'+esc(meanings[r.status])+'</small>'+
+    evidence(r)+(context?'<details class="notes"><summary>Further context</summary>'+context+'</details>':'')+
+    prior+credits(r,byId)
+}
+
 function fold(r,byId){
   return `<details class="consequence" data-child="${esc(r.id)}">
-    <summary>${esc(r.heading)} <small>${r.status}</small></summary>
-    ${credits(r)}<p>${inline(r.text)}</p>${evidence(r,byId)}${context(r)}</details>`
+    <summary>${inline(r.heading)} <small>${r.status}</small></summary>
+    ${reading(r,byId)}</details>`
 }
-const context=r=>r.context?.length?'<details class="notes"><summary>Further context</summary>'+
-  r.context.map(s=>'<p>'+inline(s)+'</p>').join('')+'</details>':''
 
 export function card(row,mode,byId){
   const {id,heading,floor,href,kind,status}=row
@@ -51,13 +117,8 @@ export function card(row,mode,byId){
     ${mode==='mondrian'?dock(row,byId):''}<div class="findingText">
     <div class="findingMeta"><a aria-label="Link to ${esc(heading)}" href="${esc(link(mode,id))}">L${floor}</a>
       ${kindLabel(kind)}<span>${esc(status)}</span></div>
-    <h2>${esc(heading)}</h2>
-    ${credits(row)}
-    ${row.before?'<blockquote>'+esc(row.before)+'</blockquote>':''}
-    ${row.formula?'<pre>'+esc(row.formula)+'</pre>':''}
-    <p>${inline(row.text)}</p>
-    ${row.example?'<pre>'+esc(row.example)+'</pre>':''}
-    ${evidence(row,byId)}${context(row)}
+    <h2>${inline(heading)}</h2>
+    ${reading(row,byId)}
     ${full.children.map(n=>fold(n,byId)).join('')}
     <a class="findingPlace" href="${esc(href)}">${icon(atlas?'cube':'orion')}${atlas?'Atlas':esc(row.subject)+' in Orion'} →</a>
     </div>
@@ -100,7 +161,7 @@ export function milestone(m,i,byId) {
   const notes=m.unlocks.filter(id=>!byId.has(id)).map(k=>{
     const {heading,href,text}=citation(k)
     const corner=journey.corners[k.split('/')[1]]
-    return '<p><a href="'+esc(href)+'">'+esc(heading)+'</a> · '+inline(text)+
+    return '<p><a href="'+esc(href)+'">'+inline(heading)+'</a>'+(heading.endsWith('?')?' ':'. ')+inline(text)+
       (corner?' '+inline(corner.known)+' '+inline(corner.why):'')+'</p>'
   })
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
@@ -113,7 +174,7 @@ export function landing(stop,i,walk,byId,empty=false) {
   const {stars}=stop
   const title=walk?milestone(stop,i,byId):levelHeader(i,true)
   const next=walk&&journey.milestones[i+1]
-  const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${esc(r.heading)} <span>↑</span></button>`).join('')
+  const list=stars.slice(0,3).map(r=>`<button data-anchor="${esc(r.id)}">${inline(r.heading)} <span>↑</span></button>`).join('')
   return `<div class="landing">${title}
     ${list?`<div class="nearby"><small>${prose.count(stars.length,'finding')} above</small>${list}</div>`:''}
     ${next?`<button class="nextStop" data-stop="${i+1}">Next · ${stopName(next)} ↑</button>`:''}
@@ -128,7 +189,9 @@ function statusFilter(){
 }
 
 export const matches=(r,f)=> (!f.status||f.status===r.status) &&
-  (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.context??[]),...(r.lines??[]),
+  (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,r.known,r.contribution,r.example,r.sketch,r.lawName,
+    ...(r.statements??[]),...(r.equations??[]),...(r.definitions??[]).flatMap(Object.values),
+    ...(r.table?.headers??[]),...(r.table?.rows.flat()??[]),...(r.context??[]),...(r.lines??[]),
     ...(r.prior??[]).flat(),...(r.related??[]).flat()].join(' ').toLowerCase().includes(f.search.toLowerCase()))
 const includes=(r,f)=>(!f.status||r.status===f.status)&&(matches(r,f)||r.children.some(n=>matches(n,{search:f.search})))
 
@@ -411,6 +474,8 @@ export function showFrontier(root,{mode,finding}){
         const row=byId.get(el.closest('article').dataset.finding)
         const child=row.children.find(n=>n.id===el.dataset.child)
         el.open=!!values.search&&matches(child,{search:values.search})
+        const proof=el.querySelector('.proof')
+        if(proof)proof.open=el.open&&proof.textContent.toLowerCase().includes(values.search.toLowerCase())
       }
     }
     if(!travel){

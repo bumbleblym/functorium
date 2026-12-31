@@ -383,9 +383,7 @@ function projectInteractions(source,concepts,observations,sources,sets,credits) 
     const status = carrier ? statuses[carrier.finding] :
       ['Counterexample','Proved','Checked','Sampled','Vacuous'].find(s=>rows.some(t=>t.result===s)) ?? 'Open'
     const best = rows.find(t=>t.result===status)
-    const reason = best ? [best.input,best.support?.contents,
-      best.result === 'Counterexample' && best.left+' ≠ '+best.right].filter(Boolean).join(' · ') : ''
-    return {law:ref,claim:law.equation,reason,status,instance:instance.type}
+    return {law:ref,claim:law.equation,witness:best,status,instance:instance.type}
   }
   const interactions = source.interactions.map(i => {
     const read = ref => at(i.instance,ref)

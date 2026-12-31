@@ -2,7 +2,7 @@
 // but it must never assign their best outcome to the claim itself.
 import { catalogue as c, entries, lawAddress, lawReadings, pinLink } from './data.js'
 import { proposalClaims, candidates, proposed } from './hierarchy.js'
-import { prose } from './markup.js'
+import { prose, sentence, list, evidenceText } from './markup.js'
 import { locate, prerequisites } from './model.js'
 import findings from './frontier.json' with { type: 'json' }
 
@@ -122,6 +122,17 @@ const samples=new Map(lawBook.trials.map(([ref,heads])=>[byLaw(ref),heads]))
 const trials=Object.values(slots).flatMap(s=>s.trials)
 const trialIndex=new Map(trials.map(t=>[JSON.stringify([t.domain.carrier,t.law.lawName,...t.methods]),t]))
 const outcomes=([subject,name])=>c.lawSources[subject]?.status[name]??c.lawCredits[subject][name]
+// A short name is safe only if it identifies a unique instance in the
+// comparison. Keep the full heads alongside the observations.
+function carriers(names){
+  const heads=names.map(n=>n.split('=> ').at(-1).replace(/^\S+ /,''))
+  const short=heads.map(n=>n.replace(/(?:\b[A-Z]\w*\.)+/g,'').replace(/^\((.*)\)$/,'$1'))
+  return short.map((s,i)=>short.indexOf(s)===short.lastIndexOf(s)?s:names[i])
+}
+
+const linkedReadings=Map.groupBy(lawReadings.flatMap(s=>s.entries)
+  .filter(e=>e.disposition.contents?.lawName),e=>byLaw(e.disposition.contents))
+const byLawShape=Map.groupBy(lawBook.shapeTrials,t=>byLaw(t.law))
 export function result(address) {
   const k=JSON.stringify(address)
   const failed=new Set(),holds=new Set()
@@ -129,17 +140,25 @@ export function result(address) {
   for(const {head,result} of rows)(result==='Counterexample'?failed:holds).add(JSON.stringify(head))
   for(const [head,,failure] of samples.get(k)??[])(failure?failed:holds).add(JSON.stringify(head))
   for(const key of failed)holds.delete(key)
-  for(const trial of lawBook.shapeTrials)if(byLaw(trial.law)===k){
+  for(const trial of byLawShape.get(k)??[]){
     const h=JSON.stringify(trial.head)
     if(!failed.has(h)&&!trial.prefixes)holds.add(h)
   }
   const {reports}=outcomes(address)
   const names=[...new Set(reports.map(r=>r.instance))]
   const byReason=Map.groupBy(rows.filter(t=>t.judgement),t=>t.judgement.label+"\n"+t.judgement.reason)
-  const dispositions=Array.from(byReason.values(),ts=>
-    ts[0].judgement.label+' · '+[...new Set(ts.map(t=>t.instance))].join(', ')+' — '+ts[0].judgement.reason)
-  return {names,passes:holds.size,rows,dispositions,line:address.join(' · ')+' — '+prose.count(holds.size,'passing carrier')+
-    (names.length?' · fails at '+names.join(', '):'')}
+  const dispositions=Array.from(byReason.values(),ts=>{
+    const {label,reason}=ts[0].judgement
+    return sentence(label)+' '+sentence(reason)+' This applies to '+list([...new Set(ts.map(t=>t.instance))])+'.'
+  })
+  const summary=evidenceText(holds.size,carriers(names))
+  return {names,passes:holds.size,rows,dispositions,summary,
+    line:'For the '+address[1]+' law of '+address[0]+', '+summary[0].toLowerCase()+summary.slice(1)}
+}
+
+function modelTest(t) {
+  const observation=t.result==='Counterexample'?'differs':t.result==='Vacuous'?'cannot distinguish the sides':'agrees'
+  return {text:'The '+(t.role==='Contrast'?'contrast':'witness')+' '+t.model+' '+observation+' on the tested domain.',code:t.domain}
 }
 
 function evidence(n,r) {
@@ -147,47 +166,58 @@ function evidence(n,r) {
   const experiments=n.evidence.flatMap(k=>{
     const trial=findings.experiments[k]
     if(!trial)return []
-    return [trial.domain+' · '+prose.count(trial.cases,'case')+(trial.counterexample?' · counterexample '+trial.counterexample:'')]
+    const description=trial.counterexample?'The check found a counterexample':'The check found no difference'
+    return [{text:description+' in '+prose.count(trial.cases,'case')+'.',domain:trial.domain,code:trial.counterexample}]
   })
   const laws=(r.laws??[]).flatMap(address=>{
     const summary=result(address)
     if(!summary.names.length||!summary.rows.length)throw Error('Missing failure for '+address)
-    return [summary.line,...summary.dispositions]
+    return [summary.line,...summary.dispositions].map(text=>({text}))
   })
   const runs=(r.trials??[]).map(key=>{
     const t=trialIndex.get(JSON.stringify(key))
     if(!t)throw Error('Missing trial '+key)
-    return key.join(' · ')+' — '+(t.failure?t.difference+' · '+t.failure:prose.count(t.cases,'case','agree'))
+    const [carrier,name,...methods]=key
+    const test='Testing '+name+' with '+list(methods)+' on '+carrier
+    return {text:t.failure?test+' revealed a difference in '+t.difference+'.':
+      test+' gave matching results in '+prose.count(t.cases,'case')+'.',code:t.failure}
   })
-  const shapes=(r.positions??[]).flatMap(a=>lawBook.shapeTrials.filter(t=>byLaw(t.law)===JSON.stringify(a))
-    .map(t=>t.domain.carrier+' · '+prose.count(t.cases,'shape',t.failure?'':'agree')+(t.failure?' · '+t.difference+' differs':'')))
-  const models=r.modelsFor?c.proposalCases.filter(t=>t.key===r.modelsFor).map(t=>t.model+' · '+t.result):[]
-  const checked=[...experiments,...laws,...runs,...shapes,...models]
-  return {statements:n.statements?.map(({left,right})=>left+' = '+right),status:proofs.length?'Proved':checked.length||r.axes?'Checked':n.basis==='Argument'?'Argued':'Conjectured',lines:[...proofs,...checked]}
+  const shapes=(r.positions??[]).flatMap(a=>(byLawShape.get(JSON.stringify(a))??[])
+    .map(t=>({text:'On '+t.domain.carrier+', testing '+prose.count(t.cases,'shape')+
+      (t.failure?' revealed a difference in '+t.difference:' gave matching results')+'.'})))
+  const models=r.modelsFor?c.proposalCases.filter(t=>t.key===r.modelsFor).map(modelTest):[]
+  const checks=[...experiments,...laws,...runs,...shapes,...models]
+  const status=proofs.length?'Proved':checks.length||r.axes?'Checked':n.basis==='Argument'?'Argued':'Conjectured'
+  return {statements:n.statements?.map(({left,right})=>left+' = '+right),status,checks,proofs}
 }
 
-// Group the actual parallels along the chart axes. A method can occur
-// at several coordinates, but a pair contributes at most once per axis.
+// Group the actual parallels along the chart axes. A pair counts at most
+// once per axis, even when a method occurs at several coordinates.
 function axes(){
   const pairs=bags.flatMap(b=>b.pairs)
-  return Array.from(Map.groupBy(cube,t=>t.variance+' · '+t.direction),([name,cells])=>{
-    const methods=new Set(cells.flatMap(cell=>cell.methods))
-    const n=pairs.filter(p=>methods.has(p.left)&&methods.has(p.right)).length
-    return name+' · '+cells.map(cell=>cell.className).join(', ')+' · '+prose.count(n,'parallel pair')
-  })
+  return {headers:['Mapping','Direction','Classes','Parallel pairs'],
+    rows:Array.from(Map.groupBy(cube,t=>JSON.stringify([t.variance,t.direction])),([key,cells])=>{
+      const methods=new Set(cells.flatMap(cell=>cell.methods))
+      const n=pairs.filter(p=>methods.has(p.left)&&methods.has(p.right)).length
+      return [...JSON.parse(key),cells.map(cell=>cell.className).join(', '),String(n)]
+    })}
+}
+
+function reviewFields(r) {
+  const {known,contribution,definitions=[],equations=[],sketch,table}=r
+  return {known,contribution,definitions,equations,sketch,table:r.axes?axes():table,...credit(r)}
 }
 
 function note(slug) {
   const n=notes.get(slug),r=relations[slug]??{}
   const correction=n.place.kind==='erratum'
   const context=placed('context',slug)
-  const support=evidence(n,r)
-  if(r.axes)support.lines.push(...axes())
+  const source=entries[n.subject]
   return {id:'note/'+slug,kind:correction?'ClassErratum':n.category,heading:n.headline,
-    text:n.argument,example:n.example,subject:n.subject,...support,...credit(r),
+    text:n.argument,example:n.example,subject:n.subject,...evidence(n,r),...reviewFields(r),
     contextIds:context.map(x=>x.slug),context:[...context.map(x=>x.argument),...(r.proposal?[r.proposal]:[])],
     cites:[...new Set([...n.cites,...(r.laws??[]).map(a=>'law/'+a.join('/'))])],
-    source:correction?[entries[n.subject].mod,entries[n.subject].url]:null,
+    source:correction?[source.mod+' · '+source.version,source.url]:null,
     before:correction?c.lawSources[n.subject].notes.join(' '):null}
 }
 
@@ -204,8 +234,9 @@ function* findingsOnly(){
     const p=proposals.get(id)
     const cases=c.proposalCases.filter(t=>t.key===id)
     if(!cases.length)throw Error('Missing model for '+subject)
-    yield {id,kind:'Class',subject,heading:p.title,text:p.sources.map(s=>s.text).join(' '),
-      ...credit(relations[subject]),status:'Checked',lines:cases.map(t=>t.model+' · '+t.result+' · '+t.domain)}
+    yield {id,kind:'Class',subject,heading:relation.heading,
+      text:relation.lead,context:p.sources.map(s=>s.text),
+      ...reviewFields(relation),status:'Checked',checks:cases.map(modelTest)}
   }
   for(const {ref} of c.reports){
     const k=byLaw(ref)
@@ -214,19 +245,26 @@ function* findingsOnly(){
     const address=lawAddress(ref),[subject,name]=address
     const state=outcomes(address)
     if(!state.reports.some(r=>r.status!=='Reported but not reproduced'))continue
-    const {line,rows,dispositions}=result(address)
-    if(!rows.some(t=>t.result==='Counterexample'))continue
-    const prior=state.reports.some(r=>r.status==='Reported and reproduced')?
-      lawReadings.flatMap(s=>s.entries).filter(e=>e.disposition.contents?.lawName&&byLaw(e.disposition.contents)===k)
-        .map(e=>pinLink(e.pin,undefined,e.firstLine,e.passage)):[]
-    yield {id:'law/'+address.join('/'),kind:'Law',subject,heading:address.join(' · '),
-      formula:law(...address).equation,status:'Checked',novel:!prior.length,prior,
-      text:line.slice(line.indexOf(' — ')+3),lines:dispositions,stance:'Contradicting'}
+    const {rows,summary,dispositions}=result(address)
+    const examples=rows.filter(t=>t.result==='Counterexample')
+    if(!examples.length)continue
+    const readings=(linkedReadings.get(k)??[]).map(e=>pinLink(e.pin,undefined,e.firstLine,e.passage))
+    const prior=state.reports.some(r=>r.status==='Reported and reproduced')?readings:[]
+    const review=findings.review.counterexamples[address.join('/')]
+    if(!review)throw Error('Missing finding introduction for '+address)
+    yield {id:'law/'+address.join('/'),kind:'Law',subject,...review,
+      formula:law(...address).equation,status:'Checked',novel:!prior.length,prior,related:prior.length?[]:readings,
+      text:review.lead,contribution:summary,stance:'Contradicting',lawName:name,
+      checks:dispositions.map(text=>({text})),examples}
   }
   for(const n of notes.values())if(n.place.kind==='erratum')yield note(n.slug)
   for(const {id,owner,name,entry,link} of corrections()){
-    yield {id,kind:'LawErratum',heading:owner+' · '+name,status:'Argued',subject:owner,novel:true,
+    const heading=findings.review.repairs[owner+'/'+name]
+    if(!heading)throw Error('Missing correction for '+owner+'/'+name)
+    yield {id,kind:'LawErratum',heading,status:'Argued',subject:owner,novel:true,lawName:name,
       before:entry.equation,formula:entry.printed,source:link,
+      known:'The '+owner+' documentation states the original law.',
+      contribution:'Functorium proposes a correction to the '+owner+' documentation.',
       text:entry.reasons.filter(r=>r.kind==='erratum').map(r=>r.contents).join(' ')}
   }
 }
@@ -234,7 +272,8 @@ function* findingsOnly(){
 function locateRow(r){
   const erratum=r.kind.endsWith('Erratum')
   const pages=erratum?['errata']:['mondrian','bifrost']
-  return {...r,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
+  const lines=[...r.proofs??[],...(r.checks??[]).map(t=>[t.text,t.domain,t.code].filter(Boolean).join(' '))]
+  return {...r,lines,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
     stance:r.stance??(erratum?'Contradicting':r.novel?'Novel':'Restating'),href:orion(r.subject)}
 }
 export const renderInventory=()=>Array.from(findingsOnly(),locateRow)

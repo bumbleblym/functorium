@@ -3,7 +3,7 @@
     {
       "id": "foundry",
       "title": "Foundry",
-      "summary": "Publish the first catalogue of Haskell classes and their relationships.",
+      "summary": "The first catalogue showed which Haskell classes require which others.",
       "reached": true,
       "requires": [],
       "unlocks": [],
@@ -181,7 +181,7 @@
     {
       "id": "tesseract",
       "title": "Tesseract",
-      "summary": "Derive binary operations and their units from the tensors of the operational and categorical charts.",
+      "summary": "Choosing how to combine inputs and outputs determines a binary operation and its unit. The two Atlas charts show the same choices from different angles.",
       "reached": true,
       "requires": [
         "foundry"
@@ -218,7 +218,7 @@
     {
       "id": "rosetta",
       "title": "Rosetta",
-      "summary": "Group signatures into connected components so equivalent methods meet at one operation.",
+      "summary": "Methods with different signatures can express the same operation. The Atlas groups them when it can turn one signature into the other and back.",
       "reached": true,
       "requires": [
         "tesseract"
@@ -310,7 +310,7 @@
     {
       "id": "census",
       "title": "Census",
-      "summary": "Read declarations and instances from GHC and place them by signature.",
+      "summary": "GHC supplies the classes, methods and instances. Their types tell us where they belong.",
       "reached": true,
       "requires": [
         "rosetta"
@@ -671,7 +671,7 @@
     {
       "id": "codex",
       "title": "Codex",
-      "summary": "Give each law a term, a vocabulary and an owner.",
+      "summary": "Every law has an owner and a precise expression, so the same equation can be printed and tested.",
       "reached": true,
       "requires": [
         "census"
@@ -754,7 +754,7 @@
     {
       "id": "scriptorium",
       "title": "Scriptorium",
-      "summary": "Link documented equations to verbatim passages at pinned sources.",
+      "summary": "Each documented law links to the passage that states it in a particular edition.",
       "reached": true,
       "requires": [
         "codex"
@@ -1004,7 +1004,7 @@
     {
       "id": "crucible",
       "title": "Crucible",
-      "summary": "Run the equations at real dictionaries and isolate unlawful instances.",
+      "summary": "Running a law on a Haskell instance can expose a counterexample that the types alone cannot rule out.",
       "reached": true,
       "requires": [
         "scriptorium"
@@ -1239,7 +1239,7 @@
     {
       "id": "double-exposure",
       "title": "Double Exposure",
-      "summary": "Overlay the documented and proposed hierarchies from Invariant to Phantom.",
+      "summary": "The current and proposed hierarchies share a layout. Switching between them reveals which requirements change from Invariant to Phantom.",
       "reached": true,
       "requires": [
         "census",
@@ -1325,7 +1325,7 @@
     {
       "id": "proving-ground",
       "title": "Proving Ground",
-      "summary": "Scope results to carriers and models. Check the steps of each proof.",
+      "summary": "A check tells us about the type and inputs it tried. A proof has to justify every step.",
       "reached": true,
       "requires": [
         "crucible",
@@ -1403,7 +1403,7 @@
     {
       "id": "provenance",
       "title": "Provenance",
-      "summary": "Trace assertions back to a reading and separate them from computed outcomes.",
+      "summary": "A source can report a failure that a test cannot reproduce. The catalogue keeps the report and the result separate.",
       "reached": true,
       "requires": [
         "scriptorium",
@@ -1538,7 +1538,7 @@
     {
       "id": "menagerie",
       "title": "Menagerie",
-      "summary": "Infer families of operation slots from the atlas and vary a class over those slots.",
+      "summary": "Two methods can have the same type and obey different laws. The Atlas tries each method in the same role.",
       "reached": true,
       "requires": [
         "proving-ground",
@@ -1604,7 +1604,7 @@
     {
       "id": "ledger",
       "title": "Ledger",
-      "summary": "Date introductions and compare each release with its pinned predecessor.",
+      "summary": "Comparing releases shows when a proposed class first appeared and how the evidence changed.",
       "reached": true,
       "requires": [
         "menagerie"
@@ -1675,7 +1675,7 @@
     {
       "id": "watershed",
       "title": "Watershed",
-      "summary": "Distinguish class requirements with evaluated separators.",
+      "summary": "A type that meets one class’s requirements and fails another’s shows why the classes differ.",
       "reached": true,
       "requires": [
         "ledger"
@@ -1752,7 +1752,7 @@
     {
       "id": "star-chart",
       "title": "Star Chart",
-      "summary": "Explore findings by level in Mondrian, follow the milestones in Bifrost and compare quotations with corrections in Errata.",
+      "summary": "Mondrian groups findings by what they concern. Bifrost traces their history. Errata compares each correction with its source.",
       "reached": true,
       "requires": [
         "watershed"
@@ -1839,7 +1839,7 @@
     {
       "id": "harbour",
       "title": "Harbour",
-      "summary": "Check each method that fills a slot by counting positions and tracking where they come from, including rival choices on one carrier.",
+      "summary": "Counting the outputs can miss a difference. Tracking where each value came from distinguishes methods even when their counts agree.",
       "reached": true,
       "requires": [
         "star-chart"
@@ -1975,7 +1975,7 @@
     {
       "id": "twin-suns",
       "title": "Twin Suns",
-      "summary": "Pair arithmetic operations with their idempotent counterparts.",
+      "summary": "Can we pair operations that count repeated choices with ones that ignore repetition?",
       "reached": false,
       "requires": [
         "harbour"
@@ -1990,7 +1990,7 @@
     {
       "id": "sieve",
       "title": "Sieve",
-      "summary": "Keep a class boundary when natural instances can tell the two sides apart.",
+      "summary": "Which proposed classes can we tell apart using familiar Haskell types?",
       "reached": false,
       "requires": [
         "watershed",
@@ -2004,7 +2004,7 @@
     {
       "id": "bedrock",
       "title": "Bedrock",
-      "summary": "State recurring laws as schemas in a monoidal category.",
+      "summary": "Can one rule about combining values explain laws that recur across several classes?",
       "reached": false,
       "requires": [
         "codex",
@@ -2018,7 +2018,7 @@
     {
       "id": "compass-rose",
       "title": "Compass Rose",
-      "summary": "Explain keys, indices and positions as views of one structure.",
+      "summary": "Can one account of positions explain both looking up a key and visiting an index?",
       "reached": false,
       "requires": [
         "sieve"
@@ -2030,7 +2030,7 @@
     {
       "id": "constellation",
       "title": "Constellation",
-      "summary": "Compute concepts from the incidence of types satisfying sets of laws.",
+      "summary": "Which groups of laws describe the same collection of types?",
       "reached": false,
       "requires": [
         "sieve",
@@ -2043,7 +2043,7 @@
     {
       "id": "one-face",
       "title": "One Face",
-      "summary": "Turn equivalent presentations into claims about mutual derivability.",
+      "summary": "Can we derive each presentation of a class from the other?",
       "reached": false,
       "requires": [
         "bedrock"
@@ -2055,7 +2055,7 @@
     {
       "id": "ignition",
       "title": "Ignition",
-      "summary": "Generate inhabitants of operation types and decide equations on stated domains.",
+      "summary": "Which programs fit an operation’s type, and on which inputs do they agree?",
       "reached": false,
       "requires": [
         "one-face",
@@ -2070,7 +2070,7 @@
     {
       "id": "echo",
       "title": "Echo",
-      "summary": "Search for the laws already found by hand and measure what the search recovers.",
+      "summary": "How many laws found by hand can an automatic search recover?",
       "reached": false,
       "requires": [
         "ignition"
@@ -2082,7 +2082,7 @@
     {
       "id": "far-side",
       "title": "Far Side",
-      "summary": "Extend the search to comonads, contravariant and invariant functors.",
+      "summary": "Which laws can a search find for comonads and for functors that consume values or use them in both directions?",
       "reached": false,
       "requires": [
         "echo"
@@ -2100,7 +2100,7 @@
     {
       "id": "beyond",
       "title": "Beyond",
-      "summary": "Move to profunctors and functors on functors.",
+      "summary": "What changes when an operation maps both inputs and outputs, or takes a functor as its argument?",
       "reached": false,
       "requires": [
         "far-side"
@@ -2126,17 +2126,17 @@
     },
     "id-product.dual-sum": {
       "fill": "Recover just one consumer from a consumer of pairs.",
-      "known": "Choosing a side still leaves the other argument missing. The unit needs f () → Void.",
+      "known": "Choosing a side still leaves the other argument missing. The unit would have to turn a consumer of unit values into a value of Void.",
       "why": "Do the unit and the binary operation force the carrier to be empty?"
     },
     "id-sum.dual-sum": {
       "fill": "Select one branch of a consumer of alternatives.",
-      "known": "Contramapping the injections gives both consumers. The unit still requires f Void → Void.",
+      "known": "Contramapping the injections gives both consumers. The unit would have to produce a value of Void from a consumer of Void.",
       "why": "Which choices of branch respect both unit laws?"
     },
     "dual-product.dual-sum": {
       "fill": "Select one effectful projection of a pair.",
-      "known": "Mapping fst or snd is easy. The unit f () → Void rules out every inhabited f () on total values.",
+      "known": "Mapping fst or snd is easy. A total unit would have to produce a value of Void, which has no values.",
       "why": "The gap distinguishes a binary operation from a unital structure."
     },
     "dual-sum.dual-sum": {

@@ -503,7 +503,7 @@ if (hasLayers) {
     assert.equal(proposed.some(e=>e.from===a && e.to===b),before && [1,2,4].includes(j-i),a+' → '+b)
   }
   assert.match(proposalDetails('Category'),/semigroupoids-.*classes.dot/)
-  assert.match(proposalDetails('Decide'),/Decide → Decidable · inherited/)
+  assert.match(proposalDetails('Decide'),/Decidable would require Decide through another class/)
   assert.match(proposalDetails('Arrow'),/Arrow restates Strong/)
   assert.match(proposalDetails('Arrow'),/docs\/src\/Data\.Profunctor\.Strong\.html#line-[1-9][0-9]*/)
   const arrow = proposalsFor('Arrow').find(c=>c.key==='restate/Arrow/Strong').assessment
@@ -561,8 +561,8 @@ if (hasLayers) {
         assert.match(page,/f a ≅ \(S, a\)/)
         assert.match(page,/a → \(S → b\)/)
       }
-      assert.match(html,/Contrast · <strong>Checked/)
-      assert.match(html,/Witness · <strong>Checked/)
+      assert.match(html,/<strong>Checked<\/strong> for <code>[^<]+<\/code>\.<\/p><p>Contrast tests look for a difference/)
+      assert.match(html,/<strong>Checked<\/strong> for <code>[^<]+<\/code>\.<\/p><p>Witness tests look for agreement/)
     }
     for (const id of ['Branch','Fallback']) {
       const models = catalogue.hierarchy.projection.assessments['class/'+id][3]

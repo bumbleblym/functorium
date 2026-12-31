@@ -8,7 +8,7 @@ import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { esc, highlight, lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
-import { parallelPair, neighbourhood, tableView, provisionGraph, operationDetails } from '../dist/atlas.js'
+import { answer, parallelPair, neighbourhood, tableView, provisionGraph, operationDetails } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
@@ -510,7 +510,7 @@ const allLaws = groups.flat()
   assert.deepEqual(effect('Crosswalk.crosswalk').missingIdentities,['Identity'])
   assert.deepEqual(effect('Traversable1.traverse1').missingIdentities,[])
   assert.match(operationDetails(method('Crosswalk','crosswalk')), /no Align instance for Identity/)
-  assert.match(operationDetails(pairing), /Arithmetic · sum or product/)
+  assert.match(operationDetails(pairing), /value="arithmetic">Sum or product/)
 }
 
 {
@@ -1524,7 +1524,7 @@ for (const law of allLaws) {
 }
 assert.match(tableView(slices.get('closed'),null,pairing), /disagree on lists/)
 const html = studies.get(initialPoint.id)
-for (const text of ['Zip.zip','MonadZip.mzip','Disagreement','[(1,3),(2,4)]','Reader r'])
+for (const text of ['Zip.zip','MonadZip.mzip','MonadZip and Apply disagree on lists','[(1,3),(2,4)]','Reader r'])
   assert(html.includes(text), text)
 assert(!studies.get('id-sum.id-product').includes('MonadZip.mzip'))
 const fix = method('MonadFix','mfix')
@@ -1685,5 +1685,45 @@ for(const s of Object.values(atlas.parallel.slots))
       const canonical=operations.get(r.operation).signature
       if(r.display!==canonical)assert(!row.includes(code(canonical)))
     }
+  }
+}
+
+// A label or a list of identifiers is not an explanation of a result.
+for (const [id,op] of operations) {
+  const html = operationDetails(id)
+  const title = html.match(/<h2>(.*?)<\/h2>/s)[1]
+  assert(title.startsWith(esc(op.name)+' '),title)
+  assert.doesNotMatch(html,/Parallel slots|Outside the named slices| · .* ≠ /)
+}
+for (const {operation,evidence} of disagreements) {
+  const html = operationDetails(operation)
+  assert(html.includes('<pre class="law">'+esc(evidence.claim)+'</pre>'))
+  assert(html.includes(esc(evidence.witness.left+' ≠ '+evidence.witness.right)))
+}
+for (const [id,html] of studies) {
+  const conversions = html.split('Alternative presentations').at(-1)
+  assert.match(conversions,/<details><summary>Proof sketch<\/summary>/,id)
+  assert.doesNotMatch(html,/<p><code>back |<p><code>.* · /)
+  assert(html.includes('Both routes') && html.indexOf('Both routes')<html.indexOf('class="routes"'),id)
+  const op = byId.get(id)
+  for (const cls of [...op.providers,...op.unitProviders]) {
+    const entry=entries[cls]
+    assert(html.includes(esc(cls+' · '+entry.pkg+' '+entry.version)),cls)
+    assert(html.includes(highlight(entry.example)),cls)
+  }
+}
+
+for (const slice of slices.values()) if (slice.rows) {
+  const html = tableView(slice)
+  assert.match(html,/^<h1>[^<]+<\/h1>\s*<p>[^<]+[.]<\/p>/)
+  assert(!html.startsWith('<h1>'+slice.name+'</h1>'))
+}
+for (const pair of [...atlas.parallel.mixed,...atlas.parallel.bags.flatMap(b=>b.pairs)]) {
+  const html = answer(pair.left,pair.right)
+  assert(!html.includes('undefined'))
+  if (pair.laws.length) assert(html.includes('<pre class="law">'))
+  for (const run of pair.runs ?? []) for (const [,result] of catalogue.slots.get(run).results) {
+    assert(html.includes(esc(result.domain)))
+    assert(html.includes(result.result==='Counterexample' ? 'A counterexample was found.' : 'The check passed.'))
   }
 }

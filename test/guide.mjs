@@ -97,3 +97,14 @@ for (const [operation, first, second] of [['Alt', 'Alt', 'Alternative'], ['Decid
 console.log('Guide links, laws, units and compiled examples checked')
 
 assert.match(guide.snippets.Crosswalk1, /crosswalk1 :: Semialign f => .*\bt a -> f \(t b\)/)
+
+// The same reading opens the cube and identifies each side of a comparison.
+for (const {className} of vertices) {
+  const s = guide.studies[className]
+  assert(s.interpretation.startsWith(className+' '),s.interpretation)
+  for (const text of [s.interpretation,s.construction,s.boundary,s.unitNote,s.unitBoundary,
+    ...s.conversions.flatMap(c=>[c.assumptions,c.proof])]) {
+    assert.match(text,/^[A-Z].*\.$/)
+    assert.doesNotMatch(text,/first success|a point in| = | → | · |\(\)/)
+  }
+}

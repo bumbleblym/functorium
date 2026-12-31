@@ -55,7 +55,7 @@ attachDescriptions d notes = do
   let descriptions = Map.fromListWith (flip (++)) [(i,[pair]) | (i,pair) <- links]
       annotate (i,key) =
         let row text = C.DeclaredInstance key (renderInstance i) $ Text.unwords
-              ([text | not (Text.null text)] ++ ["Not compared (" <> r <> ")." | Just r <- [notCompared i]])
+              ([text | not (Text.null text)] ++ ["The comparison skips this instance because its context has a " <> r <> "." | Just r <- [notCompared i]])
         in case Map.lookup i descriptions of
           Just ns@((rank,_):_) -> (rank,row (Text.intercalate " " (map snd ns)))
           _ -> (length notes,row "")

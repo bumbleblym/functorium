@@ -8,11 +8,13 @@ export const byId = new Map(vertices.map((v) => [v.id, v]))
 export const initialPoint = byId.get('id-product.id-product')
 const tensor = (side) => ({
   label: side + ' tensor',
+  meaning: side === 'Domain' ? 'how values combine inside the functor' : 'how values combine outside the functor',
   choices: ['Product', 'Sum'],
   value: (op) => op[side.toLowerCase()].tensor,
 })
 const orientation = (side) => ({
   label: side + ' orientation',
+  meaning: side === 'Domain' ? 'the direction of the inner arrows' : 'the direction of the outer arrows',
   choices: ['Id', 'Dual'],
   value: (op) => op[side.toLowerCase()].orientation,
 })
@@ -65,8 +67,8 @@ function chart(system, y, z) {
 export const charts = {
   operational: chart(
     'operational',
-    { label: 'Variance', choices: ['Covariant', 'Contravariant'], value: (op) => op.variance },
-    { label: 'Direction', choices: ['Lax', 'Oplax'], value: (op) => op.direction },
+    { label: 'Variance', meaning: 'how mapping works', choices: ['Covariant', 'Contravariant'], value: (op) => op.variance },
+    { label: 'Direction', meaning: 'the direction of the operation', choices: ['Lax', 'Oplax'], value: (op) => op.direction },
   ),
   categorical: chart('categorical', orientation('Domain'), orientation('Codomain')),
 }

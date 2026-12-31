@@ -119,3 +119,11 @@ const higherOrder = ['(a -> b) -> f a -> f b', '(a -> b) -> f b -> f a']
 const compared = difference(...higherOrder)
 assert.deepEqual(compared.map(s => s.replaceAll(/<\/?mark>/g, '').replaceAll('&gt;', '>')), higherOrder)
 assert(compared.every(s => s.includes('f <mark>') && s.startsWith('(a -&gt; b) -> ')))
+
+for (const pair of pairs.values()) {
+  const html=describe(pair,'operational')
+  const title=html.match(/<h1>(.*?)<\/h1>/)[1]
+  assert(title.includes(pair.a.className) && title.includes(pair.b.className),title)
+  assert.doesNotMatch(html,/ · <strong>|<p><code>|Take f = | · [^<]* ≠ /)
+  if (pair.reversed) assert(html.includes('<pre>f = '))
+}

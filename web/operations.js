@@ -1019,37 +1019,36 @@ export function setupOperations(update, openModal) {
     openModal(
       'notation',
       `
-    <div class="modalTop">${icon('book')}<h2>Notation</h2>
+    <div class="modalTop">${icon('book')}<h2>Each cube edge changes one setting</h2>
       <button data-close class="iconBtn" aria-label="Close notation">${icon('close')}</button>
     </div>
     <div class="modalBody">
-      <h3>Mathematics</h3>
+      <p>Each corner represents an operation on two inputs or outputs, together with its unit or counit. For example, Apply pairs results. Its unit pairs with another input without changing that input’s values.</p>
+      <h3>Four settings determine a type</h3>
       <dl>
-        <dt>Vertex</dt><dd>A binary operation and its unit or counit.</dd>
-        <dt>Edge</dt><dd>One of the four active coordinates changes. No law follows from adjacency.</dd>
-        <dt>Product ×</dt><dd>A pair <code>(a, b)</code> with unit <code>()</code>.</dd>
-        <dt>Sum +</dt><dd>A choice <code>Either a b</code> with unit <code>Void</code>.</dd>
-        <dt>Domain</dt><dd>The tensor inside <code>F (a ⊗ b)</code>.</dd>
-        <dt>Codomain</dt><dd>The tensor between <code>F a</code> and <code>F b</code>.</dd>
+        <dt>Product ×</dt><dd>A product holds both values in a pair. Its unit is the type with one value.</dd>
+        <dt>Sum +</dt><dd>A sum holds one value tagged Left or Right. Its unit is Void, the type with no total values.</dd>
+        <dt>Domain</dt><dd>This selects the product or sum inside the functor, such as a list of pairs.</dd>
+        <dt>Codomain</dt><dd>This selects the product or sum outside the functor, such as a pair of lists.</dd>
         <dt>Orientation</dt><dd>Id keeps arrows. Dual reverses them.</dd>
-        <dt>Variance</dt><dd>Matching orientations give covariant mapping. Opposite ones give contravariant mapping.</dd>
-        <dt>Lax</dt><dd>Codomain Id. The arrow points towards <code>F (a ⊗ b)</code>.</dd>
-        <dt>Oplax</dt><dd>Codomain Dual. Reverse the lax arrow.</dd>
+        <dt>Variance</dt><dd>Matching orientations map results forward with fmap. Opposite orientations adapt inputs with contramap.</dd>
+        <dt>Lax</dt><dd>The arrow points to the combination inside the functor, as in pairing two lists.</dd>
+        <dt>Oplax</dt><dd>The arrow runs the other way, as in unzipping a list of pairs. A counit removes a unit after splitting.</dd>
       </dl>
-      <h3>Names</h3>
+      <h3>Names describe how the inputs fit together</h3>
       <dl>
-        <dt><code>Apply</code></dt><dd>Covariant with domain Product.</dd>
-        <dt><code>Alt</code></dt><dd>Covariant with domain Sum.</dd>
-        <dt><code>Divise</code></dt><dd>Contravariant with domain Product.</dd>
-        <dt><code>Decide</code></dt><dd>Contravariant with domain Sum.</dd>
-        <dt><code>Sum</code> prefix</dt><dd>Use Sum in the codomain.</dd>
-        <dt><code>Un</code> prefix</dt><dd>Reverse the arrow. Neither round trip is assumed.</dd>
-        <dt>Proposed</dt><dd>No class is linked to this binary operation. Prefixed names describe the shape of a map. A class link gives a construction, and coherence requires separate laws.</dd>
+        <dt><code>Apply</code></dt><dd>Apply pairs results.</dd>
+        <dt><code>Alt</code></dt><dd>Alt combines alternatives.</dd>
+        <dt><code>Divise</code></dt><dd>Divise sends each component of a pair to its own consumer.</dd>
+        <dt><code>Decide</code></dt><dd>Decide uses a tag to choose a consumer.</dd>
+        <dt><code>Sum</code> prefix</dt><dd>The outer combination is Either.</dd>
+        <dt><code>Un</code> prefix</dt><dd>The arrow runs backwards. Reversing the type alone does not guarantee an inverse.</dd>
+        <dt>Open question</dt><dd>No single class in this catalogue supplies the operation. A class link gives a construction. Its laws still need checking.</dd>
       </dl>
       <h3>Interaction</h3>
       <dl>
         <dt>Compare</dt><dd>Click a line or Tab to it and press Enter or Space.</dd>
-        <dt>View settings</dt><dd>Adjust legibility and motion. Increase fade to make an element fainter. Nested cubes adds controls for the inner cube and its connections.</dd>
+        <dt>View settings</dt><dd>Adjust legibility and motion. Increase fade to make an element fainter. The nested view adds controls for the inner cube and its connections.</dd>
         <dt>Nested cubes</dt><dd>Tap the codomain tensor to switch layers. Hold either option to see both. Select a connecting edge to compare them.</dd>
         <dt>Single cube</dt><dd>Switch the codomain tensor to turn the cube inside out.</dd>
         <dt>Atlas</dt><dd>Use the layers icon at the top left to choose a chart. On the Cube, the adjacent buttons switch between single and nested cubes.</dd>
@@ -1101,7 +1100,7 @@ export function setupOperations(update, openModal) {
     for (const button of modes) button.setAttribute('aria-pressed', projection === button.dataset.projection)
     syncToggles(animate)
     if (previous !== point) {
-      $('meaning').textContent = studyFor(point).interpretation
+      $('meaning').textContent = studyFor(point).interpretation.slice(point.className.length + 1)
       // Only the main sections are shared across operations. The number
       // of nested class disclosures depends on the selected cell.
       const sections = ':scope > details, :scope > .signature > details'

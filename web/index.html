@@ -85,8 +85,10 @@ if (new URLSearchParams(location.hash.slice(1)).has('frontier')) {
     <div id="inspector">
     <section id="comparison" class="study" aria-label="Edge comparison" hidden></section>
     <div id="derived" aria-live="polite" aria-atomic="true">
-      <div class="opResult"><h1 id="structureName"></h1><div id="classLink"></div></div>
-      <p id="meaning"></p>
+      <div class="opResult">
+        <h1><span id="structureName" class="subject"></span> <span id="meaning"></span></h1>
+        <div id="classLink"></div>
+      </div>
       <div class="formulaRow">
         <div id="formula">
           <span id="equation"> <span id="formulaArrow">→</span> </span>
@@ -115,7 +117,7 @@ if (new URLSearchParams(location.hash.slice(1)).has('frontier')) {
 </main>
 <main id="tableView" hidden>
   <div class="atlasPage">
-    <div class="chartHeading"><h1 id="sliceName"></h1></div>
+    <div class="chartHeading"><span id="sliceName"></span></div>
     <div id="sliceContent"></div>
   </div>
 </main>

@@ -26,7 +26,7 @@ entries =
         })
     )
   , ( classEntry Inply
-        [ Note ["WrappedFunctor a"] "WrappedFunctor Maybe — The covariant wrapper uses the forward construction."
+        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["gathered"]
         , description = "Pair two invariant structures so that the result can also be split."
@@ -40,7 +40,7 @@ entries =
         })
     )
   , ( classEntry Inplicative
-        [ Note ["WrappedFunctor a"] "WrappedFunctor Maybe — The covariant wrapper uses the forward construction."
+        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["knot"]
         , description = "Supply a constant without requiring another invariant structure."
@@ -54,7 +54,7 @@ entries =
         })
     )
   , ( classEntry Inalt
-        [ Note ["WrappedFunctor a"] "WrappedFunctor Maybe — The covariant wrapper uses the forward construction."
+        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["swerved"]
         , description = "Choose between invariant branches with an explicit tag."
@@ -68,7 +68,7 @@ entries =
         })
     )
   , ( classEntry Inplus
-        [ Note ["WrappedFunctor a"] "WrappedFunctor Maybe — The covariant wrapper uses the forward construction."
+        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["reject"]
         , description = "Describe the empty choice by ruling out every possible input."
@@ -82,7 +82,7 @@ entries =
         })
     )
   , ( classEntry Internative
-        [ Note ["WrappedFunctor a"] "WrappedFunctor Maybe — The covariant wrapper uses the forward construction."
+        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["knot", "swerved"]
         , description = "Require invariant products and choices together with their units."
@@ -497,7 +497,7 @@ entries =
         })
     )
   , ( classEntry Representable
-        [ Note ["(->) a"] "The representation is r."
+        [ Note ["(->) a"] "The function’s input type serves as its index."
         , Note ["Identity"] "There is one position, indexed by ()."
         ] (\canonical -> Documentation
         { operations = ["tabulate", "index"]
@@ -526,7 +526,7 @@ entries =
         })
     )
   , ( classEntry ContraRepresentable
-        [ Note ["Predicate"] "The representation is Bool."
+        [ Note ["Predicate"] "A predicate sends each input to a Boolean."
         , Note ["Op a"] "Each input produces a result of type r."
         ] (\canonical -> Documentation
         { operations = ["tabulate", "index"]
@@ -583,7 +583,7 @@ entries =
         })
     )
   , ( classEntry ComonadStore
-        [ Note ["a", "Control.Comonad.Trans.Store.StoreT a b"] "Store s — A lookup function paired with the current position."
+        [ Note ["a", "Control.Comonad.Trans.Store.StoreT a b"] "Store pairs a lookup function with the current position."
         ] (\canonical -> Documentation
         { operations = ["pos", "peek"]
         , description = "Inspect a value at a position while retaining the current focus."

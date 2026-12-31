@@ -152,6 +152,74 @@
     "Functor": [
       "base · Functor",
       "Functor"
+    ],
+    "orders": [
+      "Davey and Priestley · Introduction to Lattices and Order, 2nd ed.",
+      "https://doi.org/10.1017/CBO9780511809088"
+    ],
+    "yoneda": [
+      "Pistone and Tranchini · The Yoneda Reduction of Polymorphic Types",
+      "https://doi.org/10.4230/LIPIcs.CSL.2021.35"
+    ],
+    "ContraAdjunction": [
+      "adjunctions · contravariant adjunctions",
+      "Contra.Adjunction"
+    ],
+    "ArrowPlus": [
+      "base · ArrowPlus",
+      "ArrowPlus"
+    ],
+    "Monad": [
+      "base · Monad",
+      "Monad"
+    ],
+    "Applicative": [
+      "base · Applicative",
+      "Applicative"
+    ],
+    "Traversable": [
+      "base · Traversable",
+      "Traversable"
+    ],
+    "Comonad": [
+      "comonad · Comonad",
+      "Comonad"
+    ],
+    "Store": [
+      "comonad · ComonadStore",
+      "ComonadStore"
+    ],
+    "Distributive": [
+      "distributive · Distributive",
+      "Distributive"
+    ],
+    "Lookup": [
+      "keys · Lookup",
+      "Lookup"
+    ],
+    "Semigroup": [
+      "base · Semigroup",
+      "Semigroup"
+    ],
+    "Profunctor": [
+      "profunctors · Profunctor",
+      "Profunctor"
+    ],
+    "Divise": [
+      "semigroupoids · Divise",
+      "Divise"
+    ],
+    "Invariant": [
+      "invariant · Invariant",
+      "Invariant"
+    ],
+    "Extend": [
+      "semigroupoids · Extend",
+      "Extend"
+    ],
+    "Plus": [
+      "semigroupoids · Plus",
+      "Plus"
     ]
   },
   "relations": {
@@ -168,28 +236,131 @@
           "ComonadApply",
           "Extraction"
         ]
+      ],
+      "known": "The comonad issue reports failures on `NonEmpty` and `StoreT`.",
+      "contribution": "The checks distinguish incompatible pairings from defects in the separate operations.",
+      "definitions": [
+        {
+          "term": "Duplication",
+          "meaning": "Give each position its whole remaining context.",
+          "example": "duplicate (1 :| [2]) ≡ (1 :| [2]) :| [2 :| []]"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Type",
+          "Operation that exposes the difference"
+        ],
+        "rows": [
+          [
+            "NonEmpty",
+            "Duplicating exposes different suffixes."
+          ],
+          [
+            "Tree",
+            "Duplicating exposes different subtrees."
+          ],
+          [
+            "StoreT",
+            "Extracting reads a combined position."
+          ]
+        ]
+      },
+      "equations": [
+        "duplicate (p <@> q) ≡ (<@>) <$> duplicate p <@> duplicate q\np <@> q ≡ p <*> q"
       ]
     },
     "old-store": {
       "reproduces": [
         "issue45"
+      ],
+      "known": "The comonad issue reports the extraction failure for `StoreT`.",
+      "contribution": "The example isolates the conflict between a single output position and two input positions.",
+      "definitions": [
+        {
+          "term": "Store",
+          "meaning": "A lookup function comes with the current position, called its focus.",
+          "example": "extract (store id 3) ≡ 3"
+        }
+      ],
+      "related": [
+        "Store"
       ]
     },
     "old-store-zip": {
       "reproduces": [
         "issue45"
-      ]
+      ],
+      "known": "The `StoreT` example exhibits a conflict between pairing and extraction.",
+      "contribution": "The left-focused and round-trip alternatives leave the same problem for different foci."
     },
     "two-points": {
       "reproduces": [
         "zipList",
         "Repeat"
-      ]
+      ],
+      "known": "Ordinary lists and `ZipList` give `pure` different meanings.",
+      "contribution": "These are two ways to introduce a value into the same underlying list type.",
+      "definitions": [
+        {
+          "term": "Point",
+          "meaning": "Introduce an element into a container in a way that commutes with mapping.",
+          "example": "map f (repeat x) ≡ repeat (f x)"
+        }
+      ],
+      "table": {
+        "headers": [
+          "List operation",
+          "Unit",
+          "Length"
+        ],
+        "rows": [
+          [
+            "All combinations",
+            "Singleton",
+            "1"
+          ],
+          [
+            "Positional zip",
+            "Repeated value",
+            "Infinite"
+          ]
+        ]
+      }
     },
     "units": {
       "reproduces": [
         "zipList",
         "Repeat"
+      ],
+      "known": "`ZipList` introduces a repeated value and ordinary lists introduce a singleton.",
+      "contribution": "Zipping two singletons preserves them even though one singleton truncates a longer input.",
+      "table": {
+        "headers": [
+          "Operation",
+          "Neutral list"
+        ],
+        "rows": [
+          [
+            "Append",
+            "Empty"
+          ],
+          [
+            "First available value per index",
+            "Empty"
+          ],
+          [
+            "All combinations",
+            "Singleton"
+          ],
+          [
+            "Positional zip",
+            "Infinite repetition"
+          ]
+        ]
+      },
+      "equations": [
+        "map fst (zip xs (pure y)) ≡ take 1 xs"
       ]
     },
     "old-zip": {
@@ -208,29 +379,151 @@
           "Diagonal",
           "Zip.zip"
         ]
-      ]
+      ],
+      "known": "The zip laws describe how projection recovers the input.",
+      "contribution": "The same list separates ordinary pairing from the proposed `ZipPair` law.",
+      "definitions": [
+        {
+          "term": "Diagonal",
+          "meaning": "Use the same input on both sides, then discard the second component.",
+          "example": "fmap fst (pair x x) ≡ x"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Pairing",
+          "Number of pairs",
+          "First components"
+        ],
+        "rows": [
+          [
+            "Positional zip",
+            "2",
+            "a, b"
+          ],
+          [
+            "All combinations",
+            "4",
+            "a, a, b, b"
+          ]
+        ]
+      }
     },
     "carrier-diagonals": {
       "reproduces": [
         "Zip",
         "Key.Zip"
-      ]
+      ],
+      "known": "The zip laws require recovery after pairing an input with itself.",
+      "contribution": "Checking application and choice separately reveals differences on the same type.",
+      "definitions": [
+        {
+          "term": "Recovery",
+          "meaning": "Pair the same input twice and project, or choose it twice.",
+          "example": "fmap fst (pair x x) ≡ x\nchoose x x ≡ x"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Operation",
+          "Recovered in the tests",
+          "Failed in the tests"
+        ],
+        "rows": [
+          [
+            "Zip",
+            "Lists, Maybe, Map, Seq and NonEmpty",
+            "None"
+          ],
+          [
+            "Application",
+            "ZipList and Maybe",
+            "Lists"
+          ],
+          [
+            "Choice",
+            "ZipList and Maybe",
+            "Lists and Seq"
+          ]
+        ]
+      }
     },
     "lex": {
       "reproduces": [
         "ordering",
         "brown"
+      ],
+      "known": "The monoid for `Ordering` selects the first result other than `EQ`.",
+      "contribution": "All reflexive Boolean comparison tables pass the test for left absorption.",
+      "definitions": [
+        {
+          "term": "Reflexive comparison",
+          "meaning": "Every input ties with itself.",
+          "example": "compare True True  -- EQ"
+        }
+      ],
+      "equations": [
+        "p <> q <> p ≡ p <> q"
       ]
     },
     "shape-duality": {
       "reproduces": [
         "Adjunction"
-      ]
+      ],
+      "known": "Products with a fixed type are left adjoint to functions from that type.",
+      "contribution": "The table matches each restriction on positions to the effect operations it saves.",
+      "definitions": [
+        {
+          "term": "Point",
+          "meaning": "Introduce a value without running another effect.",
+          "example": "pure 3 :: Maybe Int"
+        },
+        {
+          "term": "Singleton shape",
+          "meaning": "A fixed annotation accompanies exactly one element. The corresponding reader takes that annotation as its input.",
+          "example": "(s,a)  ⊣  (s -> a)"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Possible elements",
+          "Effect operations",
+          "Interface"
+        ],
+        "rows": [
+          [
+            "Exactly one",
+            "Map",
+            "Functor"
+          ],
+          [
+            "Zero or one",
+            "Map and create",
+            "Functor with a way to create a result"
+          ],
+          [
+            "One or more",
+            "Map and combine",
+            "Apply"
+          ],
+          [
+            "Any number",
+            "Map, create and combine",
+            "Applicative"
+          ]
+        ]
+      }
     },
     "identity-meet": {
       "reproduces": [
         "Adjunction"
-      ]
+      ],
+      "known": "Pairing with a fixed value and reading a fixed input are adjoint operations.",
+      "contribution": "For these two functors to coincide, both fixed types must have just one value.",
+      "equations": [
+        "(S, a) ≅ (R -> a)"
+      ],
+      "sketch": "At the unit type the function space is a singleton, forcing the annotation type to be a singleton too. The resulting natural isomorphism with the identity functor forces a single reader key."
     },
     "ownership": {
       "reproduces": [
@@ -282,207 +575,952 @@
           "Plus.zero",
           "Alternative.empty"
         ]
-      ]
+      ],
+      "known": "The IO choice discussion and GHC issue document the lost exception.",
+      "contribution": "The two-error argument explains why changing the unit alone leaves a failure.",
+      "definitions": [
+        {
+          "term": "Right identity",
+          "meaning": "Choosing an action before the empty alternative should leave its result and failure unchanged.",
+          "example": "x <!> zero ≡ x"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Choice on IO",
+          "Exceptions caught",
+          "Exception from the empty action"
+        ],
+        "rows": [
+          [
+            "Alt with Plus",
+            "Any exception",
+            "ErrorCall"
+          ],
+          [
+            "Alternative",
+            "IO exceptions",
+            "IOException"
+          ]
+        ]
+      },
+      "sketch": "Fix the same fallback for both distinct errors. Both choices run it, so at least one choice loses its original error. Using `empty` in place of `zero` merely changes the exception that replaces it."
     },
     "cofree-application": {
       "reproduces": [
         "free"
-      ]
+      ],
+      "known": "The free library issue reports conflicting application methods.",
+      "contribution": "The tests compare both repairs while keeping the existing monad’s singleton `pure`.",
+      "definitions": [
+        {
+          "term": "Cofree chain",
+          "meaning": "Over `Maybe`, a value has either a tail or an empty link.",
+          "example": "1 :< Just (2 :< Nothing)"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Application with one function and two values",
+          "Result length",
+          "Consequence"
+        ],
+        "rows": [
+          [
+            "Recursive Apply",
+            "1",
+            "Loses the second position."
+          ],
+          [
+            "Applicative",
+            "2",
+            "Retains the tail."
+          ],
+          [
+            "Apply using ap",
+            "2",
+            "Agrees in the tests."
+          ]
+        ]
+      },
+      "sketch": "Bind takes the first available tail, so two chains of length two give two positions in total. Changing application to zip breaks identity with the existing singleton unit. Repeating the unit would change the monad."
     },
     "align-effect": {
       "reproduces": [
         "Crosswalk"
+      ],
+      "known": "`Crosswalk` uses `Align` where ordinary traversal uses `Applicative`.",
+      "contribution": "The missing empty value explains why the identity law needs reformulating for both methods.",
+      "definitions": [
+        {
+          "term": "Alignment",
+          "meaning": "Combine entries at the same index and keep entries present on just one side.",
+          "example": "align [1,2] \"x\" ≡ [These 1 'x',This 2]"
+        }
       ]
     },
     "expo": {
       "reproduces": [
         "expo"
+      ],
+      "known": "Sequencing repeated list choices already enumerates combinations.",
+      "contribution": "Writing the enumeration as a traversal makes the input shape explicit.",
+      "equations": [
+        "expo xs ys = traverse (const ys) xs\nlength (expo xs ys) = length ys ^ length xs"
       ]
     },
     "square-zero": {
       "reproduces": [
         "dual"
-      ]
+      ],
+      "known": "In dual numbers the product of two first-order terms vanishes.",
+      "contribution": "The two lists make this multiplication visible as a Haskell pairing.",
+      "table": {
+        "headers": [
+          "Left input",
+          "Right input",
+          "Result"
+        ],
+        "rows": [
+          [
+            "Original",
+            "Original",
+            "Original pair"
+          ],
+          [
+            "Original",
+            "Change",
+            "Change"
+          ],
+          [
+            "Change",
+            "Original",
+            "Change"
+          ],
+          [
+            "Change",
+            "Change",
+            "Omitted"
+          ]
+        ]
+      }
     },
     "left-regular": {
       "reproduces": [
         "howie",
         "brown"
-      ]
+      ],
+      "known": "Left regular bands satisfy the regularity law.",
+      "contribution": "The derivation uses only associativity and left absorption.",
+      "definitions": [
+        {
+          "term": "Left absorption",
+          "meaning": "Trying the first input again after a second one changes nothing.",
+          "example": "xyx = xy"
+        }
+      ],
+      "sketch": "Apply left absorption to the first three factors. Leave the last two in place."
     },
     "fourth-power": {
       "reproduces": [
         "howie",
         "brown"
-      ]
+      ],
+      "known": "Regularity removes the middle occurrence of a repeated factor.",
+      "contribution": "Using the same value throughout gives a bound on repetition.",
+      "definitions": [
+        {
+          "term": "Regularity",
+          "meaning": "The middle copy of the first factor can be erased.",
+          "example": "xyxzx = xyzx"
+        }
+      ],
+      "sketch": "Replace every letter in the regularity law by the same letter. The two sides now have five and four copies."
     },
     "commuting": {
       "reproduces": [
         "howie",
         "brown"
-      ]
+      ],
+      "known": "A semilattice has associative, commutative and idempotent choice.",
+      "contribution": "The two derivations separate the use of commutativity from that of idempotence.",
+      "definitions": [
+        {
+          "term": "Idempotence",
+          "meaning": "Combining an input with itself returns it.",
+          "example": "max 3 3 ≡ 3"
+        }
+      ],
+      "sketch": "Exchange the last two factors and collapse the adjacent copies. Alternatively, apply left absorption and exchange the two factors that remain."
     },
     "band-ladder": {
       "reproduces": [
         "howie",
         "brown"
-      ]
+      ],
+      "known": "Semigroup theory names the resulting structures and their one-sided variants.",
+      "contribution": "The comparison identifies which extra laws a Haskell choice would have to satisfy.",
+      "definitions": [
+        {
+          "term": "Regularity",
+          "meaning": "A middle copy of the first input may be dropped.",
+          "example": "xyxzx = xyzx"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Assumptions beyond associativity",
+          "Structure"
+        ],
+        "rows": [
+          [
+            "Repeated inputs collapse",
+            "Band"
+          ],
+          [
+            "A unit exists",
+            "Monoid"
+          ],
+          [
+            "Both",
+            "Idempotent monoid"
+          ],
+          [
+            "A band absorbs a repeat on the left",
+            "Left regular band"
+          ]
+        ]
+      }
     },
     "independence": {
       "reproduces": [
         "howie",
         "brown"
-      ]
+      ],
+      "known": "Semigroup theory distinguishes associativity, units and idempotence.",
+      "contribution": "The comparison asks about all three properties while keeping choice uniform in the element type.",
+      "table": {
+        "headers": [
+          "Law",
+          "Question"
+        ],
+        "rows": [
+          [
+            "Associativity",
+            "Can we move the brackets?"
+          ],
+          [
+            "Unit",
+            "Is there a neutral choice?"
+          ],
+          [
+            "Idempotence",
+            "Does a repeated choice collapse?"
+          ]
+        ]
+      }
     },
     "opposite": {
       "reproduces": [
         "howie",
         "brown"
-      ]
+      ],
+      "known": "Cancellation removes a common factor from an equality.",
+      "contribution": "Combining the two ways to leave a value unchanged yields the contradiction.",
+      "definitions": [
+        {
+          "term": "Left cancellation",
+          "meaning": "Equal results with the same left input imply equal right inputs.",
+          "example": "ab = ac  ⇒  b = c"
+        }
+      ],
+      "sketch": "Combining a value with itself and combining it with the unit both return the original value. Cancel the common left input."
     },
     "residual-order": {
       "reproduces": [
         "howie",
         "brown"
-      ]
+      ],
+      "known": "Associative multiplication with a unit lets us compose extensions.",
+      "contribution": "A separate argument is needed before mutual extension can imply equality.",
+      "definitions": [
+        {
+          "term": "Preorder",
+          "meaning": "Each value compares to itself and successive comparisons can be combined.",
+          "example": "\"a\" ≤ \"ab\" ≤ \"abc\""
+        }
+      ],
+      "equations": [
+        "x ≤ y  ⇔  ∃s. x ⋄ s = y"
+      ],
+      "sketch": "The empty suffix relates each value to itself. Combine two consecutive suffixes into one using associativity."
     },
     "cycle": {
       "reproduces": [
         "numbers",
         "crt"
+      ],
+      "known": "The generalised Chinese remainder theorem tells us when two remainders can come from one index.",
+      "contribution": "The construction reads each compatible pair once in order of first appearance.",
+      "definitions": [
+        {
+          "term": "Cyclic pairing",
+          "meaning": "Zip the two repeated, nonempty lists for one joint period.",
+          "example": "cyclePair xs ys = take (lcm (length xs) (length ys))\n                       (zip (cycle xs) (cycle ys))"
+        }
+      ],
+      "equations": [
+        "position i ↦ (i mod m, i mod n)"
       ]
     },
     "sample": {
       "reproduces": [
         "numbers",
         "crt"
+      ],
+      "known": "A common divisor groups positions by their remainders.",
+      "contribution": "The suggested sample picks one representative without inspecting any labels.",
+      "definitions": [
+        {
+          "term": "Remainder class",
+          "meaning": "Positions belong together if division leaves the same remainder.",
+          "example": "0, 2, 4  -- even\n1, 3, 5  -- odd"
+        }
       ]
     },
     "phases": {
       "reproduces": [
         "numbers",
         "crt"
+      ],
+      "known": "The greatest common divisor and least common multiple determine the block size and total length.",
+      "contribution": "Reading by remainder instead of by block gives the strided sample.",
+      "definitions": [
+        {
+          "term": "Stride",
+          "meaning": "The distance between successive selected positions is the greatest common divisor.",
+          "example": "gcd 4 6 = 2"
+        }
+      ],
+      "equations": [
+        "blocks = lcm m n / gcd m n"
       ]
     },
     "strides": {
       "reproduces": [
         "numbers",
         "crt"
+      ],
+      "known": "The Chinese remainder theorem groups index pairs by the difference of their remainders.",
+      "contribution": "The search checks every stride that preserves addition and every translated cycle for these lengths.",
+      "definitions": [
+        {
+          "term": "Stride pair",
+          "meaning": "Advance the two indices by fixed steps, wrapping at the respective lengths.",
+          "example": "t ↦ (a × t mod m, b × t mod n)"
+        },
+        {
+          "term": "Section",
+          "meaning": "Choose a starting pair for each possible difference so the pair maps back to that difference.",
+          "example": "(a − b) × t ≡ t (mod g)"
+        }
+      ],
+      "equations": [
+        "g = gcd m n\ng × a ≡ 0 (mod m)\ng × b ≡ 0 (mod n)\na − b ≡ 1 (mod g)"
       ]
     },
     "crt-count": {
       "reproduces": [
         "numbers",
         "crt"
-      ]
+      ],
+      "known": "Both identities follow from the usual arithmetic of minimum, maximum and divisibility.",
+      "contribution": "The finite check compares these counts with zip and alignment across the same list lengths.",
+      "table": {
+        "headers": [
+          "Lengths four and six",
+          "Lower bound",
+          "Upper bound",
+          "Preserved count"
+        ],
+        "rows": [
+          [
+            "Extension",
+            "4",
+            "6",
+            "Sum of 10"
+          ],
+          [
+            "Divisibility",
+            "2",
+            "12",
+            "Product of 24"
+          ]
+        ]
+      },
+      "equations": [
+        "min m n + max m n = m + n\ngcd m n × lcm m n = m × n"
+      ],
+      "sketch": "For positive inputs each prime exponent occurs once as the smaller and once as the larger exponent. Adding the exponents preserves the product. If either input is zero, the least common multiple and the product are both zero."
     },
     "divisibility": {
       "reproduces": [
         "numbers",
         "crt"
+      ],
+      "known": "Both the usual order and divisibility are textbook orders on positive integers.",
+      "contribution": "The list operations realise the two meets and the two joins.",
+      "definitions": [
+        {
+          "term": "Meet and join",
+          "meaning": "The meet is the greatest shared lower bound. The join is the least shared upper bound.",
+          "example": "min 4 6 = 4  -- meet under extension\nmax 4 6 = 6  -- join under extension"
+        },
+        {
+          "term": "Extension",
+          "meaning": "A shorter list can grow by appending a suffix. Only lengths are compared.",
+          "example": "4 ≤ 6\n\"abcd\" ++ \"ef\"  -- \"abcdef\""
+        },
+        {
+          "term": "Divisibility",
+          "meaning": "A list can grow by repeating it a whole number of times.",
+          "example": "4 ∣ 12   -- three copies of \"abcd\"\n6 ∣ 12   -- two copies of \"abcdef\"\n4 ∤ 6    -- no whole number of copies"
+        },
+        {
+          "term": "zip",
+          "meaning": "Pair entries at matching positions while both lists have entries.",
+          "example": "zip \"abcd\" [1..6]  -- [('a',1),('b',2),('c',3),('d',4)]"
+        },
+        {
+          "term": "union",
+          "meaning": "Keep the first available entry at each index, filling gaps from the right.",
+          "example": "union \"abcd\" \"uvwxyz\"  -- \"abcdyz\""
+        },
+        {
+          "term": "cycle",
+          "meaning": "For two nonempty lists, repeat both and zip until their starts coincide again. The length is their least common multiple.",
+          "example": "cyclePair xs ys = take (lcm (length xs) (length ys))\n                       (zip (cycle xs) (cycle ys))"
+        },
+        {
+          "term": "sample",
+          "meaning": "Keep the initial pairs up to the greatest common divisor of the two positive lengths.",
+          "example": "sample xs ys = take (gcd (length xs) (length ys)) (zip xs ys)"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Order at lengths four and six",
+          "Meet",
+          "Join"
+        ],
+        "rows": [
+          [
+            "Extension (≤)",
+            "zip, minimum 4",
+            "union, maximum 6"
+          ],
+          [
+            "Divisibility (∣)",
+            "sample, gcd 2",
+            "cycle, lcm 12"
+          ]
+        ]
+      },
+      "related": [
+        "orders"
       ]
     },
     "inclusion": {
       "reproduces": [
         "numbers"
+      ],
+      "known": "Minimum and maximum return the two lengths in increasing order.",
+      "contribution": "The two list operations realise this addition law on occupied positions.",
+      "equations": [
+        "min m n + max m n = m + n"
       ]
     },
     "prefix": {
       "reproduces": [
         "integral"
-      ]
+      ],
+      "known": "A cyclic stream repeats its inputs at their original periods.",
+      "contribution": "The same stream makes the four stopping rules directly comparable.",
+      "table": {
+        "headers": [
+          "Prefix length",
+          "Pairs to keep at lengths four and six"
+        ],
+        "rows": [
+          [
+            "Greatest common divisor",
+            "2"
+          ],
+          [
+            "Minimum",
+            "4"
+          ],
+          [
+            "Maximum",
+            "6"
+          ],
+          [
+            "Least common multiple",
+            "12"
+          ]
+        ]
+      }
     },
     "zeros": {
       "reproduces": [
         "integral"
+      ],
+      "known": "Zero has different roles in addition, multiplication and divisibility.",
+      "contribution": "Comparing the empty cases locates the obstruction to sampling pairs.",
+      "table": {
+        "headers": [
+          "Operation with one empty input",
+          "Length when the other has three entries"
+        ],
+        "rows": [
+          [
+            "Append or union",
+            "3"
+          ],
+          [
+            "All combinations",
+            "0"
+          ],
+          [
+            "Zip",
+            "0"
+          ],
+          [
+            "Complete cycle",
+            "0"
+          ],
+          [
+            "Requested sample",
+            "3, impossible as pairs"
+          ]
+        ]
+      },
+      "equations": [
+        "gcd 0 n = n\nlcm 0 n = 0"
       ]
     },
     "empty-sample": {
       "reproduces": [
         "integral"
-      ]
+      ],
+      "known": "The greatest common divisor of zero and a positive integer is that integer.",
+      "contribution": "This boundary rules out a total pairing with the specified sample length."
     },
     "tropical": {
       "reproduces": [
         "tropical"
+      ],
+      "known": "In tropical arithmetic, addition distributes over minimum.",
+      "contribution": "The prefix example gives that arithmetic a list interpretation.",
+      "equations": [
+        "a + min b c = min (a + b) (a + c)"
       ]
     },
     "grid": {
       "reproduces": [
         "group"
+      ],
+      "known": "Subgroups ordered by inclusion combine by intersection and by generation.",
+      "contribution": "The complete grid check shows exactly which of the three laws survive.",
+      "definitions": [
+        {
+          "term": "Grid line",
+          "meaning": "A line consists of the origin and one other grid point.",
+          "example": "H = {00,10}\nV = {00,01}\nD = {00,11}"
+        },
+        {
+          "term": "Sum of subgroups",
+          "meaning": "Combine all steps from either subgroup to generate a new subgroup.",
+          "example": "V + D = {00,01,10,11}"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Grid test",
+          "Outcome"
+        ],
+        "rows": [
+          [
+            "Index product",
+            "Holds"
+          ],
+          [
+            "Modular law",
+            "Holds"
+          ],
+          [
+            "Distribution",
+            "Fails"
+          ]
+        ]
+      },
+      "equations": [
+        "A ⊆ C  ⇒  A + (B ∩ C) = (A + B) ∩ C"
       ]
     },
     "grid-general": {
       "reproduces": [
         "group"
-      ]
+      ],
+      "known": "The intersection and sum of subgroups describe two different ways to combine periods.",
+      "contribution": "Matching positions give a pullback. Choosing representatives that preserve addition also needs a splitting.",
+      "definitions": [
+        {
+          "term": "Period",
+          "meaning": "A displacement that leaves every entry unchanged.",
+          "example": "G = ℤᵏ\nA, B ⊆ G"
+        },
+        {
+          "term": "Section",
+          "meaning": "A choice of one representative for each quotient position maps back to that position.",
+          "example": "q (s x) = x"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Construction",
+          "Periods to use",
+          "Role"
+        ],
+        "rows": [
+          [
+            "Joint grid",
+            "Intersection",
+            "Pullback of matching positions"
+          ],
+          [
+            "Common quotient",
+            "Sum",
+            "Pushout identifying either period"
+          ]
+        ]
+      },
+      "equations": [
+        "joint = G / (A ∩ B)\ncommon = G / (A + B)"
+      ],
+      "sketch": "A pair of positions comes from one displacement exactly when both positions map to the same common quotient. Requiring the section to preserve addition introduces a splitting condition, as in Miyata’s criterion. Reading separate phases of a signal is a related sampling construction."
     },
     "nonabelian": {
       "reproduces": [
         "group"
-      ]
+      ],
+      "known": "Subgroups can be intersected or combined by taking all products of their elements.",
+      "contribution": "The six permutations give a small counterexample to extending the periodic count law.",
+      "definitions": [
+        {
+          "term": "Index",
+          "meaning": "Count the equal-sized copies of the subgroup needed to partition the group.",
+          "example": "[G : H] = 6 / 2 = 3"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Subgroup",
+          "Size",
+          "Index"
+        ],
+        "rows": [
+          [
+            "Generated by either swap",
+            "2",
+            "3"
+          ],
+          [
+            "Intersection",
+            "1",
+            "6"
+          ],
+          [
+            "Generated by both",
+            "6",
+            "1"
+          ]
+        ]
+      }
     },
     "ore": {
       "reproduces": [
         "ore"
+      ],
+      "known": "Ore’s theorem characterises groups whose subgroup lattices are distributive as locally cyclic.",
+      "contribution": "The period tests isolate a separate failure from adding even a short initial prefix.",
+      "definitions": [
+        {
+          "term": "Eventual period",
+          "meaning": "Count the initial positions once and then one repeating block.",
+          "example": "a b b b …  -- prefix 1, period 1"
+        },
+        {
+          "term": "Locally cyclic",
+          "meaning": "Any finite collection of steps can be expressed as multiples of one step. Two independent directions make this impossible.",
+          "example": "ℤ² = ⟨(1,0), (0,1)⟩"
+        }
       ]
     },
     "Branch": {
       "reproduces": [
         "reform"
       ],
-      "model": true
+      "model": true,
+      "known": "The MonadPlus reform proposal describes distribution over choice.",
+      "contribution": "The proposed class checks whether choosing functions commutes with applying them.",
+      "equations": [
+        "(f <!> g) <.> x ≡ (f <.> x) <!> (g <.> x)"
+      ],
+      "heading": "Applying a list of functions distributes over concatenation",
+      "lead": "Concatenate the functions and apply them, or apply each group separately and concatenate the results. The list comes out in the same order."
     },
     "Fallback": {
       "reproduces": [
         "or"
       ],
-      "model": true
+      "model": true,
+      "known": "The MonadOr proposal gives a pure result priority over its fallback.",
+      "contribution": "The proposed class isolates this test from distribution over application.",
+      "equations": [
+        "pure x <!> y ≡ pure x"
+      ],
+      "heading": "Maybe keeps the first success while lists can keep both",
+      "lead": "Once the first alternative returns a value, Maybe ignores the second. Lists append any further results."
     },
     "union-diagonal": {
       "related": [
         "Alt"
-      ]
+      ],
+      "known": "The choice laws describe distribution and the priority of a pure result.",
+      "contribution": "Applying a choice of two identity functions connects those laws to idempotence.",
+      "definitions": [
+        {
+          "term": "Left catch",
+          "meaning": "A value introduced by `pure` wins against any alternative on its right.",
+          "example": "pure a <!> y ≡ pure a"
+        },
+        {
+          "term": "Distribution",
+          "meaning": "Choosing functions before application agrees with choosing their results afterwards.",
+          "example": "(f <!> g) <.> x ≡ (f <.> x) <!> (g <.> x)"
+        }
+      ],
+      "equations": [
+        "x <!> x ≡ x"
+      ],
+      "sketch": "Choose between two pure identity functions and apply the result. Left catch reduces the choice to one identity. Distributing first gives a choice between two copies of the input."
     },
     "catch-selects": {
       "related": [
         "leech"
-      ]
+      ],
+      "known": "Leech describes biased union of partial functions.",
+      "contribution": "The left catch law determines the bias under these assumptions.",
+      "definitions": [
+        {
+          "term": "Left catch",
+          "meaning": "Putting a pure value first rules out the second choice.",
+          "example": "pure a <!> y ≡ pure a"
+        }
+      ],
+      "sketch": "Give the two sides different labels at an arbitrary key. Taking the right label contradicts left catch. Reversing the premise forces the right label instead."
     },
     "shape-order": {
       "related": [
-        "leech"
-      ]
+        "leech",
+        "orders"
+      ],
+      "known": "Sets ordered by inclusion have intersection and union as their bounds.",
+      "contribution": "The comparison shows which Haskell containers can also represent a largest shape or every complement.",
+      "definitions": [
+        {
+          "term": "Shape",
+          "meaning": "Forget the labels and keep the occupied keys.",
+          "example": "\"abc\"  ↦  {0,1,2}"
+        },
+        {
+          "term": "Complement",
+          "meaning": "Keep exactly the missing keys within a given universe.",
+          "example": "{a,b,c} ∖ {b} = {a,c}"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Shapes",
+          "Largest shape",
+          "Complements"
+        ],
+        "rows": [
+          [
+            "All subsets of the keys",
+            "All keys",
+            "Always"
+          ],
+          [
+            "Finite maps over infinitely many keys",
+            "None",
+            "Only relative to a finite set"
+          ],
+          [
+            "ZipList lengths",
+            "Infinite length",
+            "Only at the endpoints"
+          ],
+          [
+            "Finite Seq lengths",
+            "None",
+            "No general complement"
+          ]
+        ]
+      }
     },
     "leech": {
       "related": [
         "leech"
+      ],
+      "known": "Leech’s partial functions form a skew Boolean algebra.",
+      "contribution": "The open question adds uniformity in the Haskell value type.",
+      "definitions": [
+        {
+          "term": "Biased union",
+          "meaning": "Pick one side when the same key has two labels.",
+          "example": "union {1 ↦ 'a'} {1 ↦ 'b'} = {1 ↦ 'a'}"
+        }
+      ],
+      "equations": [
+        "fmap f (union x y) ≡ union (fmap f x) (fmap f y)"
       ]
     },
     "position-band": {
       "related": [
         "brown"
+      ],
+      "known": "Left regular bands describe associative choices that collapse repeats and absorb a later copy.",
+      "contribution": "The proof checks the winning list at one index for every pattern of missing values.",
+      "definitions": [
+        {
+          "term": "Positional union",
+          "meaning": "Read the first list wherever possible, then fill missing positions from the second.",
+          "example": "union \"ab\" \"xyz\" ≡ \"abz\""
+        }
       ]
     },
     "extended": {
       "related": [
         "Semialign"
+      ],
+      "known": "Alignment laws relate shared positions to positions present on either side.",
+      "contribution": "Changing priority alone separates the two ways of distributing a choice over `zip`.",
+      "definitions": [
+        {
+          "term": "Positional choice",
+          "meaning": "Use the preferred list wherever it has a value and fill gaps from the other list.",
+          "example": "first \"a\" \"bc\" ≡ \"ac\""
+        },
+        {
+          "term": "Choice in the equation",
+          "meaning": "The same symbol stands for the selected priority throughout each test.",
+          "example": "x ∨ y = first x y  -- left priority\nx ∨ y = first y x  -- right priority"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Value kept at a shared index",
+          "Choose after zipping",
+          "Choose before zipping"
+        ],
+        "rows": [
+          [
+            "First available",
+            "False",
+            "False"
+          ],
+          [
+            "Last available",
+            "False",
+            "True"
+          ]
+        ]
+      },
+      "equations": [
+        "x ∨ map fst (zip y z) ≡ map fst (zip (x ∨ y) (x ∨ z))"
       ]
     },
     "reconstruction": {
       "related": [
         "Semialign"
+      ],
+      "known": "`align` records which inputs supplied each position.",
+      "contribution": "Giving zipped pairs priority reconstructs `align` on every tested list pair.",
+      "definitions": [
+        {
+          "term": "Positional union",
+          "meaning": "Keep the first available value at each index.",
+          "example": "union \"a\" \"bc\" ≡ \"ac\""
+        }
+      ],
+      "table": {
+        "headers": [
+          "Inputs at an index",
+          "Value to keep"
+        ],
+        "rows": [
+          [
+            "Left only",
+            "This"
+          ],
+          [
+            "Right only",
+            "That"
+          ],
+          [
+            "Both",
+            "These"
+          ]
+        ]
+      },
+      "equations": [
+        "align xs ys ≡ union (map (uncurry These) (zip xs ys))\n                    (union (map This xs) (map That ys))"
       ]
     },
     "rectangular": {
       "related": [
         "Representable"
-      ]
+      ],
+      "known": "Representable functors are tables over a fixed key type.",
+      "contribution": "The split explains associative choice under a locality assumption.",
+      "definitions": [
+        {
+          "term": "Local choice",
+          "meaning": "An output entry can read only its own key in each input.",
+          "example": "choose x y k = if useLeft k then x k else y k"
+        }
+      ],
+      "sketch": "Naturality rules out inspecting labels to choose a side. With a fixed winner at each key, either bracketing reads the same entry of the same table."
     },
     "zip-polynomial": {
       "related": [
         "Zip"
-      ]
+      ],
+      "known": "The reconstruction law starts with a container of pairs.",
+      "contribution": "On a shared shape it implies the reverse round trip, starting with two containers.",
+      "definitions": [
+        {
+          "term": "Shared shape",
+          "meaning": "The two inputs have the same set of positions.",
+          "example": "[1,2]  -- positions [0,1]\n\"ab\"   -- positions [0,1]"
+        }
+      ],
+      "equations": [
+        "uncurry zip (unzip ps) ≡ ps\nunzip (zip xs ys) ≡ (xs,ys)  -- equal shapes"
+      ],
+      "sketch": "Label each position with the two entries found there. Unzipping gives the original inputs, so reconstruction fixes their zip. Unzipping once more recovers both inputs."
     },
     "missing-compatibility": {
       "related": [
@@ -502,12 +1540,79 @@
           "MonadZip",
           "Agreement with Apply pairing"
         ]
+      ],
+      "known": "The libraries discussion proposes that `mzip` preserve values introduced by `pure`.",
+      "contribution": "Two uneven rows separate preservation of `pure` from preservation of `join`.",
+      "definitions": [
+        {
+          "term": "Point",
+          "meaning": "Introduce one value into a list with `pure`.",
+          "example": "pure 3 :: [Int]  -- [3]"
+        },
+        {
+          "term": "Join",
+          "meaning": "Flatten one layer of lists by concatenating the rows.",
+          "example": "join [[1],[2,3]]  -- [1,2,3]"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Order of operations",
+          "Pairs returned",
+          "What happens at the row boundary"
+        ],
+        "rows": [
+          [
+            "Flatten, then zip",
+            "3",
+            "The middle pair crosses the boundary."
+          ],
+          [
+            "Zip rows, then flatten",
+            "2",
+            "Each row loses an unmatched value."
+          ]
+        ]
+      },
+      "equations": [
+        "mzip (pure a) (pure b) ≡ pure (a,b)\nmzip (join xss) (join yss) ≟ join (zipWith mzip xss yss)",
+        "-- Proposed preservation law, refuted by these rows\nmzip (join xss) (join yss) ≡ join (zipWith mzip xss yss)"
       ]
     },
     "map-separates": {
       "related": [
-        "Apply"
-      ]
+        "Apply",
+        "Zip"
+      ],
+      "known": "Map zip pairs entries found at the same key.",
+      "contribution": "Comparing integer and Boolean keys separates compatibility with flattening from the existence of `pure`.",
+      "definitions": [
+        {
+          "term": "Diagonal lookup",
+          "meaning": "Use the outer key again to read the selected inner map.",
+          "example": "joinAt m k = lookup k m >>= lookup k"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Key type",
+          "Can a finite map supply all keys?",
+          "Consequence"
+        ],
+        "rows": [
+          [
+            "Integer",
+            "No",
+            "A singleton can expose a missing key."
+          ],
+          [
+            "Bool",
+            "Yes",
+            "Filling both keys gives a unit."
+          ]
+        ]
+      },
+      "sketch": "At each key, flattening and pairing use the corresponding `Maybe` operations. This also supplies the monad laws for Boolean keys without a generic map instance. For integer keys choose any missing key of the proposed unit. Intersecting with a singleton there loses that entry."
     },
     "cofree-point": {
       "related": [
@@ -535,58 +1640,384 @@
           "Key.Zip.zip",
           "Applicative.pure"
         ]
+      ],
+      "known": "The projection laws require a repeated input to be recoverable, including at `Nothing`.",
+      "contribution": "The test follows the failure into `Cofree` and compares the successful monadic zip.",
+      "definitions": [
+        {
+          "term": "Cofree chain",
+          "meaning": "Each entry stores a value and an optional next entry.",
+          "example": "pure 3 :: Cofree Maybe Int  -- 3 :< Nothing"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Pairing on singleton chains",
+          "Outcome"
+        ],
+        "rows": [
+          [
+            "Zip from keys",
+            "Throws at the empty tail."
+          ],
+          [
+            "MonadZip",
+            "Returns the singleton pair."
+          ]
+        ]
+      },
+      "equations": [
+        "fmap fst (K.zip u u) ≡ u"
       ]
     },
     "mixed-comonad": {
       "related": [
         "issue45"
-      ]
+      ],
+      "known": "The comonad issue shows that the choice of pairing can affect duplication.",
+      "contribution": "The proposed classes separate preservation from the choice between application and zip.",
+      "definitions": [
+        {
+          "term": "Positional pairing",
+          "meaning": "Pair values at matching positions and recover the input when both sides are the same.",
+          "example": "map fst (zip \"ab\" \"ab\") ≡ \"ab\""
+        }
+      ],
+      "table": {
+        "headers": [
+          "Operation",
+          "What must preserve pairing",
+          "Proposed class",
+          "Refinements"
+        ],
+        "rows": [
+          [
+            "Flatten nested values",
+            "join",
+            "BindPair",
+            "Bind with Apply or ZipPair"
+          ],
+          [
+            "Read and duplicate contexts",
+            "extract and duplicate",
+            "ComonadPair",
+            "ComonadApply or ComonadZip"
+          ]
+        ]
+      }
     },
     "crosswalk-independent": {
       "related": [
         "Crosswalk"
-      ]
+      ],
+      "known": "`Crosswalk` documents the empty and mapping laws.",
+      "contribution": "Two implementations separate the proposed identity from mapping while both respect emptiness.",
+      "definitions": [
+        {
+          "term": "Identity",
+          "meaning": "Wrapping every element of a nonempty input in `Just` should preserve the input.",
+          "example": "crosswalk Just [1] ≡ Just [1]"
+        },
+        {
+          "term": "Mapping",
+          "meaning": "The two methods must agree on how they gather results.",
+          "example": "crosswalk f xs ≡ sequenceL (fmap f xs)"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Methods on nonempty lists",
+          "Empty",
+          "Identity",
+          "Mapping"
+        ],
+        "rows": [
+          [
+            "Both always empty",
+            "Pass",
+            "Fail",
+            "Pass"
+          ],
+          [
+            "Only sequenceL always empty",
+            "Pass",
+            "Pass",
+            "Fail"
+          ]
+        ]
+      }
     },
     "cube": {
       "related": [
         "Divisible",
         "Decidable"
       ],
-      "axes": true
+      "axes": true,
+      "known": "Products and alternatives already have counterparts for consumers.",
+      "contribution": "Classifying both ends of the operation shows where types coincide.",
+      "definitions": [
+        {
+          "term": "Direction",
+          "meaning": "A combination moves the pair inside the container. A split moves it out.",
+          "example": "zip   :: [a] -> [b] -> [(a,b)]\nunzip :: [(a,b)] -> ([a],[b])"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Choice",
+          "First possibility",
+          "Second possibility"
+        ],
+        "rows": [
+          [
+            "How values map",
+            "Produce outputs",
+            "Consume inputs"
+          ],
+          [
+            "Outside the type constructor",
+            "Pair",
+            "Either alternative"
+          ],
+          [
+            "Inside the type constructor",
+            "Pair",
+            "Either alternative"
+          ],
+          [
+            "Direction",
+            "Combine",
+            "Split"
+          ]
+        ]
+      }
     },
     "these-day": {
       "related": [
         "day"
-      ]
+      ],
+      "known": "Day convolution describes how to combine functors using a binary operation on their inputs.",
+      "contribution": "The comparison puts the three Haskell operations and their units side by side.",
+      "definitions": [
+        {
+          "term": "These",
+          "meaning": "The three constructors record which inputs contributed.",
+          "example": "This 1\nThat 'a'\nThese 1 'a'"
+        },
+        {
+          "term": "Day convolution",
+          "meaning": "The two inputs can be combined once we say how to turn their entries into a result.",
+          "example": "liftA2 (,) [1] \"ab\"  -- [(1,'a'),(1,'b')]"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Entries allowed",
+          "Type",
+          "Combination",
+          "Unit"
+        ],
+        "rows": [
+          [
+            "Both",
+            "Pair",
+            "Application",
+            "pure"
+          ],
+          [
+            "Exactly one",
+            "Either",
+            "Tagged choice",
+            "zero"
+          ],
+          [
+            "One or both",
+            "These",
+            "Alignment",
+            "nil"
+          ]
+        ]
+      }
     },
     "split-sum": {
       "related": [
         "Filterable"
-      ]
+      ],
+      "known": "`Filterable` provides a way to keep or discard each entry.",
+      "contribution": "This explains why splitting alternatives asks more of a functor than splitting pairs.",
+      "definitions": [
+        {
+          "term": "Unalign",
+          "meaning": "Separate the left and right contributions, including both when present.",
+          "example": "unalign (IntMap.singleton 7 (These 2 'a'))\n-- (fromList [(7,2)],fromList [(7,'a')])"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Input at a position",
+          "What a split can return"
+        ],
+        "rows": [
+          [
+            "Pair",
+            "Both values"
+          ],
+          [
+            "Either",
+            "One value"
+          ],
+          [
+            "These",
+            "One or both values"
+          ]
+        ]
+      }
     },
     "closed-independent": {
       "related": [
         "Unzip"
+      ],
+      "known": "`Unzip` projects both components by mapping.",
+      "contribution": "The proposed round trip for functions faces an extra case at `Nothing`.",
+      "definitions": [
+        {
+          "term": "Recovering a function",
+          "meaning": "Move the container from the input and output to the function itself.",
+          "example": "recover :: (Maybe a -> Maybe b) -> Maybe (a -> b)"
+        }
       ]
     },
     "free-maps": {
       "related": [
-        "Functor"
-      ]
+        "Functor",
+        "Extend"
+      ],
+      "known": "`fmap` changes values without changing their arrangement.",
+      "contribution": "The list checks show why some binary laws impose little extra structure.",
+      "table": {
+        "headers": [
+          "Operation",
+          "Construction"
+        ],
+        "rows": [
+          [
+            "Choose",
+            "Keep one input."
+          ],
+          [
+            "Split a pair",
+            "Map each projection."
+          ],
+          [
+            "Extend",
+            "Fill every position with the result of inspecting the whole input."
+          ],
+          [
+            "Combine consumers",
+            "Feed one consumer a projection of the input."
+          ]
+        ]
+      }
     },
     "triple": {
       "related": [
-        "Apply"
+        "Apply",
+        "Applicative"
+      ],
+      "known": "The `Applicative` instance for triples uses two monoids.",
+      "contribution": "Dropping `pure` suggests an `Apply` instance under weaker constraints.",
+      "definitions": [
+        {
+          "term": "Semigroup",
+          "meaning": "An associative operation combines two annotations.",
+          "example": "\"a\" <> \"b\" ≡ \"ab\""
+        }
       ]
     },
     "four-pairings": {
       "related": [
-        "crt"
-      ]
+        "crt",
+        "orders"
+      ],
+      "known": "Appending orders lengths by size and repeating whole lists orders them by divisibility.",
+      "contribution": "The four bounds determine four useful stopping points for a single pairing operation.",
+      "definitions": [
+        {
+          "term": "Pairing",
+          "meaning": "Each output entry needs one value from each input.",
+          "example": "pairs xs ys = zip (cycle xs) (cycle ys)"
+        },
+        {
+          "term": "Unmatched entry",
+          "meaning": "If either list is empty, retaining an entry from the other requires a result type that permits just one value.",
+          "example": "align [1] []  -- [This 1]"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Result for lengths four and six",
+          "Where to stop",
+          "Pairs"
+        ],
+        "rows": [
+          [
+            "Sample",
+            "Greatest common divisor",
+            "2"
+          ],
+          [
+            "Zip",
+            "Shorter length",
+            "4"
+          ],
+          [
+            "Cycle to the longer input",
+            "Longer length",
+            "6"
+          ],
+          [
+            "Complete joint cycle",
+            "Least common multiple",
+            "12"
+          ]
+        ]
+      }
     },
     "invariant-layer": {
       "related": [
-        "Inply"
+        "Inply",
+        "Invariant"
+      ],
+      "known": "`Invariant` accepts a conversion in each direction.",
+      "contribution": "Folding the two tags of a choice gives a concrete agreement check alongside rejection.",
+      "definitions": [
+        {
+          "term": "Invariant mapping",
+          "meaning": "Supply both ways of changing the element type.",
+          "example": "invmap :: Invariant f => (a -> b) -> (b -> a) -> f a -> f b"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Existing action",
+          "Conversion used",
+          "Invariant mapping becomes"
+        ],
+        "rows": [
+          [
+            "Functor",
+            "Forward",
+            "fmap"
+          ],
+          [
+            "Contravariant",
+            "Backward",
+            "contramap"
+          ]
+        ]
+      },
+      "equations": [
+        "fmap (either id id) (swerved x y) ≡ x <!> y"
       ]
     },
     "zippy-join": {
@@ -601,6 +2032,46 @@
           "Join preserves pairing",
           "MonadZip.mzip"
         ]
+      ],
+      "known": "The agreement test compares `mzip` with pairing by monadic application.",
+      "contribution": "Together with finite maps on integer keys, these examples show that neither compatibility requirement implies the other.",
+      "definitions": [
+        {
+          "term": "Zippy monad",
+          "meaning": "Here the monadic zip pairs exactly as monadic application does.",
+          "example": "mzip x y ≡ liftM2 (,) x y"
+        },
+        {
+          "term": "Join",
+          "meaning": "Flatten nested computations, respecting the order of their effects.",
+          "example": "runWriter (join (writer (writer (1,\"i\"),\"o\")))  -- (1,\"oi\")"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Type",
+          "Zip agrees with application",
+          "Join preserves zip",
+          "Self-pairing preserves the input"
+        ],
+        "rows": [
+          [
+            "Writer with lists",
+            "Yes",
+            "No",
+            "No"
+          ],
+          [
+            "ExceptT with Boolean errors",
+            "Yes",
+            "No",
+            "Yes"
+          ]
+        ]
+      },
+      "related": [
+        "MonadZip",
+        "Monad"
       ]
     },
     "crosswalk-just": {
@@ -610,7 +2081,1046 @@
           "Identity"
         ]
       ],
-      "modelsFor": "class/Crosswalk1"
+      "modelsFor": "class/Crosswalk1",
+      "known": "The library instance walks the inner layer and then the outer layer.",
+      "contribution": "The empty-row counterexample separates the proposed identity from the nonempty version, which still composes.",
+      "definitions": [
+        {
+          "term": "Proposed identity",
+          "meaning": "If an input has an entry, wrapping every entry in `Just` should preserve the entire input.",
+          "example": "crosswalk Just xs ≡ Just xs"
+        },
+        {
+          "term": "Padding",
+          "meaning": "Carry an empty row through every column that another row supplies.",
+          "example": "[Nothing,Just True]"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Second column",
+          "Empty row",
+          "Row with one entry",
+          "Row with two entries"
+        ],
+        "rows": [
+          [
+            "Nested walk",
+            "Dropped",
+            "Dropped",
+            "Kept"
+          ],
+          [
+            "Padded walk",
+            "Kept",
+            "Dropped",
+            "Kept"
+          ]
+        ]
+      },
+      "sketch": "For `Crosswalk1`, applying the inner identity gives the outer walk exactly `Just` again. Applying the outer identity then recovers both layers.",
+      "related": [
+        "Crosswalk"
+      ],
+      "equations": [
+        "crosswalk1 Just ≡ Just"
+      ]
+    },
+    "only-union": {
+      "known": "`align` keeps the positions supplied by either input.",
+      "contribution": "The conjecture asks for a converse to the list construction.",
+      "related": [
+        "Semialign"
+      ]
+    },
+    "lookup-observation": {
+      "known": "`lookup` distinguishes an absent key from a present value.",
+      "contribution": "The list calculation suggests how to test union on other types that support lookup.",
+      "related": [
+        "Lookup"
+      ]
+    },
+    "canonical": {
+      "known": "`fmap` changes outputs and `contramap` changes inputs.",
+      "contribution": "The operation chart gives two names to each of these constructions.",
+      "table": {
+        "headers": [
+          "Names in the chart",
+          "How to split"
+        ],
+        "rows": [
+          [
+            "Unapply and SumAlt",
+            "Map the two projections."
+          ],
+          [
+            "Undecide and SumDivise",
+            "Prepend the two tags."
+          ]
+        ]
+      },
+      "related": [
+        "Unzip",
+        "Divisible"
+      ]
+    },
+    "free-units": {
+      "known": "A comonad can extract a value of any element type.",
+      "contribution": "Specialising extraction to `Void` identifies the missing operation.",
+      "definitions": [
+        {
+          "term": "Void",
+          "meaning": "This type has no values, although a container of it can be empty.",
+          "example": "Nothing :: Maybe Void"
+        }
+      ],
+      "related": [
+        "Comonad"
+      ]
+    },
+    "closed-representation": {
+      "known": "A representable functor can be indexed and rebuilt at every key.",
+      "contribution": "The question asks which laws for recovering functions would guarantee such a table.",
+      "definitions": [
+        {
+          "term": "Representable functor",
+          "meaning": "Every value is a table with one entry for each key of a fixed type.",
+          "example": "index (tabulate even :: Int -> Bool) 2 ≡ True"
+        }
+      ],
+      "equations": [
+        "recover :: (f a -> f b) -> f (a -> b)"
+      ],
+      "related": [
+        "Representable"
+      ]
+    },
+    "strength": {
+      "known": "`Distributive` allows every functor as the outer layer.",
+      "contribution": "The question asks whether testing just function types would suffice.",
+      "equations": [
+        "(c -> f a) -> f (c -> a)\nFunctor g => g (f a) -> f (g a)"
+      ],
+      "related": [
+        "Distributive"
+      ]
+    },
+    "both-sided": {
+      "known": "Two biased unions can disagree at a shared key.",
+      "contribution": "The conjecture asks which functors rule out every such disagreement.",
+      "related": [
+        "leech"
+      ]
+    },
+    "phantom-sum": {
+      "known": "Filtering separates contributions on the two sides of a sum.",
+      "contribution": "This question asks for a split that chooses only one side.",
+      "related": [
+        "Filterable"
+      ]
+    },
+    "natural-band": {
+      "known": "Band theory distinguishes contracting a repeat from removing a middle copy.",
+      "contribution": "The search asks for library examples of the logical separation.",
+      "equations": [
+        "xx = x\nxyxzx = xyzx"
+      ],
+      "related": [
+        "howie"
+      ]
+    },
+    "constants": {
+      "known": "A semigroup combines two annotations associatively.",
+      "contribution": "The same multiplication serves all four ways to combine constant functors in the chart.",
+      "related": [
+        "Semigroup"
+      ]
+    },
+    "yoneda": {
+      "known": "Yoneda reduction removes quantified types by using the laws of mapping.",
+      "contribution": "Keeping every irreducible result avoids relying on the order of simplification.",
+      "definitions": [
+        {
+          "term": "Common reduction",
+          "meaning": "Both types can simplify to the same expression.",
+          "example": "(forall x. (a -> x) -> f x) ≅ f a"
+        }
+      ],
+      "related": [
+        "yoneda"
+      ]
+    },
+    "hom-map": {
+      "known": "The functor laws govern `fmap`.",
+      "contribution": "The same preservation question can be asked of `pure` and application.",
+      "equations": [
+        "fmap id ≡ id\nfmap (g . f) ≡ fmap g . fmap f"
+      ],
+      "related": [
+        "Functor"
+      ]
+    },
+    "diagonal": {
+      "known": "A profunctor changes inputs and outputs separately with `dimap`.",
+      "contribution": "Using both maps together gives the invariant action and explains how to combine products and alternatives.",
+      "definitions": [
+        {
+          "term": "Invariant mapping",
+          "meaning": "Change both occurrences of the common type at once.",
+          "example": "change :: Profunctor p => (a -> b) -> (b -> a) -> p a a -> p b b\nchange forward back = dimap back forward"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Profunctor operation",
+          "Invariant operation"
+        ],
+        "rows": [
+          [
+            "Combine pairs",
+            "gather"
+          ],
+          [
+            "Choose a branch",
+            "swerve"
+          ]
+        ]
+      },
+      "related": [
+        "Profunctor",
+        "Inply"
+      ]
+    },
+    "rediscovery": {
+      "known": "Duplication can distinguish application from positional pairing.",
+      "contribution": "The proposed control withholds the class names from the analysis.",
+      "related": [
+        "issue45"
+      ]
+    },
+    "vacuous": {
+      "known": "The choice laws can be tested even on operations that discard an input.",
+      "contribution": "A similar issue arises when extending a constant functor ignores the function supplied.",
+      "related": [
+        "Alt",
+        "Extend"
+      ]
+    },
+    "empty-bottom": {
+      "known": "Mapping a constant functor leaves its annotation unchanged.",
+      "contribution": "The correction distinguishes an empty set of positions from an empty set of examples.",
+      "related": [
+        "Functor"
+      ]
+    },
+    "zip-meet": {
+      "known": "`Apply` compares bracketings and `Unzip` compares round trips.",
+      "contribution": "These requirements can vary independently, and positional pairing can meet both.",
+      "table": {
+        "headers": [
+          "Pairing",
+          "Associates",
+          "Recovers equal shapes"
+        ],
+        "rows": [
+          [
+            "List application",
+            "Yes",
+            "No"
+          ],
+          [
+            "Custom unequal lengths",
+            "Can fail",
+            "Yes"
+          ],
+          [
+            "ZipList application and list mzip",
+            "Yes",
+            "Yes"
+          ],
+          [
+            "Pair at each fixed key",
+            "Yes",
+            "Yes"
+          ]
+        ]
+      },
+      "related": [
+        "Apply",
+        "Unzip"
+      ]
+    },
+    "monadzip-assoc": {
+      "known": "`MonadZip` specifies naturality and information preservation.",
+      "contribution": "A separating example would justify adding a separate law.",
+      "related": [
+        "MonadZip"
+      ]
+    },
+    "zip-assoc": {
+      "known": "`Zip` states an associativity law.",
+      "contribution": "The open problem is to derive the law or separate it with a counterexample.",
+      "related": [
+        "Zip"
+      ]
+    },
+    "old-comonad": {
+      "known": "`Env` keeps a fixed environment when it duplicates a value.",
+      "contribution": "This example rules out requiring idempotence of the environment operation.",
+      "related": [
+        "Comonad"
+      ]
+    },
+    "pair-symmetry": {
+      "known": "Semigroup multiplication has to associate but can depend on order.",
+      "contribution": "The Boolean word test shows why symmetry would require commuting contexts.",
+      "related": [
+        "Semigroup"
+      ]
+    },
+    "weakest": {
+      "known": "`Zip` specifies extra laws about positions and projections.",
+      "contribution": "The common preservation equations can be stated with a weaker prerequisite.",
+      "equations": [
+        "join (fmap (uncurry pair) (pair xs ys)) ≡ pair (join xs) (join ys)"
+      ],
+      "related": [
+        "Zip"
+      ]
+    },
+    "oplax-dual": {
+      "known": "A monad lets mapping commute with flattening.",
+      "contribution": "The proposed split test cannot distinguish monads when it uses these projections.",
+      "equations": [
+        "fmap fst (join p) ≡ join (fmap (fmap fst) p)\nfmap snd (join p) ≡ join (fmap (fmap snd) p)"
+      ],
+      "related": [
+        "Monad",
+        "Unzip"
+      ]
+    },
+    "crosswalk-laws": {
+      "known": "`Crosswalk` asks its two methods to agree after mapping.",
+      "contribution": "Uniform treatment of element types leaves room for a change in order.",
+      "equations": [
+        "crosswalk f xs ≡ sequenceL (fmap f xs)"
+      ],
+      "related": [
+        "Crosswalk"
+      ]
+    },
+    "crosswalk-composition": {
+      "known": "`Traversable` supplies naturality and composition laws for ordinary traversal.",
+      "contribution": "The proposed analogue asks which transformations and composed effects preserve alignment.",
+      "definitions": [
+        {
+          "term": "Preserving emptiness",
+          "meaning": "Changing the effect sends its empty value to another empty value.",
+          "example": "h nil ≡ nil"
+        }
+      ],
+      "equations": [
+        "h (align x y) ≡ align (h x) (h y)"
+      ],
+      "related": [
+        "Crosswalk",
+        "Traversable"
+      ]
+    },
+    "keyed": {
+      "known": "The `keys` interface distinguishes lookup from partial indexing.",
+      "contribution": "A fixed table identifies where total access is possible.",
+      "related": [
+        "Lookup",
+        "Representable"
+      ]
+    },
+    "adjustment": {
+      "known": "`index` and `tabulate` give two directions of a table representation.",
+      "contribution": "The replacement example isolates the extra need for decidable equality.",
+      "definitions": [
+        {
+          "term": "Decidable equality",
+          "meaning": "A test determines whether two keys are the same.",
+          "example": "False == True  -- False"
+        }
+      ],
+      "related": [
+        "Representable"
+      ]
+    },
+    "io-units": {
+      "known": "The two libraries expose different empty IO actions.",
+      "contribution": "Recording both traces and both exception types removes the spurious disagreement.",
+      "related": [
+        "Plus",
+        "io"
+      ]
+    },
+    "reduction": {
+      "known": "The preservation laws describe how pairing interacts with other operations.",
+      "contribution": "The proposed hierarchy separates compatible pairings and reuses constructions across mapping directions.",
+      "related": [
+        "Apply",
+        "Zip"
+      ]
+    },
+    "contra-these": {
+      "known": "`Divise` splits an input between two consumers.",
+      "contribution": "The open case replaces a pair of inputs by the three possibilities in `These`.",
+      "related": [
+        "Divise",
+        "Semialign"
+      ],
+      "definitions": [
+        {
+          "term": "These",
+          "meaning": "The constructor records whether the consumer receives the left input, the right input or both.",
+          "example": "This 1\nThat 'a'\nThese 1 'a'"
+        }
+      ]
+    },
+    "const-day": {
+      "known": "Day convolution starts with a way to combine two inputs.",
+      "contribution": "Projection isolates the associative case without a two-sided unit.",
+      "related": [
+        "day"
+      ]
+    },
+    "polynomial": {
+      "known": "Pairs associate with a unit type, and alignment associates with an empty alternative.",
+      "contribution": "The proposed classification varies the number of ways to keep both inputs.",
+      "definitions": [
+        {
+          "term": "Polynomial count",
+          "meaning": "Addition counts alternatives and multiplication counts pairs.",
+          "example": "Either Bool Bool  -- values: 2 + 2\n(Bool,Bool)       -- values: 2 × 2"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Construction",
+          "Ways to include both",
+          "Unit size"
+        ],
+        "rows": [
+          [
+            "Pair",
+            "One",
+            "1"
+          ],
+          [
+            "Either",
+            "None",
+            "0"
+          ],
+          [
+            "These",
+            "One",
+            "0"
+          ]
+        ]
+      },
+      "equations": [
+        "x × y                       -- unit 1\nx + y + k × x × y           -- unit 0, k ≥ 0"
+      ],
+      "related": [
+        "day",
+        "Semialign"
+      ]
+    },
+    "magma": {
+      "known": "Zip libraries specify projection and reconstruction laws.",
+      "contribution": "The distinction lets us ask about a single pairing before imposing Day associativity.",
+      "table": {
+        "headers": [
+          "Law",
+          "Inputs to compare"
+        ],
+        "rows": [
+          [
+            "Reconstruction",
+            "One collection of pairs"
+          ],
+          [
+            "Associativity",
+            "Three collections"
+          ]
+        ]
+      },
+      "related": [
+        "Zip",
+        "Key.Zip",
+        "day"
+      ]
+    },
+    "worlds": {
+      "known": "Lists and `ZipList` use different instances.",
+      "contribution": "Comparing selected operations explains where idempotence enters.",
+      "related": [
+        "zipList"
+      ]
+    },
+    "by-slot": {
+      "known": "`ZipList` supplies positional application.",
+      "contribution": "Choosing the method fixes which pairing law to test.",
+      "related": [
+        "zipList"
+      ]
+    },
+    "logical-these": {
+      "known": "`These` distinguishes contributions from one side and both sides.",
+      "contribution": "The tests recover the same count by giving zipped pairs priority.",
+      "table": {
+        "headers": [
+          "Lists of lengths two and three",
+          "Count"
+        ],
+        "rows": [
+          [
+            "Shared positions",
+            "2"
+          ],
+          [
+            "Positions with one value",
+            "1"
+          ],
+          [
+            "Total positions",
+            "3"
+          ]
+        ]
+      },
+      "related": [
+        "Semialign"
+      ]
+    },
+    "shape-only": {
+      "known": "`Const` ignores changes to the element type.",
+      "contribution": "Counting positions misses the annotation lost by the proposed test.",
+      "definitions": [
+        {
+          "term": "Constant functor",
+          "meaning": "Only the annotation is stored.",
+          "example": "Const (Sum 2) :: Const (Sum Int) Bool"
+        }
+      ],
+      "related": [
+        "Functor",
+        "Applicative"
+      ]
+    },
+    "no-duplication": {
+      "known": "Projection tests observe the entire result.",
+      "contribution": "This stronger hypothesis addresses the constant functor counterexample.",
+      "related": [
+        "Zip"
+      ]
+    },
+    "swap": {
+      "known": "The zip symmetry law compares exchanging inputs with exchanging the two components.",
+      "contribution": "The comparison separates repeated-input behaviour from priority.",
+      "related": [
+        "Zip",
+        "brown"
+      ]
+    },
+    "counts": {
+      "known": "Lists and `ZipList` combine lengths differently.",
+      "contribution": "The conjecture also compares optional values and first changes.",
+      "table": {
+        "headers": [
+          "Type",
+          "Pairing",
+          "Choice"
+        ],
+        "rows": [
+          [
+            "Lists",
+            "Multiply",
+            "Add"
+          ],
+          [
+            "ZipList",
+            "Minimum",
+            "Maximum"
+          ],
+          [
+            "Maybe",
+            "Both present",
+            "Either present"
+          ],
+          [
+            "First changes",
+            "Dual number multiplication",
+            "Componentwise addition"
+          ]
+        ]
+      },
+      "related": [
+        "zipList",
+        "dual"
+      ]
+    },
+    "append-zip": {
+      "known": "Distribution would allow choice to move across application.",
+      "contribution": "A single position refutes the corresponding law for zip and append.",
+      "related": [
+        "Alt"
+      ]
+    },
+    "heyting": {
+      "known": "In a partially ordered set there is at most one comparison between two elements.",
+      "contribution": "The analogy explains why repeated shapes can collapse.",
+      "related": [
+        "orders"
+      ]
+    },
+    "repeat-top": {
+      "known": "`Repeat` supplies a value at every position needed by zip.",
+      "contribution": "The distinction explains why a largest shape alone cannot guarantee complements.",
+      "definitions": [
+        {
+          "term": "Largest shape",
+          "meaning": "Every other shape uses a subset of these keys.",
+          "example": "repeat 'x'  -- one entry at every list index"
+        }
+      ],
+      "related": [
+        "Repeat"
+      ]
+    },
+    "difference": {
+      "known": "`Filterable` can keep or discard a value without being told its key.",
+      "contribution": "An indexed filter and a lookup suffice to compute the difference.",
+      "related": [
+        "Filterable",
+        "Lookup"
+      ]
+    },
+    "monus": {
+      "known": "Subtraction in a co-Heyting algebra is defined by a least remainder.",
+      "contribution": "Lists and maps suggest separate tests for cancellation and for this order property.",
+      "definitions": [
+        {
+          "term": "Cancellation",
+          "meaning": "Removing the same prefix on both sides preserves equality of the tails.",
+          "example": "p ++ x = p ++ y  ⇒  x = y"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Input",
+          "What to remove",
+          "Operation"
+        ],
+        "rows": [
+          [
+            "List",
+            "Known prefix",
+            "drop"
+          ],
+          [
+            "Map",
+            "Shared keys",
+            "difference"
+          ]
+        ]
+      },
+      "related": [
+        "orders"
+      ]
+    },
+    "imply": {
+      "known": "In a Heyting algebra, implication is defined by such a largest element.",
+      "contribution": "The proposal gives this operation a Haskell type and pairs it with subtraction.",
+      "definitions": [
+        {
+          "term": "Shape",
+          "meaning": "Only the occupied positions matter.",
+          "example": "void \"abc\"  -- [(),(),()]"
+        }
+      ],
+      "equations": [
+        "imply :: f a -> f b -> f ()\nz ∩ x ⊆ y  ⇔  z ⊆ imply x y"
+      ],
+      "related": [
+        "orders",
+        "Repeat"
+      ]
+    },
+    "internal-hom": {
+      "known": "Day’s construction includes an internal function object.",
+      "contribution": "The distinction explains what a count calculation leaves unspecified.",
+      "related": [
+        "day"
+      ]
+    },
+    "poly": {
+      "known": "A traversal can count positions while ignoring their labels.",
+      "contribution": "The conjecture asks how much more must be forgotten to recover idempotent operations.",
+      "related": [
+        "Traversable"
+      ]
+    },
+    "old-expo": {
+      "known": "`Distributive` quantifies over arbitrary outer functors.",
+      "contribution": "The correction identifies the weaker operation actually used.",
+      "related": [
+        "Distributive",
+        "expo"
+      ]
+    },
+    "diagonal-cancel": {
+      "known": "Zip symmetry exchanges the two components when inputs swap.",
+      "contribution": "This recovers the full diagonal law for shapes whose positions can be labelled independently.",
+      "definitions": [
+        {
+          "term": "Diagonal",
+          "meaning": "Pair an input with itself.",
+          "example": "zip \"ab\" \"ab\"  -- [('a','a'),('b','b')]"
+        }
+      ],
+      "equations": [
+        "fmap fst (pair x x) ≡ x  ⇒  fmap snd (pair x x) ≡ x"
+      ],
+      "related": [
+        "Zip"
+      ]
+    },
+    "positions": {
+      "known": "Keyed operations expose the position associated with each value.",
+      "contribution": "Following one index distinguishes matching positions from making new ones.",
+      "table": {
+        "headers": [
+          "List operation",
+          "Where a position comes from"
+        ],
+        "rows": [
+          [
+            "Zip",
+            "The same index in both inputs"
+          ],
+          [
+            "Append",
+            "A left index or an offset right index"
+          ],
+          [
+            "All combinations",
+            "One index from each input"
+          ]
+        ]
+      },
+      "related": [
+        "Lookup"
+      ]
+    },
+    "old-gcd": {
+      "known": "The Chinese remainder theorem relates periodic positions.",
+      "contribution": "The correction limits the construction to inputs with the required indexing.",
+      "related": [
+        "crt"
+      ]
+    },
+    "faithful": {
+      "known": "`These` can represent one or both contributions.",
+      "contribution": "A union of shapes alone leaves out information needed for a value-preserving join.",
+      "table": {
+        "headers": [
+          "Operation",
+          "Shared index",
+          "Unmatched index"
+        ],
+        "rows": [
+          [
+            "Zip",
+            "Both values",
+            "Omitted"
+          ],
+          [
+            "Alignment",
+            "Both values",
+            "One value"
+          ],
+          [
+            "Biased union",
+            "One preferred value",
+            "One value"
+          ]
+        ]
+      },
+      "related": [
+        "Semialign"
+      ]
+    },
+    "dioids": {
+      "known": "Tropical arithmetic uses minimum with addition.",
+      "contribution": "The proposal compares four possible structures and asks where infinite lengths are needed.",
+      "table": {
+        "headers": [
+          "Choice of length",
+          "Operation that distributes",
+          "Candidate neutral length for choice"
+        ],
+        "rows": [
+          [
+            "Minimum",
+            "Addition",
+            "Infinity"
+          ],
+          [
+            "Maximum",
+            "Addition",
+            "0"
+          ],
+          [
+            "Greatest common divisor",
+            "Multiplication",
+            "0"
+          ],
+          [
+            "Least common multiple",
+            "Multiplication",
+            "1"
+          ]
+        ]
+      },
+      "related": [
+        "tropical",
+        "numbers"
+      ]
+    },
+    "selection": {
+      "known": "Alignment records the contributions at each key.",
+      "contribution": "Comparing lists with maps separates choosing a shape from choosing its contents.",
+      "related": [
+        "Semialign"
+      ]
+    },
+    "positive": {
+      "known": "`These` can represent an entry supplied by only one input.",
+      "contribution": "The open case concerns extending a pairing from nonempty lists to empty inputs.",
+      "related": [
+        "Semialign"
+      ]
+    },
+    "primitive": {
+      "known": "Zip and repetition already supply pairs at matching positions.",
+      "contribution": "The proposal asks how to derive periodic sampling from a small set of sequence operations.",
+      "related": [
+        "Zip",
+        "Repeat"
+      ]
+    },
+    "no-hierarchy": {
+      "known": "The Chinese remainder theorem concerns indices of periodic sequences.",
+      "contribution": "The distinction limits when a new class would add anything to a representation.",
+      "related": [
+        "crt"
+      ]
+    },
+    "stream": {
+      "known": "Choice can express a computation followed by another alternative.",
+      "contribution": "An effectful cycle needs to specify when the actions run.",
+      "equations": [
+        "s = xs <!> s"
+      ],
+      "related": [
+        "Alt"
+      ]
+    },
+    "contra": {
+      "known": "`Divise` sends the parts of a split input to two consumers.",
+      "contribution": "The tests distinguish consumers that contract a repeated observation from one that adds it twice.",
+      "definitions": [
+        {
+          "term": "Consumer",
+          "meaning": "An input produces an observation, such as an integer count.",
+          "example": "Op (Sum . fromEnum) :: Op (Sum Int) Bool"
+        }
+      ],
+      "table": {
+        "headers": [
+          "Consumer",
+          "Repeating the observation"
+        ],
+        "rows": [
+          [
+            "Predicate",
+            "Same truth value"
+          ],
+          [
+            "Equivalence",
+            "Same judgement"
+          ],
+          [
+            "Comparison",
+            "Same ordering"
+          ],
+          [
+            "Op with Max",
+            "Same maximum"
+          ],
+          [
+            "Op with Sum",
+            "Twice the count"
+          ]
+        ]
+      },
+      "equations": [
+        "-- Predicate implication at each input\nimplies p q x = not (p x) || q x"
+      ],
+      "related": [
+        "Divise"
+      ]
+    },
+    "hom-set": {
+      "known": "The two adjunct methods convert functions in opposite directions.",
+      "contribution": "The corrected correspondence places each argument on the right side of the conversion.",
+      "equations": [
+        "(a -> f b) ≅ (b -> g a)"
+      ],
+      "related": [
+        "ContraAdjunction"
+      ]
+    },
+    "zero-identity": {
+      "known": "`ArrowPlus` adds choice to arrows with a zero.",
+      "contribution": "The correction makes the missing constraint explicit in both directions.",
+      "equations": [
+        "zeroArrow <+> f ≡ f\nf <+> zeroArrow ≡ f"
+      ],
+      "related": [
+        "ArrowPlus"
+      ]
+    },
+    "sequencing": {
+      "known": "The monad documentation states agreement with applicative sequencing.",
+      "contribution": "The two published orientations count as a single requirement.",
+      "equations": [
+        "(>>) ≡ (*>)"
+      ],
+      "related": [
+        "Monad",
+        "Applicative"
+      ]
+    },
+    "monad-zip-edge": {
+      "known": "`MonadZip` lists two obligations on its pairing.",
+      "contribution": "The distinction identifies where an additional equation would be needed.",
+      "related": [
+        "MonadZip"
+      ]
+    },
+    "unzip-edge": {
+      "known": "`Unzip` states projection and reconstruction laws.",
+      "contribution": "The round trip explains what needs checking beyond the existence of the split.",
+      "equations": [
+        "uncurry zip (unzip xs) ≡ xs"
+      ],
+      "related": [
+        "Unzip"
+      ]
+    },
+    "repair-or-boundary": {
+      "known": "The application conflict on `Cofree` admits a repair.",
+      "contribution": "Compare a repairable instance with effect order in `Writer` and a false disagreement in `IO`.",
+      "related": [
+        "free",
+        "MonadZip"
+      ]
     }
+  },
+  "counterexamples": {
+    "Alt/Distribution over argument choice": {
+      "heading": "Choosing arguments before applying functions can change the order of a list",
+      "known": "List choice appends the alternatives, and list application tries each function in turn.",
+      "lead": "With two functions and two alternatives, the placement of the choice determines which loop runs first."
+    },
+    "Alt/Left catch": {
+      "heading": "A list can keep more alternatives after a successful choice",
+      "known": "Left catch means that an injected value wins immediately. The Alt documentation names specific instances for this rule.",
+      "lead": "The list instance appends the second list even when the first already contains a value."
+    },
+    "Alt/Left distribution (Apply)": {
+      "heading": "Distributing application over a choice of functions can change the error",
+      "known": "The proposed distribution law compares choosing a function first with applying both alternatives first.",
+      "lead": "For Either, the two orders can return different errors even when both fail."
+    },
+    "Alt/Right distribution with Bind": {
+      "heading": "Binding both alternatives can recover a value lost by choosing first",
+      "known": "Bind passes the result of a computation to the next step.",
+      "lead": "Maybe keeps the first available input. If the next step rejects it, a second input could still have worked."
+    },
+    "Alt/Right distribution with Monad": {
+      "heading": "A monadic choice can discard a useful second input",
+      "known": "The distribution law asks whether binding both alternatives before choosing gives the same answer.",
+      "lead": "On Maybe the first available input wins, even if the next computation fails on that input."
+    },
+    "Applicative/Inject after discard": {
+      "heading": "Replacing an empty computation with pure adds a result",
+      "known": "For lists, pure produces a singleton.",
+      "lead": "Discarding an empty list and injecting the unit value changes the length from zero to one."
+    },
+    "Applicative/Pair after projection": {
+      "heading": "Separating and recombining a list of pairs can add pairs",
+      "known": "List application pairs every left choice with every right choice.",
+      "lead": "Starting with two pairs can give four. Taking the columns apart loses the information about which entries belonged together."
+    },
+    "Applicative/Project after pairing": {
+      "heading": "Pairing with an empty list loses the other list",
+      "known": "Each projection of a list of pairs takes one column.",
+      "lead": "There are no pairs when either list is empty, so both columns come back empty."
+    },
+    "Crosswalk/Identity": {
+      "heading": "Crosswalk can lose empty positions inside a nested structure",
+      "known": "The identity test wraps each value in Just and asks whether the whole occupied structure survives.",
+      "lead": "For a list of optional values, an empty inner position can disappear even when another position supplies a value."
+    },
+    "MonadFail/Failure as zero": {
+      "heading": "Replacing fail with mzero can change an error message",
+      "known": "MonadFail documents ignoring the message and returning mzero as a popular definition.",
+      "lead": "The message is observable on some instances. The suggested definition therefore cannot serve as a general law."
+    },
+    "Zip/Converse distribution": {
+      "heading": "Zipping before alignment can lose a value on lists",
+      "known": "Alignment keeps positions found on either side. Zipping keeps only shared positions.",
+      "lead": "The two orders can produce pairs of the same length with different contents."
+    },
+    "Product/Agreement with Applicative": {
+      "heading": "The two applications for Cofree can produce different lengths",
+      "known": "Cofree over Maybe represents a nonempty sequence, with a value at the root and an optional tail.",
+      "lead": "The Apply and Applicative operations agree on the result type yet can disagree on how many positions survive."
+    },
+    "SingletonShape/Singleton shape": {
+      "heading": "Duplicating a nonempty list exposes its suffixes",
+      "known": "For a shape with one position, duplication puts the original structure at that position.",
+      "lead": "On a list with two positions, the second suffix is shorter. Copying the whole list into every position gives a different answer."
+    }
+  },
+  "repairs": {
+    "Foldable1/Right reduction": "The right fold after conversion belongs to NonEmpty",
+    "Foldable1/Strict left reduction": "The strict left fold after conversion belongs to NonEmpty",
+    "Foldable1/Left reduction": "The left fold after conversion belongs to NonEmpty",
+    "Traversable/List multiplicity": "The traversal counts list results at each position",
+    "Traversable/Empty constant traversal": "An empty traversal contributes the identity to Const",
+    "ArrowLoop/Extension": "The feedback pair must stay lazy for loop to work",
+    "Decidable/Reassociate choices": "Regrouping three choices changes the first two injections",
+    "Distributive/Collection through Identity": "The inner collection uses the Identity instance",
+    "Distributive/Monadic collection": "The definition of collectM needs its function argument",
+    "FoldableWithIndex/Forget indices in foldl'": "Ignoring the index recovers the strict left fold",
+    "Key.Zip/Symmetry": "Swapping the pairs needs zipWith",
+    "Costrong/unfirst · reassociation": "Nested unfirst calls need the inverse input rearrangement",
+    "Costrong/unsecond · reassociation": "Nested unsecond calls need the inverse input rearrangement",
+    "Cochoice/unleft · sliding": "Sliding a function past unleft uses a sum",
+    "Cochoice/unright · sliding": "Sliding a function past unright uses a sum",
+    "Cochoice/unleft · reassociation": "Nested unleft calls must regroup the input sum in reverse",
+    "Cochoice/unright · reassociation": "Nested unright calls must regroup the input sum in reverse",
+    "Zip/Combining": "Mapping a binary function over zipped pairs requires uncurry",
+    "Alt/Right distribution with Bind": "Bind must use the second alternative in the second branch",
+    "Alt/Right distribution with Monad": "Monadic bind must keep both alternatives distinct",
+    "Conclude/Left identity on the live branch": "An impossible left branch must leave the right input intact",
+    "Conclude/Right identity on the live branch": "An impossible right branch must leave the left input intact",
+    "Witherable/Composition": "The inner operation in the composition law acts on Maybe"
   }
 }

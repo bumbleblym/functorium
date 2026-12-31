@@ -1,3 +1,5 @@
+import './test/articles.mjs'
+import './test/prose.mjs'
 import './test/polaris.mjs'
 import './test/slots.mjs'
 import './test/inflection.mjs'

@@ -7,7 +7,7 @@ from inspect import signature
 from io import BytesIO
 from threading import Thread
 from time import monotonic
-from urllib.parse import unquote, urljoin
+from urllib.parse import parse_qs, unquote, urljoin, urlparse
 import json
 import math
 from pathlib import Path
@@ -1956,7 +1956,7 @@ def check_title(browser,url):
     assert abs(sample()[0]-first[0])<.01
     handle.press('Enter')
     page.evaluate("Promise.all(document.getAnimations().map(a=>a.finished))")
-    assert sample()[0]>opened[0] and page.get_by_role('heading',name='Apply',exact=True).count()==1
+    assert sample()[0]>opened[0] and page.get_by_role('heading',name='Apply pairs results from two inputs.',exact=True).count()==1
     assert handle.get_attribute('aria-description') is None
     assert page.locator('#formula').aria_snapshot().count('F a × F b → F (a × b)')==1
     assert page.locator('#structureName').evaluate("""el=>{
@@ -2237,7 +2237,7 @@ def check_providers(browser,url):
         if primary!=destination:
             link=operation.locator(f'button[data-go="{destination}"]')
         link.press('Enter')
-        assert page.locator('#details h1').text_content()==destination
+        assert page.locator('#details h1 .subject').text_content()==destination
         assert not page.locator('#details').get_by_text('Compatibility', exact=True).count()
         assert page.locator('.node[aria-pressed=true]').get_attribute('data-node')==destination
         assert page.evaluate("!localStorage.length && !sessionStorage.length")
@@ -2256,7 +2256,7 @@ def check_providers(browser,url):
     counit=unit.locator('[data-go="Comonad"]')
     assert counit.is_visible()
     counit.press('Enter')
-    assert page.locator('#details h1').text_content()=='Comonad'
+    assert page.locator('#details h1 .subject').text_content()=='Comonad'
     page.close()
     print('Operation and unit providers open the corresponding class in Orion')
 
@@ -3182,10 +3182,10 @@ def check_atlas(browser, root):
         page.locator("#toOrion").click()
         assert page.url.endswith("#orion=functor"), page.url
         assert not page.locator("#explore.drawer,.node[aria-pressed=true],.node.provider").count()
-        assert page.locator("#details h1").text_content() == "Class hierarchy"
+        assert page.locator("#details h1 .subject").text_content() == "Class hierarchy"
         page.locator("#resumeOperation").click()
         assert "op=" in page.url and "selected=" not in page.url
-        assert page.locator("#details h1").text_content() == "zip"
+        assert page.locator("#details h1 .subject").text_content() == "zip"
         assert not page.locator("#details .provisions,#nodes [aria-pressed=true]").count()
         assert "type isomorphism" in page.locator("#details .shapeNote").text_content()
         assert page.locator("#details .methodList").evaluate("""list => {
@@ -3197,7 +3197,7 @@ def check_atlas(browser, root):
         slots.locator('[data-parallel=First]').select_option('MonadZip.mzip')
         slots.locator('[data-parallel=Second]').select_option('Apply.liftF2')
         assert 'Agreement with Apply pairing' in slots.inner_text()
-        assert 'min on []' in slots.inner_text() and '× on []' in slots.inner_text()
+        assert 'mzip gives the minimum of the input lengths' in slots.inner_text() and 'liftF2 gives the product of the input lengths' in slots.inner_text()
         for family, inside, outside in [('logical', 'Zip.zip', 'Apply.liftF2'),
                                          ('arithmetic', 'Apply.liftF2', 'Zip.zip')]:
             slots.locator('[data-parallel=family]').select_option(family)
@@ -3215,7 +3215,7 @@ def check_atlas(browser, root):
         page.locator("#clear").click()
         assert "op=" not in page.url and not page.locator(".node.provider").count()
         page.locator("#resumeOperation").click()
-        assert page.locator("#details h1").text_content() == "zip"
+        assert page.locator("#details h1 .subject").text_content() == "zip"
         page.locator('#details .providerLinks [data-go="Apply"]').click()
         assert "selected=Apply" in page.url and "op=" not in page.url
         page.reload()
@@ -3349,14 +3349,14 @@ def check_atlas(browser, root):
         page.locator("#searchBtn").click()
         page.locator("#q").fill("mfix")
         page.locator("#matches .result").filter(has_text="Operation · Orion").first.click()
-        assert page.locator("#details h1").text_content() == "mfix"
+        assert page.locator("#details h1 .subject").text_content() == "mfix"
         assert page.locator('#details .providerLinks [data-go="MonadFix"]').is_visible()
         assert not page.locator("#details .places [data-slice]").count()
         page.reload()
         page.locator("#details .operationFocus").wait_for()
         assert page.locator('#nodes .provider[data-slot="MonadFix"]').count() == 1
         page.locator('#details .providerLinks [data-go="MonadFix"]').click()
-        assert page.locator("#details h1").text_content() == "MonadFix"
+        assert page.locator("#details h1 .subject").text_content() == "MonadFix"
         assert page.locator("#details .provision.lit [data-operation]").text_content() == "mfix"
         book = inspector_book(page, data["lawBook"], [cls for cls, _, _ in traversals])
         claims = book["claims"]
@@ -3424,10 +3424,10 @@ def check_atlas(browser, root):
                     assert failed.count() == 1 and 'Fails' in failed.inner_text()
                 else:
                     failed = page.locator('#details .instance').filter(has_text=name)
-                    assert "Law violation · " + law in failed.text_content()
+                    assert "Law violation. This instance breaks " + law + "." in failed.text_content()
                 assert "Law violation" in observed and backing[t["support"]] in observed, (t["support"], observed)
                 if t["scope"]["kind"] == "genericProbe":
-                    assert "Generic · Refuted instance" in observed
+                    assert "Generic test. Refuted instance." in observed
                 assert "Bounded search" in verdict.locator('.tested').inner_text()
         # Exercise a refuted conjecture with an independent finite success.
         mixed = next((r, heads) for r, rule, _, _, heads in data["lawAssessment"]
@@ -3468,7 +3468,7 @@ def check_atlas(browser, root):
                                and d["contents"][0]["lawName"] == book["articles"][cls][1]["contents"]]
                     assert anchors and laws.locator('.lawSource cite a').get_attribute("href").endswith("#"+anchors[0])
             badges = laws.locator('.law h4 small').all_text_contents()
-            assert sum(label.endswith(' · Coherence') for label in badges) >= 2
+            assert sum(label.endswith(' (coherence)') for label in badges) >= 2
             # Transformation definitions belong to the term. The verdict
             # also has disclosures for per-instance trials and examples.
             definitions = laws.locator('.law > details')
@@ -3487,12 +3487,14 @@ def check_atlas(browser, root):
                     region = t['domain']
                     extent = region['bound']
                     if isinstance(extent, int):
-                        extent = "all " + count_label(extent, "shape")
-                    expected = [region['carrier'], extent, "≤" + count_label(region['positionLimit'], "input position"),
-                                count_label(t['cases'], "case")]
-                    assert line.split(" · ")[:4] == expected, line
+                        extent = ("" if extent == 1 else "all ") + count_label(extent, "shape")
+                    assert line.startswith(f"For {region['carrier']} the test covers {extent}"), line
+                    assert "Each input has at most " + count_label(region["positionLimit"], "input position") + "." in line, line
+                    expected = ("The test found a difference in " + t["difference"] + " across "
+                                if t.get("failure") else "The results agree in ")
+                    assert expected + count_label(t['cases'], "case") + "." in line, line
                 for head, n, _ in heads:
-                    assert any(t['head'] == head and count_label(n, "sampled input") in line.split(" · ")
+                    assert any(t['head'] == head and "includes " + count_label(n, "sampled input") + "." in line
                                for t, line in zip(domains, rendered))
             assert definitions.count() == (2 if cls == 'Traversable' else 1)
             for definition in definitions.all():
@@ -3635,7 +3637,7 @@ def check_catalogue(browser, url):
         assert field.get_attribute("aria-activedescendant") == active.get_attribute("id")
         field.fill("Traversable1")
         field.press("Enter")
-        assert page.locator("#details h1").text_content() == "Traversable1"
+        assert page.locator("#details h1 .subject").text_content() == "Traversable1"
         assert page.locator(".wire.dep").count() == 5
         page.locator("#pairNow").click()
         assert page.locator("#gemini").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (w, "gemini")
@@ -3685,14 +3687,15 @@ def check_inspector_actions(browser, url):
     laws.locator(':scope > summary').press('Space')
     assert page.locator('#sec-laws').is_visible()
     page.locator('#sec-rel [data-go=Apply]').first.press('Enter')
-    assert page.locator('#details h1').text_content() == 'Apply'
+    assert page.locator('#details h1 .subject').text_content() == 'Apply'
     assert page.locator('#sec-laws').is_visible()
     imports = page.locator('#sec-example .imports').text_content()
     copy(page.locator('#sec-example .snippet'), imports+'\n')
     laws.locator(':scope > summary').press('Enter')
     assert page.locator('#sec-laws').is_hidden()
     page.locator('#pairNow').press('Enter')
-    assert page.locator('#gemini h1').inner_text() == 'Gemini'
+    title = page.locator('#gemini h1').inner_text()
+    assert all(name in title for name in ('Apply', parse_qs(urlparse(page.url).fragment)['b'][0])), title
     assert '#gemini=1&' in page.url
     assert 'Apply' in copy(page.locator('#gemini .snippet').first)
     page.goto(url + '#gemini=1&a=MonadZip&b=Monad')
@@ -3707,7 +3710,7 @@ def check_inspector_actions(browser, url):
     confirmed.wait_for()
     assert 'First Bool' in confirmed.inner_text() and 'Monoid a' in confirmed.inner_text()
     assert 'quantified constraints' in contexts.inner_text()
-    assert 'Checked' in confirmed.inner_text() and 'model/edge/' in confirmed.inner_text()
+    assert 'Checked' in confirmed.inner_text() and 'model/edge/' in confirmed.text_content()
     for swapped in [False, True]:
         if swapped:
             page.locator('#swap').click()
@@ -3927,7 +3930,7 @@ def check_hierarchy(browser, url):
         assert "R ∧ A" in page.locator(".proposalList").text_content()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         fresh_document(page, url + f"?mixed={w}#orion=functor&layer=proposed&selected=ComonadApply")
-        proposal = page.locator(".proposal").filter(has_text="Apply → ComonadApply")
+        proposal = page.locator(".proposal").filter(has_text="ComonadApply would require Apply")
         proposal.locator(".modelResult").first.wait_for()
         assert "Checked" not in proposal.locator(":scope > summary").inner_text()
         # A stable model under the same rules is not a change of policy.
@@ -3939,7 +3942,7 @@ def check_hierarchy(browser, url):
             model = proposal.locator(".modelResult").filter(has=page.get_by_text(name,exact=True))
             assert model.is_visible() and model.locator("strong").inner_text() == "Checked"
             assert role in model.inner_text() and "supports the proposal" in model.inner_text()
-            assert model.locator("small").inner_text().startswith("Domain · ")
+            assert model.locator("small").inner_text().startswith("The test covers ")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         slot = page.locator(".slotLaws")
         assert "p <.> q" in slot.inner_text() and "<@>" not in slot.inner_text()
@@ -4122,7 +4125,7 @@ def check_branches(browser, url):
         page.locator('[data-branch="Pairing"]').click()
         assert camera() != original and page.locator("#branchMenu").is_hidden()
         assert page.locator("#branch").evaluate("el => el === document.activeElement")
-        assert page.locator("#details h1").text_content() == "Class hierarchy"
+        assert page.locator("#details h1 .subject").text_content() == "Class hierarchy"
         page.locator('[data-slot="Key.Zip"]').click()
         assert page.locator(".node[aria-pressed=true]:not(.offstage)").count() == 1
         link = page.locator("#details .crumb a").get_attribute("href")
@@ -4135,7 +4138,7 @@ def check_branches(browser, url):
         page.locator("#searchBtn").click()
         page.locator("#q").fill("RepeatWithIndex")
         page.locator("#q").press("Enter")
-        assert page.locator("#details h1").text_content() == "RepeatWithIndex"
+        assert page.locator("#details h1 .subject").text_content() == "RepeatWithIndex"
         assert page.locator(".wire.dep").count() == (11 if split_zip else 10)
         assert page.locator('[data-slot="Zip"]').is_enabled()
         assert camera() == overview, (w, "search moved Orion")
@@ -5875,7 +5878,8 @@ def findings_journey(browser, url, w, h):
         page.locator('.findTabs [href="#frontier=errata"]').click()
         example=page.locator("#frontier article").filter(has=page.locator("pre")).first
         assert example.locator("blockquote").text_content()
-        assert example.locator(".findingSource").get_attribute("href").startswith("https:")
+        sources = example.locator(".findingSource").all()
+        assert sources and all(s.get_attribute("href").startswith("https:") for s in sources)
         layout()
         page.locator('.findTabs [href="#frontier=bifrost"]').click()
         page.locator('.findTabs [href="#frontier=bifrost"][aria-current]').wait_for()

@@ -76,7 +76,7 @@ async()=>{
     go({orion:'functor',layer})
     for(const selected of [...ids,...candidates.keys()]){
       go({orion:locate(selected).id,selected,layer})
-      check($('#details h1').textContent===selected,'Wrong class '+$('#details h1').textContent)
+      check($('#details h1 .subject').textContent===selected,'Wrong class '+$('#details h1 .subject').textContent)
       if(layer==='proposed'){
         for(const panel of all('#details [data-readings]'))open(panel)
         for(const button of all('#details .seeQuote')){

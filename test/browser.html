@@ -55,7 +55,7 @@
     check(doc.title.startsWith('Orion · Monoidal') && $('#toOrion').textContent.trim()==='Orion' &&
       all('#toOrion svg circle').length===3 && $('#toOrion').getAttribute('aria-current')==='true',
       'Orion title, belt and active navigation')
-    check($('#details h1')?.textContent === 'Monoidal', 'Orion form link')
+    check($('#details h1 .subject')?.textContent === 'Monoidal', 'Orion form link')
     const paper = $('#details .crumb a')
     check(
       paper.href === 'https://doi.org/10.1017/S0956796807006326' &&
@@ -175,7 +175,7 @@
         $('#q').dispatchEvent(new Event('input'))
         keys('Enter')
         check(
-          $('#details h1').textContent === id && $('.node[aria-pressed=true]').dataset.node === id,
+          $('#details h1 .subject').textContent === id && $('.node[aria-pressed=true]').dataset.node === id,
           'Unreachable search result ' + id,
         )
       }
@@ -1374,14 +1374,14 @@
     click('#comparison [data-endpoint="id-product.id-product"]')
     check(!visible('#comparison') && selected() === 'id-product.id-product', 'Return to endpoint')
     click('#classLink button')
-    check(visible('#explore') && $('#details h1').textContent === 'Apply', 'Open class from operation')
+    check(visible('#explore') && $('#details h1 .subject').textContent === 'Apply', 'Open class from operation')
     setView('perspective', 0)
     const reloaded = new Promise((resolve) => (frame.onload = resolve))
     frame.contentWindow.location.reload()
     await reloaded
     const fresh = frame.contentDocument
     check(fresh.querySelector('#toOrion').getAttribute('aria-current') === 'true' &&
-      fresh.querySelector('#details h1')?.textContent === 'Apply', 'Reload restores the Orion class')
+      fresh.querySelector('#details h1 .subject')?.textContent === 'Apply', 'Reload restores the Orion class')
     fresh.querySelector('#toOperations').click()
     check(fresh.querySelector('#view-perspective').value === '0', 'Orthographic setting survives reload')
     fresh.querySelector('#viewRestore').click()

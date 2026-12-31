@@ -1,7 +1,7 @@
 import guide from './guide.json' with { type: 'json' }
 import { icon } from './icons.js'
 import { classLabel, codeBlock, copyButton, esc, highlight } from './markup.js'
-import { parallelReport, restatements, disagreements, neighbourhood } from './atlas.js'
+import { parallelReport, restatements, disagreements, neighbourhood, classSource } from './atlas.js'
 import { entries } from './data.js'
 
 export const studyFor = (op) => guide.studies[op.className]
@@ -15,7 +15,7 @@ export function refs(ids) {
       .map((id) => {
         const r = guide.references[id]
         const entry = entries[r.class ?? r.paper]
-        const name = r.class ? r.class + ' · Haddock' : r.paper ? entry.mod : r.title
+        const name = r.class ? classSource(r.class) : r.paper ? entry.mod : r.title
         return (
           '<a target="_blank" rel="noopener noreferrer" href="' +
           esc(r.url ?? entry.url) +
@@ -47,7 +47,7 @@ function diagram(law) {
       '</div>'
     )
   })
-  return '<h4>' + law.label + '</h4><div class="routes">' + columns.join('') + '</div>' + refs(law.refs)
+  return '<h4>' + law.label + '</h4><div class="routes">' + columns.join('') + '</div>'
 }
 
 export function binaryProvider(op) {
@@ -62,7 +62,7 @@ function classLink(id) {
 }
 
 function canonicalProviders([base, ...others], methods) {
-  const primary = '<div class="providers canonical"><h4>Canonical provider</h4>' + classLink(base) + '</div>'
+  const primary = '<div class="providers canonical"><h4>Mapping alone suffices</h4>' + classLink(base) + '</div>'
   if (!others.length) return primary
   const rows = others.map((id) => {
     const prefix = entries[id].mod + '.'
@@ -84,11 +84,7 @@ function classes(ids, canonical = false, methods) {
       return (
         '<h4>' + esc(id) + '</h4>' +
         codeBlock(c.def, id + ' definition') +
-        c.instances
-          .filter(([, desc]) => desc)
-          .slice(0, 2)
-          .map(([name, desc]) => '<p><code>' + esc(name) + '</code> · ' + esc(desc) + '</p>')
-          .join('') +
+        codeBlock(c.example, id + ' example', c.imp) +
         refs([id])
       )
     })
@@ -113,31 +109,27 @@ export function renderStudy(op, system = 'operational') {
   const [natural, associative, left, right] = lawsFor(op)
   const base = s.mappingClass
   const code = s.canonical ? snippet(op.operationName) : ''
-  const titles =
-    op.direction === 'Lax'
-      ? 'μ combines two contexts and η introduces the unit.'
-      : 'δ separates a context and ε gives the counit.'
   const notation =
-    '<p>× is a pair and + is Either. The diagrams use ⋆ inside F and ⊗ outside. I and J are their respective units. Product has unit () and Sum has unit Void.</p>' +
-    paragraph(titles) +
-    '<p>α reassociates to the right. λ and ρ remove a left and right unit. Both routes in each diagram must agree. Read u and v in the oriented domain.</p>' +
-    paragraph(
-      base === 'Functor'
-        ? 'F acts by fmap on maps and structural isomorphisms.'
-        : 'For contravariance, u and v run backwards in Haskell. F acts by contramap. Use the inverse underlying associator or unitor inside contramap for Fα, Fλ and Fρ.',
-    ) +
-    '<p>Assume total parametric functions, lawful mapping and extensional equality. Bottom, seq and exceptions can invalidate these equations.</p>'
+    '<p>Both routes in each diagram must give the same answer. Read the arrows from top to bottom. For example, naturality means that mapping before the operation agrees with mapping afterwards.</p>' +
+    '<p>F stands for the type constructor, such as a list. A pair (×) has a single unit value. A choice (+) uses Either and has Void as its unit. The symbol ⋆ combines types inside F and ⊗ combines them outside F. Their units are I and J respectively.</p>' +
+    paragraph(op.direction === 'Lax'
+      ? 'The operation μ combines two inputs and η introduces the unit.'
+      : 'The operation δ splits the input and the counit ε removes a unit.') +
+    '<p>The arrow α regroups three inputs to the right. The arrows λ and ρ remove a left and a right unit respectively. The identity arrow leaves its input unchanged.</p>' +
+    paragraph(base === 'Functor'
+      ? 'Use fmap to apply functions u and v or to change the grouping inside F.'
+      : 'Use contramap with u and v running backwards. For Fα, Fλ and Fρ, use contramap with the inverse regrouping or unit map.') +
+    '<p>These laws assume total functions that treat type parameters uniformly and obey the mapping laws. Functions are equal if they agree on every input. Nontermination, seq or exceptions can change the results.</p>'
+  const key = section('How to read the laws', notation)
   const alternatives = s.conversions
     .map(
       (c) =>
         '<h4>' +
-        esc(c.title) +
+        esc(c.title.replace(' · ', ' uses ')) +
         '</h4>' +
         paragraph(c.assumptions) +
         snippet(c.code) +
-        '<p><code>back . forth = id</code> and <code>forth . back = id</code> under these assumptions.</p>' +
-        paragraph(c.proof) +
-        refs(c.refs),
+        section('Proof sketch', paragraph(c.proof)),
     )
     .join('')
   return (
@@ -147,22 +139,24 @@ export function renderStudy(op, system = 'operational') {
       'copyType',
       op.operationName + ' :: ' + op.signature,
       paragraph(s.construction) +
+        (op.providers.length ? '' : paragraph('No single class in the catalogue supplies this operation.')) +
+        disagreements(op.operation) +
         classes(op.providers, s.canonical, s.coincidingMethods) +
-        parallelReport(op.operation) + restatements(op.operation) + disagreements(op.operation) +
         code +
+        restatements(op.operation) + parallelReport(op.operation) +
         '<h4>Boundary case</h4>' +
         paragraph(s.boundary) +
-        refs([base]) +
-        diagram(natural) +
-        diagram(associative),
+        key + diagram(natural) + diagram(associative) +
+        refs([base]),
     ) +
     signature(
       unitLabel(op),
       'unitType',
       'copyUnit',
       op.unitName + ' :: ' + op.unitSignature,
-      (op.unitFree ? '<p class="unitStatus">free</p>' :
-        op.unitProviders.length ? '' : '<p class="unitStatus">open question</p>') +
+      (op.unitFree ? '<span class="unitStatus">free</span>' :
+        op.unitProviders.length ? '' : '<span class="unitStatus">open question</span>') +
+        (op.unitFree ? paragraph('Free means that no extra class is needed for this function.') : '') +
         paragraph(s.unitNote) +
         classes(op.unitProviders) +
         restatements(op.unit) + disagreements(op.unit) +
@@ -170,18 +164,16 @@ export function renderStudy(op, system = 'operational') {
         (op.unitProviders.length || s.unitCode ? '' : paragraph('No class in the catalogue provides this ' + unitLabel(op).toLowerCase() + '.')) +
         '<h4>Boundary case</h4>' +
         paragraph(s.unitBoundary) +
-        refs([base]) +
-        '<h4>Coherence</h4><p>Both diagrams must commute for the same mapping action and the chosen pair of operations. A separately available ' +
+        '<h4>The two operations must agree</h4><p>Use the same mapping function in both diagrams. An independently chosen ' +
         unitLabel(op).toLowerCase() +
         ' may violate these laws.</p>' +
-        diagram(left) +
-        diagram(right),
+        key + diagram(left) + diagram(right) +
+        refs([base]),
     ) +
     section('Neighbours and strong pairs', '<div id="neighbourhood">' + neighbourhood(op, system) + '</div>') +
-    section('Overview and notation', notation) +
     section(
       'Alternative presentations',
-      '<p>Compiled Haskell with RankNTypes. Each correspondence has a proof sketch below. Tests cover representative values and do not constitute a formal proof.</p>' +
+      '<p>Each pair of functions converts in both directions. Under the stated assumptions each conversion undoes the other. The examples use RankNTypes and have been tested on representative inputs.</p>' +
         alternatives,
     ) +
     references(s.refs)

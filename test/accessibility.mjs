@@ -187,7 +187,8 @@ async () => {
     await go('orion=functor&selected=Applicative')
     for (const d of document.querySelectorAll('#details details')) d.open = true
     await sample('Class')
-    fault('#details h1','contrast',pale)
+    fault('#details h1 .subject','contrast',pale)
+    fault('#details h1 .claim','contrast',pale)
     q('#details .seeQuote').click()
     await sample('Quotation')
     const {initialPoint} = await import('./space.js')

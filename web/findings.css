@@ -330,7 +330,7 @@
 .findingStream summary{cursor:pointer;list-style:none}
 .findingStream summary::-webkit-details-marker{display:none}
 .findingStream summary:before{content:"+ ";font:var(--font-md) var(--mono)}
-.findingStream details[open] summary:before{content:"− "}
+.findingStream details[open]>summary:before{content:"− "}
 .findingStream details .findingCites{max-height:40vh;overflow:auto;line-height:2;margin-top:10px}
 .findingCards article{position:relative;
  padding:26px 0 34px;line-height:1.6;color:var(--mid);overflow-wrap:anywhere;border-top:1px solid var(--border)}
@@ -386,8 +386,22 @@
  .moduleLegend svg{height:19px}
  .moduleLegend .keyStation{height:22px}
 }
-.prior,.related,.consequence small{font-size:var(--font-sm);color:var(--muted)}
-.prior{border-radius:9px;padding:4px 9px;background:var(--surface);border:1px solid var(--border)}
+.prior,.sources,.meaning,.consequence small{font-size:var(--font-sm);color:var(--muted)}
+.findingCards :is(.prior,.sources,.contribution) b{color:var(--muted);font-size:var(--font-xs);font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-right:.4em}
+.findingCards .contribution{font-size:var(--font-sm)}
+.findingCards .className{font-weight:600;color:var(--text)}
+.findingCards :is(.original,.written,.comparison,.checks,.proof){width:100%}
+.findingCards :is(.written,.original,dd,li)>pre{margin-top:6px}
+.findingCards pre,.findingCards dd,.findingCards table,.findingText{overflow-wrap:anywhere}
+.findingCards dl{margin:0}
+.findingCards dt{font-weight:550;color:var(--text)}
+.findingCards dd{margin:4px 0 0}
+.findingCards dd+dt,.findingCards li+li{margin-top:10px}
+.findingCards .comparison{overflow-x:auto}
+.findingCards table{border-collapse:collapse;width:100%;font-size:var(--font-sm);line-height:1.4}
+.findingCards :is(th,td){text-align:left;vertical-align:top;padding:7px 5px;border-bottom:1px solid var(--subtle)}
+.findingCards th{font-weight:550;color:var(--text)}
+.findingCards :is(.proof,.checks){font-size:var(--font-sm);padding:4px 0}
 .findingCards .consequence,.findingCards .notes{border-top:1px solid var(--subtle);width:100%;font-size:var(--font-sm);padding:7px 0}
 .findingCards details summary{color:var(--text);font-weight:520}
 .findingCards details small{display:block;font-weight:400}

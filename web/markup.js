@@ -19,19 +19,31 @@ export const prose = {
   }
 }
 
-export function trialDomain({carrier,bound,qualifiers=[],innerLimit}) {
-  const parts=[typeof bound==='number'?'all '+prose.count(bound,'shape'):bound,...qualifiers]
-  if(innerLimit!=null) parts.push('≤'+prose.count(innerLimit,'inner position')+' in total')
-  return carrier+' · '+parts.join(', ')
+const conjunction=new Intl.ListFormat('en',{style:'long',type:'conjunction'})
+export const list=names=>conjunction.format(names)
+export const sentence=s=>/[.!?]$/u.test(s.trim())?s.trim():s.trim()+'.'
+
+export function evidenceText(passes,failures) {
+  const clauses=[]
+  if(passes) clauses.push('passed for '+prose.count(passes,'carrier'))
+  if(failures.length) clauses.push('failed for '+list(failures))
+  return clauses.length?sentence('The checks '+list(clauses)):'No carrier was tested.'
 }
 
-// Keep the cardinalities numeric until the last step, including in folds.
+export function trialDomain({carrier,bound,qualifiers=[],innerLimit}) {
+  const extent=typeof bound==='number'?(bound===1?'':'all ')+prose.count(bound,'shape'):bound
+  const parts=[extent,...qualifiers]
+  if(innerLimit!=null) parts.push('at most '+prose.count(innerLimit,'inner position')+' in total')
+  return sentence('For '+carrier+' the test covers '+parts.join(', '))
+}
+
 export function shapeRow({domain,cases,samples,failure,difference,prefixes}) {
-  const fields=[trialDomain(domain),'≤'+prose.count(domain.positionLimit,'input position'),prose.count(cases,'case')]
-  if(samples)fields.push(prose.count(samples,'sampled input'))
-  fields.push(failure?'difference in '+difference:'agreement')
-  if(prefixes)fields.push(prose.count(prefixes,'truncated output'))
-  return '<li>'+esc(fields.join(' · '))+'</li>'
+  const count=prose.count(cases,'case')
+  const fields=[trialDomain(domain),'Each input has at most '+prose.count(domain.positionLimit,'input position')+'.',
+    failure?'The test found a difference in '+difference+' across '+count+'.':'The results agree in '+count+'.']
+  if(samples)fields.push('The test includes '+prose.count(samples,'sampled input')+'.')
+  if(prefixes)fields.push('The check stopped early for '+prose.count(prefixes,'output')+'.')
+  return '<li>'+esc(fields.join(' '))+'</li>'
 }
 
 export const esc = value => String(value)
