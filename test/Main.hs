@@ -1259,22 +1259,26 @@ checkCatalogue = do
         invert (Judges r h RefutedInstance) = [Judges r h NotRequired]
         invert j = [j]
     in badVerdicts (change (const [])) && badVerdicts (change (\j -> [j,j])) && badVerdicts invert
+  let results = lawCases catalogue
+      verifyCases ts = () <$ validateEvidence lawIndex (\_ _ -> True) audit ts
+      -- Keep every other row and its position intact. Moving the changed
+      -- observation to the front would also change the order of evidence.
+      replaceCase t changed = [if row == t then changed else row | row <- results]
   check "removing the backing of any actual observation is rejected" $
-    let results = lawCases catalogue
-        verify ts = () <$ validateEvidence lawIndex (\_ _ -> True) audit ts
-    in not (null results) && verify results == Right () &&
-       all (\t -> isLeft (verify (t { caseSupport = "" } : filter (/=t) results))) results
+    not (null results) && verifyCases results == Right () &&
+    all (\t -> verifyCases (replaceCase t t { caseSupport = "" }) == Left "Invalid observation support") results
   check "a documented counterexample needs this input, both outputs, and a mismatch" $
-    let results = lawCases catalogue
-        verify ts = () <$ validateEvidence lawIndex (\_ _ -> True) audit ts
-        witnesses = [t | t <- results, LawReading _ es <- lawReadings audit, e <- es,
+    let witnesses = [t | t <- results, LawReading _ es <- lawReadings audit, e <- es,
                          Written _ (Counterexample k) _ <- [docDisposition e], caseSupport t == k]
-        rejectsChange t changed = isLeft (checkBuild catalogue { lawCases = changed : filter (/=t) results })
-        guarded t = isLeft (verify (filter (/=t) results)) && all (rejectsChange t)
-          [t { caseInput = "wrong witness" }, t { caseLeft = "other result" },
-           t { caseRight = caseLeft t }, t { caseRight = "wrong right side" },
-           t { caseSupport = "Only an explanation" }, t { caseInput = Text.take 1 (caseInput t) }]
-    in verify results == Right () && not (null witnesses) && all guarded witnesses
+        rejectsChange t changed =
+          checkBuild catalogue { lawCases = replaceCase t changed } == Left "Changed evidence"
+        guarded t =
+          verifyCases (filter (/=t) results) == Left "Unevaluated witness or unused evidence" &&
+          all (rejectsChange t)
+            [t { caseInput = "wrong witness" }, t { caseLeft = "other result" },
+             t { caseRight = caseLeft t }, t { caseRight = "wrong right side" },
+             t { caseSupport = "Only an explanation" }, t { caseInput = Text.take 1 (caseInput t) }]
+    in not (null witnesses) && all guarded witnesses
   check "a builtin cannot silently stand for a method in the owner's scope" $
     let render = equationIn M.Arrow
         builtinIdentity = Law "Identity" []
