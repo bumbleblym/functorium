@@ -152,10 +152,11 @@ jobs:
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
-          if [[ "$ENGINE" == chrome ]]; then
-            exec python3 test/browser.py --workers 6 google-chrome
+          python=python3
+          if [[ "$ENGINE" != chrome ]]; then
+            python="$RUNNER_TEMP/browsers/bin/python"
           fi
-          exec "$RUNNER_TEMP/browsers/bin/python" -B test/render.py "$ENGINE" --workers 4
+          exec "$python" -B test/browsers.py --hosted "$ENGINE"
 
   verification:
     name: Require complete verification

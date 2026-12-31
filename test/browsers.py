@@ -1,4 +1,4 @@
-"""Launch the local browser matrix with exec. Keep an exit record at each boundary."""
+"""Supervise a hosted browser job or the full local browser matrix."""
 
 import argparse
 import json
@@ -17,7 +17,22 @@ ENGINES = tuple(BUDGETS)
 PLAYWRIGHT = tuple(sorted(name for name in ENGINES if name != "chrome"))
 
 
-def diagnose(engine, status, lines, diagnostics=None):
+def worker_count(engine, playwright_workers=None):
+    if engine == "chrome":
+        return 6
+    return 4 if playwright_workers is None else playwright_workers
+
+
+def harness(engine, *, workers=None, playwright_python=None, chrome="google-chrome"):
+    count = str(worker_count(engine, workers))
+    if engine == "chrome":
+        return [sys.executable, "-B", "test/browser.py", "--workers", count, chrome]
+    if engine not in PLAYWRIGHT:
+        raise ValueError(f"Unknown engine {engine}")
+    return [playwright_python or sys.executable, "-B", "test/render.py", engine, "--workers", count]
+
+
+def diagnose(engine, status, lines, diagnostics=None, *, expected_workers=None):
     """A success line for a case is not a batch or process exit status."""
     active = set()
     started = set()
@@ -59,6 +74,11 @@ def diagnose(engine, status, lines, diagnostics=None):
         problems.append("worker unmatched events " + ", ".join(sorted(malformed)))
     if engine in BUDGETS and finished and not started:
         problems.append("no workers started")
+    if expected_workers is not None:
+        expected = [f"{engine}/{i}" for i in range(1, expected_workers + 1)]
+        labels = [key.split()[0] for key in started]
+        if sorted(labels) != sorted(expected):
+            problems.append(f"expected workers {expected}, saw {sorted(labels)}")
     if failed or active:
         problems.append("worker " + " ".join(f"{reason} [{name}]" for reason, keys in
                         (("failed", failed), ("unfinished", active)) for name in sorted(keys)))
@@ -69,6 +89,23 @@ def diagnose(engine, status, lines, diagnostics=None):
     if status:
         return "harness process exit after harness completion"
     return None
+
+
+def hosted(engine):
+    """Forward live output and check the transcript even on a zero exit."""
+    command = harness(engine)
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
+        lines = []
+        for raw in child.stdout:
+            sys.stdout.buffer.write(raw)
+            sys.stdout.buffer.flush()
+            lines.append(raw.decode(errors="replace"))
+        status = child.wait()
+    reason = diagnose(engine, status, lines, expected_workers=worker_count(engine))
+    if reason:
+        print(f"FAILED {engine} exit={status} — {reason}", file=sys.stderr)
+        return status or 1
+    return 0
 
 
 def record(path, **fields):
@@ -197,7 +234,7 @@ def main():
     parser.add_argument("logs", type=Path)
     parser.add_argument("--chrome", default="google-chrome")
     parser.add_argument("--playwright-python")
-    parser.add_argument("--workers", default="4")
+    parser.add_argument("--workers", type=int)
     parser.add_argument("--launcher", default=sys.executable, help="Python or a Python environment launcher")
     parser.add_argument("--matrix", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -205,14 +242,16 @@ def main():
     if not args.matrix:
         return launch(args.logs, [args.launcher, "-B", __file__, "--matrix", *sys.argv[1:]])
     # The timing sample must precede *all* worker pools, including other engines.
-    commands = [(name, [args.playwright_python or sys.executable, "-B", "test/render.py", name, "--workers", args.workers])
-                for name in PLAYWRIGHT]
-    commands.append(("chrome", [sys.executable, "-B", "test/browser.py", "--workers", "6", args.chrome]))
+    commands = [(name, harness(name, workers=args.workers, playwright_python=args.playwright_python,
+                               chrome=args.chrome))
+                for name in (*PLAYWRIGHT, "chrome")]
     return run_matrix(args.logs, commands, isolate=True)
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--engines"]:
         print("engines=" + json.dumps(ENGINES))
+    elif len(sys.argv) == 3 and sys.argv[1] == "--hosted":
+        sys.exit(hosted(sys.argv[2]))
     else:
         sys.exit(main())

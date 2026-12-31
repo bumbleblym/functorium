@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 import tarfile
 import tempfile
@@ -52,13 +53,11 @@ def guard(workflow):
     assert browser.count('          ENGINE: ${{ matrix.engine }}') == 2
     unconditional(browser, BROWSER_STEPS)
     render = browser.index('      - name: ' + BROWSER_STEPS[-1])
-    # Changing pool size is harmless. Bypassing the harness or restricting
-    # it to one group, viewport or shard would certify incomplete results.
     script = browser[browser.index('        run: |', render)+1:]
-    lines = [re.sub(r' --workers [1-9][0-9]*(?= |$)', '', line.strip()) for line in script]
-    assert lines == ['if [[ "$ENGINE" == chrome ]]; then',
-                     'exec python3 test/browser.py google-chrome', 'fi',
-                     'exec "$RUNNER_TEMP/browsers/bin/python" -B test/render.py "$ENGINE"']
+    assert [line.strip() for line in script] == [
+        'python=python3', 'if [[ "$ENGINE" != chrome ]]; then',
+        'python="$RUNNER_TEMP/browsers/bin/python"', 'fi',
+        'exec "$python" -B test/browsers.py --hosted "$ENGINE"']
     gate = job('verification')
     assert '    name: ' + GATE in gate
     assert '    if: ${{ always() }}' in gate
@@ -69,10 +68,65 @@ def guard(workflow):
     assert '          RESULTS: ${{ toJSON(needs) }}' in gate
     assert '        run: python3 -B test/promote.py --verify' in gate
     assert '    needs: verification' in job('deploy')
+    return '\n'.join(script)
 
 
 workflow = Path('.github/workflows/ci.yml').read_text()
-guard(workflow)
+browser_step = guard(workflow)
+
+
+def exercise_hosted():
+    # Run the workflow step with stand-in harnesses. The whole browser job
+    # must fail even when an incomplete harness exits successfully.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        python = root / 'browsers/bin/python'
+        python.parent.mkdir(parents=True)
+        python.symlink_to(sys.executable)
+        test = root / 'test'
+        test.mkdir()
+        (test / 'browsers.py').symlink_to(Path('test/browsers.py').resolve())
+        for script in ('render.py', 'browser.py'):
+            (test / script).write_text("""
+import os, sys
+engine = os.environ['ENGINE']
+# Pool size may change. No viewport, shard, group or probe filter is allowed.
+args = sys.argv.copy()
+workers = int(args.pop(args.index('--workers') + 1))
+args.remove('--workers')
+expected = ['test/browser.py', 'google-chrome'] if engine == 'chrome' else ['test/render.py', engine]
+assert args == expected and workers > 0, sys.argv
+assert os.environ['GITHUB_ACTIONS'] == 'true'
+fault = os.environ['FAULT']
+print('Budget started', engine)
+if fault != 'budget':
+    print('Budget finished', engine)
+for i in range(1, workers + 1):
+    key = f'{engine}/{i} pid=42'
+    if i == 1 and fault == 'missing':
+        continue
+    print('Worker started', key)
+    if i != 1 or fault != 'unfinished':
+        print('Worker finished', key)
+print('Harness finished', engine)
+sys.exit(17 if fault == 'late' else 0)
+""")
+
+        def exercise(engine, fault):
+            env = dict(os.environ, ENGINE=engine, RUNNER_TEMP=tmp, GITHUB_ACTIONS='true', FAULT=fault)
+            return subprocess.run(['bash', '-ec', browser_step], cwd=root, env=env,
+                                  capture_output=True, text=True)
+
+        for engine in ENGINES:
+            clean = exercise(engine, '')
+            assert clean.returncode == 0 and f'Harness finished {engine}' in clean.stdout, clean
+        for fault, status, cause in [('budget', 1, 'budget unfinished'), ('missing', 1, 'expected workers'),
+                                     ('unfinished', 1, 'unfinished'), ('late', 17, 'after harness completion')]:
+            failed = exercise('chrome', fault)
+            assert failed.returncode == status and cause in failed.stderr, failed
+
+
+exercise_hosted()
 
 
 def reject_change(old, new):
@@ -91,10 +145,9 @@ key, names = subprocess.check_output(['python3','-B','test/browsers.py','--engin
 assert key == "engines" and sorted(json.loads(names)) == sorted(ENGINES)
 reject_change('engine: ${{ fromJSON(needs.web.outputs.engines) }}', 'engine: [chrome]')
 reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
-reject_change('test/render.py "$ENGINE"', 'test/render.py "$ENGINE" --group counts')
-reject_change('          if [[ "$ENGINE" == chrome ]];', '          exit 0\n          if [[ "$ENGINE" == chrome ]];')
-reject_change('test/render.py', 'test/skip.py')
-reject_change('test/browser.py', 'test/skip.py')
+reject_change('--hosted "$ENGINE"', '--hosted "$ENGINE" --group counts')
+reject_change('          python=python3', '          exit 0\n          python=python3')
+reject_change('test/browsers.py --hosted', 'test/render.py')
 for key in ('browser', 'verification'):
     reject_change('  ' + key + ':\n', '  ' + key + ':\n    continue-on-error: true\n')
 for name in set(BROWSER_STEPS + GATE_STEPS):
