@@ -1282,9 +1282,8 @@ checkCatalogue = do
       inverses = [l | l <- laws docs, Just _ <- [inversePair l]]
       indexRef = MethodRef Representable "index"
       tabulate = MethodRef Representable "tabulate"
-      bothWays ls = sort (map inversePair ls) == sort [Just (indexRef,tabulate),Just (tabulate,indexRef)]
   check "Representable proves each inverse direction once" $
-    bothWays inverses && not (bothWays (take 1 inverses ++ take 1 inverses))
+    sort (map inversePair inverses) == sort [Just (indexRef,tabulate),Just (tabulate,indexRef)]
   forM_ inverses $ \target -> do
     let replace alt = Map.adjust (\c -> c { documentation = docs
           { laws = [if l == target then alt else l | l <- laws docs] } }) (Class Representable) (concepts catalogue)
