@@ -24,11 +24,14 @@ async () => {
   }
   const style = e => getComputedStyle(e)
   function contrast(e, paint) {
-    let ink = rgba(e.matches('svg text,svg tspan') ? paint.fill : paint.color)
+    const colour = e.matches('svg text,svg tspan') ? paint.fill : paint.color
+    let ink = rgba(e.matches('svg.ic') ? paint.stroke : colour)
     if (e.matches(':placeholder-shown')) ink = [...ink.slice(0,3), ink[3] * paint.opacity]
     let paper = [0,0,0,0]
     for (let p = e; p; p = p.parentElement) {
-      const s = style(p), bg = rgba(s.backgroundColor)
+      const s = style(p)
+      const backing = p.matches('.stops') ? getComputedStyle(p,'::before') : s
+      const bg = rgba(backing.backgroundColor)
       // Depth cues change as a label rotates into focus. Check its palette
       // at reading depth, retaining the opacity of the surrounding page.
       const opacity = p.matches('#vertices button, #gizmo span, #nodes button, #destinations [role=option]') ? 1 : +s.opacity
@@ -83,6 +86,14 @@ async () => {
     for (const e of root.querySelectorAll('*')) {
       if (e.matches('script,style,option,title,:disabled') ||
           e.closest('[inert],details:not([open]) > :not(summary)')) continue
+      if (e.matches('.stops svg.ic')) {
+        const ink = e.getBBox(), paint = style(e)
+        if (!ink.width || !ink.height || paint.stroke==='none' ||
+            !e.checkVisibility({visibilityProperty:true,opacityProperty:true}))
+          issues.push([e,'icon','missing ink'])
+        else if (contrast(e,paint) < 3) issues.push([e,'contrast','icon below 3:1'])
+        continue
+      }
       const control = e.matches(controls)
       const field = e.matches('textarea,input:not([type]),input[type=text],input[type=search]')
       const text = field ? e.value || e.placeholder : e.matches('select') ? e.selectedOptions[0]?.text :
@@ -188,14 +199,27 @@ async () => {
       fault('.findTabs a','target',short)
       fault('.findTabs a','target','pointer-events:none')
       fault('.findTabs a','contrast',pale)
-      if (q('.findFilter select')) {
-        fault('.findFilter select','target',short)
-        fault('.findFilter select','target','clip-path:inset(calc(50% - 10px) 0)')
-      }
       if (q('#frontier .begin')) {
         fault('.begin','target',short)
         q('.begin').click()
         await sample(view+' reading')
+      }
+      // Reach the native select even though only its sibling icon is painted.
+      const pill = q('.findDock .stops')
+      if (!pill?.querySelector('svg.ic')) throw Error('Missing Frontier control icons')
+      for (const control of pill.querySelectorAll(':scope > button, select')) {
+        control.focus({preventScroll:true})
+        if (control !== document.activeElement || control.tabIndex < 0 || control.closest('[aria-hidden=true]'))
+          throw Error('Inaccessible control '+describe(control))
+        control.blur()
+      }
+      fault('.stops svg.ic','icon','visibility:hidden!important')
+      fault('.stops svg.ic','contrast','stroke:transparent!important')
+      if (q('.findFilter select')) {
+        fault('.findFilter select','target',short)
+        fault('.findFilter select','target','clip-path:inset(calc(50% - 10px) 0)')
+      }
+      if (q('.position')) {
         if (q('.openKey')) {
           q('.openKey').click()
           await sample('Key')

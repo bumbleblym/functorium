@@ -4327,8 +4327,13 @@ def check_wheel_header(page, url):
                 page.locator('#toFrontier').click()
                 page.locator('.mondrian .begin').click()
                 open_wheel()
-            page.locator('.findFilter select').select_option('Checked')
+            # Filters belong to the hidden pill while the wheel is open.
+            status=page.get_by_label('Status',exact=True)
+            assert status.is_hidden()
+            page.keyboard.press('Escape')
             dismissed()
+            status.select_option('Checked')
+            assert status.input_value()=='Checked'
             open_wheel()
             page.locator('.findTabs a[href="#frontier=bifrost"]').click()
             page.locator('.bifrost .begin').wait_for()
@@ -4407,7 +4412,7 @@ def check_picker(page):
     page.wait_for_function("()=>document.querySelector('.stopWheel') && !document.querySelector('.stations.moving')")
     assert page.locator('.position').get_attribute('aria-expanded')=='true'
     assert page.locator('.position').is_hidden() and page.locator('.findSearch').is_hidden()
-    assert page.locator('.openKey:visible').count()==0
+    assert not page.locator('.openKey:visible,.findFilter:visible').count()
     assert page.locator('#destinations').evaluate("""menu=>{
       const box=s=>document.querySelector(s).getBoundingClientRect()
       const stops=[...menu.querySelectorAll('[data-stop]')]
@@ -4528,6 +4533,14 @@ def check_stop_wheel(page):
           return [b.x+b.width/2,b.y+b.height/2]
         }""")
 
+    def anchor(item):
+        # A folded row takes its leading edge, centre line and height
+        # from Layers. Centring the full label over it clips the text.
+        return item.evaluate("""e=>{
+          const b=e.getBoundingClientRect()
+          return [b.left,b.y+b.height/2,b.height]
+        }""")
+
     def preview(index):
         page.wait_for_function("""i=>{
           const row=document.querySelector('#destinations [aria-selected=true]')
@@ -4545,19 +4558,19 @@ def check_stop_wheel(page):
         # that gap independently of runner speed. The label and craft
         # must still start together at their original screen positions.
         start=pose()
-        button=centre(picker)
+        button=anchor(picker)
         picker.evaluate("e=>e.click()")
         step(0)
         assert current.get_attribute('aria-selected')=='true'
         assert page.locator('.wheelCraft .nozzles').evaluate("jets=>+getComputedStyle(jets).fillOpacity===0")
-        assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
+        assert math.dist(start,pose(True))<2 and math.dist(button,anchor(current))<4
         def duration():
             return page.locator('.wheelCraft').evaluate("e=>e.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.transform)).effect.getTiming().duration")
         span=duration()
         lag=round(span*.3)
         step(lag)
         delayed=pose(True)
-        assert math.dist(start,delayed)>5 and math.dist(button,centre(current))>5
+        assert math.dist(start,delayed)>5 and math.dist(button,anchor(current))>5
         assert menu.evaluate("""m=>{
           const sky=document.querySelector('.wheelSky')
           const rail=sky.querySelector('.wheelRails')
@@ -4615,13 +4628,13 @@ def check_stop_wheel(page):
           [...wheel.querySelectorAll('button')].every(b=>getComputedStyle(b).visibility==='hidden')""")
         for origin,index in [(0,4),(4,0)]:
             start=pose()
-            button=centre(picker)
+            button=anchor(picker)
             before=root.evaluate("e=>e.scrollTop")
             picker.evaluate('e=>e.click()')
             step(0)
             assert page.locator('.stations.moving').count()==1
             assert math.dist(start,pose(True))<2
-            assert math.dist(button,centre(current))<4
+            assert math.dist(button,anchor(current))<4
             assert math.dist(centre(current),centre(sibling))<4
             # Check actual projected positions at equal time intervals.
             # Repeating a pose and catching up later must fail even if
@@ -4657,7 +4670,7 @@ def check_stop_wheel(page):
             reject(glide, disturbed)
             assert opened[2]>start[2]*1.25
             assert page.locator('.wheelCraft').is_visible()
-            assert math.dist(button,centre(current))>50
+            assert math.dist(button,anchor(current))>50
             assert abs(centre(current)[1]-centre(sibling)[1])>40
             check_picker(page)
             if origin==0:
@@ -4715,11 +4728,11 @@ def check_stop_wheel(page):
             assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>
               journeyProbe().alpha(jets)*getComputedStyle(jets).fillOpacity===0"""), 'Exhaust still visible at docking'
             end=pose(True)
-            label=centre(target)
+            label=anchor(target)
             step(100)
             settled(index)
             assert math.dist(end,pose())<2
-            assert math.dist(label,centre(picker))<4
+            assert math.dist(label,anchor(picker))<4
     finally:
         step(None)
         page.clock.resume()
@@ -5104,10 +5117,10 @@ def findings_journey(browser, url, w, h):
         assert page.locator('.vehicle[aria-hidden=true]').count()==1
         assert page.locator('.position').get_attribute('aria-expanded')=='false'
         assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
-        assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
+        assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible,.findFilter:visible').count()
         # Hidden controls must stay out of keyboard focus.
         assert page.locator('.findDock').evaluate("""dock=>
-          [...dock.querySelectorAll('input,button')].every(el=>{
+          [...dock.querySelectorAll('input,button,select')].every(el=>{
             el.focus({preventScroll:true})
             return el!==document.activeElement
           })""")
@@ -5145,7 +5158,7 @@ def findings_journey(browser, url, w, h):
               throw Error('Reading above the first landing entered the launch')
             const frame=monitor.scene(), visible=frame.ink
             if(dock.inert){
-              const targets=[...dock.querySelectorAll('.findSearch,.position,.openKey')]
+              const targets=[...dock.querySelectorAll('.findSearch,.position,.openKey,.findFilter')]
               const backing=getComputedStyle(dock.querySelector('.stops'),'::before')
               if(targets.some(el=>alpha(el)>0) || +backing.opacity>0)
                 throw Error('Inert controls visible during launch')
@@ -5324,7 +5337,7 @@ def findings_journey(browser, url, w, h):
         assert end.get_attribute('aria-current')=='true'
         assert not page.locator('#destinations [data-stop][aria-current=true]').count()
         ending = end.evaluate("e=>[...e.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join('').trim()")
-        assert ending and page.locator('.position b').inner_text()==ending
+        assert ending and page.locator('#currentStop').text_content()==ending
         if page.locator(".bifrost").count():
             assert abs(center()-w/2)<2
         else:
@@ -5662,7 +5675,7 @@ def findings_journey(browser, url, w, h):
         page.clock.fast_forward(3000)
         leave_gantry(page)
         assert page.locator('.position').is_visible()
-        assert page.locator('.position b').inner_text()==page.locator(".findingStream header h2").first.inner_text()
+        assert page.locator('#currentStop').text_content()==page.locator(".findingStream header h2").first.inner_text()
         page.locator(".position").click()
         check_picker(page)
         page.keyboard.press("Escape")
@@ -5814,8 +5827,10 @@ def findings_journey(browser, url, w, h):
         assert abs(page.locator('.skyNode').first.bounding_box()['x']+page.locator('.skyNode').first.bounding_box()['width']/2-center())<2
         page.locator("#frontier").evaluate("e=>e.scrollTop-=e.scrollHeight*.04")
         page.wait_for_function("before=>document.querySelector('.cab').getBoundingClientRect().y<before",arg=low)
+        check_filter_colour(page,False)
         for level in statuses:
             page.get_by_label("Status", exact=True).select_option(label=level)
+            check_filter_colour(page,True)
             labels = page.locator(".findingMeta span").all_text_contents()
             assert labels and set(labels)=={level}, labels
             assert not page.locator(f'[data-dock]:not([data-status="{level}"])').count()
@@ -5963,7 +5978,7 @@ def findings_journey(browser, url, w, h):
         page.emulate_media(reduced_motion="no-preference")
         travel(page.locator('.begin'))
         assert page.locator('.position').is_visible()
-        assert page.locator('.position b').inner_text()==milestones[0]
+        assert page.locator('#currentStop').text_content()==milestones[0]
         check_press(page)
         check_stop_wheel(page)
         ship_at_tip()
@@ -6023,10 +6038,10 @@ def findings_journey(browser, url, w, h):
         with direct_link(onward):
             travel(onward)
         assert page.locator('.wanderer').evaluate('e=>e.style.transform')!=before
-        assert page.locator('.position b').inner_text()==milestones[1]
+        assert page.locator('#currentStop').text_content()==milestones[1]
         jump(2)
         ship_at_tip()
-        assert page.locator('.position b').inner_text()==milestones[2]
+        assert page.locator('#currentStop').text_content()==milestones[2]
         assert page.locator('[data-star="2"][aria-current=step]').count()
         assert page.locator(".starlight svg").last.evaluate("e=>+getComputedStyle(e).opacity===0")
         assert page.locator(".starMap .trail").evaluate("""p=>{
@@ -6157,7 +6172,7 @@ def leave_gantry(page):
     # readable. No extra gesture should be needed to expose the selector.
     panel=page.locator('.stations')
     assert page.locator('.position').is_visible()
-    assert page.locator('.position b').inner_text()==page.locator(".findingStream header h2").first.inner_text()
+    assert page.locator('#currentStop').text_content()==page.locator(".findingStream header h2").first.inner_text()
     docked="""p=>{
       const point=(s,y)=>new DOMPoint(0,y).matrixTransform(p.querySelector(s).getScreenCTM())
       const a=point('.gantry',-30),b=point('.coupling',35), sky=p.getBoundingClientRect()
@@ -6177,31 +6192,64 @@ def leave_gantry(page):
 
 
 def check_frontier_selectors(page, mode, width):
-    # Measure the tip relative to the two ends after CSS transforms.
-    direction="""el=>{
-      const paths=el.querySelectorAll('svg path')
-      if(paths.length!==1)return null
-      const p=paths[0],point=t=>p.getPointAtLength(t*p.getTotalLength()).matrixTransform(p.getScreenCTM())
-      const a=point(0),tip=point(.5),b=point(1)
-      const dx=tip.x-(a.x+b.x)/2,dy=tip.y-(a.y+b.y)/2
-      return dx>2 && Math.abs(dy)<1?'right':dy>2 && Math.abs(dx)<1?'down':null
-    }"""
-    assert page.locator('.position').evaluate(direction)=='right', (width,mode,'wheel chevron')
-    if mode=='mondrian':
-        assert page.locator('.findFilter').evaluate(direction)=='down', (width,'Status chevron')
-        assert page.get_by_label('Status',exact=True).evaluate("""el=>{
-          const s=getComputedStyle(el),ctx=document.createElement('canvas').getContext('2d')
-          ctx.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily
-          const longest=Math.max(...Array.from(el.options,o=>ctx.measureText(o.label).width))
-          const icon=el.nextElementSibling.getBoundingClientRect(), box=el.getBoundingClientRect()
-          const left=box.left+parseFloat(s.borderLeftWidth)+parseFloat(s.paddingLeft)
-          const right=box.right-parseFloat(s.borderRightWidth)-parseFloat(s.paddingRight)
-          // Measure the actual margins around the label and chevron together.
-          return s.appearance==='none' && s.textAlign==='center' && s.textAlignLast==='center' &&
-            Math.abs((left-box.left)-(box.right-icon.right))<1 &&
-            right+4<=icon.left && longest<=right-left+1 &&
-            document.elementFromPoint(icon.x+icon.width/2,icon.y+icon.height/2)===el
-        }"""), (width,'Status needs a centred, unclipped label and clickable chevron')
+    # Measure the actual hit targets, in visual order, independently
+    # of DOM order. A common bounding box can hide a misplaced selector.
+    names={'mondrian':['Module key','Status','Jump to level'],
+           'bifrost':['Jump to milestone'],'errata':['Status']}
+    issue=page.locator('.stops').evaluate("""(pill,names)=>{
+      const rect=e=>e.getBoundingClientRect()
+      const targets=[...pill.querySelectorAll('button,select')].filter(e=>rect(e).width && !e.closest('#destinations'))
+        .sort((a,b)=>rect(a).top-rect(b).top)
+      if(targets.length!==names.length)return 'wrong number of segments'
+      const outer=rect(pill)
+      let start=outer.top
+      const shapes=new Set()
+      for(const [i,target] of targets.entries()){
+        const b=rect(target), x=b.left+b.width/2, y=b.top+b.height/2
+        const segment=target.closest('.findFilter')??target
+        const icon=segment.querySelector('svg.ic[aria-hidden=true]')
+        if(!icon || target.getAttribute('aria-label')!==names[i] || target.disabled)
+          return 'missing or misplaced '+names[i]
+        if(Math.abs(b.width-b.height)>1 || b.width<32 || Math.abs(start-b.top)>1 ||
+            Math.abs(outer.left-b.left)>1 || Math.abs(outer.right-b.right)>1 ||
+            !target.contains(document.elementFromPoint(x,y)))return 'misaligned or blocked '+names[i]
+        const ink=rect(icon)
+        if(ink.width<14 || ink.height<14 || icon.getBBox().height<=0 ||
+            Math.abs(ink.x+ink.width/2-x)>1 || Math.abs(ink.y+ink.height/2-y)>1 ||
+            +getComputedStyle(icon).opacity===0 || getComputedStyle(icon).visibility!=='visible')
+          return 'hidden or off-centre icon for '+names[i]
+        shapes.add(icon.innerHTML)
+        if(target.matches('select')){
+          if(+getComputedStyle(target).opacity!==0)return 'visible native Status field'
+        }else{
+          // Preserve the current stop as the accessible description only.
+          const text=target.querySelector('#currentStop')
+          if(text && rect(text).width>1 && getComputedStyle(text).clipPath==='none')return 'visible stop text'
+          if([...target.childNodes].some(n=>n.nodeType===3 && n.textContent.trim()))return 'visible label for '+names[i]
+        }
+        start=b.bottom
+      }
+      if(shapes.size!==names.length)return 'duplicate glyph'
+      if(Math.abs(start-outer.bottom)>1)return 'gap below bottom control'
+    }""", names[mode])
+    assert not issue, (width,mode,issue)
+    if mode!='errata':
+        assert page.locator('.position').evaluate("""button=>{
+          const name=document.getElementById(button.getAttribute('aria-describedby'))
+          return button.getAttribute('aria-haspopup')==='dialog' && name?.textContent.trim() &&
+            document.getElementById(button.getAttribute('aria-controls'))?.contains(document.querySelector('#destinations'))
+        }"""), (width,mode,'current stop must be announced')
+
+
+def check_filter_colour(page, active):
+    assert page.locator('.findFilter svg').evaluate("""(icon,active)=>{
+      const probe=document.createElement('span')
+      probe.style.color='var(--accent)'
+      icon.parentNode.append(probe)
+      const accent=getComputedStyle(probe).color
+      probe.remove()
+      return (getComputedStyle(icon).color===accent)===active
+    }""",active), ('Status accent',active)
 
 
 def check_flight_at_width(page):
@@ -6213,6 +6261,25 @@ def check_flight_at_width(page):
 
 
 def check_corners(page, url):
+    def bottom_anchor(mode):
+        # Compare the actual bottom controls across views and check
+        # that the whole pill stays clear of the reading column.
+        corner=page.evaluate("""mode=>{
+          const box=s=>document.querySelector(s).getBoundingClientRect()
+          const s=box('.findSearch'), style=getComputedStyle(document.body)
+          const right=innerWidth-parseFloat(style.paddingRight)-s.right
+          const bottom=innerHeight-parseFloat(style.paddingBottom)-s.bottom
+          const left=parseFloat(style.paddingLeft)+right
+          const p=box(mode==='errata'?'.findFilter select':'.position'), pill=box('.stops')
+          if(right<0 || right>16 || bottom<0 || bottom>10 || Math.abs(p.left-left)>1 ||
+             p.top!==s.top || p.bottom!==s.bottom || pill.bottom!==p.bottom || pill.right>=s.left)return false
+          if(mode!=='errata' && (pill.width>box('.vehicle').width || pill.right>box('.vehicle').right ||
+             pill.right>box('.findingStream').left))return false
+          return [p.left,p.top,s.right,s.bottom]
+        }""",mode)
+        assert corner, (w,h,mode,'bottom anchor')
+        return corner
+
     def check_milestone():
         # A ring on the outside of a bend can reach the edge of the map.
         # Protect the whole road, even when a different planet is in view.
@@ -6248,37 +6315,32 @@ def check_corners(page, url):
                 page.locator('.findTabs a[href="#frontier=bifrost"]').click()
                 page.locator('.bifrost .begin').wait_for()
             page.locator('.begin').wait_for()
-            assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
-            if mode=='mondrian':
-                assert page.locator('.findFilter select').evaluate("""select=>{
-                  const r=select.getBoundingClientRect()
-                  const start=document.querySelector('.begin').getBoundingClientRect()
-                  return r.bottom<=start.top && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===select
-                }"""), (w,h,'Status blocked before launch')
+            assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible,.findFilter:visible').count()
             if mode=='mondrian' and w==320:
                 assert page.evaluate("""async()=>{
                   const root=document.querySelector('#frontier')
                   const h=document.querySelector('.stations').offsetHeight
                   const base=root.scrollHeight-root.clientHeight
-                  const box=s=>document.querySelector(s).getBoundingClientRect()
+                  const widgets=['.openKey','.findFilter','.position','.findSearch'].map(s=>document.querySelector(s))
+                  const origins=widgets.map(el=>el.getBoundingClientRect())
                   const at=async i=>{
                     root.scrollTop=base-i*h/20
                     await new Promise(repaint)
-                    const k=box('.openKey'),s=box('.findSearch')
-                    if(!document.querySelector('.findDock').inert){
-                      const p=box('.position')
-                      if(Math.abs(p.bottom-k.top)>.1 || Math.abs(k.bottom-s.bottom)>.1)throw Error('Detached controls')
-                      return k.top-p.top
+                    for(const [j,el] of widgets.entries()){
+                      const r=el.getBoundingClientRect(),o=origins[j]
+                      if(r.top!==o.top || r.left!==o.left || r.height!==o.height || r.width!==o.width)
+                        throw Error('Control moved during ascent')
                     }
-                    return 0
+                    const alpha=widgets.map(el=>+getComputedStyle(el).opacity)
+                    if(!alpha.every(a=>a===alpha[0]))throw Error('Controls faded separately')
+                    return alpha[0]
                   }
                   const up=[],back=[]
                   for(let i=0;i<=20;i++)up.push(await at(i))
-                  const height=box('.findSearch').height
                   for(let i=20;i>=0;i--)back[i]=await at(i)
-                  return up[0]===0 && up.at(-1)===height &&
+                  return up[0]===0 && up.at(-1)===1 &&
                     new Set(up).size>2 && up.every((y,i)=>y===back[i] && (!i || y>=up[i-1]))
-                }"""), 'Level must extend above Key and retract'
+                }"""), 'Pill and Search must fade together without moving during ascent or return'
             check_flight_at_width(page)
             # Inspect the reduced-motion jump in the click task itself.
             # Waiting for the next paint can miss a stale scroll timeline.
@@ -6298,34 +6360,15 @@ def check_corners(page, url):
             selector=page.locator('.position')
             selector.wait_for()
             check_frontier_selectors(page,mode,w)
-            # The corners belong to the safe viewport, even when the
-            # reading column is narrower. The button row stays put.
-            corners=page.evaluate("""()=>{
-              const box=s=>document.querySelector(s).getBoundingClientRect()
-              const s=box('.findSearch'),style=getComputedStyle(document.body)
-              const right=innerWidth-parseFloat(style.paddingRight)-s.right
-              const bottom=innerHeight-parseFloat(style.paddingBottom)-s.bottom
-              if(right<0 || right>16 || bottom<0 || bottom>10)return false
-              const left=parseFloat(style.paddingLeft)+right
-              const p=box('.position'),rail=box('.vehicle')
-              if(Math.abs(p.left-left)>1 || p.width>rail.width || p.right>rail.right || box('.stops').bottom!==s.bottom)return false
-              if(document.querySelector('.openKey')){
-                const k=box('.openKey')
-                if(Math.abs(k.left-left)>1 || k.top!==p.bottom || k.right!==p.right || k.right>=s.left)return false
-              }
-              return [left,s.top,s.right,s.bottom]
-            }""")
-            assert corners, (w,h,mode,'bottom corners')
+            corners=bottom_anchor(mode)
+            positions.append(corners)
             if mode=='mondrian':
                 check_level_title(page.locator('[data-stage="0"]'))
                 assert page.evaluate("""()=>{
                   const box=s=>document.querySelector(s).getBoundingClientRect()
                   const station=box('[data-stage="0"] .levelStation'),sky=box('.stations')
-                  const tabs=box('.findTabs'),status=box('.findFilter select'),search=box('.findSearch')
-                  const reading=box('.frontierReading')
+                  const tabs=box('.findTabs'),reading=box('.frontierReading')
                   return reading.left>=tabs.right && reading.right<=innerWidth && reading.top<tabs.bottom &&
-                    status.bottom<=search.top && Math.abs(status.right-search.right)<1 &&
-                    status.top>tabs.bottom &&
                     station.top>=sky.top && station.bottom<=sky.bottom
                 }"""), (w,h,'header wrapped or station clipped')
             else:
@@ -6393,23 +6436,12 @@ def check_corners(page, url):
             assert search.evaluate("e=>e===document.activeElement && !e.value")
             search.fill("a")
             selector.wait_for()
-            assert selector.evaluate("""button=>{
-              const name=document.getElementById(button.getAttribute('aria-describedby'))
-              const box=el=>el.getBoundingClientRect()
-              const centre=el=>box(el).left+box(el).width/2
-              const arrow=button.querySelector('svg[aria-hidden=true]')
-              return button.getAttribute('aria-haspopup')==='dialog' &&
-                document.getElementById(button.getAttribute('aria-controls'))?.contains(document.querySelector('#destinations')) &&
-                arrow && box(arrow).width>=12 && box(arrow).left>=box(name).right-.1 &&
-                box(arrow).right<=box(button).right && arrow.getBBox().height>0 &&
-                name.textContent.trim() && Math.abs(centre(name)-centre(button))<1 &&
-                box(name).height<=box(button).height+1
-            }"""), (w,mode,'current stop should be centred and announced')
+            check_frontier_selectors(page,mode,w)
             search.evaluate("e=>e.blur()")
             box=page.evaluate("""()=>{
               const box=s=>document.querySelector(s).getBoundingClientRect()
               const p=box('.stops'),s=box('.findSearch'),r=box('#frontier')
-              const bottom=box(document.querySelector('.openKey')?'.openKey':'.position')
+              const bottom=box('.position')
               const frame=box('.launchFrame'),sky=box('.stations')
               if(['top','bottom','left','right'].some(side=>Math.abs(frame[side]-sky[side])>1))return false
               return s.width>2*s.height && p.right<s.left && p.left>=0 && s.right<=innerWidth &&
@@ -6417,18 +6449,17 @@ def check_corners(page, url):
                 [p.left,bottom.top,s.right,s.bottom]
             }""")
             assert box and all(abs(x-y)<1 for x,y in zip(box,corners)), (w,mode,box,corners)
-            positions.append(box)
             selector.click()
             check_picker(page)
             page.keyboard.press('Escape')
             assert selector.is_visible() and search.input_value()=='a'
             if mode=='mondrian':
                 guide=page.locator('.openKey')
-                assert guide.inner_text().strip() and guide.is_enabled()
+                assert guide.get_attribute('aria-label')=='Module key' and guide.is_enabled()
                 guide.click()
                 assert page.evaluate("""()=>{
                   const box=s=>document.querySelector(s).getBoundingClientRect()
-                  const a=box('.position'),b=box('.openKey'),k=box('.moduleKey')
+                  const a=box('.openKey'),b=box('.position'),f=box('.findFilter'),k=box('.moduleKey')
                   const left=box('.moduleLegend section'),right=box('.moduleLegend section:last-child')
                   const key=document.querySelector('.moduleKey')
                   key.scrollTop=key.scrollHeight
@@ -6437,7 +6468,7 @@ def check_corners(page, url):
                   const hit=document.elementFromPoint(close.x+close.width/2,close.y+close.height/2)
                   return key.querySelector('button').contains(hit) &&
                     close.top>=k.top && close.bottom<=last.top && last.bottom<=k.bottom &&
-                    Math.abs(a.bottom-b.top)<2 && a.left===b.left && b.bottom<=innerHeight &&
+                    Math.abs(a.bottom-f.top)<2 && Math.abs(f.bottom-b.top)<2 && a.left===b.left && b.bottom<=innerHeight &&
                     k.bottom<=a.top && k.top>=box('.findHead').bottom-1 && left.right<=right.left &&
                     getComputedStyle(document.querySelector('.findBody')).visibility==='hidden'
                 }"""), w
@@ -6462,7 +6493,17 @@ def check_corners(page, url):
                     page.locator('.starQuestion').click()
                     assert page.locator('.questionTitle').text_content()!=title
                     assert page.locator('#frontier').evaluate('e=>e.scrollTop===0')
-        assert positions[0]==positions[1], (w,positions)
+        page.locator('.findTabs [href="#frontier=errata"]').click()
+        page.locator('.errata').wait_for()
+        check_frontier_selectors(page,'errata',w)
+        positions.append(bottom_anchor('errata'))
+        assert positions[0]==positions[1]==positions[2], (w,positions)
+        if w==390:
+            status=page.get_by_label('Status',exact=True)
+            status.select_option(index=1)
+            check_filter_colour(page,True)
+            status.select_option(index=0)
+            check_filter_colour(page,False)
         if w==320:
             # A wider system font adds a line to Foundry on some runners.
             fresh_document(page,url+"?wide-type#frontier=bifrost")

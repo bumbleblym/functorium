@@ -18,8 +18,6 @@
    space for focused links and for the final item on the Errata page. */
 #frontier{--rail:clamp(164px,27cqw,355px);--dock:0px;
  height:calc(100% - var(--h));overflow:auto;overflow-anchor:none;scrollbar-gutter:stable both-edges;font-size:var(--font-md)}
-#frontier:has(.findDock){--dock:92px;--control:42px;--dock-gap:clamp(8px,1vw,14px)}
-#frontier:has(.findDock):not(:has(.stops)){--dock:96px}
 .findInner{max-width:1440px;margin:auto;container-type:inline-size}
 .stationSymbols{width:0;height:0;position:absolute}
 .findHead,.findTabs,.findingMeta,.findingPlace{display:flex;align-items:center;gap:14px}
@@ -29,21 +27,8 @@
 .findTabs a[aria-current]{color:var(--text);border-color:currentColor}
 .frontierReading{display:inline-flex;align-items:center;gap:6px;padding-block:6px;font-weight:500;color:var(--mid)}
 .frontierReading .ic{color:var(--accent)}
-.findFilter select,.begin,.stops,.findSearch{background:var(--panel);border:1px solid var(--border);border-radius:22px;
+.begin,.findSearch{background:var(--panel);border:1px solid var(--border);border-radius:22px;
  color:var(--text);font-size:var(--font-sm)}
-/* Size to the longest option. Centre the label in the space before
-   the chevron, with equal margins around the pair. */
-/* Status belongs to the filters. Keep it accessible before the
-   search is revealed, clear of the launch and wheel buttons. */
-.findFilter{display:flex;align-items:center;position:fixed;z-index:6;
- right:calc(env(safe-area-inset-right) + var(--dock-gap));
- bottom:calc(env(safe-area-inset-bottom) + var(--filter-offset, var(--control)) + 10px);
- --arrow:16px;--edge:10px;--gap:6px}
-.findDock[inert]+.findFilter{--filter-offset:calc(5dvh + 42px)}
-.findDock:has(.position[aria-expanded=true])+.findFilter{--filter-offset:50px}
-.findFilter select{-webkit-appearance:none;appearance:none;cursor:pointer;height:36px;
- text-align:center;text-align-last:center;padding:0 calc(var(--edge) + var(--arrow) + var(--gap)) 0 var(--edge)}
-.findFilter .ic{position:absolute;right:calc(var(--edge) + 1px);width:var(--arrow);height:var(--arrow);pointer-events:none}
 .findHead{min-height:57px}
 .findBody{position:relative}
 /* The scroll box uses ordinary, positive scrollTop in all engines.
@@ -104,50 +89,42 @@
 /* Pin the control stacks to the same corners in both journeys. */
 @property --dock-reveal{syntax:"<number>";inherits:true;initial-value:1}
 .findDock{position:fixed;z-index:6;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
- height:var(--dock);pointer-events:none;
+ --control:42px;pointer-events:none;
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;
- padding:4px var(--dock-gap);gap:10px;container-type:inline-size}
-/* Composite the two corners separately. A group fade would blend an
-   empty strip the width of the screen over the moving planet. */
-.stops::before,.findSearch,.openKey,.position{opacity:var(--dock-reveal,1)}
-/* Prepare the small corner surfaces before the reveal. Creating their
-   backing stores as the first reading arrives stalls mobile WebKit. */
-.stops::before,.position,.openKey,.stops + .searchSlot .findSearch{will-change:transform,opacity}
-/* Reserve the controls' layout before they fade in. */
-.findDock[inert]{visibility:hidden}
-.stops,.findSearch{border:0}
-.findSearch{pointer-events:auto}
-/* Only the outer control fades. Passing every sample down to the
-   input invalidates its native paint on each frame of the reveal. */
-.findSearch>*{--dock-reveal:initial}
-/* A painted outline follows the rounded dock without a blur pass
-   on the first frame that reveals these controls. */
-.stops::before,.findSearch{outline:1px solid var(--border)}
-/* The level grows upward from Key, which stays on the bottom edge. */
-.stops{position:relative;width:min(164px,var(--rail) - 2*var(--dock-gap));display:flex;flex-direction:column;
- background:none;isolation:isolate;pointer-events:none}
-.stops::before{content:"";position:absolute;inset:0;background:var(--panel);border-radius:inherit;z-index:-1}
-/* Reuse the growing background instead of painting the entire selector
-   on each frame while the level rises above Key. */
-.stops:has(.openKey)::before{transform-origin:bottom;transform:scaleY(calc((1 + var(--dock-reveal))/2))}
-.position,.openKey{pointer-events:auto;display:flex;width:100%;height:var(--control);border-radius:21px;padding-inline:8px}
-.position:has(+.openKey){border-radius:21px 21px 0 0;transform-origin:bottom;
- transform:scaleY(var(--dock-reveal));opacity:calc(4*var(--dock-reveal) - 3)}
-.position{position:relative;gap:0;--arrow:16px;-webkit-tap-highlight-color:transparent}
+ padding:4px clamp(8px,1vw,14px);gap:10px;container-type:inline-size}
+/* The last segment anchors the pill at the safe bottom edge. Extra
+   controls occupy space above it without widening the rail. */
+.stops{position:relative;display:flex;flex-direction:column;isolation:isolate;
+ width:var(--control);border-radius:24px;pointer-events:auto}
+.stops::before{content:"";position:absolute;inset:0;background:var(--surface);border-radius:inherit;z-index:-1}
+.stops :is(.position,.openKey,.findFilter){position:relative;display:flex;align-items:center;justify-content:center;
+ width:var(--control);height:var(--control);border-radius:50%;color:var(--mid);-webkit-tap-highlight-color:transparent}
+.stops .position{color:var(--accent)}
+.stops :is(.position,.openKey,.findFilter):hover{background:var(--hover)}
+.stops :is(button:focus-visible,.findFilter:has(:focus-visible)){outline:2px solid var(--accent);outline-offset:-3px}
+.stops :is(button,.findFilter)+:is(button,.findFilter)::before{content:"";position:absolute;
+ top:0;width:50%;height:1px;background:var(--border);pointer-events:none}
+/* Keep the native picker over the entire filter icon. */
+.findFilter select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:1rem}
+.stops .findFilter:has(option:checked:not([value=""])),
+.findDock:has(+ .moduleKey:popover-open) .openKey{color:var(--accent);background:var(--tint)}
+.findFilter:has(option:checked:not([value=""]))::after{content:"";position:absolute;top:12%;right:12%;
+ width:5px;height:5px;border-radius:50%;background:currentColor;pointer-events:none}
 /* Tint without moving the selector or changing the wheel's launch point. */
 .position:active:not(:disabled){filter:none}
 .position::after{content:"";position:absolute;inset:0;pointer-events:none;
  border-radius:inherit;background:var(--tint);opacity:0}
 .position.pressed::after{opacity:1}
-.position .ic{rotate:-90deg}
-.position .ic,.position:before{width:var(--arrow);height:var(--arrow)}
-/* Give the label matching space on the left, yielding first on long names. */
-.position:before{content:"";flex-shrink:999}
-.position b{min-width:0;line-height:1.2;font-weight:500;white-space:normal;overflow-wrap:anywhere}
-.position+.openKey{border-radius:0 0 21px 21px;border-top:1px solid var(--border);color:var(--mid)}
+/* Composite only the small corner surfaces as the journey launches.
+   The native inputs do not need to inherit each sample of the fade. */
+.findDock[inert]{visibility:hidden}
+.stops::before,.findSearch,.openKey,.findFilter,.position{opacity:var(--dock-reveal,1)}
+.stops::before,.position,.openKey,.findFilter,.findSearch{will-change:opacity}
+.findFilter>*,.findSearch>*{--dock-reveal:initial}
+.stops::before,.findSearch{outline:1px solid var(--border)}
+.findSearch{border:0;pointer-events:auto}
 :is(.bifrost,#destinations) time{display:inline-block;font:var(--font-xs) var(--mono);color:var(--muted);white-space:nowrap}
 .bifrost h2 time{vertical-align:middle}
-.position:hover,.openKey:hover{background:var(--hover)}
 /* The slot owns the final width. Roll the leading edge across it,
    keeping the right edge fixed and the covered text clickable until
    the field actually reaches it. */
@@ -269,7 +246,7 @@
 @starting-style{.flying .scenery.present .flypast{opacity:0}}
 /* Only the plane clips the sky. Give each translating band the
    height of its silhouette, including on a direct wheel landing. */
-.skyBand{position:absolute;inset:var(--height) 0 auto}
+.skyBand{position:absolute;inset:calc(var(--height)*var(--skyFraction,1)) 0 auto}
 /* Keep only the active level’s two pairs of moving bands on layers.
    Earlier levels keep their paused pose without reserving textures. */
 @media(prefers-reduced-motion:no-preference){
@@ -339,9 +316,6 @@
  .flying .scenery.present .skyPlane,.scenery .flypast,.scenery .flypast svg{animation:none;transition:none;visibility:hidden}
 }
 .findingStream :is(a,button,summary){scroll-margin-bottom:var(--dock)}
-/* Bifrost has a single row. Reserving two can scroll an already
-   visible next-stop button back toward the pad when it takes focus. */
-.bifrost .findingStream :is(a,button,summary){scroll-margin-bottom:calc(var(--dock)/2)}
 .errata .findingStream,.single{width:calc(100% - 2 * var(--gutter));margin:auto;max-width:840px}
 .single{padding-block:30px}
 .errata .findingStream section{padding-bottom:62px}
@@ -440,9 +414,7 @@
 @media(max-width:850px){
  .findHead{min-height:49px;gap:7px;padding:6px 10px}
  .findTabs{gap:clamp(9px,3vw,18px)}
- .findFilter{--arrow:13px;--edge:9px;--gap:5px}
  #frontier{--rail:clamp(96px,26cqw,178px)}
- .position{--arrow:13px;font-size:var(--font-xs);padding-inline:3px}
  .findingCards article{padding:18px 0 25px}
  .findingCards h2{font-size:1.04rem}
  .findingMeta{flex-wrap:wrap;gap:4px}
@@ -454,7 +426,6 @@
  .findTabs,.frontierReading{font-size:var(--font-sm);gap:7px}
  .findHead:has(> a:not(.frontierReading)) a{font-size:var(--font-xs)}
  .findHead:has(> a:not(.frontierReading)) .frontierReading svg{display:none}
- .findFilter select{font-size:var(--font-xs)}
 }
 @media(max-height:640px){
  .launchTitle{top:3%}
@@ -483,10 +454,8 @@
 }
 @media(max-height:500px){.nearby{display:none}}
 @media(max-height:450px){
- #frontier:has(.findDock){--dock:74px;--control:34px}
- .findDock{padding-block:3px}
+ .findDock{--control:32px;padding-block:3px}
  .findHead{min-height:38px;padding-block:2px}
- .findFilter select{height:32px}
  .landing{padding-block:6px 42px}
  .findingStream .landing header{--title:22px;line-height:1.25;padding-bottom:0}
  .bifrost .landing header{padding-top:0}
@@ -495,7 +464,7 @@
  .findingStream .landing header p{margin-bottom:4px}
  .nextStop{padding-block:5px;min-height:34px;margin-top:3px}
 }
-.nearby button,.nextStop,.position,.landing header button{white-space:normal;overflow-wrap:anywhere}
+.nearby button,.nextStop,.landing header button{white-space:normal;overflow-wrap:anywhere}
 .nearby{grid-template-columns:minmax(0,1fr)}
 .nearby button{min-width:0}
 .findingCards .consequence summary small{display:inline;margin-left:.5em}

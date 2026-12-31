@@ -187,7 +187,7 @@ export function prepareWheel(panel,menu,picker,walk){
     option.setAttribute('aria-selected','false')
     option.style.opacity=0
   }
-  let selected,outer,reveal
+  let selected,outer
   let first=0,last=-1
   function select(i){
     if(i===selected)return
@@ -303,29 +303,26 @@ export function prepareWheel(panel,menu,picker,walk){
     wheel.style.setProperty('--pitch',pitch+'px')
     wheel.style.setProperty('--axis',axis+'px')
     wheel.style.setProperty('--hub',hub+'px')
-    // The selector grows from the bottom, so this edge stays fixed
-    // even when the level button is folded into Key.
+    // Match the row to the height and left edge of Layers. Squeezing a
+    // long label into a square makes it unreadable and Chromium misses
+    // tiles on the first frame when scaling that thumbnail back up.
     const box=picker.getBoundingClientRect()
-    const button={x:box.left+box.width/2-sky.left,y:box.bottom-sky.top,
-      height:picker.offsetHeight,width:box.width}
+    const scale=Math.min(1,box.height/pitch)
+    const dx=box.left-sky.left+width*.55*scale/2-(sky.width/2+width*.185)
+    const dy=box.top+box.height/2-sky.top-hub
     // Keep the rim neighbour folded at rest even when its centre
     // lands just outside the viewport on a short phone.
     const reach=Math.ceil(hub/pitch)
     const folds=hub===geometry.hub&&pitch===geometry.pitch?geometry.folds:new Map()
-    Object.assign(geometry,{width,left,axis,hub,size,pitch,reach,button,
-      dx:button.x-sky.width/2-width*.185,folds})
+    Object.assign(geometry,{width,left,axis,hub,size,pitch,reach,dx,dy,scale,folds})
   }
   // The camera projects the craft on every move. A tap during a scroll
   // starts at that pose without measuring the scene or scheduling work.
-  function project(craft,visible){
+  function project(craft){
     outer=craft
-    reveal=visible
   }
   function layout(opening=false){
-    const {width,axis,hub,size,pitch,dx,button}=geometry
-    const height=button.height*(walk?1:reveal)
-    const dy=button.y-height/2-hub
-    const scale=Math.min(1,height/pitch,button.width/(width*.55))
+    const {axis,hub,size,dx,dy,scale}=geometry
     const atStars=walk&&options[selected].hasAttribute('data-end')
     const vehicle=(x,y,angle,scale,opacity)=>({
       transform:`translate(${x-halfWidth*size}px,${y-40*size}px) rotate(${angle}rad) scale(${scale})`,

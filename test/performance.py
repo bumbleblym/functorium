@@ -251,12 +251,12 @@ def compositor(page, mode, journey):
             if phase=='launch':
                 previous = a
                 for event in ('departure','reading','controls','selector'):
-                    if event=='selector' and mode=='bifrost':
-                        # Its single control starts with the rest of the dock.
-                        continue
                     mark = marks['flight-'+event]
                     assert previous < mark < b, (mode, 'out of order', event)
-                    previous = mark
+                    # Availability and ink are two observations of one
+                    # reveal. Both must follow the reading in each journey.
+                    if event != 'controls':
+                        previous = mark
                     peak = transition_gap('transition', draws, mark, observations)
                     print(mode, event, 'peak draw gap', peak, 'ms', flush=True)
         return observations
@@ -355,9 +355,14 @@ def check_journeys(browser, url):
                   departing=false
                   performance.mark('flight-departure')
                 }
-                if(!selector && mode==='mondrian' && +getComputedStyle(find('.position')).opacity>0){
-                  selector=true
-                  performance.mark('flight-selector')
+                if(!selector){
+                  const ink=+getComputedStyle(find('.position')).opacity
+                  if(ink!==+getComputedStyle(find('.findSearch')).opacity)
+                    throw Error('Layers and Search revealed separately')
+                  if(ink>0){
+                    selector=true
+                    performance.mark('flight-selector')
+                  }
                 }
                 if(!reading&&+getComputedStyle(first.querySelector('.arrival')).opacity>0){
                   reading=true

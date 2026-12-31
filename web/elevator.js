@@ -120,10 +120,13 @@ export function landing(stop,i,walk,byId,empty=false) {
     ${empty?'<p class="noMatches">No matching findings. <button data-clear>Clear search</button></p>':''}</div>`
 }
 
-function selector(key,label,options) {
-  return '<span class="findFilter"><select data-filter="'+key+'" aria-label="'+label+'"><option value="">'+label+'</option>'+
-    options.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+icon('down')+'</span>'
+function statusFilter(){
+  return `<span class="findFilter">${icon('filter')}
+    <select data-filter="status" aria-label="Status" title="Filter by status">
+      <option value="">Status</option>${statuses.map(x=>'<option>'+esc(x)+'</option>').join('')}
+    </select></span>`
 }
+
 export const matches=(r,f)=> (!f.status||f.status===r.status) &&
   (!f.search||[r.heading,r.subject,r.text,r.formula,r.before,...(r.context??[]),...(r.lines??[]),
     ...(r.prior??[]).flat(),...(r.related??[]).flat()].join(' ').toLowerCase().includes(f.search.toLowerCase()))
@@ -299,17 +302,17 @@ export function showFrontier(root,{mode,finding}){
     ${readingLinks(journey.milestones)}
     </div><div class="findBody"></div></div>
     ${single?'':`<div class="findDock">
-      ${travel?`<div class="stops">
-        <div id="destinations" role="listbox" tabindex="0" aria-label="${walk?'Milestones':'Levels'}" hidden></div>
-        <button class="position" aria-haspopup="dialog" aria-label="Jump to ${walk?'milestone':'level'}"
-          aria-expanded="false" aria-controls="destinationPicker" aria-describedby="currentStop"><b id="currentStop"></b>${icon('down')}</button>
-        ${climb?'<button class="openKey" popovertarget="moduleKey" aria-label="Module key">Key</button>':''}
-      </div>`:''}
+      <div class="stops">
+        ${climb?`<button class="openKey" popovertarget="moduleKey" aria-label="Module key" title="Module key">${icon('legend')}</button>`:''}
+        ${walk?'':statusFilter()}
+        ${travel?`<button class="position" aria-haspopup="dialog" aria-label="Jump to ${walk?'milestone':'level'}"
+          aria-expanded="false" aria-controls="destinationPicker" aria-describedby="currentStop">${icon('layers')}<b hidden id="currentStop"></b></button>
+          <div id="destinations" role="listbox" tabindex="0" aria-label="${walk?'Milestones':'Levels'}" hidden></div>`:''}
+      </div>
       <div class="searchSlot"><label class="findSearch">${icon('search')}
         <input type="search" placeholder="Search" aria-label="Search findings" aria-keyshortcuts="/">
       </label></div>
     </div>`}
-    ${!walk&&!single?selector('status','Status',statuses):''}
     ${climb&&!single?moduleGuide():''}`
   root.scrollTop=0
   const body=root.querySelector('.findBody')
@@ -321,8 +324,8 @@ export function showFrontier(root,{mode,finding}){
   const status=root.querySelector('[data-filter="status"]')
   const dock=root.querySelector('.findDock')
   const key=root.querySelector('.moduleKey')
-  // The key takes the place of the sky and readings, leaving both
-  // controls available. Closing it restores the exact scroll position.
+  // Only the reading becomes inert. Keep the controls available and
+  // restore the exact reading position when the key closes.
   if(key)key.ontoggle=()=>{body.inert=key.matches(':popover-open')}
   function clearSearch(){
     search.value=''
@@ -350,8 +353,13 @@ export function showFrontier(root,{mode,finding}){
   }
   const head=root.querySelector('.findHead')
   function fit(){
+    // Keep the cab and the legend clear of the actual stack even
+    // before it fades in. Its contents determine its footprint.
+    const controls=dock.offsetHeight
     const {height}=head.getBoundingClientRect()
+    root.style.setProperty('--dock',controls+'px')
     root.style.setProperty('--skyHeight',Math.max(120,root.clientHeight-height)+'px')
+    return controls
   }
   fit()
   let terminal,stopIndex=0,origin,wheel
@@ -459,7 +467,7 @@ export function showFrontier(root,{mode,finding}){
     let departure,linked=[],script,range,animation,inset
     function measure(){
       if(!panel.isConnected)return
-      fit()
+      const controls=fit()
       // A phone keyboard can shorten the stream by many screens.
       // Save the leg and fraction travelled before replacing its geometry.
       const box=panel.getBoundingClientRect()
@@ -476,7 +484,6 @@ export function showFrontier(root,{mode,finding}){
       rail=vehicle.getBoundingClientRect().width
       // The cab, coupling and gantry need at most 17% of the sky
       // below the cab centre at the first landing, clear of the controls.
-      const controls=parseFloat(getComputedStyle(root).getPropertyValue('--dock'))
       const halfCab=climb&&cab.clientHeight*parseFloat(getComputedStyle(cab).scale)*.73*magnification/2
       if(climb){
         home=Math.min(.63*h,.83*h-controls)
@@ -491,7 +498,6 @@ export function showFrontier(root,{mode,finding}){
       frame.style.left=box.left+'px'
       frame.style.top=box.top+'px'
       frame.style.setProperty('--rail',rail+'px')
-      dock.style.setProperty('--rail',rail+'px')
       lens=journeyCamera(width,h,rail,walk ? .5*h : home,walk)
       panel.style.setProperty('--unit',lens.unit+'px')
       globe.style.setProperty('--ground',lens.ground+'px')
@@ -653,6 +659,12 @@ export function showFrontier(root,{mode,finding}){
         // its largest size anywhere along the camera move.
         map.style.setProperty('--projection',lens.unit)
         map.style.setProperty('--hullScale',lens.unit*Math.max(...forward.map(p=>p.zoom*p.mapScale*p.size)))
+      }else{
+        // On the first landing the shaft ends at the surface. Position
+        // both flypasts within that sky, even above a tall control stack.
+        const p=forward.at(-1)
+        const horizon=lens.project(p,0,p.centre+lens.foot*p.size,1).y
+        scenes[stages[0].index].style.setProperty('--skyFraction',horizon/h)
       }
       // On a phone much of the wide arc is outside the viewport.
       // Keep the same projection and landing pad, but only blend
@@ -802,7 +814,7 @@ export function showFrontier(root,{mode,finding}){
         }
       }
       const index=finish>.5?stops.length:i
-      wheelFrame.project(craft,pose.controls)
+      wheelFrame.project(craft)
       if(index===active)return
       active=index
       stopIndex=i
@@ -813,6 +825,7 @@ export function showFrontier(root,{mode,finding}){
         if(b.getAttribute('aria-current')!==here)b.setAttribute('aria-current',here)
       }
       position.textContent=atEnd?ending:stops[i].title
+      picker.title=picker.getAttribute('aria-label')+' · '+position.textContent
       if(!wheel)wheelFrame.park()
       if(walk)message.textContent=atEnd?horizon:''
       if(walk){
@@ -987,6 +1000,9 @@ export function showFrontier(root,{mode,finding}){
     if(!values.search)origin=undefined
   }
   search.oninput=filter
-  if(status)status.oninput=filter
+  if(status)status.oninput=()=>{
+    status.title=status.value?'Status · '+status.value:'Filter by status'
+    filter()
+  }
   draw()
 }
