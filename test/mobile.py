@@ -48,11 +48,11 @@ PATH = """({zoom,initial,frames})=>{
 # store allocation and the first refresh after the final DOM changes.
 # Web Animations change the computed transforms without touching the
 # inline style. Sample the actual camera for the whole launch.
-TRACE = """async selector=>{
+TRACE = """async (selector,styleFor=el=>getComputedStyle(el))=>{
   const q=s=>document.querySelector(s), panel=q('.stations'), menu=q('#destinations')
   let tick
   const frame=()=>new Promise(resolve=>requestAnimationFrame(t=>{tick=t;resolve(performance.now())}))
-  const gaps=[], poses=[], turning=()=>menu.classList.contains('turning')
+  const turning=()=>menu.classList.contains('turning')
   const moving=()=>panel.classList.contains('moving')
   const subject=q(selector==='.begin'?'.launchScene':
     selector?.startsWith('#destinations')?'.wheelSky svg':'.wheelVessel')
@@ -62,10 +62,11 @@ TRACE = """async selector=>{
   // Computed styles are live. Reuse the handle, reading the transform
   // at every refresh without forcing any additional geometry reads.
   let style
-  const pose=()=>(style??=(zoom||dock?getComputedStyle(subject):subject.style)).transform
-  const arrival=dock && q('.findingStream .landing .arrival')
+  const pose=()=>(style??=(zoom||dock?styleFor(subject):subject.style)).transform
+  const departure=dock && styleFor(button)
+  const arrival=dock && styleFor(q('.findingStream .landing .arrival'))
   const frames=[], camera=dock && pose()
-  const start=await frame(), epoch=Date.now(), ticks=[tick]
+  const start=await frame(), epoch=Date.now(), firstTick=tick
   // Opening writes the camera's current pose before playback. Returning
   // starts at the selected close-up. Neither needs a synchronous reflow.
   const from=zoom && subject.style.transform
@@ -74,39 +75,40 @@ TRACE = """async selector=>{
   if(zoom && !initial)throw Error('Missing initial transform: '+selector)
   const handler=performance.now()-start
   if(selector && !moving() && !turning())throw Error('No motion for '+selector)
-  let previous=start, callbacks=0
+  let previous=start, advances=0
   do{
     const now=await frame()
-    callbacks++
-    // Two callbacks can share a timestamp on WebKit's millisecond clock.
-    // A second one earns neither a frame nor a pose. Keep the raw
-    // callback index for diagnostics.
-    const advanced=now!==previous
-    if(advanced)gaps.push(now-previous)
+    if(now!==previous)advances++
     previous=now
     if(now-start>4000)throw Error('Did not settle: '+selector)
     if(dock){
-      if(phases.departed===undefined && getComputedStyle(button).visibility==='hidden')phases.departed=now-start
+      if(phases.departed===undefined && departure.visibility==='hidden')phases.departed=now-start
       if(panel.classList.contains('flying'))phases.flights??=now-start
-      if(phases.reading===undefined && +getComputedStyle(arrival).opacity>0)
-        phases.reading=Math.max(0,gaps.length-1)
+      if(phases.reading===undefined && +arrival.opacity>0)
+        phases.reading=Math.max(0,advances-1)
       if(!dock.inert)phases.controls??=now-start
     }
-    const transform=pose()
-    if(advanced){
-      ticks.push(tick)
-      poses.push(transform)
-    }
-    if(zoom||dock)frames.push([now-start,transform])
-  }while(selector?moving()||turning():gaps.length<24)
-  let end
+    frames.push([now-start,pose(),tick])
+  }while(selector?moving()||turning():advances<24)
+  let end, callbacks=frames.length
   do{end=await frame();callbacks++}while(end===previous)
+  // Project one raw trace after handoff. Two callbacks at the same
+  // timestamp still reach PATH but only one earns a gap and a pose.
+  const gaps=[], ticks=[firstTick], poses=new Set()
+  let last=0
+  for(const [elapsed,transform,stamp] of frames){
+    if(elapsed===last)continue
+    gaps.push(elapsed-last)
+    ticks.push(stamp)
+    poses.add(transform)
+    last=elapsed
+  }
   gaps.push(end-previous)
   ticks.push(tick)
   const result=zoom||dock?(""" + PATH + """)({zoom,initial:camera||initial,frames}):
     {motion:null,firstChange:null,path:null}
   return {start:epoch,gaps,handler,...result,phases,ticks,
-          poses:new Set(poses).size,coincident:callbacks-gaps.length}
+          poses:poses.size,coincident:callbacks-gaps.length}
 }"""
 
 
@@ -760,6 +762,11 @@ def controls():
     launch = record([1332/68]*68, callbacks=[37]*36)
     budget("launch", launch)
     reject(budget, "launch", dict(launch, display=[1332/40]*40))
+    # A slow penultimate callback at handoff still fails even when
+    # the compositor continues supplying buffers throughout the gap.
+    tail = record([1301/70]*70, callbacks=[25]*47+[18,54,54])
+    budget("launch", tail)
+    reject(budget, "launch", dict(tail, cpu=[2]*48+[30.5,2]))
     reject(budget, "launch", dict(launch, motion=None))
     reject(budget, "launch", dict(launch, oneScreen=1500))
     reject(budget, "launch", record([17]*122))
@@ -886,7 +893,13 @@ def stall_control(page, thread, action, selector):
         fired=true
       }
       requestAnimationFrame(stall)
-      const trace=await (""" + TRACE + """)(selector)
+      const seen=new Set()
+      function lookup(el){
+        if(seen.has(el))throw Error('Repeated style lookup during sampling')
+        seen.add(el)
+        return getComputedStyle(el)
+      }
+      const trace=await (""" + TRACE + """)(selector,lookup)
       if(!fired)throw Error('Control missed the moving frame')
       return trace
     }"""
