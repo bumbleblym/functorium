@@ -367,7 +367,9 @@ def run_visits(launch, check, *, report=print):
         # The default depends on affinity, even on the same machine.
         # Keep Mesa's normal LLVM optimisation passes in cold and warm
         # visits, even if the invoking shell selected the quick JIT.
-        with (TemporaryDirectory() as mesa, TemporaryDirectory() as xdg,
+        # Keep cold shader compilation in the interval, but isolate the
+        # resulting cache writes from the shared runner filesystem.
+        with (TemporaryDirectory(dir="/dev/shm") as mesa, TemporaryDirectory(dir="/dev/shm") as xdg,
               launch(env={**os.environ, "MESA_SHADER_CACHE_DIR": mesa, "XDG_CACHE_HOME": xdg,
                           # Six tiles cover the phone instead of twelve,
                           # without changing the backing store or scale.
@@ -434,17 +436,23 @@ def isolation_control():
         assert env["GALLIVM_PERF"] == "", "shader compilation was disabled or simplified"
         for key in ("MESA_SHADER_CACHE_DIR", "XDG_CACHE_HOME"):
             directory = Path(env[key])
+            assert directory.parent == Path("/dev/shm"), "cold cache using runner disk"
             assert directory not in used and not any(directory.iterdir())
             used.add(directory)
 
     def launch(*, env):
         fresh_caches(env, caches)
-        try:
-            fresh_caches(env, caches.copy())
-        except AssertionError:
-            pass
-        else:
-            raise AssertionError("accepted reused shader caches")
+        for used in (caches.copy(), set()):
+            # Reject both a reused empty directory and a previously
+            # unseen directory that already contains a shader.
+            if not used:
+                (Path(env["MESA_SHADER_CACHE_DIR"]) / "compiled").touch()
+            try:
+                fresh_caches(env, used)
+            except AssertionError:
+                pass
+            else:
+                raise AssertionError("accepted reused or prefilled shader caches")
         return nullcontext(len(caches)//2)
 
     def check(process, stage, mode):

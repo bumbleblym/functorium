@@ -1617,7 +1617,9 @@ delays, excess work and missing poses.
 
 Run `python3 -B test/mobile.py` for the standalone mobile WebKit budget.
 Measure Mondrian and Bifrost cold first. Each journey starts a separate
-WebKit process with empty private Mesa and XDG caches. Use four llvmpipe
+WebKit process with empty private Mesa and XDG caches in memory-backed
+directories. Both the original and each confirmation compile shaders
+from scratch. Cache writes stay off the shared disk. Use four llvmpipe
 threads and request four CPU and two GPU painting threads from Skia.
 Keep both rendering paths enabled and fix the pool sizes independently
 of machine affinity. Use 768 × 768 backing tiles. This covers a
