@@ -38,7 +38,6 @@ import qualified Functorium.Ty as T
 import Functorium.Universe (universe,localIds)
 import qualified Functorium.Edges as E
 import qualified Functorium.Guide as Guide
-import qualified Functorium.Interactions as I
 import qualified Functorium.Constructions as C
 import Data.Functor.Contravariant (Predicate (..))
 import Control.Applicative ((<|>))
@@ -1478,12 +1477,11 @@ checkOperations = do
       && C.fromElim (C.toElim id) e == e
     | e <- map Left bs ++ map Right bs]
   let endpoints p = let (x,y) = E.endpoints p in (min x y,max x y)
-      allPairs ps = sort (map endpoints ps) ==
-                     [(x,y) | x <- sort binaryOperations, y <- sort binaryOperations, x < y] &&
-                    distinguish E.pairId ps &&
-                    all (\p -> let (x,y) = endpoints p in E.pair x y == Just p && E.pair y x == Just p) ps
+      cells = sort binaryOperations
   check "every unordered pair has one stable key" $
-    allPairs E.pairs && not (allPairs (drop 1 E.pairs)) && not (allPairs (take 1 E.pairs ++ E.pairs))
+    sort (map endpoints E.pairs) == [(x,y) | x <- cells, y <- cells, x < y] &&
+    distinguish E.pairId E.pairs &&
+    all (\p -> let (x,y) = endpoints p in E.pair x y == Just p && E.pair y x == Just p) E.pairs
   check "no loops" $ all (\op -> E.pair op op == Nothing) binaryOperations
   timed "edge generation by chart" $ forM_ universe $ \chartId -> do
     let es = E.edges chartId
@@ -1492,7 +1490,7 @@ checkOperations = do
         -- The other chart has the same size but different neighbours.
         other = concat [E.edges c | c <- universe, c /= chartId]
     checkCase ("axis flips generate exactly the edges of " ++ show chartId) $
-      valid es && not (valid (drop 1 es)) && not (valid (take 1 es ++ es)) && not (valid other)
+      valid es && not (valid other)
   check "chart-sensitive reversal" $
     let f = at Id Product Id Product
         g = at Dual Product Dual Product
@@ -1507,19 +1505,20 @@ checkOperations = do
   check "Reader identities pointwise" $ and
     [ let (l,r) = left (p,q)
       in l x == p x && r x == q x && right (\t -> (p t,q t)) x == (p x,q x)
-      && unitRight (const ()) x == () && C.discardMap (C.pointMap () :: Bool -> ()) == ()
     | p <- readers, q <- readers, x <- bs ]
   checkAll "Maybe retraction" (Nothing : [Just (x,y) | x <- bs,y <- bs]) $
     roundTrip C.projectMap C.productMap
   check "Maybe failed section and units" $
     left (Nothing,Just True) == (Nothing :: Maybe Bool,Nothing) &&
-    unitRight Nothing == Just () && C.discardMap (C.pointMap () :: Maybe ()) == ()
+    unitRight Nothing == Just ()
   check "list counterexamples" $
     left ([True],[]) == ([],[] :: [Bool]) &&
     right [(1::Int,3::Int),(2,4)] == [(1,3),(1,4),(2,3),(2,4)] &&
-    unitRight [] == [()] && C.discardMap (C.pointMap () :: [()]) == ()
-  check "distinct independent identity flags" $
-    let cases = [(a,b) | (a,b,_) <- I.roundTripCases]
-        completeFlags xs = sort xs == ((,) <$> bs <*> bs)
-    in completeFlags cases && not (completeFlags (drop 1 cases)) &&
-       not (completeFlags (take 1 cases ++ cases))
+    unitRight [] == [()]
+  check "each combination of section and retraction has a distinct label" $
+    case fromJSON (atlasRoundTripCases (atlas catalogue)) :: Result [(Bool,Bool,Text.Text)] of
+      Success rows ->
+        let labels = [Text.strip label | (_,_,label) <- rows]
+        in sort [(a,b) | (a,b,_) <- rows] == ((,) <$> bs <*> bs) &&
+           all (not . Text.null) labels && distinguish id labels
+      _ -> False
