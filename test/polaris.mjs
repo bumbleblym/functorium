@@ -48,6 +48,8 @@ function checkArticle(markdown,html) {
   }
   assert.equal(stack.length,0)
   assert.deepEqual(actual,expected)
+  assert.doesNotMatch(body,/<\/h[2-4]>\s*<p class="(?:neighbours|index)">/,
+    'Each section needs a summary before navigation')
   for(const [,id] of html.matchAll(/href="#([^"]+)"/g))assert(ids.has(id),id)
   const base='https://github.com/bumbleblym/functorium/blob/main/'
   assert.deepEqual([...body.matchAll(/href="([^"]+)"/g)].map(([,url])=>url),
@@ -58,6 +60,9 @@ checkArticle(example,sample)
 const misplaced=sample.replace('<p>One case.</p>\n</section>','</section>\n<p>One case.</p>')
 assert.throws(()=>checkArticle(example,misplaced),assert.AssertionError)
 checkArticle(source,page)
+// A faithful rendering can still open a branch with navigation alone.
+const bare='# Whole\n\nA question.\n\n## Part\n\nIn [Whole](#whole)\n\nDetail.'
+assert.throws(()=>checkArticle(bare,polaris(bare)),/summary before navigation/)
 for(const broken of [
   page.replace(/<section ([^>]+)>/, '<section $1><p>Extra material</p>'),
   page.replace(/<h3 .*?<\/h3>/,''),
