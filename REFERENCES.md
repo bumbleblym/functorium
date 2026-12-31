@@ -5,7 +5,9 @@ These sources give the definitions, models and bounds used in
 [The contract](LAW.md#the-contract) explains how to trace a claim to
 its passage. The design sources give precedents for the exploration tools.
 
+[Observation and composition](#observation-and-composition) ·
 [Generative effects](#generative-effects) ·
+[Recursion and navigation](#recursion-and-navigation) ·
 [Type structure and binding](#type-structure-and-binding) ·
 [Totality and parametricity](#totality-and-parametricity) ·
 [Type isomorphisms](#type-isomorphisms) ·
@@ -15,9 +17,39 @@ its passage. The design sources give precedents for the exploration tools.
 [Design sources](#design-sources) ·
 [Personal notes](#personal-notes)
 
+## Observation and composition
+
+In [References](#references) · Next [Generative effects](#generative-effects)
+
+These precedents ask what a representation preserves and what we can
+learn about a part from the settings in which it appears.
+
+Heinrich Hertz (1899, English translation),
+[The Principles of Mechanics Presented in a New Form](https://en.wikisource.org/wiki/Page%3AThe_principles_of_mechanics_presented_in_a_new_form_%28Hertz%2C_1894%29.pdf/35),
+introduction, opening page. For Hertz, reasoning from an image of a
+physical system should give an image of what follows in that system.
+
+Robert Rosen (2012),
+[The Modeling Relation](https://doi.org/10.1007/978-1-4614-1269-4_3),
+in the second edition of *Anticipatory Systems*, chapter 3. In Rosen’s
+modelling relation, encoding an observation, drawing an inference and
+decoding the result should agree with following the natural system itself.
+
+Richard Montague (1970),
+[Universal grammar](https://doi.org/10.1111/j.1755-2567.1970.tb00434.x),
+§3, p. 378. The meaning assignment is a homomorphism. Interpreting a
+compound expression in the disambiguated language gives the same result
+as applying the corresponding operation to its parts’ meanings.
+
+Tai-Danae Bradley, John Terilla and Yiannis Vlassopoulos (2021),
+[An enriched category theory of language: from syntax to semantics](https://arxiv.org/abs/2106.07890v2),
+equation (12). They propose to represent a word’s meaning by the contexts
+that contain it, each weighted by the conditional probability of extending
+the word to that context.
+
 ## Generative effects
 
-In [References](#references) · Next [Type structure and binding](#type-structure-and-binding)
+In [References](#references) · Previous [Observation and composition](#observation-and-composition) · Next [Recursion and navigation](#recursion-and-navigation)
 
 Brendan Fong and David I. Spivak (2018),
 [Seven Sketches in Compositionality: An Invitation to Applied Category Theory](https://arxiv.org/abs/1803.05316v3),
@@ -30,9 +62,26 @@ is false, yet observing the join gives true. The inequality
 is the generative effect behind the decomposition principle in
 [Structure](PHILOSOPHY.md#structure).
 
+## Recursion and navigation
+
+In [References](#references) · Previous [Generative effects](#generative-effects) · Next [Type structure and binding](#type-structure-and-binding)
+
+A hylomorphism describes how to build and consume a tree. A zipper
+describes how to keep a place in it.
+
+Erik Meijer, Maarten Fokkinga and Ross Paterson (1991),
+[Functional Programming with Bananas, Lenses, Envelopes and Barbed Wire](https://doi.org/10.1007/3540543961_7),
+“Splitting Hylomorphisms”. An unfold builds the tree of recursive
+calls and a fold combines the results.
+
+Gérard Huet (1997),
+[The Zipper](https://doi.org/10.1017/S0956796897002864),
+§§2.1–2.2. A location pairs the subtree in focus with the path that
+records its surroundings. Moving up reconstructs the parent.
+
 ## Type structure and binding
 
-In [References](#references) · Previous [Generative effects](#generative-effects) · Next [Totality and parametricity](#totality-and-parametricity)
+In [References](#references) · Previous [Recursion and navigation](#recursion-and-navigation) · Next [Totality and parametricity](#totality-and-parametricity)
 
 These works distinguish a type’s structure from the names chosen for its
 binders. The distinction matters as soon as a substitution crosses a scope.
