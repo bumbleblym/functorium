@@ -634,13 +634,11 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
       Refuted:'A counterexample rules out this equation in general.',
       Conjecture:'Functorium asks whether this extra equation holds.',
     }
-    function inputMarkup({scope,input}) {
-      const split = scope?.evaluatedInputs && input.indexOf('\n')
-      return split>0
-        ? '<p>'+esc(input.slice(0,split))+'</p><pre><code>'+esc(input.slice(split+1))+'</code></pre>'
-        : '<pre><code>'+esc(input)+'</code></pre>'
+    function inputMarkup({domain,code}) {
+      return (domain ? '<p>'+esc(domain)+'</p>' : '') +
+        (code ? '<pre><code>'+esc(code)+'</code></pre>' : '')
     }
-    const example = ({instance,input,left,right,outcome,support,supportId,binds,judgement,scope:trial,result}) => {
+    const example = ({instance,domain,code,left,right,outcome,support,supportId,binds,judgement,scope:trial,result}) => {
       const agrees = outcome==='Agrees'
       const finding = agrees ? {
         Checked:'Both sides agree throughout the tested domain.',
@@ -649,7 +647,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
       }[result] : (binds ?? scope === 'Required') ? 'The verdict is “Law violation”.' : 'This example refutes the equation.'
       const reason = support?.kind==='byQuotation' ? 'The test uses the example in the source.' :
         support ? '<q>'+referenceText(sentence(support.contents))+'</q>' : ''
-      return `<li data-support="${esc(supportId)}">The test uses <code>${esc(instance)}</code>. <b>${finding}</b>` + inputMarkup({scope:trial,input}) +
+      return `<li data-support="${esc(supportId)}">The test uses <code>${esc(instance)}</code>. <b>${finding}</b>` + inputMarkup({domain,code}) +
         (trial?.evaluatedInputs ? '<p>'+prose.count(esc(right),'comparison','agree',esc(left))+'.</p>'+domainDetails(trial.axes) :
           `<pre><code>${esc(left)} ${agrees ? '=' : '≠'} ${esc(right)}</code></pre>`) +
         (judgement ? '<p>The generic test gives the verdict “'+esc(judgement.label)+'”. '+esc(numerals(judgement.reason)).replace('calls fail _ = mzero a popular definition.',

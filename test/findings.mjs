@@ -36,6 +36,7 @@ for(const [id,slot] of Object.entries(c.atlas.parallel.slots)){
   const html=proposalDetails(id,()=>'')
   const paragraphs=new Set(Array.from(html.matchAll(/<(p|small)>(.*?)<\/\1>/gs),m=>text(m[2])))
   for(const t of slot.trials)assert(paragraphs.has(trialDomain(t.domain)))
+  for(const t of slot.agreements)assert(paragraphs.has(t.domain),t.domain)
 }
 
 const expected=new Set(),errata=new Set(),roadmap=new Set()
@@ -191,21 +192,57 @@ const indexById=new Map(rows.map(row=>[row.id,row]))
 // compares the meaning with the previous title, including open questions
 // outside the current set of independent cards.
 function checkTitle(title){
+  if(title.includes('. '))return title.split('. ').forEach(checkTitle)
   const predicate=/\b(?:can|cannot|must|is|are|has|have|needs?|does|forces?|depends|fails?|reconstruct|preserves?|requires?|counts?|locate|reduce|gives?|fixes|comes|implies|makes|recovers|exchanges|restores|admit|holds|reverses|belongs|share|loses|orders?|realises|reuses|forms|imply|turns|defines|enumerates|returns|samples|satisfies|absorbs|take|separate|throws|distributes|keeps|adds|exposes|state|contributes|changes|uses|acts|transposes|distinguishes|delegates|determines|suggests|obey)\b/
   assert(/^(?:Can|Do|Does|Is|Are|How|What|When|Where|Why|Should|Which) .+\?$/.test(title) ||
     predicate.test(title) && !title.endsWith('?'),'topic title: '+title)
 }
 for(const n of findings.notes)checkTitle(n.headline)
+assert.match(byNote.get('const-day').headline,/^Keeping the first input is associative.*no left identity\. Do the resulting Day semigroups reduce to projection choices\?$/)
+assert.match(byNote.get('leech').headline,/Leech.*biased union.*commut.*changing the labels\?$/)
 assert.match(byNote.get('monadzip-assoc').headline,/^Should MonadZip require associativity of mzip\?$/)
 assert.match(byNote.get('crosswalk-composition').headline,/naturality and composition.*Crosswalk/)
 for(const phrase of ['force idempotence','imply regularity','Commutativity','oplax closure'])
   assert(findings.notes.some(n=>n.headline.includes(phrase)),phrase)
 function checkDomain(s){
-  assert.match(s,/^(?:The|[A-Z].*, the) test [a-z].*[.!?]$/,'incomplete evidence label')
+  assert.match(s,/^(?:The|[A-Z].*, the|For .+ the) test [a-z].*[.!?]$/,'incomplete evidence label')
   assert.doesNotMatch(s,/overlay|the point\b| · /i)
 }
-for(const {domain} of Object.values(findings.experiments))checkDomain(domain)
+function checkEvidence(catalogue){
+  for(const {domain} of Object.values(findings.experiments))checkDomain(domain)
+  for(const {domain} of catalogue.proposalCases)checkDomain(domain)
+  for(const slot of catalogue.slots.values())
+    for(const {domain} of slot.results.values())checkDomain(domain)
+  for(const {agreements,trials} of Object.values(catalogue.atlas.parallel.slots)){
+    for(const {domain} of agreements)checkDomain(domain)
+    for(const {domain} of trials)checkDomain(trialDomain(domain))
+  }
+  for(const {domain} of catalogue.lawBook.shapeTrials)checkDomain(trialDomain(domain))
+  for(const {scope,input,domain} of catalogue.lawCases){
+    if(scope.kind==='exhaustive')checkDomain(input)
+    if(scope.kind==='genericProbe')assert.match(domain,/^For .+, each pair gives .+[.]$/)
+  }
+}
+checkEvidence(c)
+assert.throws(()=>checkEvidence({...c,proposalCases:[{...c.proposalCases[0],domain:'All Boolean lists up to length 2'}]}),/incomplete evidence/)
 assert.throws(()=>checkDomain('All triples of Boolean lists of length 0–3, right overlay'),/incomplete evidence/)
+// Render the authored sentence without adding another prefix. A reused law
+// sample must keep its original bindings in a separate code block.
+for(const [id,models] of Map.groupBy(c.proposalCases,t=>t.key.split('/').at(-1))){
+  const html=proposalDetails(id,()=>'')
+  for(const t of models){
+    const label='<small>'+esc(t.domain)+'</small>'
+    assert(html.includes(label),t.key+' '+t.domain)
+  }
+}
+for(const {contents} of lawBook.statements.flatMap(s=>s.conclusions)){
+  if(contents.kind!=='usesWitness')continue
+  const [key,id]=contents.contents
+  const sample=c.lawCases.find(t=>t.supportId===id)
+  if(sample.scope.kind!=='sampled')continue
+  const html=proposalDetails(key.split('/').at(-1),()=>'')
+  assert(html.includes('<pre>'+esc(sample.input)+'</pre>'),id)
+}
 function checkCard(row,html){
   const body=html.split('<details class="consequence"')[0]
   const at=s=>body.indexOf(s)
@@ -224,6 +261,7 @@ function checkCard(row,html){
     assert.equal((body.match(/scope="row"/g)??[]).length,row.table.rows.length)
     if(row.definitions.length)assert(at('<dl>')>at('</table>'))
   }
+  for(const t of row.checks??[])if(t.domain)assert(text(body.replaceAll(/<\/?(?:strong|code)\b[^>]*>/g,'')).includes(t.domain),row.id+' evidence')
   if(row.proofs?.length||row.sketch)assert(body.includes('<details class="proof">'),'unfolded proof')
   if(row.example)assert(body.includes('<pre class="example">'+esc(row.example)+'</pre>'),'lost example')
   for(const d of row.definitions??[])assert(d.meaning&&d.example&&body.includes(esc(d.example)),row.id+' definition')

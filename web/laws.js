@@ -218,7 +218,7 @@ export function projectViews(data) {
     const binds = assessment.get(key(row.law)).bad.some(matches)
     const result = witnessResult(row)
     const judgement = row.scope.kind==='genericProbe' && judgements.get(JSON.stringify([key(row.law),row.instance]))
-    lawCases.push({...row,judgement,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
+    lawCases.push({...row,...observationInput(row),judgement,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
   {
     const witnesses = groupRows(lawCases,t=>t.supportId)
@@ -228,7 +228,7 @@ export function projectViews(data) {
       const [key,id,role] = d.contents.contents
       for (const t of witnesses.get(id) ?? [])
         proposalCases.push({key,role,head:t.head,model:t.instance,scope:t.law.lawName,law:t.law,
-          axes:t.scope?.axes,domain:t.input,result:t.result})
+          axes:t.scope?.axes,domain:t.domain ?? 'The test uses the following input.',code:t.code,result:t.result})
     }
   }
   const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources,lawSets,lawCredits)
@@ -355,6 +355,17 @@ function groupRows(rows,key) {
     index.get(k).push(row)
   }
   return index
+}
+
+// A finite search names its domain. A sample gives literal inputs.
+// Shape probes include a sentence explaining the tuples that follow.
+function observationInput({scope,input}) {
+  if (scope?.kind==='exhaustive') return {domain:input}
+  if (scope?.kind==='genericProbe') {
+    const [domain,...lines] = input.split('\n')
+    return {domain,code:lines.join('\n')}
+  }
+  return {code:input}
 }
 
 // The producer certifies trials. The view needs their outcome and whether

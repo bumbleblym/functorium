@@ -94,27 +94,27 @@ policies = [ Policy "First success" (<!>), Policy "Last success" (flip (<!>))
 
 choiceModels :: [ChoiceModel]
 choiceModels =
-  [ChoiceModel name "All partial Boolean values at 1 key with Nothing as the unit"
+  [ChoiceModel name "The test tries every optional Boolean at a single key, with Nothing as the unit."
     options op (Just Nothing) | Policy name op <- policies] ++
-  [ ChoiceModel "Lists" "All Boolean lists of at most 1 element" ([]:map (:[]) bits) (<!>) (Just [])
-  , ChoiceModel "Tagged" "3 free-band generators with Boolean payloads"
+  [ ChoiceModel "Lists" "The test covers the empty list and both singleton Boolean lists." ([]:map (:[]) bits) (<!>) (Just [])
+  , ChoiceModel "Tagged" "The test pairs each of the 3 free-band generators with each Boolean payload."
       [Tagged [t] b | t <- tags, b <- bits] (\(Tagged xs x) (Tagged ys _) -> Tagged (xs ++ ys) x) Nothing
-  , ChoiceModel "Capped" "All nonempty Boolean lists of length at most 2"
+  , ChoiceModel "Capped" "The test covers every Boolean list of length 1–2."
       [Capped (x :| xs) | x <- bits, xs <- []:map (:[]) bits]
       (\(Capped (x :| xs)) (Capped (y :| _)) -> Capped (x :| take 1 (xs ++ [y]))) Nothing
-  , ChoiceModel "Either e" "All Boolean errors and successes" (map Left bits ++ map Right bits) (<!>) Nothing
-  , ChoiceModel "Span" "All Boolean endpoints" [Span x y | x <- bits, y <- bits]
+  , ChoiceModel "Either e" "The test uses each Boolean as both an error and a success." (map Left bits ++ map Right bits) (<!>) Nothing
+  , ChoiceModel "Span" "The test covers every pair of Boolean endpoints." [Span x y | x <- bits, y <- bits]
       (\(Span x _) (Span _ y) -> Span x y) Nothing
-  , ChoiceModel "Map k" "All partial Boolean maps on 2 keys" (map Map.fromList maps) (<!>) (Just Map.empty)
-  , ChoiceModel "IntMap" "All partial Boolean maps with integer keys 0–1" (map IntMap.fromList maps) (<!>) (Just IntMap.empty)
-  , ChoiceModel "ZipList" "All Boolean lists up to length 2"
+  , ChoiceModel "Map k" "The test covers every partial Boolean map on 2 keys." (map Map.fromList maps) (<!>) (Just Map.empty)
+  , ChoiceModel "IntMap" "The test covers every partial Boolean map on the integer keys 0 and 1." (map IntMap.fromList maps) (<!>) (Just IntMap.empty)
+  , ChoiceModel "ZipList" "The test covers every Boolean list of length 0–2."
       [ZipList xs | n <- [0..2], xs <- sequence (replicate n bits)] (<|>) (Just (ZipList []))
-  , ChoiceModel "Cyclic" "All 3 moves with Boolean payloads" moves wins Nothing
-  , ChoiceModel "Optional cyclic" "3 moves with Boolean payloads and a unit" (map Optional (Nothing:map Just moves))
+  , ChoiceModel "Cyclic" "The test pairs each of the 3 moves with each Boolean payload." moves wins Nothing
+  , ChoiceModel "Optional cyclic" "The test pairs each of the 3 moves with each Boolean payload and includes the empty choice." (map Optional (Nothing:map Just moves))
       (\(Optional x) (Optional y) -> Optional (adjoin wins x y)) (Just (Optional Nothing))
-  , ChoiceModel "Exclusive" "All optional Booleans with cancelling successes" options
+  , ChoiceModel "Exclusive" "The test tries every optional Boolean. A pair of successes cancels out." options
       (\x y -> case (x,y) of (Just _,Just _) -> Nothing; _ -> x <!> y) (Just Nothing)
-  , ChoiceModel "NOR" "All Boolean tags and payloads" [(x,y) | x <- bits,y <- bits]
+  , ChoiceModel "NOR" "The test pairs each Boolean tag with each Boolean payload." [(x,y) | x <- bits,y <- bits]
       (\(x,a) (y,_) -> (not (x || y),a)) Nothing
   ]
   where
@@ -182,7 +182,7 @@ checkDomain (Inputs ds xs) predicate = List.foldl' step (Trial ds examples 0 0) 
 contextModels :: [(Confirmation,Text,Trial)]
 contextModels =
   [ ((pair C.Apply C.Semigroup,pair C.Applicative C.Monoid,"(,) (First Bool)"),
-      "All First Bool triples",
+      "The test covers every triple of First Bool values.",
       checkDomain (axis firsts `cross` axis firsts `cross` axis firsts) $ \((x,y),z) ->
         not (separates firsts (<>) && x /= y &&
              ((x,not) <.> (y,getFirst z)) == (x <> y,not (getFirst z)))) ]
@@ -195,43 +195,43 @@ contextModels =
 experiments :: (Text -> Text -> Text -> Trial -> a) -> [a]
 experiments record =
   concat
-  [ arrow "Strong" "Arrow" pairs $ \v -> unwrapArrow (first' (WrapArrow not)) v == first not v
-  , arrow "Choice" "ArrowChoice" sums $ \v -> unwrapArrow (left' (WrapArrow not)) v == left not v
-  , arrow "Costrong" "ArrowLoop" bits $ \v -> unwrapArrow (unfirst (WrapArrow feedback)) v == loop feedback v
-  , arrow "ProductProfunctor" "Arrow" pairs $ \v ->
+  [ arrow "Strong" "Arrow" "pair of Booleans" pairs $ \v -> unwrapArrow (first' (WrapArrow not)) v == first not v
+  , arrow "Choice" "ArrowChoice" "value of Either Bool Bool" sums $ \v -> unwrapArrow (left' (WrapArrow not)) v == left not v
+  , arrow "Costrong" "ArrowLoop" "Boolean" bits $ \v -> unwrapArrow (unfirst (WrapArrow feedback)) v == loop feedback v
+  , arrow "ProductProfunctor" "Arrow" "pair of Booleans" pairs $ \v ->
       unwrapArrow (WrapArrow not ***! WrapArrow id) v == (not *** id) v
-  , arrow "SumProfunctor" "ArrowChoice" sums $ \v ->
+  , arrow "SumProfunctor" "ArrowChoice" "value of Either Bool Bool" sums $ \v ->
       unwrapArrow (WrapArrow not +++! WrapArrow id) v == (not +++ id) v
   ] ++
   [ record ("edge/" <> D.classLabel (D.instanceClass a) <> "/" <> D.classLabel (D.instanceClass b)) m domain t
   | ((a,b,m),domain,t) <- contextModels ] ++
-  [ constant "proxy" "All Proxy Bool" [Proxy]
-  , constant "void" "All VoidF Bool" ([] :: [VoidF Bool])
-  , constant "const" "All Const Bool Bool" (map Const bits)
-  , affine "maybe" "All Maybe Bool" (Nothing:map Just bits)
-  , affine "proxy" "All Proxy Bool" [Proxy]
-  , affine "const" "All Const Bool Bool" (map Const bits)
-  , affine "identity" "All Identity Bool" (map Identity bits)
-  , observe "class/SingletonShape" "identity" "Identity Bool" (map Identity bits) ((==1) . length)
-  , observe "class/SingletonShape" "nothing" "Nothing at Maybe Bool" [Nothing :: Maybe Bool] ((==1) . length)
-  , observe "class/ZipRetract" "mzip" "Equal-length Boolean lists through length 3"
+  [ constant "proxy" "The test uses the only value of Proxy Bool." [Proxy]
+  , constant "void" "The test has no inputs because VoidF Bool has no values." ([] :: [VoidF Bool])
+  , constant "const" "The test puts each Boolean in Const." (map Const bits)
+  , affine "maybe" "The test covers Nothing and both Boolean values wrapped in Just." (Nothing:map Just bits)
+  , affine "proxy" "The test uses the only value of Proxy Bool." [Proxy]
+  , affine "const" "The test puts each Boolean in Const." (map Const bits)
+  , affine "identity" "The test wraps each Boolean in Identity." (map Identity bits)
+  , observe "class/SingletonShape" "identity" "The test wraps each Boolean in Identity." (map Identity bits) ((==1) . length)
+  , observe "class/SingletonShape" "nothing" "The test uses Nothing at type Maybe Bool." [Nothing :: Maybe Bool] ((==1) . length)
+  , observe "class/ZipRetract" "mzip" "The test pairs Boolean lists of equal length for every length from 0 to 3."
       [(a,b) | a <- lists, b <- lists, length a == length b] $ \(a,b) -> unzip (mzip a b) == (a,b)
-  , observe "class/ZipRetract" "cartesian" "a Boolean list of length 2" [bits] $ \xs ->
+  , observe "class/ZipRetract" "cartesian" "The test pairs the list [False, True] with itself." [bits] $ \xs ->
       unzip ((,) <$> xs <*> xs) == (xs,xs)
-  , record "class/ZipAssociative" "pointwise" "Triples of Boolean lists through length 3"
+  , record "class/ZipAssociative" "pointwise" "The test covers every triple of Boolean lists of length 0–3."
       $ checkDomain (axis lists `cross` axis lists `cross` axis lists) $ \((a,b),c) ->
         zipper a b == mzip a b && (length a /= length b || unzip (zipper a b) == (a,b)) &&
         zipper a (zipper b c) == map (\((x,y),z) -> (x,(y,z))) (zipper (zipper a b) c)
-  , observe "class/ZipIsomorphism" "zip-list" "Lists of Boolean pairs through length 3" (samples pairs) $
+  , observe "class/ZipIsomorphism" "zip-list" "The test covers every list of Boolean pairs of length 0–3." (samples pairs) $
       \ps -> uncurry zipper (unzip ps) == ps
   ]
   where
     observe key model domain xs predicate = record key model domain (checkInputs xs predicate)
     constant model domain xs = observe "class/Phantom" model domain xs roundTrip
     affine model domain xs = observe "class/AffineShape" model domain xs ((<=1) . length)
-    arrow a b xs predicate =
+    arrow a b shape xs predicate =
       let trial = checkInputs xs predicate
-      in [record key "wrapped-arrow" "WrappedArrow (→) on Boolean inputs" trial
+      in [record key "wrapped-arrow" ("The test applies WrappedArrow (→) to every " <> shape <> ".") trial
          | key <- ["edge/" <> a <> "/" <> b, "restate/" <> b <> "/" <> a]]
     feedback (x,y) = (not y,x)
     bits = [False,True]
@@ -255,21 +255,21 @@ applicationModels
        -> w (Bool -> Bool) -> w Bool -> Bool)
   -> [(Operation,Text,Text,Trial)]
 applicationModels compatible agree = concat
-  [ run "Env" "All Boolean maps, arguments and Any environments"
+  [ run "Env" "The test covers every Boolean function and argument in every pair of Any environments."
       (axis environments `cross` axis environments `cross` basic)
       (\((e,d),(f,x)) -> (env e (fun f),env d x)) sameEnv []
-  , run "NonEmpty" "NonEmpty Boolean maps and arguments of lengths 1 to 3"
+  , run "NonEmpty" "The test pairs every list of Boolean functions with every list of Boolean arguments for lengths 1–3."
       (axis (nonempty maps) `cross` axis (nonempty bits))
       (\(p,q) -> (fmap fun p,q)) (==) [Application (Z.zipWith ($))]
-  , run "Tree" "Boolean leaves, chains of up to 3 nodes and binary forks"
+  , run "Tree" "The test puts Boolean functions and arguments in leaves, chains of up to 3 nodes and binary forks."
       (axis (trees maps) `cross` axis (trees bits))
       (\(p,q) -> (fmap fun p,q)) (==) [Application (Z.zipWith ($))]
-  , run "Identity" "All Boolean maps and arguments" basic
+  , run "Identity" "The test covers every Boolean function at both possible arguments." basic
       (\(f,x) -> (Identity (fun f),Identity x)) (==) [Application (Z.zipWith ($))]
-  , run "Traced" "All maps and arguments indexed by Any, at every pair of traces"
+  , run "Traced" "The test covers every pair of function and argument tables indexed by Any, at every pair of traces."
       (axis (pairs maps) `cross` axis maps)
       (\(p,q) -> (traced (fun . at p),traced (at q))) (sameAt runTraced) [Application traceZip]
-  , [ (op,title', "All pairs of Any-indexed Boolean tables with independent foci",
+  , [ (op,title', "The test covers every pair of Boolean tables indexed by Any and varies their foci independently.",
           checkDomain (axis (pairs maps) `cross` axis maps `cross` axis environments `cross` axis environments) $
           \(((p,q),i),j) -> compatible method sameStore (store (fun . at p) i) (store (at q) j))
     | (op,title',method) <-

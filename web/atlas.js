@@ -1,6 +1,6 @@
 import { catalogue, entries, lawAddress, atlas, operations, operationsOf, providersOf, slices } from './data.js'
 import { byId, charts } from './space.js'
-import { prose, testDomain, classLabel, esc, highlight, lawMarkup, sentence, list } from './markup.js'
+import { prose, testDomain, classLabel, esc, highlight, lawMarkup, list } from './markup.js'
 import { icon } from './icons.js'
 
 const link = id => `<button class="tag" data-go="${esc(id)}">${classLabel(id)}</button>`
@@ -45,9 +45,11 @@ export function lawEvidence({law, claim, witness, status, instance}) {
     'Up to laziness': 'agrees only under the stated assumptions about evaluation',
     'Generic agreement': 'agrees on the tested shapes',
   }[status]
-  const result = witness && status === 'Counterexample'
-    ? '<pre>'+esc(witness.input.replaceAll(' · ', '\n'))+'\n'+esc(witness.left+' ≠ '+witness.right)+'</pre>'
-    : witness ? '<p>The check covers '+esc(sentence(witness.input.replace(/^(Every|The) /,c=>c.toLowerCase())))+'</p>' : ''
+  const inputs = witness?.code?.replaceAll(' · ', '\n')
+  const difference = witness && status==='Counterexample' ? witness.left+' ≠ '+witness.right : ''
+  const code = [inputs,difference].filter(Boolean).join('\n')
+  const result = (witness?.domain ? '<p>'+esc(witness.domain)+'</p>' : '') +
+    (code ? '<pre>'+esc(code)+'</pre>' : '')
   return `<div class="opEvidence"><p>For <b class="typ">${esc(instance)}</b>, the law “${esc(law.lawName.replaceAll(' · ',' — '))}” ${assessment}.</p>
     <pre class="law">${esc(claim)}</pre>${result}
     ${witness?.support?.contents ? '<blockquote>'+esc(witness.support.contents)+'</blockquote>' : ''}</div>`

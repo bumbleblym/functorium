@@ -27,6 +27,7 @@ for(const d of Object.values(entries)) {
   for(const t of d.cases) {
     const sample=html.split('data-support="'+esc(t.supportId)+'">')[1]?.split('</li>')[0]
     assert(sample?.includes('<pre>') && t.input.split('\n').every(line=>sample.includes(esc(line))),t.supportId)
+    if(t.scope.kind==='exhaustive')assert(sample.includes('<p>'+esc(t.input)+'</p>'),t.supportId)
     if(t.outcome==='Differs' && !t.scope.evaluatedInputs) assert(sample.includes('≠') && sample.includes(esc(t.left)) && sample.includes(esc(t.right)))
   }
 }

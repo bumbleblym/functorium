@@ -217,9 +217,9 @@ const modelNames = {
   Exclusive:'Exclusive discards 2 successes and keeps a single success.',
 }
 function modelDetails(heads,tests) {
-  if (!heads) return tests.map(({scope,ok,result,domain,model})=>'<p>The result for <code>'+
+  if (!heads) return tests.map(({scope,ok,result,domain,code,model})=>'<p>The result for <code>'+
     esc(modelLabel(model))+'</code> is <strong>'+esc(result ?? (ok?'Sampled':'Counterexample'))+'</strong>. '+
-    explanation(scope)+'</p>'+testDomain(domain)).join('')
+    explanation(scope)+'</p>'+testDomain(domain,code)).join('')
   return heads.map(([head,level,finding,role])=>{
     const rows = tests.filter(t=>JSON.stringify(t.head)===JSON.stringify(head))
     const {model} = rows[0]
@@ -238,7 +238,7 @@ function modelDetails(heads,tests) {
       rows.map(t=>{
         const scope = t.law ? 'The test uses the “'+esc(t.scope.replaceAll(' · ',' — '))+'” law.' : explanation(t.scope)
         return '<p>'+scope+'</p>'+(rows.length>1?'<p>The result was “'+esc(t.result)+'”.</p>':'')+
-          testDomain(t.domain)+domainDetails(t.axes)
+          testDomain(t.domain,t.code)+domainDetails(t.axes)
       }).join('')+'</div>'
   }).join('')
 }

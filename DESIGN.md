@@ -206,7 +206,9 @@ In [Evidence in context](#evidence-in-context) · Previous [Claims](#claims) · 
 Show where a law holds and where it fails, carrier by carrier. For a
 counterexample show the inputs and conflicting outputs. Label a passing
 sample as an example, name the domain of a finite check and reserve
-proof language for proofs. Leave untested substitutions open.
+proof language for proofs. Describe each test domain in a complete
+sentence. Keep literal inputs separate as code. Leave untested
+substitutions open.
 
 State what a proposal's model was expected to demonstrate and whether
 it did. A contrast succeeds by separating. Keep a violation by a

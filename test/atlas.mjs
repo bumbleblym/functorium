@@ -8,7 +8,7 @@ import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { esc, highlight, lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
-import { answer, parallelPair, neighbourhood, tableView, provisionGraph, operationDetails } from '../dist/atlas.js'
+import { lawEvidence, answer, parallelPair, neighbourhood, tableView, provisionGraph, operationDetails } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
@@ -310,6 +310,9 @@ for (const i of interactions) {
       const entry = catalogue.concepts[lawOwner.class]
       const term = (entry?.laws ?? catalogue.lawSets.find(s=>s.id===lawOwner.set).conditions).find(l=>l.name===lawName)
       assert.equal(term.equation,evidence.claim)
+      const {witness}=evidence
+      if(witness?.scope.kind==='exhaustive')
+        assert(lawEvidence(evidence).includes('<p>'+esc(witness.input)+'</p>'),witness.supportId)
       const owners = entry ? [entry] : term.identifiers.filter(r=>r.kind==='method').map(r=>catalogue.concepts[r.class])
       assert(owners.some(c=>c.instances.some(row=>row.type===evidence.instance)))
     }
@@ -1723,7 +1726,7 @@ for (const pair of [...atlas.parallel.mixed,...atlas.parallel.bags.flatMap(b=>b.
   assert(!html.includes('undefined'))
   if (pair.laws.length) assert(html.includes('<pre class="law">'))
   for (const run of pair.runs ?? []) for (const [,result] of catalogue.slots.get(run).results) {
-    assert(html.toLowerCase().includes(esc(result.domain).toLowerCase()))
+    assert(html.includes('<small>'+esc(result.domain)+'</small>'),result.domain)
     assert(html.includes(result.result==='Counterexample' ? 'A counterexample was found.' : 'The check passed.'))
   }
 }

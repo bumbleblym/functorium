@@ -3,7 +3,7 @@ import { questions } from './questions.js'
 import { catalogue } from './data.js'
 import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
-import { prose, esc, testDomain, numerals } from './markup.js'
+import { prose, esc, numerals } from './markup.js'
 import { icon } from './icons.js'
 import { statuses, dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, vessel, navigate, constellation, horizon, duration, ease } from './stations.js'
 
@@ -73,9 +73,9 @@ function evidence(r){
   const derivation=proofs.length?'<ul>'+proofs.map(p=>'<li>'+block(p,'step')+'</li>').join('')+'</ul>':''
   const proof=derivation||sketch?'<details class="proof"><summary>'+(derivation?'Proof':'Proof sketch')+
     '</summary>'+para(sketch)+derivation+'</details>':''
-  const trials=checks.map(t=>'<li>'+inline(numerals(t.text))+(t.inputs?testDomain(t.inputs):'')+(t.domain?'<small>'+inline(t.domain)+'</small>':'')+block(t.code?.replaceAll(' · ','\n'))+'</li>')
+  const trials=checks.map(t=>'<li>'+inline(numerals(t.text))+(t.domain?'<small>'+inline(t.domain)+'</small>':'')+block(t.code?.replaceAll(' · ','\n'))+'</li>')
   const cases=examples.map(t=>'<li>For '+esc(t.instance)+' the results differ.'+
-    block([t.input,'Left:  '+t.left,'Right: '+t.right].join('\n').replaceAll(' · ','\n'))+'</li>')
+    (t.domain?'<p>'+esc(t.domain)+'</p>':'')+block([t.code,'Left:  '+t.left,'Right: '+t.right].filter(Boolean).join('\n').replaceAll(' · ','\n'))+'</li>')
   return proof+(cases.length||trials.length?'<details class="checks"><summary>Evidence</summary><ul>'+
     [...cases,...trials].join('')+'</ul></details>':'')
 }

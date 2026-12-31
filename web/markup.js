@@ -69,10 +69,8 @@ export const esc = value => String(value)
 export const referenceText = text => esc(text).replace(/\((https:\/\/[^\s()&]+)\)/g,
   (_,url)=>'(<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+url+'</a>)')
 
-export function testDomain(domain) {
-  if (domain.includes(' = ')) return '<small>The test uses the following input.</small><pre>'+esc(domain)+'</pre>'
-  const phrase = domain.replace(/^(All|Every|Equal-length|Nonempty|Twice|Lists|Triples)\b/,s=>s.toLowerCase())
-  return '<small>The test covers '+esc(sentence(phrase))+'</small>'
+export function testDomain(domain,code) {
+  return '<small>'+esc(domain)+'</small>'+(code?'<pre>'+esc(code)+'</pre>':'')
 }
 
 export function domainDetails(axes) {

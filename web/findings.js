@@ -158,7 +158,7 @@ export function result(address) {
 
 function modelTest(t) {
   const observation=t.result==='Counterexample'?'differs':t.result==='Vacuous'?'cannot distinguish the sides':'agrees'
-  return {text:'The '+(t.role==='Contrast'?'contrast':'witness')+' '+modelLabel(t.model)+' '+observation+' on the tested domain.',inputs:t.domain}
+  return {text:'The '+(t.role==='Contrast'?'contrast':'witness')+' '+modelLabel(t.model)+' '+observation+' on the tested domain.',domain:t.domain,code:t.code}
 }
 
 function evidence(n,r) {
@@ -273,7 +273,7 @@ function* findingsOnly(){
 function locateRow(r){
   const erratum=r.kind.endsWith('Erratum')
   const pages=erratum?['errata']:['mondrian','bifrost']
-  const lines=[...r.proofs??[],...(r.checks??[]).map(t=>[t.text,t.domain,t.inputs,t.code].filter(Boolean).join(' '))]
+  const lines=[...r.proofs??[],...(r.checks??[]).map(t=>[t.text,t.domain,t.code].filter(Boolean).join(' '))]
   return {...r,lines,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
     stance:r.stance??(erratum?'Contradicting':r.novel?'Novel':'Restating'),href:orion(r.subject)}
 }

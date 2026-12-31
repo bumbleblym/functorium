@@ -76,7 +76,7 @@ proposalTrials record =
             keywise Nothing y = choose Nothing y == y
             keywise x Nothing = choose x Nothing == x
             keywise x y = choose x y `elem` [x,y]
-        in record "class/Union" model "All pairs of partial Boolean endomorphisms and partial Booleans at 1 key" $
+        in record "class/Union" model "The test tries every pair of optional Boolean functions with every optional Boolean argument at a single key." $
            checkDomain (axis functions `cross` axis functions `cross` axis options) $ \((x,y),z) ->
              keywise x y && equalSides (observe_Alt_RightDistributionWithApply
                (asFunction x) (asFunction y) (Candidate choose z))
@@ -124,14 +124,14 @@ proposalTrials record =
       products model pair =
         let inputs = axis (short bits)
             fs = [id,not,const False,const True]
-            run k = record k model "All Boolean lists of length at most 2"
+            run k = record k model "The test covers every Boolean list of length 0–2."
         in [run "slot/Product" $ checkDomain (inputs `cross` inputs) $ \(x,y) ->
               and [equalSides (observe_Product_Naturality pair f g x y) | f <- fs,g <- fs],
             run "class/ZipPair" $ checkDomain inputs (equalSides . observe_ZipPair_Diagonal pair)]
       nonempty xs = [a :| as | a <- xs, as <- []:map (:[]) xs]
       -- A distinct implementation transposes ragged rows by column.
       walks model order = record "class/Crosswalk1" model
-        "Nonempty Boolean rows and columns of lengths 1–2" $
+        "The test uses 1–2 rows of Booleans, each of length 1–2." $
         checkInputs (nonempty (nonempty bits)) $ \rows ->
           -- Reverse both proposed operations. Their mutual equations
           -- still hold. Identity and the independent traversal detect it.
@@ -150,7 +150,7 @@ proposalTrials record =
       -- exactly the action its own identity applies to. Sequence the
       -- same ragged columns independently by transposing twice.
       composed = record "class/Crosswalk1" "Compose NonEmpty NonEmpty"
-        "Nonempty Boolean rows and both action outputs of length 1–2" $
+        "The test uses 1–2 rows of Booleans, each of length 1–2. The action returns a list of length 1–2 for each Boolean." $
         let outputs = axis (nonempty bits)
         in checkDomain (axis (nonempty (nonempty bits)) `cross` outputs `cross` outputs) $ \((rows,l),r) ->
           let x = Compose (Rows (Rows <$> rows))
@@ -170,14 +170,14 @@ proposalTrials record =
              fmap getCompose u == fmap getCompose v
   in products "Cartesian lists" (\xs ys -> (,) <$> xs <*> ys) ++ products "Pointwise lists" zip ++
      [walks "NonEmpty" id,composed,walks "Reversed sequence" NE.reverse] ++
-     [record "class/BindPair" "Discard both" "All pairs of nested optional Booleans" $
+     [record "class/BindPair" "Discard both" "The test covers every pair of values of type Maybe (Maybe Bool)." $
        let vs = axis (Nothing : map Just options)
        in checkDomain (vs `cross` vs) (equalSides . uncurry (observe_Bind_Pairing (\_ _ -> Nothing)))] ++
-     joins "Identity" "All pairs of twice-wrapped Booleans" (map (Identity . Identity) bits)
+     joins "Identity" "The test wraps each Boolean in Identity twice and tries every pair." (map (Identity . Identity) bits)
        (\(Identity x) (Identity y) -> Identity (x,y)) ++
-     joins "Maybe" "All pairs of nested optional Booleans" (Nothing : map Just options)
+     joins "Maybe" "The test covers every pair of values of type Maybe (Maybe Bool)." (Nothing : map Just options)
        (\x y -> (,) <$> x <*> y) ++
-     joins "Lists" "All pairs of nested Boolean lists, each layer of length 0 to 2" (short (short bits)) zip ++
+     joins "Lists" "The test pairs all nested Boolean lists of length 0–2 at each layer." (short (short bits)) zip ++
      map union policies ++ concatMap bands choiceModels
 
 -- Each owner is checked at the class dictionary used to type its terms.
@@ -255,10 +255,10 @@ observeBook = do
       bits = [False,True]
       fs = bounded (maps bits)
       xs = bounded bits
-      domain = "Boolean function and value lists of length 0 to 3"
+      domain = "The test combines every pair of Boolean function lists with every Boolean argument list, all of length 0–3."
   branch <- domainTable "list-distribution" domain (axis fs `cross` axis fs `cross` axis xs) $
     \((f,g),x) -> dist (map applyMap f) (map applyMap g) x
-  fallback <- table "maybe-catch" "Every Bool and Maybe Bool"
+  fallback <- table "maybe-catch" "The test pairs each Boolean with every value of type Maybe Bool."
     [(x,y) | x <- bits,y <- Nothing : map Just bits] (uncurry catchLaw)
   failed <- observe "list-catch" "a = False, b = [True]" Differs (catchLaw False [True])
   -- Arg's Eq compares only its first field. Observe both layers and
@@ -266,18 +266,18 @@ observeBook = do
   let unArg (Arg e (Arg d x)) = (e,d,x)
       singleton x = observe_SingletonShape_Duplication x
   shapes <- sequence
-    [ domainTable "singleton-pair" "All Boolean environments and payloads" (axis bits `cross` axis bits) singleton
-    , domainTable "singleton-tagged" "All tagged Booleans" (axis bits) (singleton . T.tagged)
-    , domainTable "singleton-arg" "All Boolean keys and payloads" (axis bits `cross` axis bits)
+    [ domainTable "singleton-pair" "The test pairs each Boolean environment with each Boolean payload." (axis bits `cross` axis bits) singleton
+    , domainTable "singleton-tagged" "The test tags each Boolean." (axis bits) (singleton . T.tagged)
+    , domainTable "singleton-arg" "The test pairs each Boolean key with each Boolean payload." (axis bits `cross` axis bits)
         (fmap unArg . singleton . uncurry Arg)
-    , measuredTable Differs "singleton-many" "All Boolean lists of length 2" (axis bits `cross` axis bits)
+    , measuredTable Differs "singleton-many" "The test covers every Boolean list of length 2." (axis bits `cross` axis bits)
         (\(x,y) -> singleton (x :| [y])) ]
   more <- interactionCases
   -- Keep the complete bounded Cartesian experiment with the declared
   -- instance. The concrete witness below also shows the two result trees.
   let nonempty values = [x :| ys | x:ys <- bounded values]
       ne = axis (nonempty (maps bits)) `cross` axis (nonempty bits)
-      bounds = "NonEmpty Boolean function and argument lists of lengths 1 to 3"
+      bounds = "The test pairs every list of Boolean functions with every list of Boolean arguments for lengths 1–3."
   ext <- domainTable "nonempty-extraction" bounds ne $
     \(p,q) -> observe_ComonadApply_Extraction (fmap applyMap p) q
   dup <- measuredTable Differs "nonempty-duplication" bounds ne $
@@ -354,23 +354,23 @@ interactionCases = do
   let bits = [False,True]
       evaluateAtBoth f = map f bits
       ps = (,) <$> bits <*> bits
-      unit k = table k "The sole unit input" [()]
+      unit k = table k "The test uses the only value of the unit type ()." [()]
   sequence
     [ observe "zip-apply" "x = [1,2], y = [3,4]" Differs
         (observe_MonadZip_ApplyPair [1,2 :: Int] [3,4 :: Int])
     , observe "choice-order" "f = [(+1),(*2)], x = [2], y = [4]" Differs
         (observe_Alt_ArgumentChoice [(+1),(*2)] [2 :: Int] [4])
-    , table "reader0" "Every pair of Bool → Bool functions, at both arguments"
+    , table "reader0" "The test evaluates every pair of Bool → Bool functions at both arguments."
         (maps ps) $ \(x,y) -> fmap (\(a,b) -> (evaluateAtBoth a,evaluateAtBoth b))
           (observe_Applicative_ProjectPair (applyMap x) (applyMap y))
-    , table "reader1" "Every Bool → (Bool,Bool) function, at both arguments"
+    , table "reader1" "The test evaluates every Bool → (Bool, Bool) function at both arguments."
         (maps ps) (fmap evaluateAtBoth . observe_Applicative_PairProjections . applyMap)
     , unit "reader2" (observe_Applicative_DiscardUnit @((->) Bool))
-    , table "reader3" "The unique total Bool → () function" (maps [()])
+    , table "reader3" "The test evaluates the only total Bool → () function at both arguments." (maps [()])
         (fmap evaluateAtBoth . observe_Applicative_RebuildUnit . applyMap)
     , observe "maybe0" "x = Nothing, y = Just True" Differs
         (observe_Applicative_ProjectPair (Nothing :: Maybe Bool) (Just True))
-    , table "maybe1" "Every Maybe (Bool,Bool)" (Nothing:map Just ps) observe_Applicative_PairProjections
+    , table "maybe1" "The test covers every value of type Maybe (Bool, Bool)." (Nothing:map Just ps) observe_Applicative_PairProjections
     , unit "maybe2" (observe_Applicative_DiscardUnit @Maybe)
     , observe "maybe3" "u = Nothing" Differs (observe_Applicative_RebuildUnit Nothing)
     , observe "list0" "x = [1], y = []" Differs (observe_Applicative_ProjectPair [1 :: Int] ([] :: [Int]))
