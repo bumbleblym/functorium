@@ -219,7 +219,7 @@ export const road = {
       "star-chart"
     ],
     "unlocks": [],
-    "text": "16 / Reached Polaris 31 Dec 2026 Follow one idea from a passage to a judgement and a view. The same principles guide the code, the documents and the pipeline. Philosophy View revision 5228fe7 ↗︎"
+    "text": "16 / Reached Polaris 31 Dec 2026 To change one thing, how little of Functorium do you need to understand? Philosophy View revision fb8b823 ↗︎"
   },
   "twin-suns": {
     "requires": [

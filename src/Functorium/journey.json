@@ -17,12 +17,6 @@
         ".gitignore",
         "build.mjs",
         "check.mjs",
-        "dist/app.js",
-        "dist/classes.js",
-        "dist/graph.js",
-        "dist/index.html",
-        "dist/mark.svg",
-        "dist/style.css",
         "domain/catalogue.ts",
         "domain/concepts.ts",
         "domain/model.ts",
@@ -36,6 +30,16 @@
         "web/style.css"
       ],
       "entities": {
+        "check.mjs": {
+          "classes": 16,
+          "forms": 17,
+          "formEdges": 22,
+          "declared": 27,
+          "unique": 29,
+          "names": 70,
+          "links": 71,
+          "c": 157
+        },
         "domain/catalogue.ts": {
           "Concepts": 4,
           "Id": 5,
@@ -327,25 +331,8 @@
         "functorium.cabal",
         "src/Functorium/Catalogue.hs",
         "src/Functorium/ClassEntry.hs",
-        "src/Functorium/Constructor/Infer.hs",
-        "src/Functorium/Constructor/Registry.hs",
-        "src/Functorium/Constructors.hs",
-        "src/Functorium/Declarations.hs",
-        "src/Functorium/Declarations/Table.hs",
-        "src/Functorium/Dual.hs",
         "src/Functorium/Functors.hs",
-        "src/Functorium/Identifiers.hs",
         "src/Functorium/Model.hs",
-        "src/Functorium/Name.hs",
-        "src/Functorium/Normal.hs",
-        "src/Functorium/Normal/Grammar.hs",
-        "src/Functorium/Normal/Rule.hs",
-        "src/Functorium/Normal/Scope.hs",
-        "src/Functorium/Normal/Step.hs",
-        "src/Functorium/Normal/Structure.hs",
-        "src/Functorium/Term.hs",
-        "src/Functorium/Universe.hs",
-        "src/Functorium/Variance.hs",
         "src/core/Functorium/Dual.hs",
         "src/core/Functorium/Name.hs",
         "src/core/Functorium/Normal.hs",
@@ -809,6 +796,10 @@
         "web/style.css"
       ],
       "entities": {
+        "catalogue.mjs": {
+          "metadata": 6,
+          "generateData": 38
+        },
         "src/Functorium/Catalogue.hs": {
           "catalogue": 24
         },
@@ -1447,6 +1438,9 @@
         "web/laws.js"
       ],
       "entities": {
+        "build.mjs": {
+          "buildFrontend": 3
+        },
         "src/Functorium/LawExchange.hs": {
           "Exchange": 58,
           "encodeBook": 85,
@@ -1782,6 +1776,9 @@
         "web/stations.js"
       ],
       "entities": {
+        "build.mjs": {
+          "buildFrontend": 3
+        },
         "web/app.js": {
           "guide": 1007
         },
@@ -1942,37 +1939,32 @@
     {
       "id": "polaris",
       "title": "Polaris",
-      "summary": "Follow one idea from a passage to a judgement and a view. The same principles guide the code, the documents and the pipeline.",
+      "summary": "To change one thing, how little of Functorium do you need to understand?",
       "reached": true,
       "requires": [
         "star-chart"
       ],
       "unlocks": [],
       "first": {
-        "path": "web/index.html",
-        "marker": "id=\"polaris\""
+        "path": "polaris.mjs",
+        "marker": "export function polaris("
       },
       "introduced": [
         "Philosophy"
       ],
       "reading": "polaris.html",
-      "revision": "5228fe7c551f5d49055796987f68657395e0b842",
+      "revision": "fb8b823bccf712033270fe72e996bdab0ff28359",
       "date": "2026-12-31",
       "changed": [
         "build.mjs",
-        "check.mjs",
-        "dev.mjs",
         "flake.nix",
-        "test/accessibility.mjs",
+        "polaris.mjs",
+        "test/dev.py",
         "test/polaris.mjs",
-        "test/render.py",
-        "web/index.html",
-        "web/polaris.css",
-        "web/polaris.js",
-        "web/style.css"
+        "test/serve.py"
       ],
       "entities": {
-        "web/polaris.js": {
+        "polaris.mjs": {
           "inline": 3,
           "structure": 14,
           "section": 41,

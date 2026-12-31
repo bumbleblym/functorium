@@ -3,6 +3,7 @@ from functools import lru_cache
 from hashlib import sha256
 import json
 import os
+from unittest import TestCase
 from unittest.mock import patch
 import re
 from pathlib import Path
@@ -57,6 +58,12 @@ def check_bases():
 
 
 @lru_cache(maxsize=None)
+def source_lines(rev, path):
+    # Preserve leading blank lines so the numbers match the GitHub blob.
+    return check_output(['git', 'cat-file', 'blob', rev + ':' + path], text=True).splitlines()
+
+
+@lru_cache(maxsize=None)
 def changed_entities(rev):
     """Index definitions touched in the historical postimage, even if gone today.
 
@@ -64,19 +71,20 @@ def changed_entities(rev):
     enclosing declaration for body edits. Keep the path and first line as
     the address. In data files use the named record instead of a hunk label.
     """
-    diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '-U0', rev+'^', rev, '--', 'src', 'domain', 'web')
+    diff = git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '-U0', rev+'^', rev,
+               '--', 'src', 'domain', 'web', ':(top,glob)*.mjs')
     result = {}
     for block in diff.split('diff --git ')[1:]:
         path = block.splitlines()[0].split(' b/')[-1]
         ext = Path(path).suffix
-        if ext not in ('.hs', '.ts', '.js', '.json') or '+++ /dev/null' in block:
+        if ext not in ('.hs', '.ts', '.js', '.mjs', '.json') or '+++ /dev/null' in block:
             continue
         changed = set()
         for at, size in re.findall(r'^@@ .*?\+(\d+)(?:,(\d+))? @@', block, re.M):
             changed.update(range(int(at), int(at)+int(size or 1)))
         if not changed:
             continue
-        lines = git('show', rev + ':' + path).splitlines()
+        lines = source_lines(rev, path)
         items = {}
         current = None
         for i, line in enumerate(lines,1):
@@ -122,7 +130,10 @@ def commit_date(rev):
 
 @lru_cache(maxsize=None)
 def changed_paths(rev):
-    return git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', rev + '^', rev).splitlines()
+    # Only a changed file present after the commit has a target there.
+    # Exclude deletions, including the old side of each rename.
+    return git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--diff-filter=d',
+               '--name-only', rev + '^', rev).splitlines()
 
 
 @lru_cache(maxsize=None)
@@ -137,7 +148,7 @@ def registered_views(rev):
     for path, names in changed_entities(rev).items():
         if 'findingViews' not in names:
             continue
-        lines = git('show', rev + ':' + path).splitlines()
+        lines = source_lines(rev, path)
         declaration = '\n'.join(lines[names['findingViews'] - 1:])
         registry = re.match(r'export\s+const\s+findingViews\s*=\s*\{([^}]*)\}', declaration)
         if not registry:
@@ -171,11 +182,67 @@ def verify_history(stops):
             if order[rev] < previous:
                 raise ValueError('Journey runs backwards at ' + stop['id'])
             previous = order[rev]
-        elif 'date' in stop or 'revision' in stop:
-            raise ValueError('Unreached milestone has a date or revision')
+        elif stop.keys() & {'date', 'revision', 'first', 'changed', 'entities'}:
+            raise ValueError('Unreached milestone has a historical address')
+
+
+@lru_cache(maxsize=None)
+def files_at(rev):
+    return frozenset(git('ls-tree', '-r', '--name-only', rev).splitlines())
+
+
+def verify_targets(stop):
+    """Resolve the recorded addresses independently of the change index."""
+    rev = stop['revision']
+    paths = set(stop['changed'])
+    absent = paths - files_at(rev)
+    if absent:
+        raise ValueError(f"Missing milestone files at {rev}: {sorted(absent)}")
+    first = stop['first']
+    path, marker = first['path'], first['marker']
+    if path not in paths or not any(marker in line for line in source_lines(rev, path)):
+        raise ValueError(f"Missing first marker in {path} at {rev}")
+    # A live reading also points to the renderer still in the checkout.
+    if stop.get('reading'):
+        source = Path(path)
+        if path not in stop['entities'] or not source.is_file() or marker not in source.read_text():
+            raise ValueError(f"Missing live reading declaration in {path}")
+    for path, names in stop['entities'].items():
+        if path not in paths:
+            raise ValueError(f"Unlisted milestone target {path} at {rev}")
+        lines = source_lines(rev, path)
+        for name, number in names.items():
+            if not (type(number) is int and 1 <= number <= len(lines) and
+                    re.search(r"(?<![\w'])" + re.escape(name) + r"(?![\w'])", lines[number - 1])):
+                raise ValueError(f"Missing milestone entity {name} at {rev}:{path}:{number}")
+
+
+def target_controls(stop):
+    # Corrupt the recorded address without relying on re-indexing to catch it.
+    controls = TestCase()
+
+    def reject(reason, **changes):
+        with controls.assertRaisesRegex(ValueError, reason):
+            verify_targets({**stop, **changes})
+
+    if stop.get('reading'):
+        with patch.object(Path, 'is_file', return_value=False):
+            reject('Missing live reading')
+        with patch.object(Path, 'read_text', return_value=''):
+            reject('Missing live reading')
+    if not stop['requires']:
+        with controls.assertRaisesRegex(ValueError, 'Unreached milestone'):
+            verify_history([{'reached': False, 'entities': stop['entities']}])
+        reject('Missing milestone files', changed=[*stop['changed'], 'absent.file'])
+        reject('Missing first marker', first={**stop['first'], 'marker': 'absent marker'})
+        path, names = next(iter(stop['entities'].items()))
+        name, line = next(iter(names.items()))
+        reject('Missing milestone entity', entities={path: {name: 0}})
+        reject('Missing milestone entity', entities={path: {name + '_absent': line}})
 
 
 def verify_changes(stop, views):
+    verify_targets(stop)
     if stop.get('views', []) != views:
         raise ValueError('Wrong historical views at ' + stop['id'])
     rev = stop['revision']
@@ -194,6 +261,7 @@ def check_changes():
         topics = m['introduced'] + m.get('views', [])
         if not topics or not all(t.strip() for t in topics):
             raise ValueError('Missing historical introduction at ' + m['id'])
+        target_controls(m)
         # The index and path check must ignore even a failing diff driver.
         if not m['requires']:
             with patch.dict(os.environ, GIT_EXTERNAL_DIFF='false'):
