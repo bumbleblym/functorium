@@ -97,8 +97,9 @@ breaks the cycle.
 them. A view can ask a collection how many laws it holds. Counting
 storage slots could include empty ones.
 
-**Factoring.** The atom `These a b` names the types `a` and `b` once each.
-Its cases offer `a` alone, `b` alone or both, repeating each type twice.
+**Factoring.** The atom `These a b` names `a` and `b` once each. Expanding
+it into three alternatives repeats each type twice. The alternatives
+are `a` alone, `b` alone and both together.
 A hand-written contents list likewise repeats the headings. Deriving
 the list from the headings leaves one place to edit.
 
