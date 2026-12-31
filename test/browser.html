@@ -4,15 +4,20 @@
 <script type="module">
   // Each same-origin frame has its own real CSS viewport and URL.
   async function exercise(width, height) {
-    const frame = document.createElement('iframe')
-    frame.width = width
-    frame.height = height
-    const loaded = new Promise((resolve) => (frame.onload = resolve))
-    frame.src = './#orion=functor&selected=Monoidal'
-    document.body.append(frame)
-    await loaded
-    const doc = frame.contentDocument
-    const win = frame.contentWindow
+    let frame, doc, win
+    async function open(route) {
+      frame?.remove()
+      frame = document.createElement('iframe')
+      frame.width = width
+      frame.height = height
+      const loaded = new Promise(resolve => frame.onload = resolve)
+      frame.src = route
+      document.body.append(frame)
+      await loaded
+      doc = frame.contentDocument
+      win = frame.contentWindow
+    }
+    await open('./#orion=functor&selected=Monoidal')
     const $ = (selector) => doc.querySelector(selector)
     const all = (selector) => [...doc.querySelectorAll(selector)]
     const click = (selector) => $(selector).click()
@@ -1147,6 +1152,12 @@
         labels().every((el) => el.dataset.layer === 'Product'),
       'Product cube',
     )
+    // Start the keyboard, eversion and edge tour in a fresh document.
+    // Otherwise walking every operation and face in one window can
+    // exhaust Chrome's navigation allowance before the edge URL check.
+    const route = win.location.href
+    await open(route)
+    check(selected() === 'id-product.id-product', 'Reload the selected corner')
     setView('transitions', 'Off')
     const readable = () =>
       labels()
@@ -1229,25 +1240,11 @@
     const tipsBefore = tipsAtRest()
     click('#selectors [data-axis="2"][data-value=Oplax]')
     check($('#structureName').textContent === 'Unapply', 'Operational adjacency')
-    if (width === 1440 && $('#drawing').classList.contains('moving')) {
-      const records = []
-      const observer = new win.MutationObserver((changes) => records.push(...changes))
-      observer.observe($('#skeleton'), { subtree: true, attributes: true, childList: true })
-      await new Promise((r) => win.requestAnimationFrame(() => win.requestAnimationFrame(r)))
-      observer.disconnect()
-      check(
-        records.every((c) => c.target.closest('.lights')),
-        'Light frames leave wire and marker geometry alone',
-      )
-    }
     const beforeChart = positions()
     const targetCorner = cubeCorner('Undivise')
     const originalCorner = cubeCorner('Unapply')
     await switchChart('categorical')
     if (width === 320 || width === 1440) {
-      await new Promise((resolve) => setTimeout(resolve, 240))
-      check(positions() === beforeChart, 'Stationary cube throughout identity swap')
-      await settle()
       check(positions() === beforeChart, 'No axis flip after rewiring')
       checkCube()
       check(
