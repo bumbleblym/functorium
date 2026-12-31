@@ -183,6 +183,32 @@ def check_appearance(browser, url):
         else:
             assert all(value==0 for value in result[0]),result
 
+    # A direct reading needs the shared catalogue but no Atlas camera or
+    # Orion layout. Exercise the reverse of the pending Frontier race too.
+    reading=browser.new_page()
+    requested=[]
+    reading.on("request", lambda request: requested.append(request.url))
+    reading.goto(url+'#frontier=mondrian')
+    reading.locator('.mondrian .begin').wait_for()
+    assert requested.count(urljoin(url,'views.json'))==1
+    drawings=('operations.js','orion.json','articles.js','atlas.js')
+    for path in drawings:
+        assert urljoin(url,path) not in requested, ('eager drawing on Frontier',path)
+    assert reading.evaluate("""async()=>{
+      const {navigate}=await import('./app.js')
+      const loading=navigate('#atlas')
+      await navigate('#frontier=errata')
+      await loading
+      return !!document.querySelector('#frontier:not([hidden]) .errata article') &&
+             document.querySelector('#operations').hidden
+    }"""), 'A late drawing replaced the reading'
+    reading.locator('#toOperations').click()
+    reading.locator('#vertices .chosen').wait_for()
+    reading.locator('#toOrion').click()
+    reading.locator('#nodes .node:not(.offstage)').first.wait_for()
+    for path in drawings:
+        assert requested.count(urljoin(url,path))==1, path
+    reading.close()
     # Discover the large JSON module with the document. A generic fetch
     # preload can start a second transfer when the module graph reaches it.
     requests = []

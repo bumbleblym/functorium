@@ -16,6 +16,9 @@ if (new URLSearchParams(location.hash.slice(1)).has('frontier')) {
   for (const [href,as] of [['frontier.json','json'],['elevator.js','script']]) {
     document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',as,href}))
   }
+} else {
+  // Discover the diagram dependencies in parallel with the catalogue.
+  import('./workspace.js')
 }
 </script>
 <script src="appearance.js"></script>

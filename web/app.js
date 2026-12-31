@@ -1,23 +1,33 @@
-import { childrenOf, orionArticle, orionTitle, geminiArticle, branchMenu, guideArticle, showGap, readingBody, reasonsMarkup, qualification } from './articles.js'
-import { findingViews } from './model.js'
+import { findingViews, childrenOf } from './model.js'
 import { icon } from './icons.js'
 import { esc } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
-import { setupOperations } from './operations.js'
-import { updateParallel, tableView } from './atlas.js'
 import { byId, pairFor, vertices } from './space.js'
 import { separators, operations, providersOf, slices, entries, contrasts, pinLink, quotesFor } from './data.js'
 import { compactLayout, nodeW, nodeH, branchesFor, branchFrame, nearbyFrame } from './branches.js'
 import { candidates, hasLayers, retired } from './hierarchy.js'
-import layouts from './orion.json' with { type: 'json' }
 import { pages, pageById, libraries, slotOf, locate, unionOf, graphLayer, readRoute, writeRoute } from './model.js'
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon))
 const ids=Object.keys(entries), small=matchMedia('(max-width: 780px)');
 const panel=$('#details'),modal=$('#modal'),canvas=$('#canvas'),plane=$('#plane');
 let state, lastOperation, drawer=false, toastTimer
-document.addEventListener("toggle",updateParallel,true)
-document.addEventListener("change",updateParallel)
+let workspace, loading, requested
+function diagrams() {
+  return loading ??= import('./workspace.js').then(view=>{
+    workspace=view
+    document.addEventListener("toggle",view.updateParallel,true)
+    document.addEventListener("change",view.updateParallel)
+    return view
+  })
+}
+// Commit a route only when its renderer is available. In particular a
+// slow first visit from Frontier cannot undo Back or a newer selection.
+function enter(next,commit){
+  requested=next
+  if(workspace || findingViews[next.mode])return commit()
+  return diagrams().then(()=>{ if(requested===next)return commit() })
+}
 function update(change,replace=false) {
   const old=state
   if (change.point && !('operation' in change)) {
@@ -25,17 +35,22 @@ function update(change,replace=false) {
     // Explicit operation selection (a table row or search) changes focus.
     change = {...change, operation:null}
   }
-  state={...state,...change}
-  history[replace?'replaceState':'pushState'](null,'',writeRoute(state))
-  return render(old)
+  const next={...old,...change}
+  return enter(next,()=>{
+    const inspect=change.mode==='orion'&&(change.focused||change.operation)
+    if(inspect)drawer=small.matches
+    state=next
+    history[replace?'replaceState':'pushState'](null,'',writeRoute(state))
+    const pending=render(old)
+    if(inspect&&drawer)peek.focus({preventScroll:true})
+    return pending
+  })
 }
 function choose(id) {
   if (!entries[id] && !candidates.has(id)) return
-  drawer=small.matches
   const layer = candidates.has(id) ? 'proposed' : state.layer
   const page = layer==='proposed' && unionOf(state.page).slots.includes(slotOf(id)) ? state.page : locate(id,state.page)
   update({selected:id, layer, operation:null, page, focused:true, mode:'orion'})
-  if(drawer)peek.focus({preventScroll:true})
 }
 function clearFocus() {
   if (!state.focused && !state.operation) return
@@ -47,9 +62,7 @@ function inspectOperation(operation) {
   // A camera anchor is not a class selection. Stay on the current page
   // whenever a provider is already here.
   const selected = providers.find(id => state.page.slots.includes(id)) ?? providers[0] ?? state.page.start
-  drawer = small.matches
   update({mode:'orion',operation,selected,page:locate(selected,state.page),focused:false})
-  if (drawer) peek.focus({preventScroll:true})
 }
 function openSlice(slice, operation = state.operation) {
   const mode = slice === 'cube' ? 'operations' : 'table'
@@ -91,7 +104,7 @@ function showQuote(el) {
   panel.innerHTML = quotes.map(({pin,firstLine,passage,reasons,wording}) => {
     const [title,href] = pinLink(pin,undefined,firstLine,passage)
     return '<section><a target="_blank" rel="noopener noreferrer" href="'+esc(href)+'">'+esc(title)+icon('external')+
-      '</a><blockquote>'+esc(passage)+'</blockquote>'+qualification(wording)+reasonsMarkup(reasons)+'</section>'
+      '</a><blockquote>'+esc(passage)+'</blockquote>'+workspace.qualification(wording)+workspace.reasonsMarkup(reasons)+'</section>'
   }).join('')
   el.append(panel)
   el.querySelector('button').setAttribute('aria-expanded','true')
@@ -141,7 +154,7 @@ window.addEventListener('resize',hideQuote)
 document.addEventListener('toggle', ({ target }) => {
   const id = target.dataset.readings
   if (!id || !target.open) return
-  target.insertAdjacentHTML('beforeend', readingBody(entries[id].readings))
+  target.insertAdjacentHTML('beforeend', workspace.readingBody(entries[id].readings))
   delete target.dataset.readings
 }, true)
 
@@ -149,7 +162,7 @@ function showDetails() {
   // Preserve the reader's open sections across classes and presentations.
   const previous = new Map([...panel.querySelectorAll('details[data-section]')]
     .map(el => [el.dataset.section, el.open]))
-  panel.innerHTML = orionArticle(state,lastOperation,previous)
+  panel.innerHTML = workspace.orionArticle(state,lastOperation,previous)
   const button=panel.querySelector('#pairNow')
   if(button)button.onclick = () => compare(state.selected, nearest(state.selected))
 }
@@ -161,7 +174,7 @@ function setDrawer(){
  panel.inert=small.matches&&!open
  $('#workspace').inert=open
  peek.setAttribute('aria-expanded',open)
- peek.setAttribute('aria-label',orionTitle(state)+(open?', collapse details':', expand details'))
+ peek.setAttribute('aria-label',workspace.orionTitle(state)+(open?', collapse details':', expand details'))
  $('.closePane').hidden=!open
  $('#explore').classList.toggle('drawer',open)
 }
@@ -185,6 +198,7 @@ const orionGesture=bindSheetGestures({
 })
 $('.closePane').onclick=hideDrawer
 small.addEventListener('change',()=>{
+ if(!workspace)return
  const active=classSheet.contains(document.activeElement)
  drawer=false
  setDrawer()
@@ -368,7 +382,7 @@ function drawGraph() {
   const compact = compactLayout(page, canvas.clientWidth, canvas.clientHeight)
   const reset = graph?.page !== page || graph.compact !== compact
   if (reset) {
-    graph = { page, ...layouts[page.id][Number(compact)] }
+    graph = { page, ...workspace.layouts[page.id][Number(compact)] }
     coords = graph.coords
     plane.style.width = graph.w + 'px'
     plane.style.height = graph.h + 'px'
@@ -471,7 +485,7 @@ function drawBranch(page,reset) {
   const menu=$('#branchMenu')
   if(menu.groups!==groups) {
     menu.groups=groups
-    menu.innerHTML=branchMenu(groups)
+    menu.innerHTML=workspace.branchMenu(groups)
   }
   for(const btn of menu.querySelectorAll("[data-branch]"))btn.setAttribute('aria-pressed',String(btn.dataset.branch===(branchName??'')))
   for(const {el} of graph.labels) {
@@ -579,7 +593,7 @@ document.addEventListener('toggle', ({target})=>{
  const {gapFrom,gapTo,skipped}=target.dataset
  if (!target.open || !gapFrom) return
  const rows=separators(gapFrom,gapTo).filter(r=>!r.models.length && !!r.notCompared===!!skipped)
- target.insertAdjacentHTML('beforeend',rows.map(showGap).join(''))
+ target.insertAdjacentHTML('beforeend',rows.map(workspace.showGap).join(''))
  delete target.dataset.gapFrom
 },true)
 
@@ -590,7 +604,7 @@ function renderGemini(){
  // same comparison preserves open disclosures and materialised sources.
  if(comparison?.a===a && comparison.b===b)return
  comparison={a,b}
- $('#gemini').innerHTML=geminiArticle(a,b)
+ $('#gemini').innerHTML=workspace.geminiArticle(a,b)
  $('#gemini').scrollTop=0;
  $('#swap').onclick=()=>compare(b,a);$('#goBack').onclick=()=>update({mode:'orion'});
  for(let el of $$('[data-pair]'))el.onclick=()=>compare(...el.dataset.pair.split(','));
@@ -678,7 +692,12 @@ function search(slot){
  };
  list.onclick=e=>{let row=e.target.closest('[data-i]');if(row)select(+row.dataset.i)};draw();
 }
-function guide(){openModal('info',guideArticle())}
+function guide(){
+ const owner=state
+ const show=view=>{if(state===owner&&!modal.open)openModal('info',view.guideArticle())}
+ if(workspace)show(workspace)
+ else diagrams().then(show)
+}
 modal.onclick=e=>{if(e.target.closest('[data-close]'))modal.close();else if(e.target===modal){let r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 // Mount the cube and its editors on the first cube visit, including a deep link.
 let operationsView
@@ -696,7 +715,7 @@ function showSlice(id, before){
  }
  // The first visit may come from a table. Bind the projection buttons
  // only once the shared picker is back inside the cube.
- if(projections) operationsView ??= setupOperations(update, openModal)
+ if(projections) operationsView ??= workspace.setupOperations(update, openModal)
  $('#projectionPicker').hidden=!projections
  picker.value=id
  const name=picker.selectedOptions[0].textContent
@@ -758,11 +777,11 @@ function render(old){
  if (state.operation) lastOperation=state.operation
  else if (!lastOperation || ops || old?.mode==='operations') lastOperation=state.point.operation
  const title=reading?'Frontier · '+reading:table?slices.get(state.slice).name:ops?'Atlas':
-   g?'Orion · '+orionTitle(state):'Gemini · '+state.a+' vs '+state.b
+   g?'Orion · '+workspace.orionTitle(state):'Gemini · '+state.a+' vs '+state.b
  document.title=title+' · Functorium'
  if(ops)operationsView.show(state,false)
  else if(table){
-   $('#sliceContent').innerHTML=tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
+   $('#sliceContent').innerHTML=workspace.tableView(slices.get(state.slice),state.focused?slotOf(state.selected):null,state.operation)
    if(old?.slice!==state.slice || old?.mode!=='table') {
      $('#tableView').scrollTop=0
      if (old && document.activeElement === document.body)
@@ -799,7 +818,7 @@ $('#key').onclick=$('#guide').onclick=help;
 $('#searchBtn').onclick=()=>search();
 bindAppearance($('#theme'), icon)
 document.addEventListener('keydown',e=>{
- if(modal.open)return;
+ if(!state||modal.open)return;
  if (e.target.matches('input,textarea,select,[contenteditable]') && e.key !== 'Escape') return
  if(e.key==='/' && findingViews[state.mode]){
   e.preventDefault()
@@ -829,12 +848,15 @@ document.addEventListener('keydown',e=>{
 });
 export function navigate(hash){
   const old=state
-  state=readRoute(hash,nearest)
-  closeMenus()
-  if(modal.open)modal.close()
-  drawer=small.matches && state.mode==='orion' && (state.focused||!!state.operation)
-  return render(old)
+  const next=readRoute(hash,nearest)
+  return enter(next,()=>{
+    state=next
+    closeMenus()
+    if(modal.open)modal.close()
+    drawer=small.matches && state.mode==='orion' && (state.focused||!!state.operation)
+    return render(old)
+  })
 }
 const followLocation=()=>navigate(location.hash)
 window.addEventListener('hashchange',followLocation)
-followLocation()
+await followLocation()

@@ -4,7 +4,7 @@ import { prose, sentence, list, evidenceText, shapeRow, classLabel, codeBlock, e
 import { operationTitle, compareMethods, operationDetails, provisionGraph } from './atlas.js'
 import { catalogue, separators, operations, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
 import { proposalClaim, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
-import { slotOf } from './model.js'
+import { slotOf, childrenOf } from './model.js'
 
 // The noun stays on the handle when the sheet folds. Its predicate is
 // shared by the full heading and the side-by-side comparison.
@@ -431,8 +431,6 @@ function annotation(id,text) {
   return '<p class="note">'+esc(caption)+'</p><pre>'+esc(code.join('\n'))+'</pre>'
 }
 
-const ids=Object.keys(entries)
-export const childrenOf=id=>ids.filter(x=>entries[x].parents.includes(id));
 function relations(d,proposed) {
   const links=structuralLinks.filter(r=>r.from===d.id||r.to===d.id)
   const rows=[]

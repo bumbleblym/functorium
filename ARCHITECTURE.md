@@ -363,6 +363,11 @@ the published identities. It relies on the producer for the validity of
 trials and certificates. The build also renders the [Philosophy](PHILOSOPHY.md)
 tree directly into the standalone Polaris article.
 
+The initial route determines which renderers load. A direct Frontier
+visit loads its complete reading and leaves the cube, hierarchy layout
+and comparisons until the reader requests them. A visit to Atlas
+likewise leaves the journeys unloaded.
+
 A route names the selection shared across views. Layout, camera and
 temporary input state can change independently. A delayed result may
 only update the view that still requests it. The [View rules](DESIGN.md#view-rules)

@@ -4,6 +4,8 @@ import { byId, initialPoint, pairs } from './space.js'
 import { candidates, renames, current, proposed, hasLayers } from './hierarchy.js'
 import { atlas, operationId, slices, entries, pairings, sourceRoots, structuralLinks } from './data.js'
 
+const classes=Object.keys(entries)
+export const childrenOf=id=>classes.filter(x=>entries[x].parents.includes(id))
 const {subjects} = atlas.parallel
 const pageKinds = [
   ['Algebra','Semigroup','Type'],

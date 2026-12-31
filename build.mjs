@@ -47,6 +47,7 @@ export function buildFrontend() {
     'style.css',
     'mark.svg',
     'app.js',
+    'workspace.js',
     'articles.js',
     'atlas.js',
     'atlas.css',
