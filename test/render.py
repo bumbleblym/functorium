@@ -36,6 +36,7 @@ class Quiet(SimpleHTTPRequestHandler):
 @cache
 def authored_quantities():
     # An unmarked numeral must come from a literal in the shipped copy.
+    # A range is a single literal, including its lower endpoint.
     # Keep the next words to distinguish e.g. "2 list elements" from "2 list".
     phrases = set()
     for pattern in ("*.js", "*.json", "*.html"):
@@ -43,7 +44,7 @@ def authored_quantities():
             source = path.read_text().replace("`", "")
             words = "zero one two three four five six seven eight nine ten".split()
             source = re.sub(r"\b(?:" + "|".join(words[1:]) + r")\b", lambda m: str(words.index(m[0])), source)
-            phrases.update(re.findall(r"(?<![\w.])\d+ [a-zA-Z]+(?:[- ][a-zA-Z]+){0,3}", source))
+            phrases.update(re.findall(r"(?<![\w.])(?:\d+–)?\d+ [a-zA-Z]+(?:[- ][a-zA-Z]+){0,3}", source))
     return json.dumps(sorted(phrases)).encode()
 
 

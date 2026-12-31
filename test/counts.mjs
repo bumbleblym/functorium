@@ -18,11 +18,12 @@ function install(strict) {
   // still have to carry the marker of their individual inflection call.
   const authored=new Map()
   for(const phrase of /*authored*/[]){
-    const key=phrase.match(/^\d+ \w+/)[0]
-    const [n,word,...more]=phrase.split(/[- ]/)
+    const [amount,word,...more]=phrase.split(/[- ]/)
+    const key=amount+' '+word
+    const n=amount.split('–').at(-1)
     // A number can be a value (4 and 6), or govern a compound
     // (2 optional numbers). Do not admit a literal solely on its origin.
-    if(!/^(and|or|at|on|by|into|with|in|from|to|as|are|can|give|the|has|using|that|repeated)$/.test(word)){
+    if(!/^(and|or|at|on|by|into|with|for|in|from|to|as|are|can|give|the|has|using|that|repeated)$/.test(word)){
       const agrees=head=>inflect(head,+n)===head
       if(!agrees(word) && (+n===1 || !more.some(agrees)))continue
     }
@@ -65,7 +66,7 @@ function install(strict) {
       .replace(/Copyright \(c\) \d{4}(?:[–-]\d{4})?\b/gi,"|")
       .replace(/\b\d+ to (?=\d)/g,'|')
     let skip=0
-    for(const item of copy.matchAll(/(?<![\w.])(\d+)\s+(\p{L}+)\b/gu)) {
+    for(const item of copy.matchAll(/(?<![\w.])((?:\d+–)?\d+)\s+(\p{L}+)\b/gu)) {
       const i=item.index
       if(i<skip)continue
       if(/^\d{4}-\d{2}-\d{2}$/.test(copy.slice(i-8,i+2)))continue

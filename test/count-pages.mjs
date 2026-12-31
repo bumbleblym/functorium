@@ -38,6 +38,9 @@ async()=>{
   for(const bad of ['<p>Four pairings of 2 lists.</p>','<table><tr><td>Choose one index</td></tr></table>',
       '<section><p>A right overlay.</p></section>', '<li>All pairs · tested</li>',
       '<p>Here <code>fmap id ≡ id</code>.</p>', '<p>Here fmap id = id.</p>',
+      // Keep both endpoints of an authored range. A different lower
+      // bound or a missing bound must not borrow the same suffix.
+      '0–2 rows of Booleans', '2 rows of Booleans', '1–2 row of Booleans',
       'all 1 shapes','2 new label','1 label agree','0 labels agrees',
       'Try with 1 rows in the sample.', 'After 2 row, stop.', 'With 1 parallel pairs left',
       '<button aria-keyshortcuts="0" aria-label="Press 0 to fit. 1 rows"></button>',
