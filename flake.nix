@@ -278,6 +278,11 @@
         let
           frontend = [ pkgs.nodejs_24 pkgs.python3 ];
           local = self.packages.${pkgs.stdenv.hostPlatform.system};
+          webInputs = {
+            FUNCTORIUM_EXPORT = local.web.archive;
+            # Replay fetchurl's exact postFetch on alternative gzip streams.
+            FUNCTORIUM_UNPACK = pkgs.writeShellScript "unpack-publication" local.web.archive.postFetch;
+          };
           haskellFiles = map (pkg: pkg.cabalFile)
             (builtins.filter (pkg: pkg ? cabalFile) (builtins.attrValues local));
           shellDeps = files: p: map (name: p.${name}) (builtins.filter
@@ -313,10 +318,9 @@
             packages = [ pkgs.python3 local.sources.reader ];
             inherit (local.sources) projectVersion;
           };
-          web = pkgs.mkShellNoCC { packages = frontend; FUNCTORIUM_EXPORT = local.web.archive; };
-          default = pkgs.mkShellNoCC (haskell // {
+          web = pkgs.mkShellNoCC (webInputs // { packages = frontend; });
+          default = pkgs.mkShellNoCC (haskell // webInputs // {
             packages = haskell.packages ++ frontend;
-            FUNCTORIUM_EXPORT = local.web.archive;
             # Cabal caches configurations by PATH. Keep the Haskell shell's
             # tool search path when running the same tests in this shell.
             shellHook = ''

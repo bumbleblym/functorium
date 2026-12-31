@@ -3,8 +3,11 @@ import { readFileSync } from 'node:fs'
 import { published } from '../publication.mjs'
 import { semanticHash } from './semantic-hash.mjs'
 
-assert.equal(semanticHash('dist/catalogue.json'), JSON.parse(readFileSync(published)).semantic,
-  'Catalogue content changed')
+const pin = JSON.parse(readFileSync(published)).semantic
+export function assertPinned(input) {
+  assert.equal(semanticHash(input), pin, 'Catalogue content changed')
+}
+assertPinned('dist/catalogue.json')
 
 // The hash replaces hand-maintained copies of public operation names.
 // A serializer can reorder keys or nodes, but renaming an operator or
