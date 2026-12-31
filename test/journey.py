@@ -85,6 +85,94 @@ JOURNEY = """window.journeyProbe=()=>{
     }
   }
 
+  function alpha(el){
+    let a=1
+    for(;el;el=el.parentElement){
+      const s=getComputedStyle(el)
+      if(s.visibility!=='visible'||s.display==='none')return 0
+      a*=+s.opacity
+      if(s.filter.startsWith('opacity('))a*=parseFloat(s.filter.slice(8))
+    }
+    return a
+  }
+  // Use the actual lens, landing travel and visible thrust as landmarks.
+  // A new easing curve or duration should preserve their order.
+  function scene(){
+    requireStream()
+    return {zoom:q('.planetCamera').getBoundingClientRect().width,
+      altitude:reading.getBoundingClientRect().bottom-panel.getBoundingClientRect().bottom,
+      surface:alpha(planet),thrust:alpha(q('.exhaust')),ink:alpha(reading.querySelector('.arrival'))}
+  }
+  function sequence(path,seek){
+    const ship=vehicle.matches('.ship')
+    const final=path.at(-1)
+    if(path[0].surface!==1 || path[0].ink!==0 || final.surface!==(ship?0:1) || final.ink!==1)
+      throw Error('Wrong ink at the ends of the launch')
+    for(let i=1;i<path.length;i++){
+      const fade=path[i-1].surface-path[i].surface, reveal=path[i].ink-path[i-1].ink
+      if(!(0<=fade && fade<.29 && 0<=reveal && reveal<.29))
+        throw Error('Sudden or reversed fade')
+    }
+    if(!ship)return
+    const peak=Math.max(...path.map(p=>p.zoom))
+    const settled=path.findIndex(p=>peak-p.zoom<1)
+    const burn=path.findIndex(p=>p.thrust>0)
+    if(settled<=0 || burn<=settled)throw Error('Lift-off before zoom')
+    const halfway=(path[settled].altitude+final.altitude)/2
+    const middle=path.findIndex(p=>p.altitude>=halfway)
+    if(middle<=burn)throw Error('No travel after ignition')
+    const a=path[middle-1], b=path[middle]
+    const fraction=(halfway-a.altitude)/(b.altitude-a.altitude)
+    // Interpolate only between the two samples straddling half travel.
+    function landmarks(docked,ignition,left,right){
+      if(docked.surface<.99)throw Error('Planet faded before the lens settled')
+      if(!(ignition.surface<.99 && ignition.surface>.5))
+        throw Error('Planet must be fading by first thrust')
+      const ink=left.surface+fraction*(right.surface-left.surface)
+      if(!(Math.abs(ink-.5)<.06))throw Error('Expected half ink midway through lift-off: '+ink)
+    }
+    landmarks(path[settled],path[burn],a,b)
+    if(!seek)return
+    function fault(i,opacity){
+      seek(i)
+      return change(planet,'opacity',opacity,scene)
+    }
+    reject('before the lens settled',()=>landmarks(fault(settled,.7),path[burn],a,b))
+    reject('by first thrust',()=>landmarks(path[settled],fault(burn,1),a,b))
+    reject('half ink',()=>landmarks(path[settled],path[burn],fault(middle-1,.8),fault(middle,.8)))
+  }
+
+  // Advance the application's passive details with its native effects.
+  // Simulate each frame at every tested width, including desktop.
+  function scan(){
+    const request=window.requestAnimationFrame, queue=[]
+    try{
+      window.requestAnimationFrame=fn=>queue.push(fn)
+      q('.begin').click()
+      const effects=document.getAnimations().filter(a=>a.id==='departure')
+      const duration=effects[0].effect.getTiming().duration
+      for(const effect of effects)effect.pause()
+      const seek=time=>{
+        for(const effect of effects)effect.currentTime=time
+        for(const fn of queue.splice(0))fn(performance.now())
+      }
+      const steps=Math.ceil(duration/16), path=[]
+      for(let i=0;i<=steps;i++){
+        seek(duration*i/steps)
+        path.push(scene())
+        if(i===Math.floor(steps/2)){
+          const style=document.createElement('style')
+          style.textContent='.stations.moving ~ .findingStream {visibility:hidden!important}'
+          document.head.append(style)
+          try{reject('Hidden reading stream',scene)}finally{style.remove()}
+        }
+      }
+      sequence(path,i=>seek(duration*i/steps))
+      seek(0)
+      root.dispatchEvent(new Event('touchstart'))
+    }finally{window.requestAnimationFrame=request}
+  }
+
   // Drive the real direct-link callback without advancing unrelated page
   // timers. Read the transition into motion as well as every 16 ms step.
   function trip(){
@@ -147,7 +235,7 @@ JOURNEY = """window.journeyProbe=()=>{
     }finally{animations.forEach((a,i)=>a.currentTime=times[i])}
     check('wheel',frames)
   }
-  return {pose,check,controls,trip,trace,wheel,requireStream}
+  return {pose,check,controls,change,trip,trace,wheel,requireStream,alpha,scene,sequence,scan}
 }"""
 
 

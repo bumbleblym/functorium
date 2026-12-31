@@ -4350,6 +4350,7 @@ def check_mobile_globe(page, url):
             if mode=='bifrost':
                 page.locator('.findTabs a[href="#frontier=bifrost"]').click()
             page.locator('.'+mode+' .begin').wait_for()
+            check_flight_at_width(page)
             for fraction in ((0,.25,.5,.75,1) if mode=='mondrian' else (0,.25,.5)):
                 page.locator('#frontier').evaluate("""async(root,t)=>{
                   root.scrollTop=root.scrollHeight-root.clientHeight-t*root.querySelector('.stations').offsetHeight
@@ -5433,68 +5434,19 @@ def findings_journey(browser, url, w, h):
         check_surface(page,w,h)
         # Sample the actual visible layers through departure. A smooth
         # scrollTop can still hide a one-frame cut to the first reading.
-        frames=root.evaluate("""async root=>{
+        root.evaluate("""async root=>{
           const find=s=>document.querySelector(s)
-          const alpha=e=>{
-            let a=1
-            for(;e;e=e.parentElement){
-              const s=getComputedStyle(e)
-              if(s.visibility==='hidden'||s.display==='none')return 0
-              a*=+s.opacity
-              if(s.filter.startsWith('opacity('))a*=parseFloat(s.filter.slice(8))
-            }
-            return a
-          }
-          const stream=find('.findingStream'), landing=find('.landing'), dock=find('.findDock')
-          const panel=find('.stations'), camera=find('.ship')&&find('.planetCamera')
+          const monitor=journeyProbe(), {alpha}=monitor
+          const landing=find('.landing'), dock=find('.findDock')
+          const panel=find('.stations'), map=find('.mapFrame')
           const h=panel.offsetHeight,base=root.scrollHeight-root.clientHeight
-          const map=find('.mapFrame')
-          const classes=panel.classList, toggle=classes.toggle
-          let flights=0
-          classes.toggle=function(key,...args){
-            if(key==='flying')flights++
-            return toggle.call(classes,key,...args)
-          }
           const frames=[]
           for(let i=0;i<=20;i++){
             root.scrollTop=base-i*h/20
             await new Promise(repaint)
-            // Group opacity makes WebKit rebuild every article in one
-            // frame, even if the first landing is still transparent.
-            if(alpha(stream)!==1)throw Error('Hidden reading stream during launch')
             if(landing.getBoundingClientRect().top>panel.getBoundingClientRect().top+2)
               throw Error('Reading above the first landing entered the launch')
-            const cable=find('.cable')
-            if(cable && (getComputedStyle(cable).maskImage!=='none' ||
-               getComputedStyle(cable,'::before').borderImageSource==='none' ||
-               getComputedStyle(cable,'::after').transform!=='none'))
-              throw Error('Keep the cable on one layer with its upper rail fade')
-            if(camera){
-              const surface=getComputedStyle(find('.planet'))
-              if(getComputedStyle(camera).filter!=='none'||surface.filter!=='none'||
-                 !surface.willChange.includes('opacity')||!surface.willChange.includes('transform'))
-                throw Error('Fade the prepared planet surface without filtering the camera')
-            }
-            if(+getComputedStyle(dock).opacity!==1)throw Error('Fading both corners as one layer')
-            for(const edge of [getComputedStyle(dock.querySelector('.stops'),'::before'),
-                               getComputedStyle(dock.querySelector('.findSearch'))]){
-              if(edge.boxShadow!=='none' || !parseFloat(edge.outlineWidth))
-                throw Error('Expected outlined dock controls without shadow passes')
-            }
-            // Preparing layers only at the moment of reveal causes a
-            // cold first frame. Keep the rail fade stable through launch.
-            if(map && (getComputedStyle(map).maskImage!=='none' ||
-               getComputedStyle(find('.starMap')).maskImage!=='none' ||
-               getComputedStyle(map.querySelector('.roadFade:has(>.starMap)')).maskImage==='none' ||
-               map.querySelector('.roadFade .pilot')))
-              throw Error('Fade the star road without masking the moving ship')
-            if(map && ['.bank','.wanderer'].some(s=>!getComputedStyle(find(s)).willChange.includes('transform')))
-              throw Error('Banking the ship can repaint the road')
-            for(const c of dock.querySelectorAll('.findSearch,.position,.openKey')){
-              if(!getComputedStyle(c).willChange.includes('opacity'))
-                throw Error('Unprepared control surface '+c.className)
-            }
-            const visible=alpha(landing.querySelector('.arrival'))
+            const frame=monitor.scene(), visible=frame.ink
             if(dock.inert){
               const targets=[...dock.querySelectorAll('.findSearch,.position,.openKey')]
               const backing=getComputedStyle(dock.querySelector('.stops'),'::before')
@@ -5514,25 +5466,12 @@ def findings_journey(browser, url, w, h):
               if(map && (bounds.left>0 || bounds.right<innerWidth))
                 throw Error('Cropped planet exposed a side of the sky')
             }
-            frames.push([alpha(planet),visible])
+            frames.push(frame)
           }
-          delete classes.toggle
-          if(flights!==(map?0:1)||classes.contains('flying')!==!map)
-            throw Error('Expected a single scenery change only on the lift, got '+flights)
+          monitor.sequence(frames)
           root.scrollTop=base
           await new Promise(repaint)
-          return frames
         }""")
-        # Only the ship leaves its pad on launch. The cab is still
-        # connected to the visible surface when Carriers is readable.
-        assert frames[0]==[1,0] and frames[-1]==[int(craft=='.cab'),1], frames
-        def continuous(samples):
-            for (a,b),(c,d) in zip(samples,samples[1:]):
-                assert 0<=a-c<.29 and 0<=d-b<.29, (craft,samples)
-        continuous(frames)
-        reject(continuous, [frames[0],frames[-1]])
-        if craft=='.ship':
-            reject(continuous, [[1,0],[0,0]])
         # A smooth scroll is insufficient. Sample the rendered centre in
         # both directions, checking the handoff and the coupling itself.
         path=root.evaluate("""async(root,craft)=>{
@@ -6657,6 +6596,14 @@ def check_frontier_selectors(page, mode, width):
         }"""), (width,'Status needs a centred, unclipped label and clickable chevron')
 
 
+def check_flight_at_width(page):
+    page.emulate_media(reduced_motion='no-preference')
+    try:
+        page.evaluate('()=>journeyProbe().scan()')
+    finally:
+        page.emulate_media(reduced_motion='reduce')
+
+
 def check_corners(page, url):
     def check_milestone():
         # A ring on the outside of a bend can reach the edge of the map.
@@ -6720,6 +6667,7 @@ def check_corners(page, url):
                   return up[0]===0 && up.at(-1)===height &&
                     new Set(up).size>2 && up.every((y,i)=>y===back[i] && (!i || y>=up[i-1]))
                 }"""), 'Level must extend above Key and retract'
+            check_flight_at_width(page)
             # Inspect the reduced-motion jump in the click task itself.
             # Waiting for the next paint can miss a stale scroll timeline.
             if w==390:
