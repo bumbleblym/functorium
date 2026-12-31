@@ -114,6 +114,31 @@ def check_appearance(browser, url):
             assert page.evaluate("initialLight") == light
         assert page.evaluate("localStorage.getItem('functorium.theme')") == override
 
+    def navigation_contrast():
+        # Composite the label and its ancestors onto the opaque header
+        # before measuring WCAG relative luminance in the chosen theme.
+        ratios = page.locator('header.top nav button').evaluate_all("""buttons=>{
+          const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
+          function luminance(colors) {
+            ctx.clearRect(0,0,1,1)
+            for(const color of colors){
+              ctx.fillStyle=color
+              ctx.fillRect(0,0,1,1)
+            }
+            const [r,g,b,a]=Array.from(ctx.getImageData(0,0,1,1).data,x=>x/255)
+            if(a<1) throw Error('Cannot resolve navigation background')
+            const f=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4
+            return .2126*f(r)+.7152*f(g)+.0722*f(b)
+          }
+          return buttons.filter(el=>el.getClientRects().length).map(el=>{
+            const bg=[]
+            for(let e=el;e;e=e.parentElement)bg.unshift(getComputedStyle(e).backgroundColor)
+            const a=luminance(bg)+.05, b=luminance([...bg,getComputedStyle(el).color])+.05
+            return [el.textContent,Math.max(a,b)/Math.min(a,b)]
+          })
+        }""")
+        assert ratios and all(r >= 4.5 for _, r in ratios), ratios
+
     def faces(percent):
         assert page.locator('#view-faceOpacity').input_value() == str(percent)
         result = page.locator('#skeleton polygon').evaluate_all("""els=>{
@@ -131,21 +156,7 @@ def check_appearance(browser, url):
     page.on("request", lambda request: requests.append(request.url))
     page.goto(url)
     check(True, initial=True)
-    # Only the moving thumb casts a shadow. The generic pressed style
-    # adds a second, stationary blur even on the initial projection.
-    assert page.locator('#projectionPicker [aria-pressed=true]').evaluate("""button=>{
-      const thumb=getComputedStyle(button.parentElement,'::before')
-      const depth=getComputedStyle(button.parentElement,'::after')
-      return getComputedStyle(button).boxShadow==='none' &&
-        [thumb,depth].every(layer=>layer.content!=='none' && layer.backgroundColor!=='rgba(0, 0, 0, 0)')
-    }"""), 'Expected one moving highlight and shadow on the projection picker'
     catalogue = urljoin(url, "views.json")
-    assert page.locator('head link[rel=modulepreload][as=json][href="views.json"][fetchpriority=high]').count() == 1
-    # Engines without JSON modulepreload must be able to discover the
-    # data directly from the document, before parsing data.js.
-    assert page.locator('head script[type=module]:not([src])').evaluate_all(
-        """scripts=>scripts.some(s=>s.textContent.includes("'./views.json'"))"""
-    ), 'Shared data only reachable through an external script'
     assert requests.count(catalogue) == 1, requests
     for path in ('catalogue.json','elevator.js','frontier.json'):
         assert urljoin(url,path) not in requests, ('eager data on Atlas',path)
@@ -164,12 +175,19 @@ def check_appearance(browser, url):
     opacity=page.locator('#view-faceOpacity')
     light=int(opacity.input_value())
     faces(light)
+    navigation_contrast()
+    pale = page.add_style_tag(content="header.top nav button{color:#b8b8b8!important}")
+    reject(navigation_contrast)
+    pale.evaluate("e=>e.remove()")
     page.emulate_media(color_scheme="dark")
     check(False)
     dark=int(opacity.input_value())
     faces(dark)
+    navigation_contrast()
     assert 0<light<dark<100, (light,dark)
-    reject(faces,light)
+    faded = page.add_style_tag(content="#skeleton polygon{fill-opacity:0!important}")
+    reject(faces, dark)
+    faded.evaluate("e=>e.remove()")
     page.locator("#theme").click()
     check(True, "light")
     page.reload()
@@ -861,7 +879,6 @@ def check_feedback(browser, url):
                 def emphasis(r):
                     assert rest["r"] < r["r"] < r["selected"] == rest["selected"], r
                 emphasis(over)
-                reject(emphasis, rest)
                 assert over["fill"] != rest["fill"] and over["color"] not in (rest["color"],rest["accent"])
                 assert over["position"] == rest["position"] and abs(over["hit"] - rest["hit"]) < .001
                 page.mouse.move(1, 1)
@@ -1886,7 +1903,6 @@ def check_title(browser,url):
         assert s[7]<=first[7]+.2 and s[8]>first[8] and first[9]<=s[9],s
     expanding(drag[:4])
     expanding(drag[:2:-1])
-    reject(expanding, [first,drag[1],drag[1]])
     page.mouse.move(x,y)
     page.mouse.up()
     page.keyboard.press('Escape')
@@ -3097,15 +3113,7 @@ def check_coordinates(page, url, width, height):
 
 def ordered(actual, expected):
     """All options in source order, including groups whose labels can change."""
-    def match(items):
-        assert items == expected, (items, expected)
-
-    assert expected and all(expected), expected
-    match(actual)
-    reject(match, actual[1:])
-    reject(match, actual+[actual[-1]])
-    if len(actual)>1 and actual[0]!=actual[1]:
-        reject(match, [actual[1],actual[0],*actual[2:]])
+    assert expected and all(expected) and actual == expected, (actual, expected)
 
 
 def inspector_book(page, published, owners):

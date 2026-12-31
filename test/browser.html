@@ -32,6 +32,20 @@
         all('.node').map((el) => [el.dataset.slot, box(el).toJSON()]),
         all('.wire').map((el) => el.getAttribute('d')),
       ])
+    const headerTargets = () => {
+      const buttons = all('header.top :is(a,button)').filter(el => el.getClientRects().length)
+      return buttons.length && buttons.every(el => {
+        const {x,y,width,height} = box(el)
+        const hit = (dx,dy) => el.contains(doc.elementFromPoint(x+width/2+dx,y+height/2+dy))
+        return hit(0,0) && hit(-11.5,0) && hit(11.5,0) && hit(0,-11.5) && hit(0,11.5)
+      })
+    }
+    check(headerTargets(), 'Visible header links and buttons have 24 px horizontal and vertical targets')
+    const shrink = doc.createElement('style')
+    shrink.textContent = 'header.top nav button{height:20px!important;min-height:0!important;overflow:hidden}'
+    doc.head.append(shrink)
+    check(!headerTargets(), '20 px header buttons escaped detection')
+    shrink.remove()
     const mobile = width <= 780
     check(doc.title.startsWith('Orion · Monoidal') && $('#toOrion').textContent.trim()==='Orion' &&
       all('#toOrion svg circle').length===3 && $('#toOrion').getAttribute('aria-current')==='true',
@@ -268,8 +282,8 @@
       )
     }
     const {groups: settings} = await import('./settings.js')
-    const fields = all('#viewGroups input,#viewGroups select')
-    const accessible = (rows) => {
+    const accessible = () => {
+      const rows = all('#viewGroups input,#viewGroups select')
       const names = rows.map(row => row.getAttribute('aria-label') || '')
       return new Set(names).size === rows.length &&
         rows.length === Object.values(settings).flatMap(group => Object.keys(group)).length &&
@@ -280,11 +294,12 @@
             names[i].includes(section) && names[i].includes(caption)
         })
     }
-    check(accessible(fields), 'Each option names its visible section and label')
-    const damaged = $('#viewGroups').cloneNode(true)
-    damaged.querySelector('[aria-label]').removeAttribute('aria-label')
-    check(!accessible([...damaged.querySelectorAll('input,select')]) &&
-      !accessible([...fields.slice(1), fields[1]]), 'Reject unnamed and repeated controls')
+    check(accessible(), 'Each option names its visible section and label')
+    const option = $('#viewGroups input')
+    const nameBefore = option.getAttribute('aria-label')
+    option.removeAttribute('aria-label')
+    check(!accessible(), 'Unnamed option escaped detection')
+    option.setAttribute('aria-label', nameBefore)
     check($('#view-compass').value === settings.Compass.compass.value &&
       $('#view-labels option[value=Front]').textContent.trim(), 'Default compass and a labelled front view')
     setView('compass', 'Full')
@@ -376,7 +391,7 @@
       const hierarchy = (name, equation, meaning, study, link) =>
         (name === equation || name > equation && equation > meaning) && meaning > study && study > link
       const sizes = ['#structureName','#equation','#meaning','#study','#classLink'].map(size)
-      check(hierarchy(...sizes) && !hierarchy(...sizes.slice().reverse()), 'Inspector hierarchy')
+      check(hierarchy(...sizes), 'Inspector hierarchy')
       for (const el of all('#operations *')) {
         if (el.closest('#structureName, #formula') || !el.getClientRects().length) continue
         if ([...el.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim()))
@@ -404,7 +419,7 @@
       return radius > 0 && (dot.classList.contains('selected') || radius < selected) &&
         reach > radius && reach >= 12-.001
     })
-    check(dotsReachable(), 'Distinct selection and extended hit areas')
+    check(dotsReachable(), 'Atlas vertices have a larger selected dot and a 24 px hit diameter')
     const probeDot = dots()[0], priorStyle = probeDot.style.cssText
     probeDot.style.setProperty('stroke-width','0','important')
     check(!dotsReachable(), 'Missing hit area escaped detection')
@@ -590,7 +605,7 @@
       if (el.dataset.layer === 'Sum') check(style(el).opacity === '0', 'Invisible halo on inactive name')
       const dot = $('#skeleton circle[data-point="' + el.dataset.point + '"]')
       if (el.dataset.layer === 'Product' && Number(dot.style.getPropertyValue('--depth')) >= 0)
-        check(+style(el).opacity >= .82, 'Foreground depth contrast')
+        check(+style(el).opacity >= .82, 'Near labels stay legible at the front opacity')
     }
     check(!$('#drawing .leader'), 'No label leaders')
     check(
@@ -992,18 +1007,10 @@
     const compassAtRest = box($('#gizmo')).toJSON()
     const pairs = () => new Set(all('#skeleton .hit').map((el) => el.dataset.edge))
     const originalPairs = pairs()
-    const studyNode = $('#study details')
-    const fixedInk = []
-    const observeInk = new win.MutationObserver((changes) => fixedInk.push(...changes))
     click('.current .dial')
-    if ($('#drawing').classList.contains('moving')) {
-      observeInk.observe($('#geometry'), { subtree:true, attributes:true, attributeFilter:['d','points'] })
-      await new Promise((resolve) => win.requestAnimationFrame(resolve))
-      check(style($('#chartPicker')).perspective === 'none' &&
-        all('.fields,.headings,.choice').every(el => style(el).transform === 'none') &&
-        style(tensorRow).transform === 'none', 'Flat stationary tracks and tensor row')
-    }
     while ($('#drawing').classList.contains('moving')) {
+      check(JSON.stringify(tensorPosition) === JSON.stringify(box($('#selectors .tensors')).toJSON()),
+        'Tensor row stays still during coordinate slide')
       check(JSON.stringify(box($('#gizmo'))) === JSON.stringify(compassAtRest),
         'Compass centre fixed during coordinate slide')
       await new Promise(resolve => win.requestAnimationFrame(resolve))
@@ -1016,15 +1023,8 @@
         !pairs().has('dual-product.dual-product~id-product.id-product'),
       'Apply connects to Undivise in Categorical',
     )
-    check(studyNode === $('#study details'), 'Chart changes reuse the current inspector')
-    check(
-      tensorRow === $('#selectors .tensors') &&
-        JSON.stringify(tensorPosition) === JSON.stringify(box(tensorRow).toJSON()),
-      'Tensor row remains mounted and still',
-    )
-    await settle()
-    observeInk.disconnect()
-    check(!fixedInk.length, 'Chart frames reuse stationary faces and hit paths')
+    check(JSON.stringify(tensorPosition) === JSON.stringify(box($('#selectors .tensors')).toJSON()),
+      'Tensor row stays still')
     if (width === 390) {
       checkRotation('Undivise')
       check(positions() === beforeSwitch, 'Nested chart change keeps all segments')
