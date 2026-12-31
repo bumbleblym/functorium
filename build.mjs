@@ -1,4 +1,5 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { polaris } from './web/polaris.js'
 import { mapTables } from './web/columns.js'
 
 // A column stores each distinct JSON value once. An absent property
@@ -41,6 +42,7 @@ export function buildFrontend() {
   mkdirSync('dist', { recursive: true })
   for (const asset of [
     'index.html',
+    'polaris.css',
     'appearance.js',
     'style.css',
     'mark.svg',
@@ -86,6 +88,7 @@ export function buildFrontend() {
   ]) {
     copyFileSync('web/' + asset, 'dist/' + asset)
   }
+  writeFileSync('dist/polaris.html',polaris(readFileSync('PHILOSOPHY.md','utf8')))
   // Preserve the original files and generate a readable static version
   // from the same texts, including when served from a Pages subdirectory.
   const licences = ['LICENSE', 'THIRD_PARTY_NOTICES.txt'].map((name) => {

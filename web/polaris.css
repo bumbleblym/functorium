@@ -1,0 +1,21 @@
+html,body.polarisPage{height:auto;overflow:visible}
+.polarisPage{padding:0 max(20px,env(safe-area-inset-left)) 5rem}
+.polarisPage header{padding:22px 0;border-bottom:1px solid var(--border)}
+.polarisPage .brand{width:fit-content;min-height:32px}
+.polarisPage main{max-width:38em;margin:auto;font-size:clamp(1rem,2vw,1.125rem);line-height:1.7}
+.polarisPage h1{margin-top:clamp(32px,6vw,72px);font-size:clamp(2.75rem,8vw,4.5rem);letter-spacing:-.055em}
+.polarisPage h1 span,.polarisPage .subtitle{color:var(--accent)}
+.polarisPage .subtitle{letter-spacing:.12em;text-transform:uppercase;font-size:.8em;font-weight:600;margin:.5em 0 2.5em}
+.polarisPage :is(h1,h2,h3,h4){line-height:1.2;font-weight:600}
+.polarisPage section{scroll-margin-top:1.5rem}
+.polarisPage section section{border-top:1px solid var(--border);padding-top:2em;margin-top:3em}
+.polarisPage h2,.polarisPage h3{font-size:1.75em;letter-spacing:-.035em}
+.polarisPage h4{font-size:1.2em;letter-spacing:-.015em}
+.polarisPage p{margin:1em 0;color:var(--mid)}
+.polarisPage strong{color:var(--text)}
+.polarisPage main a{color:var(--accent);text-decoration:underline;text-underline-offset:.18em}
+.polarisPage main a:hover{color:var(--text)}
+.polarisPage .neighbours,.polarisPage .index{font-size:.875em;line-height:2;color:var(--muted)}
+.polarisPage :is(.neighbours,.index) a{display:inline-block}
+.polarisPage .index{border-left:2px solid var(--accent);padding-left:1em}
+.polarisPage main>a{display:inline-block;margin-top:2em}

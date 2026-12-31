@@ -129,8 +129,8 @@ async () => {
   }
   const pale = 'background:white!important;color:#b8b8b8!important'
   const short = 'height:20px!important;min-height:0!important;padding-block:0!important;overflow:hidden'
-  if (q('.licencesPage')) {
-    await sample('Licences')
+  if (q('.licencesPage,.polarisPage')) {
+    await sample(q('h1').textContent)
     fault('.brand','target',short)
   } else {
     const {navigate} = await import('./app.js')

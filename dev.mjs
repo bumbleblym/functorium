@@ -5,7 +5,7 @@ import { buildFrontend } from './build.mjs'
 import { execFileSync } from 'node:child_process'
 
 const clients = new Set()
-const notices = ['LICENSE', 'THIRD_PARTY_NOTICES.txt']
+const pages = ['PHILOSOPHY.md', 'LICENSE', 'THIRD_PARTY_NOTICES.txt']
 
 function rebuild(refresh = false) {
   // A fresh module graph picks up edited routing and catalogue inputs.
@@ -32,7 +32,7 @@ function schedule(publication = false) {
 watch('web', { recursive: true }, (_,file) => schedule(!file || /\.(js|json)$/.test(file)))
 watch('published', () => schedule(true))
 watch('.', (_, file) => {
-  if (!file || notices.includes(file)) schedule()
+  if (!file || pages.includes(file)) schedule()
 })
 rebuild(true)
 

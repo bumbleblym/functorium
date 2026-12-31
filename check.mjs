@@ -1,3 +1,4 @@
+import './test/polaris.mjs'
 import './test/slots.mjs'
 import './test/inflection.mjs'
 import './test/findings.mjs'

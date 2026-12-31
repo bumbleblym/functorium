@@ -231,7 +231,7 @@
           version = "0.1.0";
           src = source ./. (fs.unions [
             ./web ./published/export.json ./publication.mjs ./build.mjs ./check.mjs ./package.json
-            ./LICENSE ./THIRD_PARTY_NOTICES.txt
+            ./PHILOSOPHY.md ./LICENSE ./THIRD_PARTY_NOTICES.txt
             (fs.fileFilter (file: file.hasExt "mjs") ./test)
           ]);
           nativeBuildInputs = [ pkgs.nodejs_24 ];
