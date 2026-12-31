@@ -168,7 +168,16 @@ const raw = sourceViews(wire)
 }
 assert.equal(operations.size, atlas.operations.length)
 assert(!catalogue.relationships.some(r => r.kind === 'superclass'))
-assert.deepEqual(declarations, atlas.superclasses)
+// Orion reads the compact views file. Compare it with the full download
+// so a dropped declaration or a changed argument cannot hide behind an alias.
+function checkDeclarations(rows) {
+  assert.deepEqual(rows, wire.atlas.superclasses, 'superclass projection')
+}
+checkDeclarations(declarations)
+assert.throws(() => checkDeclarations(declarations.slice(1)), /superclass projection/)
+const lostBinder = structuredClone(declarations)
+lostBinder.find(e => e.binders.length).binders.pop()
+assert.throws(() => checkDeclarations(lostBinder), /superclass projection/)
 for (const { subclass, superclass, arguments: args, binders, classParent } of declarations) {
   assert.equal(entries[superclass].kind, 'class')
   const plain = binders.length === 0 && args.every(arg => /^[a-z_][a-zA-Z0-9_']*$/.test(arg))
@@ -1126,48 +1135,40 @@ function auditBook(classes) {
             }
             assert(raw.hierarchy.projection.assessments[reason.law])
           }
-          for (const [r,scope,bad,level,heads] of raw.lawAssessment) {
-            {
-              assert.equal(level,['Desirable','AllInstances'].includes(scope)?'ByLaws':'ByType')
-              const cases = observations.filter(t=>!t.subject.proposal && label(t.subject)===label(r))
-              const same = (x,y)=>JSON.stringify(x)===JSON.stringify(y)
-              for (const row of cases)
-                assert.equal(heads.filter(([head])=>same(head,row.instance)).length,1)
-              const id = Object.values(r.lawOwner)[0]
-              const credit = (sources[id]?.status ?? lawCredits[id])[r.lawName]
-              assert(!('level' in credit))
-              for (const c of credit.carriers) {
-                const declared = concepts[context(r.lawOwner)].instances.find(i=>same(i.key,c.head))
-                if (declared) assert.equal(c.instance,declared.type)
-                else {
-                  assert(['Untested','LazyOnly','Falsified'].includes(c.finding))
-                  assert.match(c.instance,/no catalogued instance/)
-                  assert(!cases.some(t=>same(t.instance,c.head)))
-                }
+          for (const [r,scope,,level,heads] of raw.lawAssessment) {
+            assert.equal(level,['Desirable','AllInstances'].includes(scope)?'ByLaws':'ByType')
+            const cases = observations.filter(t=>!t.subject.proposal && label(t.subject)===label(r))
+            const same = (x,y)=>JSON.stringify(x)===JSON.stringify(y)
+            for (const row of cases)
+              assert.equal(heads.filter(([head])=>same(head,row.instance)).length,1)
+            const id = Object.values(r.lawOwner)[0]
+            const credit = (sources[id]?.status ?? lawCredits[id])[r.lawName]
+            assert(!('level' in credit))
+            for (const c of credit.carriers) {
+              const declared = concepts[context(r.lawOwner)].instances.find(i=>same(i.key,c.head))
+              if (declared) assert.equal(c.instance,declared.type)
+              else {
+                assert(['Untested','LazyOnly','Falsified'].includes(c.finding))
+                assert.match(c.instance,/no catalogued instance/)
+                assert(!cases.some(t=>same(t.instance,c.head)))
               }
-              assert.deepEqual(credit.carriers.map(c=>[c.head,c.level,c.finding]),heads)
-              for (const [head,l,f] of heads) {
-                const here = cases.filter(t=>same(t.instance,head))
-                if (here.some(t=>t.left!==t.right)) assert.deepEqual([l,f],['ByType','Falsified'])
-                if (['Proved','Checked'].includes(l)) {
-                  assert.equal(f,'Passed')
-                  assert(here.some(t=>witnessResult(t)===l))
-                }
-                const generic = credit.shapes.some(t=>same(t.head,head))
-                assert.notEqual(f,'SampleOnly')
-                if (f==='GenericAgreement') {
-                  assert(here.some(t=>t.scope.kind==='sampled'))
-                  assert(generic)
-                }
-                if (f==='Vacuous') assert(here.length && here.every(t=>witnessResult(t)==='Vacuous'))
-              }
-              continue
             }
-            assert((['ByType','ByLaws','Checked','Proved']).includes(level))
-            if (['Checked','Proved'].includes(level))
-              assert(observations.some(t=>!t.subject.proposal && label(t.subject)===label(r) && witnessResult(t)===level))
-            if (scope === 'Refuted' || bad.length) assert.equal(level,'ByType')
-            if (level === 'Supported') assert(observations.some(t => label(t.subject)===label(r) && t.left===t.right))
+            assert.deepEqual(credit.carriers.map(c=>[c.head,c.level,c.finding]),heads)
+            for (const [head,l,f] of heads) {
+              const here = cases.filter(t=>same(t.instance,head))
+              if (here.some(t=>t.left!==t.right)) assert.deepEqual([l,f],['ByType','Falsified'])
+              if (['Proved','Checked'].includes(l)) {
+                assert.equal(f,'Passed')
+                assert(here.some(t=>witnessResult(t)===l))
+              }
+              const generic = credit.shapes.some(t=>same(t.head,head))
+              assert.notEqual(f,'SampleOnly')
+              if (f==='GenericAgreement') {
+                assert(here.some(t=>t.scope.kind==='sampled'))
+                assert(generic)
+              }
+              if (f==='Vacuous') assert(here.length && here.every(t=>witnessResult(t)==='Vacuous'))
+            }
           }
         }
       }
@@ -1188,53 +1189,35 @@ function auditBook(classes) {
         const labels = names.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' '))
         assert.deepEqual(new Set(credit.named ?? []),new Set(labels))
         const cases = observations.filter(t => label(t.subject ?? t.law) === k)
-        {
-          const only = names.map(([n,args]) => [n,...args.map((_,i) => String.fromCharCode(97+i))].join(' '))
-          const heads = kind => rows.filter(r => r.kind === kind).flatMap(r => r.contents)
-            .map(([n,args]) => [n,...args.map((_,i) => String.fromCharCode(97+i))].join(' '))
-          const lazy = heads('upToLaziness')
-          const eligible = head => !lazy.includes(head[0]) && (expected === 'Required' || (head.length === 1 && only.includes(head[0])))
-          const failed = cases.filter(t => t.left !== t.right && eligible(t.instance))
-          const {bad,scope} = assessments.get(k)
-          assert.equal(scope,{Required:'AllInstances',Named:'Restricted',Ideal:'Desirable',
-            Refuted:'Refuted',Conjecture:'Conjecture',Qualified:'Qualified'}[expected])
-          assert.deepEqual(new Set(bad.map(h => JSON.stringify(h))),new Set([...failed.map(t => JSON.stringify(t.instance)),...heads('failsAt').map(n => JSON.stringify([n]))]))
-          for (const {passage,contents:[id,...ranges]} of rows.filter(r => r.kind === 'denial')) {
-            const witness = cases.find(t => t.support === id)
-            assert(witness && witness.left !== witness.right)
-            assert.deepEqual(ranges,[])
-          }
-          for (const t of cases) {
-            assert(!('outcome' in t))
-            const reason = reasons.get(t.support)
-            if (reason) {
-              assert(reason.text.trim() && reason.law === k)
-              assert.equal(reason.result,t.left === t.right ? 'Agrees' : 'Differs')
-            } else assert(rows.some(r => r.kind === 'denial' && r.contents[0] === t.support))
-            if (t.left !== t.right) failures.add(expected)
-          }
-          for (const h of only) {
-            if (concepts[id].instances.some(i => i.key.length === 1 && i.key[0] === h))
-              assert(cases.some(t => t.instance[0] === h && t.left === t.right),h)
-          }
-          if (only.length) assert(cases.some(t => t.left !== t.right),k)
-          continue
+        const only = names.map(([n,args]) => [n,...args.map((_,i) => String.fromCharCode(97+i))].join(' '))
+        const heads = kind => rows.filter(r => r.kind === kind).flatMap(r => r.contents)
+          .map(([n,args]) => [n,...args.map((_,i) => String.fromCharCode(97+i))].join(' '))
+        const lazy = heads('upToLaziness')
+        const eligible = head => !lazy.includes(head[0]) && (expected === 'Required' || (head.length === 1 && only.includes(head[0])))
+        const failed = cases.filter(t => t.left !== t.right && eligible(t.instance))
+        const {bad,scope} = assessments.get(k)
+        assert.equal(scope,{Required:'AllInstances',Named:'Restricted',Ideal:'Desirable',
+          Refuted:'Refuted',Conjecture:'Conjecture',Qualified:'Qualified'}[expected])
+        assert.deepEqual(new Set(bad.map(h => JSON.stringify(h))),new Set([...failed.map(t => JSON.stringify(t.instance)),...heads('failsAt').map(n => JSON.stringify([n]))]))
+        for (const {passage,contents:[id,...ranges]} of rows.filter(r => r.kind === 'denial')) {
+          const witness = cases.find(t => t.support === id)
+          assert(witness && witness.left !== witness.right)
+          assert.deepEqual(ranges,[])
         }
-        if (kinds.has('denial')) assert(cases.some(t => t.support.kind === 'byQuotation' && t.left !== t.right))
         for (const t of cases) {
           assert(!('outcome' in t))
-          assert(t.support.kind === 'byReason' ? t.support.contents.trim()
-            : t.support.kind === 'byQuotation' && kinds.has('denial'))
+          const reason = reasons.get(t.support)
+          if (reason) {
+            assert(reason.text.trim() && reason.law === k)
+            assert.equal(reason.result,t.left === t.right ? 'Agrees' : 'Differs')
+          } else assert(rows.some(r => r.kind === 'denial' && r.contents[0] === t.support))
           if (t.left !== t.right) failures.add(expected)
         }
-        if (names.length) {
-          for (const n of names) {
-            const known = concepts[id].instances.map(i => i.type.split(' => ').at(-1))
-              .filter(h => h.split(' ')[1].replace('(','') === n.split(' ')[0])
-            for (const head of known) assert(cases.some(t => t.instance === head && t.left === t.right),head)
-          }
-          assert(cases.some(t => t.left !== t.right),k)
+        for (const h of only) {
+          if (concepts[id].instances.some(i => i.key.length === 1 && i.key[0] === h))
+            assert(cases.some(t => t.instance[0] === h && t.left === t.right),h)
         }
+        if (only.length) assert(cases.some(t => t.left !== t.right),k)
       }
       for (const verdict of ['Required','Named','Ideal','Refuted']) assert(failures.has(verdict))
     }
