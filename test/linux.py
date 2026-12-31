@@ -124,11 +124,15 @@ def verify(run, arch, component, checks=None):
             for job in comparisons:
                 job.result()
 
-    def web():
-        if build(site):
-            nix("site-rebuild", "build", "--rebuild", "--no-link", "-L", ".#" + site)
-            nix("web-shell", "develop", ".#" + site, "-c", "bash", "-euc",
-                "npm test" + ("\npython3 test/dev.py" if arch == "X64" else ""))
+    def web(recheck=False):
+        if not build(site):
+            return
+        nix("site-rebuild", "build", "--rebuild", "--no-link", "-L", ".#" + site)
+        commands = [] if recheck else ["npm test"]
+        if arch == "X64":
+            commands.append("python3 test/dev.py")
+        nix("web-shell", "develop", ".#" + site, "-c", "bash", "-euc", "\n".join(commands))
+        if not recheck:
             nix("site_controls", "develop", ".#web", "-c", "python3", "-B", __file__,
                 "--site-controls", "--logs", str(run.directory / "site_controls"))
             nested = run.directory / "site_controls/result.json"
@@ -137,9 +141,9 @@ def verify(run, arch, component, checks=None):
             else:
                 for key, record in json.loads(nested.read_text())["tasks"].items():
                     run.records["site_controls/" + key] = record
-            run.task("wrapper-revision", "bash", "-ec",
-                     'test "$(cat result/share/functorium/revision.txt)" = "$(git rev-parse HEAD)"')
-            run.task("wrapper-compare", "diff", "-qr", "--exclude=revision.txt", "dist", "result/share/functorium")
+        run.task("wrapper-revision", "bash", "-ec",
+                 'test "$(cat result/share/functorium/revision.txt)" = "$(git rev-parse HEAD)"')
+        run.task("wrapper-compare", "diff", "-qr", "--exclude=revision.txt", "dist", "result/share/functorium")
 
     def integration():
         run.task("wrapper-controls", "python3", "-B", "test/linux_test.py")
@@ -164,6 +168,10 @@ def verify(run, arch, component, checks=None):
         integration()
     elif component in ("site", site):
         web()
+    elif component == "site-recheck" and arch == "X64":
+        # Only the second local pass. dist now comes from the combined
+        # shell, so check those bytes independently against the Nix site.
+        web(recheck=True)
     elif component == "independent":
         independent()
     elif component in checks:
@@ -192,7 +200,7 @@ def local_plan(component):
     # The full ARM schedule includes the independent checks and all native
     # rebuilds. The second site job has its own comparison and reload test.
     # Keep explicit component requests and the two real CI runners intact.
-    return (("ARM64", component), ("X64", component or "site"))
+    return (("ARM64", component), ("X64", component or "site-recheck"))
 
 
 def check_revision(run, branch, head):

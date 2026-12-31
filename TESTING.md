@@ -1301,8 +1301,11 @@ From a clean checkout run `exec python3 -B test/linux.py --logs /tmp/check-REV`
 in a disposable shell, prefixing Python with the private Nix launcher if needed.
 Choose a fresh log directory outside the checkout. Both local branches use the host toolchain. The ARM64 schedule owns
 the common builds, source checks, native comparisons and integration
-suites. The X64 schedule then runs its site job including development
-reload. Both site rebuilds run. The supervisor checks the revision after
+suites. It runs the web-only shell and site controls once and compares
+the web build with the packaged site. The Haskell-only and combined
+shells run their own suites. The X64 schedule then repeats the site
+rebuild, checks development reload in the web shell and compares the
+combined shell’s output with the package. The supervisor checks the revision after
 each branch. Nothing carries over between invocations except ordinary
 build caches. CI chooses its native branch with `RUNNER_ARCH` and runs
 each architecture’s full checks independently.

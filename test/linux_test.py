@@ -63,19 +63,24 @@ def native(path, arch, failures, component="native"):
 
     # Check the real standalone targets, including the catalogue hash check
     # and the different target that rebuilds the exporter and documentation.
-    names = list(schedule(checks)["native"]) if component == "native" else [component]
+    names = ([k for k, row in checks.items() if row["lane"] == "native"]
+             if component == "native" else [component])
     expected = names + ["wrapper-lock", "wrapper-clean"]
     if component == "native":
         if arch == "X64":
-            for name in schedule(checks)["independent"]:
+            for name, row in checks.items():
+                if row["lane"] != "independent":
+                    continue
                 expected.append(name)
                 assert f".#checks.{platform.machine()}-linux.{name}" in calls[name]
         expected += ["haskell", "combined", "flake", "wrapper-controls", "promotion-controls",
                      "haddock-controls", "dependency-controls", "versions-controls", "predecessor"]
         assert list(calls).index("haskell") < list(calls).index("combined")
     prefix = ("nix", "build", "--no-update-lock-file")
-    assert [k for k in calls if k in names] == names
     for name in names:
+        if component == "native":
+            for dependency in checks[name]["requires"]:
+                assert list(calls).index(dependency) < list(calls).index(name)
         target = f".#checks.{platform.machine()}-linux.{name}"
         assert calls[name] == (*prefix, "-L", "--no-link", target)
         if arch == "ARM64" and name not in failures:
@@ -97,7 +102,12 @@ def check_local_plan(path):
             run = Run(path)
 
             def task(name, *command):
-                calls[(name, command)] += 1
+                # A standalone web shell may run npm and reload together.
+                if name == "web-shell":
+                    for line in command[-1].splitlines():
+                        calls[name, (*command[:-1], line)] += 1
+                else:
+                    calls[name, command] += 1
                 run.records[name] = dict(status=0)
                 return True
 
@@ -105,16 +115,52 @@ def check_local_plan(path):
             verify(run, arch, component, checks)
         return calls
 
+    def check_plan(actual, reference):
+        assert actual.keys() == reference.keys(), actual.keys() ^ reference.keys()
+        for (name, command), count in actual.items():
+            if "--rebuild" in command:
+                assert count == reference[name, command], name
+            if name in ("haskell", "combined", "site_controls") or (name == "web-shell" and command[-1] == "npm test"):
+                assert reference[name, command] == 2, name
+        # Independently require all three environments and the distinct
+        # checks. Comparing with verify() alone would miss a shared omission.
+        counts = Counter()
+        for (name, cmd), count in actual.items():
+            counts[name] += count
+        for check, row in checks.items():
+            if row["lane"] == "native":
+                assert counts[check + "-rebuild"] == 1
+        for name in ("site-rebuild", "wrapper-revision", "wrapper-compare"):
+            assert counts[name] == 2, name
+        assert counts["site_controls"] == 1
+        assert counts["haskell"] == counts["combined"] == 1
+        assert counts["web-shell"] == 2
+        develop = ("nix", "develop", "--no-update-lock-file")
+        cabal = ("cabal", "test", "all", "--test-show-details=direct")
+        assert actual["haskell", (*develop, ".#haskell", "-c", *cabal)] == 1
+        combined, = (cmd for name, cmd in actual if name == "combined")
+        assert combined[:-1] == (*develop, "-c", "bash", "-euc")
+        assert 'PATH="$FUNCTORIUM_CABAL_PATH" ' + " ".join(cabal) in combined[-1].splitlines()
+        assert "npm test" in combined[-1].splitlines()
+        assert "python3 -B test/module-inventory.py" in combined[-1].splitlines()
+        for line in ("npm test", "python3 test/dev.py"):
+            assert actual["web-shell", (*develop, ".#web", "-c", "bash", "-euc", line)] == 1
+
     reference = commands([("ARM64", None), ("X64", None)])
     actual = commands(local_plan(None))
-    assert actual.keys() == reference.keys(), actual.keys() ^ reference.keys()
-    for (name, command), count in actual.items():
-        if "--rebuild" in command:
-            assert count == reference[name, command], name
-        if name in ("haskell", "combined"):
-            assert count == 1 and reference[name, command] == 2
-    assert any("test/dev.py" in arg for _, cmd in actual for arg in cmd)
-    assert sum(n for (key, _), n in actual.items() if key == "site-rebuild") == 2
+    check_plan(actual, reference)
+    for name, command in actual:
+        if name in ("site_controls", "web-shell", "haskell", "combined") or "--rebuild" in command:
+            # Mutate the reference too. The independent contract must catch a
+            # shared omission even when both schedules make the same mistake.
+            broken, missing = actual.copy(), reference.copy()
+            del broken[name, command], missing[name, command]
+            try:
+                check_plan(broken, missing)
+            except AssertionError:
+                pass
+            else:
+                raise AssertionError(f"Accepted missing task {name}")
     for component in ("native", "web", "integration"):
         assert commands(local_plan(component)) == commands([("ARM64", component), ("X64", component)])
 
