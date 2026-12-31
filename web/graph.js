@@ -396,7 +396,7 @@ function boundary([x, y], [u, v], width, gap) {
   return [x + dx * k, y + dy * k]
 }
 
-export function route(graph, { from, to }) {
+function route(graph, { from, to }) {
   if (graph.pathsByPair) return graph.pathsByPair.get(from+'/'+to)
   const a = graph.coords[from], b = graph.coords[to]
   const start = boundary(a,b,nodeW(from),1), end = boundary(b,a,nodeW(to),3)

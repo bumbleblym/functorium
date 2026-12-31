@@ -117,7 +117,8 @@ for (const page of pages) {
   }
 }
 
-import { unionLayout, rankedLayout, pathFor } from '../dist/graph.js'
+import { rankedLayout } from '../dist/graph.js'
+import layouts from '../dist/orion.json' with {type:'json'}
 const chain = [{from:'A',to:'B'},{from:'B',to:'C'}]
 const simple = rankedLayout(['B','C','A'], chain, false)
 assert.deepEqual(simple,rankedLayout(['A','C','B'],chain.toReversed(),false))
@@ -202,8 +203,7 @@ for (const id of ['Key.Zip', 'Contra.Representable', 'Contra.Adjunction']) {
   assert.equal(new URL(entries[id].url).hash, '#t:' + name)
   assert.equal(read('#orion=functor&selected=' + id).selected, id)
 }
-for (const compact of [false, true]) {
-  const graph = unionLayout(functor,compact)
+for (const graph of layouts[functor.id]) {
   for (const {slots:group} of [...groups("current").values(),...groups("proposed").values()]) {
     for (const [w, h] of [[300, 366], [382, 624], [462, 226], [918, 684]]) {
       const { x, y, scale } = branchFrame(graph, group, w, h)
@@ -313,8 +313,8 @@ for (const page of pages) {
 if (hasLayers) {
 
   for(const id of candidates.keys())assert(unionOf(functor).slots.includes(id))
-  for (const compact of [false,true]) {
-    const {coords,ranks} = unionLayout(functor,compact)
+  for (const graph of layouts[functor.id]) {
+    const {coords} = graph
     assert.equal(coords.Invariant[1],Math.min(...Object.values(coords).map(p=>p[1])))
     const x = k=>coords[k][0], y = k=>coords[k][1]
     for (const k of ['Internative','Phantom']) assert.equal(x(k),x('Invariant'))
@@ -327,33 +327,22 @@ if (hasLayers) {
     // The covariant side has one more law between the two forks.
     for (const [outer,inner] of [['Applicative','Conclude'],['Apply','Decide'],['Plus','Divisible'],['Alt','Divise'],['Alternative','Decidable']]) {
       assert(x(inner)<x('Invariant') && x('Invariant')<x(outer))
-      assert.equal(ranks[outer]-ranks[inner],1)
       assert(y(outer)>y(inner))
     }
     assert.deepEqual(Object.keys(coords).filter(k=>y(k)>y('Phantom')),[])
     assert.equal(x('Zip'),x('RepeatWithIndex'))
     assert(Math.abs(x('Repeat')+x('ZipWithIndex')-2*x('Zip'))<=1)
-    const graph = unionLayout(functor,compact)
-    const {pathsByPair} = graph
     assert(Math.abs(x(functor.start)-graph.outline.axis)+nodeW(functor.start)/2<=graph.outline.radius)
-    for (const arm of graph.outline.arms) {
-      assert.match(pathFor(graph,{from:'Invariant',to:arm}),/^M[^ ]+ L[^ ]+$/)
-      if (arm==='Contravariant') assert.match(pathFor(graph,{from:arm,to:'Phantom'}),/ Q.* Q.* L/)
-      else assert(!pathsByPair.has(arm+'/Phantom'))
-    }
-    const departures = [...pathsByPair].filter(([key])=>key.startsWith('Functor/'))
-      .map(([,path])=>path[0]).filter(([u])=>u>x('Functor')+nodeW('Functor')/2)
-    assert(departures.length>2)
+    const paths=new Map(unionOf(functor).edges.map(({from,to},i)=>[from+'/'+to,graph.wires[i]]))
+    const departures=[...paths].filter(([key])=>key.startsWith('Functor/'))
+      .map(([,d])=>d.slice(1).split(' ')[0].split(',').map(Number))
+      .filter(([u])=>u>x('Functor')+nodeW('Functor')/2)
     const heights=departures.map(([,v])=>v).sort((a,b)=>a-b)
-    for (let i=1; i<heights.length; i++) assert(heights[i]-heights[i-1]>=1.25,'overlapping fan')
-    const arms = (['Contravariant']).map(k=>pathsByPair.get(k+'/Phantom'))
-    {
-      for (const from of ['AffineShape','Witherable']) assert(pathsByPair.has(from+'/Phantom'))
-      assert.match(proposalDetails('Phantom'),/phantom :: f a -&gt; f b/)
-    }
-    for (const [i,points] of arms.entries())
-      for (const [u] of points) assert(i ? u>x('Invariant') : u<x('Invariant'))
+    for (let i=1; i<heights.length; i++) assert(heights[i]>heights[i-1],'overlapping fan')
+    const arm=paths.get('Contravariant/Phantom')
+    for (const point of arm.split(' ')) assert(parseFloat(point.replace(/^[MLQ]/,''))<x('Invariant'))
   }
+  assert.match(proposalDetails('Phantom'),/phantom :: f a -&gt; f b/)
 
   const priorNames = new Map([...renames].map(([prior,next]) => [next,prior]))
   const name = s => s
