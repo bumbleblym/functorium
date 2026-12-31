@@ -7,7 +7,7 @@ import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { esc, highlight, lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
-import { parallelPair, neighbourhood, tableView, provisionGraph, operationDetails, comparisonStatus } from '../dist/atlas.js'
+import { parallelPair, neighbourhood, tableView, provisionGraph, operationDetails } from '../dist/atlas.js'
 import downloads from '../dist/operations.json' with { type: 'json' }
 import comparisons from '../dist/comparisons.json' with { type: 'json' }
 
@@ -225,7 +225,7 @@ for (const [id, entry] of Object.entries(entries)) {
   assert.deepEqual(operationsOf(id), new Set(expected), id)
 }
 
-const { pairs, interactions, statuses, missingComparison, disagreements, roundTripCases } = atlas
+const { interactions, disagreements } = atlas
 {
   const forms = raw.relationships.filter(e=>e.kind==='equivalence')
   for (const {classId:c,presentationId:f} of forms) for (const {classId:d,presentationId:g} of forms) {
@@ -365,13 +365,11 @@ for (const { operation, head, instance, left, right, evidence } of disagreements
   }
   assert(operationDetails(operation,true).includes(esc(evidence.claim)))
 }
-const mzip = { class:'MonadZip', name:'mzip' }, lift = { class:'Apply', name:'liftF2' }
-for (const [a,b] of [[mzip,lift],[lift,mzip]]) {
-  assert.equal(comparisonStatus(pairing,'[]',a,b), 'Counterexample')
-  assert.equal(comparisonStatus(pairing,'Maybe',a,b), 'Open')
-  assert.equal(comparisonStatus(choice,'[]',a,b), 'Open')
-  assert.equal(comparisonStatus(pairing,'[]',a,{ class:'Zip', name:'zip' }), 'Open')
-}
+// A common pairing signature does not make mzip disagree with every
+// other provider, or on every head.
+assert.deepEqual(disagreements.filter(d=>[d.left,d.right].some(m=>m.class==='MonadZip'))
+  .map(d=>[d.operation,d.instance,...[d.left,d.right].map(m=>m.class+'.'+m.name).sort(),d.evidence.status]),
+  [[pairing,'[]','Apply.liftF2','MonadZip.mzip','Counterexample']])
 const owner = (c,w) => byClass.get(c).find(e => e.witness === w).owner
 assert.deepEqual(owner('RepeatWithIndex','irepeat'), { i:'RepeatWithIndex.i', f:'b' })
 assert.deepEqual(owner('Adjunction','leftAdjunct'), { f:'a', u:'b' })

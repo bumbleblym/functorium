@@ -32,15 +32,6 @@ export function restatements(id) {
       ? '<p>A common signature alone cannot establish agreement.</p>' : ''}`
 }
 
-// Evidence is specific to the instance and both method identities.
-// A missing entry leaves the comparison open in either order.
-export function comparisonStatus(operation, instance, left, right) {
-  const same = (a,b) => a.class === b.class && a.name === b.name
-  const row = atlas.disagreements.find(d => d.operation === operation && d.instance === instance &&
-    ((same(d.left,left) && same(d.right,right)) || (same(d.left,right) && same(d.right,left))))
-  return row?.evidence.status ?? atlas.missingComparison ?? 'Open'
-}
-
 export function disagreements(operation) {
   return atlas.disagreements.filter(d => d.operation === operation).map(({ evidence }) =>
     `<h4>Disagreement</h4><p>${esc(evidence.claim)}.</p><p>${esc(evidence.reason)}</p>`).join('')
