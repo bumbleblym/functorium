@@ -26,7 +26,7 @@ const witness = d => facts(d).propositions.find(p => p.evidence.length).evidence
 const review = d => facts(d).propositions.flatMap(p => p.attributions)
   .find(([,a]) => a.review?.reasons.length)[1].review
 
-for (const field of ['name', 'signature'])
+for (const field of ['id', 'name', 'signature'])
   corruption(field, d => d.atlas.operations[0][field] = 'changed')
 corruption('version', d => d.packages.base = 'changed')
 corruption('term', d => d.lawBook.blocks[0].definitions[0].terms = [])
@@ -51,5 +51,8 @@ corruption('scope', d => witness(d).pop())
 corruption('interaction link', d => delete d.atlas.interactions[0].unit.section)
 corruption('comparison', d => delete d.hierarchy.projection.changes['class/Phantom'])
 
-// Re-encoding alone must preserve the pin, even after all corruptions.
-test('fresh input', () => assertPinned(edited(() => {})))
+// Object key order and operation enumeration are serializer choices.
+test('equivalent encoding', () => assertPinned(edited(d => {
+  d.atlas.operations = d.atlas.operations.reverse().map(op =>
+    Object.fromEntries(Object.entries(op).reverse()))
+})))
