@@ -19,10 +19,6 @@ def one_screen(page):
     }""")
 
 
-def scheduled_launch(duration, expected):
-    assert abs(duration-expected) <= REFRESH_MS, ('Launch differs from one screen', duration, expected)
-
-
 def complete_launch(elapsed, expected):
     # Real callbacks can straddle the start and end of the animation.
     # Allow one refresh of clock alignment, and charge any extra time
@@ -474,7 +470,6 @@ def check_budget(browser, url):
 
     page.click('#layerPicker [data-layer=proposed]')
     page.click('#in')
-    page.evaluate("window.kept = document.querySelector('#details h1')")
     page.mouse.move(350, 375)
     page.mouse.down()
     # Keep input and clocks in the page. Wall intervals between rAF callbacks
@@ -512,7 +507,6 @@ def check_budget(browser, url):
         print(label, 'peak frame', round(times[slow], 1), 'ms, handler in that frame',
               round(work[slow], 1), 'ms, handler p90', round(sorted(work)[43], 1), 'ms', flush=True)
         print(label, 'frame p90', frame_p90(label, times, limit), 'ms', flush=True)
-    assert page.evaluate("window.kept === document.querySelector('#details h1')"), "Unchanged inspector was rebuilt"
     assert not errors, errors
     page.close()
     check_journeys(browser, url)

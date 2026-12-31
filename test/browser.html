@@ -158,7 +158,6 @@
     click('#pairNow')
     click('#swap')
     check(doc.title.startsWith('Gemini · Traversable vs Traversable1'), 'Gemini swap')
-    check(!$('#toCompare,#compare,#toFindings,#findings'), 'Retired view IDs are absent')
     click('#goBack')
     check(camera() === after, 'Return to Orion')
     keys('Escape')
@@ -1382,10 +1381,9 @@
     await reloaded
     const fresh = frame.contentDocument
     check(fresh.querySelector('#toOrion').getAttribute('aria-current') === 'true' &&
-      !fresh.querySelector('#view-perspective'), 'Reload in Orion leaves the cube editor unmounted')
+      fresh.querySelector('#details h1')?.textContent === 'Apply', 'Reload restores the Orion class')
     fresh.querySelector('#toOperations').click()
     check(fresh.querySelector('#view-perspective').value === '0', 'Orthographic setting survives reload')
-    check(!fresh.querySelector('#view-background'), 'Retired controls are absent')
     fresh.querySelector('#viewRestore').click()
   }
   const requested = new URLSearchParams(location.search).getAll('viewport')

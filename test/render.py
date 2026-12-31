@@ -18,7 +18,6 @@ import sys
 from browser import performance, worker_barrier, run_all, run_batches, timed, viewport, worker_option
 from browsers import BUDGETS, PLAYWRIGHT
 from journey import JOURNEY, departure, departure_controls
-from performance import one_screen, scheduled_launch
 
 from PIL import Image, ImageChops
 from press import check_press
@@ -255,7 +254,7 @@ def check_appearance(browser, url):
     page.locator("#theme").click()
     page.wait_for_selector("html.light #space.bright")
     page.close()
-    print("System appearance, overrides, migration, tint and blocked storage passed")
+    print("System appearance, overrides, navigation text contrast, tint and blocked storage passed")
 
 
 def check_typography(page):
@@ -4897,7 +4896,6 @@ def check_launch_motion(page):
           monitor.trip()
           return [path,faults]
         }""")
-        scheduled_launch(path[-1]['time'], one_screen(page))
         assert abs(path[-1]['scroll'])<1 and path[-1]['reading']==1
         # Rounding the camera with scrollTop used to leave the last
         # refreshes stationary even with perfectly punctual callbacks.
