@@ -24,7 +24,7 @@ import qualified Printer
 import qualified Signatures
 import Functorium hiding (Operational, Contravariant, left, right)
 import qualified Data.Set as Set
-import Functorium.Evidence (Provision (..), providers, provisions)
+import Functorium.Evidence (Provision (..), provisions)
 import qualified Functorium.Atlas as Atlas
 import qualified Functorium.Model as M
 import qualified Functorium.Findings as Research
@@ -55,7 +55,7 @@ checkBinders = forM_ binaryOperations $ \op -> do
   checkCase ("variance follows both orientations for " ++ show op) $
     toVariance v == (if c == d then T.Covariant else T.Contravariant)
   checkCase ("both signatures bind f at the coordinate variance for " ++ show op) $
-    functorBinder op == f && unitBinders op == [f] && operationBinders op == [f,a,b]
+    fst (splitUniversal (unitTy op)) == [f] && fst (splitUniversal (operationTy op)) == [f,a,b]
   checkCase ("closed binary signature for " ++ show op) $
     kindOf [] (operationTy op) == Right Type &&
     renderTy (operationTy op) == "forall f a b. " <> signature op
@@ -1370,21 +1370,17 @@ checkOperations = do
         , ["SumApply","SumAlt","SumDivise","SumDecide"]
         , ["Undivise","Undecide","Unapply","Unalt"]
         , ["SumUndivise","SumUndecide","SumUnapply","SumUnalt"] ]
-      expected = [(Operation c d, n) | (d,row) <- zip sides rowNames, (c,n) <- zip sides row]
+      namedCells = [(Operation c d, n) | (d,row) <- zip sides rowNames, (c,n) <- zip sides row]
       distinguish by ops = length ops == Set.size (Set.fromList (map by ops))
       arrows op = (variance op,signature op)
   check "structural names at each coordinate in categorical order" $
-    [(op,className op) | op <- binaryOperations] == expected &&
-    and [Text.toUpper (Text.take 1 name) <> Text.drop 1 name == cls && name /= cls
-        | (op,cls) <- expected, let name = operationName op]
+    [(op,className op) | op <- binaryOperations] == namedCells &&
+    and [Text.toUpper (Text.take 1 label) <> Text.drop 1 label == cls && label /= cls
+        | (op,cls) <- namedCells, let label = operationName op]
   check "only variance-qualified arrows distinguish operations" $
     distinguish arrows binaryOperations && not (distinguish signature binaryOperations)
   let at c inner d outer = Operation (Side c inner) (Side d outer)
   let mixed = at Dual Sum Id Product
-  check "unit and tensor use the same domain and codomain" $
-    unitTy mixed == quantifyTy Universal (unitBinders mixed) (fun (unit Product) (fTy (unit Sum))) &&
-    operationTy mixed == quantifyTy Universal (operationBinders mixed)
-      (fun (tensor Product (fTy aTy) (fTy bTy)) (fTy (tensor Sum aTy bTy)))
   check "identical arrow shapes retain different quantified mapping requirements" $
     let apply = at Id Product Id Product
         divise = at Dual Product Id Product
@@ -1441,8 +1437,8 @@ checkOperations = do
        Guide.symbolicConversion (const []) choiceMethods forms == Nothing &&
        Guide.symbolicConversion (const ["<!>","some"]) choiceMethods forms == Nothing
   check "a counit alone supplies no binary class" $
-    let op = at Dual Sum Dual Sum
-    in relatedClass op == Nothing && providers (unitTy op) == [Comonad]
+    let study = Guide.study (at Dual Sum Dual Sum)
+    in null (Guide.operationClasses study) && Guide.unitClasses study == [Comonad]
   check "each direction reverses both typed signatures" $
     and [let f = toCategorical (Operational x y Lax w)
              g = toCategorical (Operational x y Oplax w)

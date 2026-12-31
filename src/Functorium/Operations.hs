@@ -8,7 +8,6 @@ module Functorium.Operations
   ( Orientation (..), Side (..), Operation (..)
   , Polarity (..), toVariance, Direction (..), toOrientation, toDirection
   , Operational (..), toOperational, toCategorical, className, operationName
-  , functorBinder, unitBinders, operationBinders
   , unitTy, operationTy, unitName
   , binaryOperations, polarity, variance, direction, signature, operationFields
   ) where
@@ -106,10 +105,6 @@ bName = singletonName 'b'
 
 functorBinder :: Operation -> Binder
 functorBinder op = Binder fName (Arrow (variance op) Type Type)
-
-unitBinders, operationBinders :: Operation -> [Binder]
-unitBinders = fst . splitUniversal . unitTy
-operationBinders = fst . splitUniversal . operationTy
 
 direct :: Operation -> Ty -> Ty -> Ty
 direct op = case direction op of Lax -> fun; Oplax -> flip fun

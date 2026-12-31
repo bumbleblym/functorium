@@ -8,7 +8,7 @@
 module Functorium.Model
   ( Catalogue (..), checkBuild, checkedExport, headComparisons, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName
-  , publication, relatedClass, Atlas (..), Superclass (..), contextReport
+  , publication, Atlas (..), Superclass (..), contextReport
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
   , module Functorium.Law
   , Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
@@ -27,10 +27,8 @@ import qualified Data.Set as Set
 import Data.Char (toLower, isHexDigit)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import qualified Data.Text as Text
-import Functorium.Evidence (providers)
 import Functorium.Declarations (packageVersions)
 import qualified Functorium.ProposalEvidence as P
 import qualified Functorium.Contexts as Contexts
@@ -40,12 +38,7 @@ import Functorium.Law
 import Functorium.LawExchange (Language, genericHeads, pairParametersOf, setContext, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
 import qualified Functorium.Parallel as Parallel
-import Functorium.Operations (Operation, operationTy)
 import GHC.Generics (Generic)
-
--- | Primary graph destination for the binary operation.
-relatedClass :: Operation -> Maybe ClassId
-relatedClass = listToMaybe . providers . operationTy
 
 data Concept
   = Typeclass { package :: Package, moduleName :: Text, documentation :: Documentation }
