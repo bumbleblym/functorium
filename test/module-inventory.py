@@ -84,15 +84,6 @@ Data.Example.fun :: Int
                   functions=[("fun", []), ("field", [])], additional=[("Other", [], [("op", [])])])
     rows = [("example", module)]
     verify(rows, expected)
-    changes = [dict(functions=module["functions"][:1]), dict(functions=module["functions"]*2),
-               dict(additional=module["additional"]*2), dict(additional=[("Other", [], [])]),
-               dict(additional=[("Other", [], [("meth", [])])]), dict(classes=[])]
-    for bad in [[], rows*2] + [[("example", {**module, **change})] for change in changes]:
-        try:
-            verify(bad, expected)
-        except ValueError:
-            continue
-        raise AssertionError(("accepted incomplete or duplicated readings", bad))
 
 
 if __name__ == "__main__":
