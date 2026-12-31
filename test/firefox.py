@@ -1,6 +1,7 @@
 """Phone-width Firefox WebRender draws and content thread CPU budgets."""
 from contextlib import nullcontext
 from datetime import datetime, timezone
+from functools import cache
 from itertools import accumulate
 from math import isfinite
 import os
@@ -39,6 +40,25 @@ def draws(lines, start, elapsed):
     return intervals(frames, elapsed)
 
 
+def renderer_clock(log):
+    # The Web Content process may descend through a forkserver. Use the
+    # process that actually reports these draws.
+    with log.open(errors="replace") as stream:
+        parents = {m[1] for line in stream if DRAW.search(line)
+                   and (m := re.search(r"\[Parent (\d+): Renderer\]", line))}
+    assert len(parents) == 1, ("missing or mixed Firefox renderers", parents)
+    clocks = []
+    for task in Path("/proc", parents.pop(), "task").glob("*/comm"):
+        try:
+            if task.read_text().strip() == "Renderer":
+                clocks.append(task.with_name("schedstat"))
+        except (FileNotFoundError, ProcessLookupError):
+            # Other threads can exit during discovery.
+            continue
+    assert len(clocks) == 1, ("expected one Firefox renderer thread", clocks)
+    return clocks[0]
+
+
 def budget(name, trace, observations=None):
     if observations is None:
         observations = Outliers(strict=True)
@@ -71,10 +91,13 @@ def budget(name, trace, observations=None):
 def journey(launch, mode, read, *, report=print):
     def sample():
         # A confirmation must pay the same startup costs as the original.
+        # Synchronous RenderThread logging runs inside every measured draw.
+        # Keep its writes off the runner's disk and out of the cold caches.
         with (TemporaryDirectory() as mesa, TemporaryDirectory() as xdg,
+              TemporaryDirectory(dir="/dev/shm") as logs,
               launch(env={**os.environ, 'MESA_SHADER_CACHE_DIR': mesa, 'XDG_CACHE_HOME': xdg,
-                          'MOZ_LOG': 'sync,timestamp,RenderThread:5', 'MOZ_LOG_FILE': xdg+'/draws'}) as browser):
-            actions = read(browser, Path(xdg)/'draws.moz_log')
+                          'MOZ_LOG': 'sync,timestamp,RenderThread:5', 'MOZ_LOG_FILE': logs+'/draws'}) as browser):
+            actions = read(browser, Path(logs)/'draws.moz_log')
         observations = Outliers()
         run_all(actions, lambda name: budget(name, actions[name], observations))
         return observations
@@ -97,6 +120,10 @@ def controls():
     assert draws(lines, 3, 100)==[14,64,22]
     reject(lambda: draws(lines+[record(98,window=2)], 3, 100))
     reject(lambda: draws(lines[:3], 3, 100))
+    with TemporaryDirectory() as tmp:
+        log = Path(tmp) / 'draws'
+        log.write_text(record(1) + record(2).replace("Parent 1", "Parent 2"))
+        reject(lambda: renderer_clock(log))
 
     def trace(gaps):
         return dict(gaps=gaps, display=gaps, cpu=[2]*len(gaps),
@@ -122,7 +149,9 @@ def controls():
 
         def launch(*, env):
             paths = [Path(env[key]) for key in ('MESA_SHADER_CACHE_DIR', 'XDG_CACHE_HOME')]
-            assert all(not any(p.iterdir()) for p in paths)
+            log = Path(env['MOZ_LOG_FILE']).parent
+            assert log.parent == Path('/dev/shm') and log not in paths
+            assert all(not any(p.iterdir()) for p in [*paths, log])
             caches.extend(paths)
             return nullcontext(len(caches)//2 - 1)
 
@@ -150,6 +179,11 @@ def controls():
     check([late, good, late], fails=True)
     check([trace([61]*2+[17]*27)], fails=True)
     check([trace([17]*14+[120]+[17]*14)], fails=True)
+    # A severe native stall on confirmation still rejects a cheap page.
+    near = trace([17]*4+[31.8]+[17]*24)
+    stalled = trace([17]*5+[125.6]+[16]*18)
+    assert mean(stalled["display"]) < 21
+    check([near, stalled], fails=True)
 
 
 def visit(browser, url, mode, log):
@@ -165,12 +199,27 @@ def visit(browser, url, mode, log):
 
     thread = page_thread('Web Content')
 
+    @cache
+    def renderer():
+        return renderer_clock(log)
+
     def sample(name, selector):
-        trace = measure(thread, lambda: page.evaluate(TRACE, selector))
+        def capture():
+            trace = page.evaluate(TRACE, selector)
+            if name != 'idle':
+                with log.open(errors='replace') as stream:
+                    trace['display'] = draws(stream, trace['start'], sum(trace['gaps']))
+            return trace
+
+        with (renderer().open() if name != 'idle' else nullcontext()) as clock:
+            trace = measure(thread, capture, renderer=clock)
         gaps = trace['gaps']
         if name != 'idle':
-            with log.open(errors='replace') as stream:
-                trace['display'] = draws(stream, trace['start'], sum(gaps))
+            peak = max(range(len(trace['display'])), key=trace['display'].__getitem__)
+            cpu, wait, work, delay = trace['drawCosts'][peak]
+            print(f"Firefox {mode} {name} longest draw interval {trace['display'][peak]:.1f}ms "
+                  f"page CPU/wait {cpu:.1f}/{wait:.1f}ms, renderer CPU/wait {work:.1f}/{delay:.1f}ms",
+                  flush=True)
             print(f"Firefox {mode} {name} WebRender intervals ms {[round(g,1) for g in trace['display']]} "
                   f"peak CPU {max(trace['cpu']):.1f}ms, peak runnable wait {max(trace['wait']):.1f}ms", flush=True)
         print(f"Firefox {mode} {name} callbacks={len(gaps)} poses={trace['poses']} "

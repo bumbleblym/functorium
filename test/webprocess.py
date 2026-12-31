@@ -58,7 +58,7 @@ def accounting(process, machine, hz):
     return cpu * 1000 / hz, steal * 1000 / hz
 
 
-def measure(path, action):
+def measure(path, action, *, renderer=None):
     # Poll outside the page. A per-refresh Playwright round trip would
     # itself become part of the foreground rendering workload.
     done, ready = Event(), Event()
@@ -74,7 +74,12 @@ def measure(path, action):
                 finished = done.is_set()
                 clock.seek(0)
                 cpu, wait, _ = map(int, clock.read().split())
-                samples.append((time_ns()/1e6, cpu/1e6, wait/1e6))
+                reading = (time_ns()/1e6, cpu/1e6, wait/1e6)
+                if renderer is not None:
+                    renderer.seek(0)
+                    work, delay, _ = map(int, renderer.read().split())
+                    reading += (work/1e6, delay/1e6)
+                samples.append(reading)
                 # Keep the precise page clocks separate from these
                 # coarser diagnostics. Never subtract either from a gap.
                 if finished or not totals or samples[-1][0] - totals[-1][0] >= 5:
@@ -100,8 +105,10 @@ def measure(path, action):
         finally:
             done.set()
             worker.result()
-    rows = list(costs(samples, trace["start"], trace["gaps"]))
-    cpu, wait = zip(*rows)
+    cpu, wait, *_ = zip(*costs(samples, trace["start"], trace["gaps"]))
+    if renderer is not None:
+        # Native draws and page callbacks need not share frame boundaries.
+        trace["drawCosts"] = list(costs(samples, trace["start"], trace["display"]))
     assert max(cpu)>0 and min(cpu)>=0 and min(wait)>=0, ("bad Web process samples", rows)
     work, steal = zip(*costs(totals, trace["start"], trace["gaps"]))
     return dict(trace, cpu=cpu, wait=wait, work=work, steal=steal)

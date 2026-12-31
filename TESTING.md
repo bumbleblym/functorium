@@ -1598,7 +1598,12 @@ Use a fresh browser per journey at phone width and 2× scale. Retain
 Firefox’s own user agent with touch enabled. Measure launch, opening,
 selection, confirmation, reopening and cancellation independently.
 Use timestamped RenderThread events that request a draw for a single
-window. Reject missing or mixed windows. Require at least 60 draws at
+window. Reject missing or mixed windows. Write synchronous draw logs
+to a private memory-backed directory for each visit. Keep both browser
+caches cold. For the longest draw interval, report CPU and runnable wait
+on the page and renderer threads over that interval. These diagnostics
+cannot excuse a missing frame or replace the callback-aligned page CPU
+check. Require at least 60 draws at
 launch and 14 per zoom, distinct poses, a mean at most 21 ms, p90 at
 most 25 ms and a 60 ms deadline. Check for recurring 45 ms gaps, with
 30 ms enough to confirm a gap in mid-zoom. During selection check
