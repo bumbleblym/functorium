@@ -94,6 +94,25 @@ def set_motion(page, *, reduced):
         query.dispose()
 
 
+def check_polaris_print(page):
+    # Count page objects in Chromium’s PDF, including a forced second sheet.
+    def sheets(size):
+        return len(re.findall(rb"/Type\s*/Page\b", page.pdf(format=size)))
+
+    page.emulate_media(media="print")
+    try:
+        assert page.locator("main section :is(h2,h3,h4,p):not(.neighbours,.index)").evaluate_all(
+            "blocks => blocks.length && blocks.every(b => b.getClientRects().length)")
+        for size in ("A4", "Letter"):
+            count = sheets(size)
+            assert count == 1, f"Polaris spans {count} {size} sheets"
+        split = page.add_style_tag(content="main section section:last-child {break-before:page}")
+        assert sheets("Letter") > 1, "Missed a forced page break"
+        split.evaluate("style => style.remove()")
+    finally:
+        page.emulate_media(media="screen")
+
+
 def check_accessibility(browser, url):
     audit = Path("test/accessibility.mjs").read_text()
     failures = []
@@ -118,6 +137,8 @@ def check_accessibility(browser, url):
                 page.wait_for_url(urljoin(url, "polaris.html"))
                 assert page.locator(".subtitle").inner_text().lower() == "philosophy"
                 issues.extend(page.evaluate(audit))
+                if browser.browser_type.name == "chromium" and width == 1440 and theme == "dark":
+                    check_polaris_print(page)
                 page.locator("#structure > .index a").last.click()
                 assert page.evaluate("location.hash && document.querySelector(':target').getBoundingClientRect().top < 40")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

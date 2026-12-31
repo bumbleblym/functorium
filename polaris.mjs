@@ -13,6 +13,7 @@ function inline(text) {
 
 function structure(source) {
   const stack=[{children:[]}]
+  const anchors=new Set()
   for (const block of source.trim().split(/\n\s*\n/)) {
     const heading=/^(#{1,3}) ([a-zA-Z0-9 ]+)$/.exec(block)
     if (!heading) {
@@ -23,23 +24,19 @@ function structure(source) {
     const [,marks,title]=heading
     if (marks.length>=stack.length+1) throw Error('Skipped heading depth at '+title)
     stack.length=marks.length
-    const node={title,depth:marks.length,body:[],children:[]}
+    const id=title.toLowerCase().replaceAll(' ','-')
+    if(anchors.has(id)) throw Error('Duplicate section '+id)
+    anchors.add(id)
+    const node={id,title,depth:marks.length,body:[],children:[]}
     stack.at(-1).children.push(node)
     stack.push(node)
   }
   const [root,...others]=stack[0].children
-  const points=root?.body.flatMap(p=>/^\*\*(.+?)\.\*\*/.exec(p)?.slice(1)??[])
-  if (others.length || !points?.length || !root.children.length) throw Error('Missing Structure')
-  for (const branch of root.children) {
-    if (branch.children.length!==points.length || points.some((point,i)=>
-        !branch.children[i].title.startsWith(point+' in ')))
-      throw Error('Apply every point of Structure in order in '+branch.title)
-  }
+  if(!root||others.length) throw Error('Expected one root heading')
   return root
 }
 
-function section({title,depth,body,children}) {
-  const id=title.toLowerCase().replaceAll(' ','-')
+function section({id,title,depth,body,children}) {
   const paragraphs=body.map(p=>{
     const role=p.startsWith('In [')?'neighbours':p.startsWith('[')?'index':''
     return '<p'+(role?' class="'+role+'"':'')+'>'+inline(p)+'</p>'
@@ -51,6 +48,7 @@ ${[...paragraphs,...children.map(section)].join('\n')}
 }
 
 export function polaris(source) {
+  const root=structure(source)
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -66,7 +64,7 @@ export function polaris(source) {
 <main>
 <h1><span aria-hidden="true">✧</span> Polaris</h1>
 <p class="subtitle">Philosophy</p>
-${section(structure(source))}
-<a href="#structure">Back to Structure ↑</a>
+${section(root)}
+<a href="#${root.id}">Back to ${root.title} ↑</a>
 </main></body></html>\n`
 }

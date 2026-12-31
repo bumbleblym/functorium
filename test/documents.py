@@ -71,8 +71,11 @@ def tree(path, text):
             if i + 1 < len(siblings):
                 parts.append("Next " + link(siblings[i + 1]))
             expected = " · ".join(parts)
-            if not bodies[child] or bodies[child][0] != expected:
-                raise ValueError(f"{path}: {child} should start with {expected}")
+            opening = bodies[child][:2]
+            if opening and not opening[0].startswith("In ["):
+                opening = opening[1:]  # One opening line may summarise the branch.
+            if not opening or opening[0] != expected:
+                raise ValueError(f"{path}: {child} should start with {expected} or a summary followed by it")
     return anchors
 
 
@@ -115,9 +118,15 @@ In [Guide](#guide) · Previous [One](#one)
 """,
     }
     check(book, book)
+    # An article can lead with its point before naming the neighbours.
+    lead = "## One\n\nA one-line summary.\n\n"
+    article = {**book, chapter: book[chapter].replace("## One\n", lead)}
+    check(article, article)
     for old, new, diagnostic in [
         ("## Two", "## ONE", "duplicate heading"),
         ("## One", "### One", "wrong heading depth"),
+        ("## One\n", "## One\nSummary.\nBuried beneath detail.\n", "should start"),
+        ("## One\n", "## One\nIn [Two](#two)\n", "should start"),
         ("[One](#one)", "`[One](#one)`", "must link"),
         ("In [Guide](#guide)", "In [Two](#two)", "should start"),
         ("Next [Two](#two)", "Next [One](#one)", "should start"),
