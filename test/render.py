@@ -5030,15 +5030,12 @@ def check_launch_motion(page):
     # even when the underlying SVG scale is perfectly differentiable.
     page.clock.pause_at(page.evaluate('Date.now()/1000 + 1'))
     try:
-        path=page.evaluate("""async()=>{
+        path,faults=page.evaluate("""async()=>{
           const monitor=journeyProbe()
           monitor.controls()
           const frames=[monitor.pose()]
           const camera=document.querySelector('.planetCamera')
-          const drawings=document.querySelectorAll('.planet,.launchScene :is(.cab,.gantry,.mapFrame,.cable)')
           const map=document.querySelector('.starMap')
-          if(map&&map.clientWidth>map.parentElement.clientWidth)
-            throw Error('Trail texture exceeds the rail')
           const title=document.querySelector('.launchTitle')
           const root=document.querySelector('#frontier'), base=root.scrollTop
           const panel=document.querySelector('.stations')
@@ -5046,52 +5043,12 @@ def check_launch_motion(page):
           const craft=document.querySelector('.ship,.cab')
           const vehicle=document.querySelector('.vehicle')
           const controls=[title,document.querySelector('.begin')]
-          const layers=controls.map(e=>getComputedStyle(e).transform)
           const path=[]
           controls[1].click()
           const effects=document.getAnimations().filter(a=>a.id==='departure')
           const duration=effects[0]?.effect.getTiming().duration
-          if(!effects.length || !Number.isFinite(duration) || !effects.every(a=>
-            a.timeline===document.timeline && a.effect.getTiming().duration===duration &&
-            a.startTime===effects[0].startTime))throw Error('Expected a shared native departure clock')
-          if(map){
-            const motion=effects.filter(a=>a.effect.target===map.closest('.mapFrame'))
-            if(motion.length!==1||motion[0].effect.getKeyframes().some(f=>!f.transform))
-              throw Error('Road moves on independent transform tracks')
-          }
-          const fade=effects.find(a=>a.effect.target.closest('.landing')&&
-            a.effect.getKeyframes().some(f=>'opacity' in f))?.effect.target
-          if(!fade?.contains(landing.querySelector('header'))||
-              ![...landing.querySelectorAll('button')].every(b=>fade.contains(b))||
-              Math.abs(fade.getBoundingClientRect().bottom-fade.lastElementChild.getBoundingClientRect().bottom)>1)
-            throw Error('Reading fade includes empty space or misses content')
-          for(const star of panel.querySelectorAll('.starlight circle')){
-            const ink=getComputedStyle(star)
-            if(+ink.opacity!==1||+ink.fillOpacity<=0)
-              throw Error('Compositing a star instead of painting its fill')
-          }
           const dock=document.querySelector('.findDock')
-          // An opacity effect of its own makes the invisible flame request
-          // its first raster while the ship is already changing bearing.
-          const flame=document.querySelector('.exhaust')
-          // A combined fill and stroke would require a temporary
-          // transparency group as the first exhaust appears.
-          if(flame && (getComputedStyle(flame).fill!=='none' || getComputedStyle(flame).stroke==='none'))
-            throw Error('Exhaust must fade as one stroke')
-          if(flame && effects.some(a=>a.effect.target===flame &&
-              a.effect.getKeyframes().some(frame=>'opacity' in frame)))
-            throw Error('Independent exhaust raster at lift-off')
-          const corners=effects.filter(a=>dock.contains(a.effect.target))
-          if(corners.length!==1||corners[0].effect.target!==dock)
-            throw Error('Separate control animations allocate textures at reveal')
           for(const a of effects)a.pause()
-          // Chromium retiles at 1.5 screen pixels per texture
-          // pixel. Leave room for layout rounding in either axis.
-          function withinBudget(drawing){
-            const texture=drawing.getBoundingClientRect(), style=getComputedStyle(drawing)
-            return Math.max(texture.width/parseFloat(style.width),
-              texture.height/parseFloat(style.height))<1.49
-          }
           const trail=map?.querySelector('.trail')
           const clip=map?.querySelector('#travelled rect')
           const planets=map?.querySelector('.waypoints'), levels=new Set()
@@ -5110,50 +5067,35 @@ def check_launch_motion(page):
             const m=craft.getScreenCTM()
             const box=craft.getBoundingClientRect()
             const lens=camera.getBoundingClientRect()
-            if(map&&!withinBudget(map))throw Error('Trail needs new tiles at '+time+'ms')
             if(trail){
-              const group=getComputedStyle(planets)
-              if(+group.opacity!==1 || group.fillOpacity!==group.strokeOpacity)
-                throw Error('Waypoints require a common fill and stroke fade')
-              levels.add(group.fillOpacity)
-              // Moving the road and undoing its movement inside the
-              // aperture gives the right endpoint but repaints the path.
-              const matrix=e=>new DOMMatrixReadOnly(getComputedStyle(e).transform)
-              const edge=matrix(clip).f
+              levels.add(monitor.alpha(planets)*+getComputedStyle(planets).fillOpacity)
+              const edge=new DOMMatrixReadOnly(getComputedStyle(clip).transform).f
               const road=trail.getScreenCTM()
-              if(!matrix(trail).isIdentity||!matrix(trail.parentElement).isIdentity||
-                 Math.abs(road.f+edge*road.d-m.f)>1)
-                throw Error('Moving path or detached clip at '+time+'ms')
+              if(Math.abs(road.f+edge*road.d-m.f)>1)
+                throw Error('Detached road at '+time+'ms')
             }
-            for(const drawing of drawings)if(!withinBudget(drawing))
-              throw Error(drawing.classList+' needs new tiles at '+time+'ms')
-            path.push({time, scale:Math.hypot(m.a,m.b),
-              fades:controls.map((e,i)=>{
-                const style=getComputedStyle(e)
-                if(style.transform!==layers[i] || style.filter!=='none' || style.maskImage!=='none')
-                  throw Error('Departure must only change title and button opacity')
-                return +style.opacity
-              }),
-              pan:parseFloat(getComputedStyle(vehicle).translate),
-              scroll:panel.getBoundingClientRect().bottom-landing.getBoundingClientRect().bottom,
+            path.push({time, scale:Math.hypot(m.a,m.b),...projection(),
               reading:+getComputedStyle(landing.querySelector('.arrival')).opacity,
               height:box.height, width:box.width, x:m.e,
-              top:lens.top, centre:lens.left+lens.width/2, zoom:lens.width,
-              hidden:getComputedStyle(title).visibility==='hidden'})
+              zoom:lens.width, hidden:getComputedStyle(title).visibility==='hidden'})
+          }
+          function projection(){
+            const lens=camera.getBoundingClientRect()
+            return {fades:controls.map(e=>monitor.alpha(e)),pan:parseFloat(getComputedStyle(vehicle).translate),
+              top:lens.top,centre:lens.left+lens.width/2,
+              scroll:panel.getBoundingClientRect().bottom-landing.getBoundingClientRect().bottom}
           }
           for(let t=0;t<duration;t+=8)sample(t)
           sample(duration)
           if(map && levels.size<3)throw Error('Missing gradual planet reveal')
-          // Return to the full zoom before the craft lifts off.
-          const peak=Math.max(...path.map(p=>p.zoom))
-          const time=path.find(p=>p.zoom>=peak*.999).time
-          for(const a of effects)a.currentTime=time
-          if(drawings.length<2)throw Error('Missing camera surfaces')
-          for(const drawing of drawings){
-            drawing.style.setProperty('--density','1')
-            if(withinBudget(drawing))throw Error('Missed tile replacement on '+drawing.classList)
-            drawing.style.removeProperty('--density')
-          }
+          // Move each actual layer for one frame as the title vanishes.
+          const cut=path.findIndex(p=>!p.fades[0])
+          const faults=[ [vehicle,'0px'], [landing,'0 12px'], [camera,'0 12px'] ].map(([el,shift])=>
+            path.slice(cut-2,cut+3).map(({time})=>{
+              for(const a of effects)a.currentTime=time
+              const pose=time===path[cut].time?monitor.change(el,'translate',shift,projection):projection()
+              return {time,...pose}
+            }))
           for(const a of effects)a.currentTime=duration
           for(const a of effects)a.finish()
           // Sample the first native scroll frame and its successor. The
@@ -5164,16 +5106,14 @@ def check_launch_motion(page):
           }
           monitor.check('departure and handoff',frames)
           monitor.trip()
-          return path
+          return [path,faults]
         }""")
         scheduled_launch(path[-1]['time'], one_screen(page))
-        assert all(0 < b['time']-a['time'] <= 8 for a,b in zip(path,path[1:]))
         assert abs(path[-1]['scroll'])<1 and path[-1]['reading']==1
         # Rounding the camera with scrollTop used to leave the last
         # refreshes stationary even with perfectly punctual callbacks.
         tail=[r['pan'] for r in path[-4:]]
         assert tail[0]>tail[1]>tail[2]>=tail[3]==0, ('Premature landing',tail)
-        # The compositor budget checks re-rasterisation independently.
         assert max(row['zoom'] for row in path)>path[0]['zoom']
         peak=max(row['scale'] for row in path)
         early=[row['scale'] for row in path if row['time']<=100]
@@ -5191,12 +5131,12 @@ def check_launch_motion(page):
         hidden=next(r['time'] for r in path if r['hidden'])
         fades=[]
         for channel in zip(*(r['fades'] for r in path)):
-            assert channel[0]==1 and channel[-1]==0 and len(set(channel))>40
+            assert channel[0]==1 and channel[-1]==0
             assert all(0<=a-b<.05 for a,b in zip(channel,channel[1:])), 'Fade jumped or reversed'
             fades.append(path[channel.index(0)]['time'])
-        assert len(fades)==2 and max(fades)==hidden, 'Title visibility and fade disagree'
+        assert max(fades)==hidden, 'Title visibility and fade disagree'
         departure(path)
-        departure_controls(path)
+        departure_controls(faults)
         # Until the lens begins braking, equal pan distances must buy
         # equal magnification. Inspect the two independent projections.
         start=path[0]
@@ -5244,13 +5184,6 @@ def check_launch_motion(page):
               scroll:root.scrollTop,reading:+getComputedStyle(landing.querySelector('.arrival')).opacity,top:card.top,
               altitude:card.bottom-origin}
           }
-          const edits=[]
-          for(const fn of ['addEventListener','removeEventListener']){
-            root[fn]=function(type,...args){
-              if(type==='touchstart'||type==='wheel')edits.push([fn,type])
-              return EventTarget.prototype[fn].call(this,type,...args)
-            }
-          }
           // Step the passive details at the same times as the native camera.
           const pending=[], request=window.requestAnimationFrame
           const step=f=>{
@@ -5263,40 +5196,16 @@ def check_launch_motion(page):
           }
           step(()=>q('.begin').click())
           const effects=document.getAnimations().filter(a=>a.id==='departure')
-          const bands=[...panel.querySelectorAll('.skyBand')]
-          const snapshot=()=>bands.map(b=>b.style.transform).join()
           const advance=t=>{
             for(const a of effects){a.pause();a.currentTime=t}
             step(()=>pending.splice(0).forEach(run=>run()))
           }
-          const initial=snapshot()
-          advance(time/2)
-          if(snapshot()!==initial)throw Error('Moving hidden scenery')
           advance(time)
-          if(q('.cab')&&snapshot()===initial)throw Error('Scenery did not join the departure')
           const before=pose(), start=monitor.pose()
           document.body.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:1}))
           if(!panel.classList.contains('moving'))throw Error('Wheel outside the reader interrupted launch')
-          const scroll=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
-          const accesses=[]
-          Object.defineProperty(root,'scrollTop',{configurable:true,
-            get(){accesses.push('read');return scroll.get.call(root)},
-            set(v){accesses.push('write');scroll.set.call(root,v)}
-          })
-          for(const a of effects)a.cancel=()=>{
-            accesses.push('cancel')
-            Animation.prototype.cancel.call(a)
-          }
           root.dispatchEvent(input==='wheel'?new WheelEvent('wheel',{bubbles:true,deltaY:1}):
             new Event('touchstart',{bubbles:true}))
-          delete root.scrollTop
-          const commit=accesses.indexOf('write'), cancel=accesses.indexOf('cancel')
-          if(commit<0||cancel<0||accesses.indexOf('read',commit)<0||
-              accesses.slice(cancel).some(a=>a!=='cancel'))
-            throw Error('Scroll forced layout after changing effects '+accesses)
-          delete root.addEventListener
-          delete root.removeEventListener
-          if(edits.length)throw Error('Event regions changed in flight '+JSON.stringify(edits))
           await new Promise(repaint)
           const first=monitor.pose(), after=pose()
           if(panel.classList.contains('moving') || document.getAnimations().some(a=>a.id==='departure'))

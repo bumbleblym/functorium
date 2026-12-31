@@ -259,20 +259,11 @@ def departure(path):
                 'Interrupted fade', key, path[i]['time'], steps)
 
 
-def departure_controls(path):
-    # Alter only the vehicle projection. Normalising by its own travel
-    # would cancel this error, and the planet lens stays exactly on course.
-    def reject(bad, reason):
+def departure_controls(faults):
+    for path, reason in zip(faults, ('Separated pan', 'Interrupted fade', 'Interrupted fade'), strict=True):
         try:
-            departure(bad)
+            departure(path)
         except AssertionError as error:
             assert error.args[0][0] == reason, error
         else:
             raise AssertionError(('Missed departure fault', reason))
-
-    reject([dict(r, pan=.97*r['pan']) for r in path], 'Separated pan')
-    i = next(i for i,r in enumerate(path) if not r['fades'][0])
-    for keys in (('pan','centre'), ('scroll',), ('top',)):
-        frozen = path.copy()
-        frozen[i] = {**path[i], **{key:path[i-1][key] for key in keys}}
-        reject(frozen, 'Interrupted fade')
