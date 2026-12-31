@@ -1671,8 +1671,10 @@ Each primary timed trip starts in a fresh 3× iPhone 13 context with a real
 clock. Include the tap and final handoff. Require a complete one-screen
 launch with at least 30 buffer submissions per second. Require at least
 12 submissions and a mean gap at most 35 ms for each wheel opening,
-confirmation, reopening and cancellation. Check the first buffer within
-55 ms of opening. Apply an 80 ms deadline throughout, 59 ms in the
+confirmation, reopening and cancellation. Start the tap on the next refresh.
+Require the first post-handler buffer within 55 ms of the tap.
+Keep earlier in-flight buffers in the full delivery trace, including
+every interval from the tap. Apply an 80 ms deadline throughout, 59 ms in the
 middle of zooms, and 75 ms for the delivery interval spanning the
 first observed reading and the next three intervals. Inject a 77 ms
 wait at each of those four positions with an idle page thread.

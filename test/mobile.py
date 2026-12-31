@@ -289,6 +289,13 @@ def budget(label, data, observations=None):
     elapsed = sum(delivered)
     assert abs(elapsed - sum(callbacks)) < .001, (label, "partial display trace")
     wall(label, delivered, observations)
+    # Preserve the complete native clock above. A buffer submitted
+    # before the handler returned cannot establish the tap response.
+    if label in ("open", "reopen") and delivered[0] < data.get("handler", 0):
+        times = list(accumulate(delivered[:-1]))
+        index = bisect_left(times, data["handler"])
+        assert index < len(times), (label, "no post-handler submission")
+        observations.once(label + " display", "tap to first post-handler buffer", times[index], 55, i=index)
     if label == "pick":
         # Scrolling the wheel to a preview runs in JavaScript.
         wall(label, callbacks, observations, display=False)
@@ -708,6 +715,11 @@ def controls():
     reject(budget, "open", dict(sparse, poses=1))
     reject(budget, "open", dict(fast, poses=len(fast['gaps'])))
     reject(budget, "open", dict(fast, display=None))
+    # A previous animation submitted a buffer during the click. Neither
+    # that buffer nor the tail can prove the wheel answered the tap.
+    stale = record([4, 53] + [17]*26)
+    budget("open", dict(stale, handler=2))
+    reject(budget, "open", dict(stale, handler=9))
     reject(budget, "open", dict(fast, display=[17]*28))
     reject(budget, "open", dict(fast, cpu=[2]*28))
     reject(budget, "open", dict(fast, display=[17]*27+[0,34]))
