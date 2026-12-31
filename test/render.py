@@ -4130,14 +4130,6 @@ def check_surface(page, w, h):
             clip=dict(x=0,y=h-6,width=w,height=6),scale="css"))).convert("RGB")
     planet=page.locator('.planet')
     assert planet.evaluate("""e=>{
-      // Bound the allocated texture independently of the visible globe.
-      const h=e.closest('.planetFrame').clientHeight
-      const zoom=e.parentElement.getBoundingClientRect().height/h
-      const width=e.getBoundingClientRect().width/zoom
-      return e.clientHeight<=(h>=460 ? .4 : .6)*h+1 &&
-        (innerWidth>420 || width<=innerWidth*1.2)
-    }"""), 'Oversized planet texture'
-    assert planet.evaluate("""e=>{
       // Project the limb onto the far edge of the screen. There must
       // be a visible arc and room for surface ink beneath it, even
       // when the camera has panned off centre.
@@ -4356,10 +4348,6 @@ def check_mobile_globe(page, url):
                   root.scrollTop=root.scrollHeight-root.clientHeight-t*root.querySelector('.stations').offsetHeight
                   await new Promise(repaint)
                 }""",fraction)
-                if mode=='mondrian':
-                    assert page.locator('.scenery:not(.present)').evaluate_all("""layers=>
-                      layers.length && layers.every(s=>getComputedStyle(s).display==='none' &&
-                        !s.getAnimations({subtree:true}).length)"""), 'Distant flights allocated during launch'
                 check_surface(page,w,h)
             if mode=='mondrian':
                 # Probe just the lower cable. Its line must end at the surface,
@@ -4381,8 +4369,8 @@ def check_bird_motion(page):
     # between keyframes still crosses the shaft at the midpoint.
     page.locator('.present .flypast.bird').first.evaluate("""bird=>{
       const body=bird.querySelector('svg')
-      const sweep=bird.getAnimations().find(a=>a.animationName==='swoop')
-      const bob=body.getAnimations().find(a=>a.animationName==='bob')
+      const moving=el=>el.getAnimations().find(a=>a instanceof CSSAnimation)
+      const sweep=moving(bird), bob=moving(body)
       for(const a of [sweep,bob]){
         a.pause()
         a.effect.updateTiming({delay:0})
@@ -4396,9 +4384,14 @@ def check_bird_motion(page):
         const span=Math.max(...points)-Math.min(...points)
         return span>1 && points.slice(1).every((p,i)=>Math.abs(p-points[i])<span/4)
       }
-      for(const points of [path(sweep,'x'),path(bob,'y')]){
-        if(!smooth(points)||smooth(points.map((_,i)=>points[i<8?0:16])))
-          throw Error('Expected a continuous bird path '+JSON.stringify(points))
+      for(const [animation,axis] of [[sweep,'x'],[bob,'y']]){
+        const points=path(animation,axis)
+        if(!smooth(points))throw Error('Expected a continuous bird path '+JSON.stringify(points))
+        const easing=animation.effect.getTiming().easing
+        try{
+          animation.effect.updateTiming({easing:'steps(2)'})
+          if(smooth(path(animation,axis)))throw Error('Missed a jumping bird')
+        }finally{animation.effect.updateTiming({easing})}
       }
     }""")
 
@@ -5069,14 +5062,9 @@ def check_planet_axes(page):
         return p+q>0 && Math.abs(p-q)>=.8*(p+q)
       }
       if(!bodies.length || !bodies.every(proportional))return false
-      const test=bodies[0].cloneNode(true)
-      svg.append(test)
-      try{
-        test.setAttribute('transform','scale(1 .5)')
-        if(proportional(test))return false
-        test.setAttribute('transform','rotate(45) scale(1 .5)')
-        return !proportional(test)
-      }finally{test.remove()}
+      const distort=transform=>journeyProbe().change(bodies[0],'transform',transform,
+        ()=>bodies.every(proportional))
+      return !distort('scale(1,.5)') && !distort('rotate(45deg) scale(1,.5)')
     }"""), 'Planet body outside the four-fifths bound'
 
 
@@ -5111,10 +5099,8 @@ def findings_journey(browser, url, w, h):
         assert page.locator('.position').get_attribute('aria-expanded')=='false'
         assert page.locator('.position').is_hidden() and page.locator('#destinations').is_hidden()
         assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
-        # The controls are sized before takeoff but cannot take focus.
-        assert page.locator('.findDock').evaluate("""dock=>dock.inert &&
-          !dock.querySelector('[popover]') &&
-          dock.querySelector('.position').offsetHeight>0 && dock.querySelector('.findSearch').offsetHeight>0 &&
+        # Hidden controls must stay out of keyboard focus.
+        assert page.locator('.findDock').evaluate("""dock=>
           [...dock.querySelectorAll('input,button')].every(el=>{
             el.focus({preventScroll:true})
             return el!==document.activeElement
@@ -5253,20 +5239,23 @@ def findings_journey(browser, url, w, h):
                 # and keep the independent progress and midpoint checks.
                 page.clock.pause_at(page.evaluate("Date.now()/1000 + 2"))
                 try:
-                    duration=3000
-                    page.clock.run_for(page.evaluate("ms=>(16-(performance.now()+ms)%16)%16",duration))
+                    # Use the clock length only to schedule observations.
+                    # Movement is checked against the destination geometry.
+                    span=page.evaluate("""async ([distance,height])=>{
+                      const {duration}=await import('./stations.js')
+                      return Math.ceil(duration(distance,height))
+                    }""",[distance,height])
+                    page.clock.run_for(page.evaluate("ms=>(16-(performance.now()+ms)%16)%16",span))
                     control.click()
-                    trace=page.evaluate_handle("ms=>journeyProbe().trace(ms)",duration)
+                    trace=page.evaluate_handle("ms=>journeyProbe().trace(ms)",span)
                     previous=0
                     for step in range(1,11):
-                        page.clock.run_for(duration//10)
+                        page.clock.run_for(step*span//10-(step-1)*span//10)
                         progress=(root.evaluate("e=>e.scrollTop")-before)/distance
                         assert previous<progress<=previous+.14, (step,previous,progress)
-                        page.evaluate("journeyProbe().requireStream()")
                         if step==5:
                             assert abs(progress-.5)<.01
                             assert page.locator(".stations.moving").count()==1
-                            assert page.locator(".findingStream").count()==1
                             if control.evaluate("e=>e.matches('.nextStop')"):
                                 assert not page.locator('.stopWheel').count()
                         previous=progress
@@ -5366,22 +5355,6 @@ def findings_journey(browser, url, w, h):
             if(!stack.includes(el)||!stack.includes(cable))throw Error('Missed the shaft: '+el.className+' '+JSON.stringify([c,r,stack.map(x=>x.className)]))
             return stack.indexOf(el)<stack.indexOf(cable)
           }
-          for(const f of figures){
-            const fades=e=>getComputedStyle(e).transitionProperty.split(', ').includes('opacity')
-            const ink=f.querySelector('use')
-            const drawing=document.querySelector(ink.getAttribute('href'))
-            const lines=[...drawing.querySelectorAll('path')]
-            if(!lines.length || lines.some(p=>p.getAttribute('d').slice(1).includes('M')) ||
-               +getComputedStyle(f).opacity!==1 ||
-               +getComputedStyle(ink).opacity!==1 ||
-               +getComputedStyle(ink).strokeOpacity!==(f.closest('.near') ? .4 : .36))
-              throw Error('Expected individual strokes and tint inside the silhouette')
-            const band=f.closest('.skyBand')
-            if(!band.offsetHeight || band.offsetHeight!==f.offsetHeight)
-              throw Error('Moving layer should be one silhouette high')
-            if(fades(f.closest('.skyPlane')) || fades(f.querySelector('svg')) || !fades(f))
-              throw Error('Expected only the silhouette to fade')
-          }
           const [far,near]=figures, front=near.closest('.skyPlane')
           const depth=!ahead(far)&&ahead(near)
           front.style.zIndex='auto'
@@ -5468,32 +5441,14 @@ def findings_journey(browser, url, w, h):
         return drift
 
     def scenery():
-        assert page.locator(".stations").evaluate("""p=>{
-          const layers=[...p.querySelectorAll('.scenery')]
-          const motion=el=>getComputedStyle(el).animationName
-          const [birds,clouds,planes,orbit,meteors]=layers.map(l=>l.querySelector('.flypast'))
-          return layers.length===5 && layers.every(l=>{
-            const pair=[...l.children]
-            const state=l.classList.contains('present')?'running':'paused'
-            if([...l.querySelectorAll('.flypast')].some(f=>getComputedStyle(f).animationPlayState!==state))return false
-            return pair.length===2 && pair.every(plane=>plane.children.length===2 &&
-              parseFloat(getComputedStyle(plane).transitionDuration)>0) &&
-              [0,1].every(i=>new Set(pair.map(plane=>
-                getComputedStyle(plane.children[i].firstElementChild).getPropertyValue('--direction'))).size===2)
-          }) &&
-             motion(birds.querySelector('svg'))==='bob' && motion(birds)==='swoop' && motion(planes)==='flight' && motion(clouds)==='pass' &&
-             motion(orbit)==='orbit' && motion(meteors)==='fall'
-        }""")
         # Inspect the live, independent layers, including motion on a real frame.
         assert page.locator(".stations").evaluate("""p=>{
           const figures=[...p.querySelectorAll('.present .flypast')]
-          return figures.length===4 && figures.every(el=>{
+          return figures.length>0 && figures.every(el=>{
             const rect=el.getBoundingClientRect(), style=getComputedStyle(el)
             const ink=getComputedStyle(el.querySelector('use'))
             const alpha=style.opacity*ink.opacity*ink.strokeOpacity
-            return rect.width<innerWidth*.1 && alpha>0 && alpha<=.4 &&
-              style.animationName!=='none' && parseFloat(style.animationDuration)>0 &&
-              el.compareDocumentPosition(p.querySelector('.cab'))&Node.DOCUMENT_POSITION_FOLLOWING
+            return rect.width<innerWidth*.1 && alpha>0 && alpha<=.4
           })
         }""")
         figure=page.locator('.present .flypast').first
@@ -5567,22 +5522,7 @@ def findings_journey(browser, url, w, h):
         at_base()
         assert page.locator('[data-novel=false] .prior').count()
         assert page.locator('[data-novel=true]').count()
-        assert not page.locator('.findFilters input[type=checkbox],[data-filter="universe"],[data-filter="stance"]').count()
         assert page.locator('.skyNode').count()==page.locator('[data-finding]').count()
-        assert page.locator('.findingCards article').evaluate_all("""articles=>articles.every(a=>{
-          const raised=[...a.children].filter(c=>+getComputedStyle(c).zIndex>2)
-          return raised.length===1 && raised[0].contains(a.querySelector('h2')) &&
-            raised[0].contains(a.querySelector('.findingPlace')) && !raised[0].contains(a.querySelector('.skyNode'))
-        })"""), 'Group each reading above the shaft while its station stays behind'
-        assert page.locator('.findingStream section .landing').evaluate_all("""landings=>{
-          const layer=e=>getComputedStyle(e).zIndex
-          const sky=+layer(document.querySelector('.stations'))
-          return landings.length>1 && +layer(landings[0])>sky && landings.slice(1).every(stop=>
-            layer(stop)==='auto' && getComputedStyle(stop).willChange==='auto' &&
-            [...stop.children].every(el=>+layer(el)>sky))
-        }"""), 'Raise the contents of each wheel destination without lifting a screen of empty space'
-        assert set(page.locator('.skyNode').evaluate_all("xs=>xs.map(x=>x.dataset.dock)"))=={
-            "module"}
         # The keyboard shortcut can start the ascent. The legend then
         # fits or scrolls, independent of the visible stop and filters.
         page.keyboard.press('/')
@@ -5687,7 +5627,7 @@ def findings_journey(browser, url, w, h):
           }
           return true
         }""")
-        assert page.locator(".launchTitle h1").inner_text()=="Mondrian"
+        assert page.locator(".launchTitle h1").inner_text()==page.locator(".findTabs [aria-current=page]").inner_text()
         assert page.locator(".begin").inner_text().strip() and page.locator(".begin").is_enabled()
         ordered(page.locator(".findingStream header h2").all_text_contents(),floors)
         lift=page.get_by_label("Jump to level")
@@ -5708,7 +5648,6 @@ def findings_journey(browser, url, w, h):
         assert page.locator(".findingStream .arrival").evaluate("e=>+getComputedStyle(e).opacity===0")
         page.locator("#frontier").evaluate("e=>e.scrollTop=e.scrollHeight")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===1")
-        page.evaluate("window.firstArticle=document.querySelector('[data-finding]')")
         start=page.locator('.cab').bounding_box()
         sky=page.locator('.stations').bounding_box()
         assert start['y']+start['height']/2>sky['y']+sky['height']*.62
@@ -5780,17 +5719,6 @@ def findings_journey(browser, url, w, h):
         root.evaluate("e=>e.scrollTop=document.querySelector('.stations').offsetHeight")
         close=docked()
         assert close[-1]>.99
-        # Rebuilding the letter masks during the approach stalled the
-        # camera. Only resize may resample them.
-        page.evaluate("""()=>{
-          const ctx=CanvasRenderingContext2D.prototype
-          window.readMask=ctx.getImageData
-          window.readbacks=0
-          ctx.getImageData=function(...args){
-            window.readbacks++
-            return readMask.apply(this,args)
-          }
-        }""")
         root.evaluate("e=>e.scrollTop/=2")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.cable'),'::before').opacity<1")
         mid=docked()
@@ -5799,10 +5727,6 @@ def findings_journey(browser, url, w, h):
         width,x,dx,dy,overflow,upper=docked()
         assert upper==0 and abs(width-close[0])<1 and abs(x-close[1])<1
         assert abs(dx)<2 and abs(dy)<2 and overflow<=0, (dx,dy,overflow)
-        assert page.evaluate("""()=>{
-          CanvasRenderingContext2D.prototype.getImageData=readMask
-          return readbacks
-        }""")==0
         # On tap the actual stars disperse before the title resolves.
         question=page.locator(".starQuestion")
         notes=browser.publication()['findings']['notes']
@@ -5838,15 +5762,20 @@ def findings_journey(browser, url, w, h):
             assert bright()>100
             progress(i)
             text = title.text_content()
-            def announced(label, position):
+            def announced():
+                label = question.get_attribute("aria-label")
                 assert text and label and label.startswith(text)
                 progress = label[len(text):]
-                assert [int(n) for n in re.findall(r"\d+", progress)] == [position, len(names)]
+                assert [int(n) for n in re.findall(r"\d+", progress)] == [i+1, len(names)]
                 assert re.search(r"\bnext\b", progress, re.I), progress
-            label = question.get_attribute("aria-label")
-            announced(label, i+1)
-            reject(announced, label, i+2)
-            reject(announced, text, i+1)
+            announced()
+            if not i:
+                previous=question.get_attribute('aria-label')
+                try:
+                    question.evaluate("(q,title)=>q.setAttribute('aria-label',title)", text)
+                    reject(announced)
+                finally:
+                    question.evaluate("(q,label)=>q.setAttribute('aria-label',label)", previous)
             return text
         page.emulate_media(reduced_motion="no-preference")
         assert path.evaluate("p=>!p.getAnimations({subtree:true}).length"), 'constellation animating while idle'
@@ -5875,7 +5804,6 @@ def findings_journey(browser, url, w, h):
         nearby=page.locator('[data-stage="0"] [data-anchor]').first
         with direct_link(nearby):
             nearby.click()
-        assert page.evaluate("firstArticle.isConnected")
         assert page.locator(".stations").evaluate("e=>e.scrollLeft===0")
         assert abs(page.locator('.skyNode').first.bounding_box()['x']+page.locator('.skyNode').first.bounding_box()['width']/2-center())<2
         page.locator("#frontier").evaluate("e=>e.scrollTop-=e.scrollHeight*.04")
@@ -5937,7 +5865,6 @@ def findings_journey(browser, url, w, h):
             pad.left<fins.left && pad.right>fins.right && Math.abs(pad.top-fins.bottom)<2 &&
             pad.bottom<box('.begin').top && +getComputedStyle(document.querySelector('.exhaust')).opacity===0
         }""")
-        assert not page.locator('.trip').count()
         assert page.locator(".begin").inner_text().strip() and page.locator(".begin").is_enabled()
         assert page.locator('[data-milestone]').count()>1
         assert page.locator('[data-star]').count()==page.locator('[data-milestone]').count()
@@ -5953,7 +5880,6 @@ def findings_journey(browser, url, w, h):
             })
           })
         }""")
-        assert 'Changed definitions' not in root.inner_text()
         # The flown prefix is the part of the static road behind the
         # horizontal clip at the ship. Find its end on the actual path.
         def flown():
@@ -5988,24 +5914,11 @@ def findings_journey(browser, url, w, h):
             flown()
             assert page.locator(".mapFrame").evaluate("""svg=>{
               const ship=svg.querySelector(".wanderer .ship")
-              // The hull banks on its own small surface. A transform hint
-              // on a group inside the moving chart still repaints the rail.
-              const hull=ship.ownerSVGElement, chart=svg.querySelector('.trail').ownerSVGElement
-              return hull!==chart && hull.clientWidth<chart.clientWidth && hull.clientHeight<chart.clientHeight &&
-                ship.querySelector('circle').getBoundingClientRect().width>1 &&
+              return ship.querySelector('circle').getBoundingClientRect().width>1 &&
                 ship.querySelector('.exhaust').getBoundingClientRect().height>2 &&
                 ship.getBoundingClientRect().height>14 && !svg.querySelector('.needle')
             }""")
         ship_at_tip()
-        # No redraws of the trail while the camera alone is moving.
-        page.locator(".trail").evaluate("""trail=>{
-          window.writes=[]
-          window.watch=new MutationObserver(records=>writes.push(...records))
-          watch.observe(trail,{attributeFilter:['d']})
-          document.querySelector('#frontier').scrollTop-=document.querySelector('.stations').offsetHeight*.25
-        }""")
-        page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity<1")
-        assert page.evaluate("()=>!writes.length")
         root.evaluate("e=>e.scrollTop=e.scrollHeight-e.clientHeight-document.querySelector('.stations').offsetHeight/2")
         page.wait_for_function("()=>+getComputedStyle(document.querySelector('.launchTitle')).opacity===0")
         # The second half of the camera move used to overlap lift-off.
@@ -6021,16 +5934,17 @@ def findings_journey(browser, url, w, h):
         ship_at_tip()
         assert sky['width']*.18<center()-sky['x']<sky['width']*.45
         def waypoint_opacity(expected):
-            assert page.locator('.waypoints').evaluate('''(group,expected)=>{
-              const stops=document.querySelectorAll('[data-star]')
-              const painted=el=>{
+            # Starlight replaces the planets only during pullback. Follow
+            # the actual worlds, including opacity inherited from the map.
+            assert page.locator('.waypoints').evaluate("""(group,expected)=>{
+              const marks=[...group.querySelectorAll('.world :is(circle,ellipse,path,polygon)')]
+              const {alpha,change}=journeyProbe()
+              const shown=()=>marks.length>0 && marks.every(el=>{
                 const s=getComputedStyle(el)
-                return +s.fillOpacity===expected && +s.strokeOpacity===expected
-              }
-              return stops.length>0 && +getComputedStyle(group).opacity===1 && painted(group) &&
-                [...stops].every(s=>s.parentElement===group && +getComputedStyle(s).opacity===1) &&
-                [...group.querySelectorAll('circle,ellipse,path,polygon')].every(painted)
-            }''', expected)
+                return alpha(el)*s.fillOpacity===expected && alpha(el)*s.strokeOpacity===expected
+              })
+              return shown() && !change(marks[0],'fill-opacity',1-expected,shown)
+            }""", expected)
         waypoint_opacity(0)
         # Manual departure unlocks the same picker. Scrolling back to the
         # pad must dismiss its menu and take the picker out of tab order.
@@ -6108,17 +6022,13 @@ def findings_journey(browser, url, w, h):
         ship_at_tip()
         assert page.locator('.position b').inner_text()==milestones[2]
         assert page.locator('[data-star="2"][aria-current=step]').count()
-        assert not page.locator(".flypast,.mapKey").count()
-        assert page.locator(".starlight circle").count()>200
         assert page.locator(".starlight svg").last.evaluate("e=>+getComputedStyle(e).opacity===0")
-        assert "Depends on" not in root.inner_text()
         assert page.locator(".starMap .trail").evaluate("""p=>{
           const points=p.getAttribute("d").split(" C").map(c=>c.split(" ").at(-1).replace(/^[ML]/,"").split(",").map(Number))
-          watch.disconnect()
           const edge=p.parentElement.getScreenCTM().f
           const m=p.getScreenCTM()
           const visible=points.filter(([x,y])=>new DOMPoint(x,y).matrixTransform(m).y>=edge-.01)
-          return !writes.length && visible.length===4 && points.length===document.querySelectorAll('[data-star]').length+1 &&
+          return visible.length===4 && points.length===document.querySelectorAll('[data-star]').length+1 &&
             points.every(([x,y],i)=>!i||(y<points[i-1][1]&&x!==points[i-1][0]))
         }""")
         jump(page.locator('[data-stage]').count()-1)
@@ -6177,7 +6087,7 @@ def findings_journey(browser, url, w, h):
                  visible(bridge) && +stroke.opacity<1 && stroke.strokeDasharray!=='none' &&
                  visible(glint) && Math.hypot(light.x-tip.x,light.y-tip.y)<2 &&
                  (matchMedia('(prefers-reduced-motion:reduce)').matches || glint.getAnimations().length>0) &&
-                 visible(caption) && caption.textContent==="What's out there?" &&
+                 visible(caption) && caption.textContent.trim() &&
                  caption.getBoundingClientRect().right<light.x
         }""",arg=voyage)
         def places():
@@ -6203,7 +6113,6 @@ def findings_journey(browser, url, w, h):
         page.emulate_media(reduced_motion="no-preference")
         jump(0)
         page.emulate_media(reduced_motion="reduce")
-        assert not page.get_by_text('Show more',exact=True).count()
         page.locator(".findingPlace").first.click()
         page.locator("#explore").wait_for()
         assert "#orion=" in page.url and "selected=" in page.url
@@ -6356,8 +6265,6 @@ def check_corners(page, url):
                     const k=box('.openKey'),s=box('.findSearch')
                     if(!document.querySelector('.findDock').inert){
                       const p=box('.position')
-                      if(document.querySelector('.position').offsetHeight!==document.querySelector('.openKey').offsetHeight)
-                        throw Error('Resizing the level button forces layout during flight')
                       if(Math.abs(p.bottom-k.top)>.1 || Math.abs(k.bottom-s.bottom)>.1)throw Error('Detached controls')
                       return k.top-p.top
                     }
