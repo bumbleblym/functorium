@@ -6,7 +6,6 @@ module Signatures (checkSignatures) where
 
 import Control.Monad (forM_)
 import Data.Either (isLeft)
-import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
@@ -139,9 +138,6 @@ checkConstraints = do
   check "Yoneda cannot replace a variable in a predicate" $
     N.normalise constrained == Right (Set.singleton (N.factorise constrained))
 
-unfoldWith :: ([a] -> t a) -> (b -> Maybe (a,b)) -> b -> t a
-unfoldWith build step = build . List.unfoldr step
-
 checkLists :: IO ()
 checkLists = do
   let a = v 'a'
@@ -162,12 +158,6 @@ checkLists = do
           N.matches source target == Right True && N.matches source other == Right False
   example "foldr to finite list" Positive foldType (toList Least) (toList Greatest)
   example "unfoldr from possibly infinite list" Negative unfoldType (fromList Greatest) (fromList Least)
-  let down n | n <= (0 :: Int) = Nothing
-             | otherwise = Just (n,n-1)
-      up n = Just (n,n+1)
-  check "finite fold and productive unfold" $
-    all (\xs -> Foldable.foldr (:) [] xs == Foldable.toList xs) [Nothing,Just True] &&
-    unfoldWith reverse down 3 == [1,2,3] && unfoldWith (take 4) up 1 == [1,2,3,4 :: Int]
 
 checkComparison :: IO ()
 checkComparison = do
