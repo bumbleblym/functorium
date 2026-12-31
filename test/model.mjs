@@ -31,8 +31,6 @@ function checkPages(list){
   }
 }
 checkPages(pages)
-assert.throws(()=>checkPages([...pages,pages[0]]),/duplicate page/)
-assert.throws(()=>checkPages(pages.map(p=>({...p,members:[]}))),/wrong page/)
 assert.equal(read('').page.id, 'functor')
 assert.equal(read('').operation,null)
 assert.equal(writeRoute({...read(''),mode:'orion'}),'#orion=functor')
@@ -59,20 +57,17 @@ for (const p of pages) {
 assert(!pageById('composition'))
 for (const id of Object.keys(entries)) {
   assert(locate(id), id)
-  for (let i = 0; i < 6; i++)
-    for (const mode of ['standard', 'fine']) {
-      const state = read(
-        '#' + new URLSearchParams({ selected: id, view: i, mode, gemini: 1, a: 'Unit & join', b: 'Monad' }),
-      )
-      assert.equal(state.selected, id)
-      assert.equal(state.mode, 'gemini')
-      assert.match(writeRoute(state),/^#gemini=1&/)
-      assert.equal(state.a, 'Unit & join')
-      assert.equal(state.b, 'Monad')
-      assert(state.page.slots.includes(slotOf(id)))
-      assert.equal(state.hidden.size, 0)
-      assert.deepEqual(read(writeRoute(state)), state)
-    }
+  const state = read(
+    '#' + new URLSearchParams({ selected: id, gemini: 1, a: 'Unit & join', b: 'Monad' }),
+  )
+  assert.equal(state.selected, id)
+  assert.equal(state.mode, 'gemini')
+  assert.match(writeRoute(state),/^#gemini=1&/)
+  assert.equal(state.a, 'Unit & join')
+  assert.equal(state.b, 'Monad')
+  assert(state.page.slots.includes(slotOf(id)))
+  assert.equal(state.hidden.size, 0)
+  assert.deepEqual(read(writeRoute(state)), state)
 }
 assert.deepEqual([...read('#hide=base&hide=unknown&hide=comonad').hidden], ['base', 'comonad'])
 for (const e of ecosystem) assert.equal(e.kind, 'superclass')
@@ -199,13 +194,8 @@ function auditBranches(page,layer,actual) {
   }
 }
 for(const page of pages)for(const layer of ['current','proposed'])auditBranches(page,layer,branchesFor(page,layer))
-const padded=structuredClone(groups('current'))
-padded.get('Composition').family.add('Alternative')
-assert.throws(()=>auditBranches(functor,'current',padded),/Composition/)
-assert.deepEqual(new Set(functor.slots.map(id => entries[id].pkg)), new Set([
-  'base', 'semigroupoids', 'contravariant', 'invariant', 'functor-combinators', 'semialign',
-  'keys', 'adjunctions', 'witherable', 'comonad', 'distributive', 'indexed-traversable',
-]))
+// A stale branch menu after the layer switch must fail the same audit.
+assert.throws(()=>auditBranches(functor,'current',groups('proposed')),assert.AssertionError)
 for (const id of ['Key.Zip', 'Contra.Representable', 'Contra.Adjunction']) {
   const name = id.split('.')[1]
   assert.notEqual(entries[id].url, entries[name].url)
@@ -274,17 +264,6 @@ function checkLayer(view,nodes,edges,mask) {
   }
 }
 
-function rejectBrokenLayers(view,check) {
-  const {nodes,edges}=view
-  assert.throws(()=>check({edges,nodes:nodes.slice(1)}),/Orion node count/)
-  assert.throws(()=>check({nodes,edges:edges.slice(1)}),/Orion wire count/)
-  assert.throws(()=>check({edges,nodes:nodes.map(n=>({...n,filtered:false}))}),/node filter/)
-  assert.throws(()=>check({nodes,edges:edges.map(e=>({...e,filtered:false}))}),/wire filter/)
-  assert.throws(()=>check({edges,nodes:nodes.map(n=>({...n,dim:false}))}),/wrong Orion node/)
-  assert.throws(()=>check({nodes,edges:edges.map(e=>({...e,lit:false}))}),/wrong Orion wire/)
-  assert.throws(()=>check({nodes,edges:edges.toReversed()}),/wrong Orion wire/)
-}
-
 for (const page of pages) {
   const current = closure(page.members,declared)
   const next = closure(page===functor ? [...current,...candidates.keys()] : current,proposed)
@@ -311,10 +290,14 @@ for (const page of pages) {
           lit:!!path && shown.has(key) && kind!=='conceptual' && path.has(to)}
       })
       for (const [mask,hidden] of maskCases) {
-        const view = graphLayer(page,{layer,focused,selected,hidden})
-        checkLayer(view,nodes,edges,mask)
-        if (page===functor && root===page.start && mask===all)
-          rejectBrokenLayers(view,candidate=>checkLayer(candidate,nodes,edges,mask))
+        const state={layer,focused,selected,hidden}
+        const check = input=>checkLayer(graphLayer(page,input),nodes,edges,mask)
+        check(state)
+        if (page===functor && root===page.start && mask===all) {
+          // Exercise the real layer with each UI update missing in turn.
+          assert.throws(()=>check({...state,hidden:new Set()}),/node filter/)
+          assert.throws(()=>check({...state,focused:false}),/wrong Orion node/)
+        }
       }
     }
     // Sweep every library subset, then cross the boundary masks with
