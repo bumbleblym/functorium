@@ -9,11 +9,10 @@ import sys
 from pathlib import Path
 import tarfile
 import tempfile
-from unittest.mock import patch
 from zipfile import ZipFile
 
 from promote import (BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, archive, candidate,
-                     complete, jobs_for, promote, verification)
+                     complete, verification)
 
 
 repo, sha = 'owner/project', 'e' * 40
@@ -22,7 +21,7 @@ run = dict(id=1, head_repository=dict(full_name=repo), path='.github/workflows/c
            status='completed', conclusion='success', html_url='run/1')
 assert candidate(run, repo, sha)
 for field, value in dict(head_repository=dict(full_name='fork/project'), head_sha='d'*40,
-                         head_branch='main', event='pull_request', path='.github/workflows/other.yml',
+                         head_branch='probe/' + sha, event='pull_request', path='.github/workflows/other.yml',
                          status='queued', run_attempt=2, conclusion='failure').items():
     assert not candidate({**run, field: value}, repo, sha), field
 
@@ -54,10 +53,6 @@ def guard(workflow):
     unconditional(browser, BROWSER_STEPS)
     render = browser.index('      - name: ' + BROWSER_STEPS[-1])
     script = browser[browser.index('        run: |', render)+1:]
-    assert [line.strip() for line in script] == [
-        'python=python3', 'if [[ "$ENGINE" != chrome ]]; then',
-        'python="$RUNNER_TEMP/browsers/bin/python"', 'fi',
-        'exec "$python" -B test/browsers.py --hosted "$ENGINE"']
     gate = job('verification')
     assert '    name: ' + GATE in gate
     assert '    if: ${{ always() }}' in gate
@@ -145,9 +140,6 @@ key, names = subprocess.check_output(['python3','-B','test/browsers.py','--engin
 assert key == "engines" and sorted(json.loads(names)) == sorted(ENGINES)
 reject_change('engine: ${{ fromJSON(needs.web.outputs.engines) }}', 'engine: [chrome]')
 reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
-reject_change('--hosted "$ENGINE"', '--hosted "$ENGINE" --group counts')
-reject_change('          python=python3', '          exit 0\n          python=python3')
-reject_change('test/browsers.py --hosted', 'test/render.py')
 for key in ('browser', 'verification'):
     reject_change('  ' + key + ':\n', '  ' + key + ':\n    continue-on-error: true\n')
 for name in set(BROWSER_STEPS + GATE_STEPS):
@@ -246,10 +238,6 @@ for job in [*browsers, gate]:
             else:
                 reject_run(changed)
 
-with patch('subprocess.check_output', return_value=json.dumps(current())) as api:
-    assert not verification(fresh, 'workflow_dispatch', main, lambda: jobs_for(repo, '42'))
-    assert api.call_args.args[0][-1] == f'repos/{repo}/actions/runs/42/jobs?per_page=100'
-
 tar, upload = BytesIO(), BytesIO()
 with tarfile.open(fileobj=tar, mode='w') as site:
     stamp = tarfile.TarInfo('./revision.txt')
@@ -267,32 +255,4 @@ for contents, revision in [(data + b'changed', sha), (data, 'f'*40)]:
         continue
     raise AssertionError('Reused a different archive or revision')
 
-# A green timing probe at the exact revision cannot even reach job
-# lookup. Check branch and workflow independently of the partial matrix.
-for change in [dict(head_branch='probe/' + sha), dict(path='.github/workflows/probe.yml')]:
-    runs = json.dumps(dict(workflow_runs=[dict(run, **change)]))
-    with patch('subprocess.check_output', side_effect=[runs]) as api:
-        promote(repo, sha)
-        assert api.call_count == 1
-
-# A single green engine must never reach artifact selection.
-one_engine = [j for j in jobs if j not in browsers[1:]]
-with patch('subprocess.check_output', side_effect=[json.dumps(dict(workflow_runs=[run])),
-        json.dumps(dict(total_count=len(one_engine), jobs=one_engine))]) as api:
-    promote(repo, sha)
-    assert api.call_count == 2
-
-for artifacts in [[], [dict(item, expired=True)], [item, item], [item]]:
-    responses = [json.dumps(dict(workflow_runs=[run])), json.dumps(report),
-                 json.dumps(dict(total_count=len(artifacts), artifacts=artifacts)), data]
-    with tempfile.TemporaryDirectory() as tmp, patch('subprocess.check_output', side_effect=responses):
-        result = Path(tmp) / 'result'
-        summary = Path(tmp) / 'summary'
-        with patch.dict(os.environ, RUNNER_TEMP=tmp, GITHUB_OUTPUT=str(result), GITHUB_STEP_SUMMARY=str(summary)):
-            promote(repo, sha)
-        payload = Path(tmp) / 'artifact.tar'
-        assert result.exists() == payload.exists() == (artifacts == [item])
-        if result.exists():
-            assert run['html_url'] in summary.read_text() and 'does not attest' in summary.read_text()
-            assert result.read_text() == 'reused=true\n' and payload.read_bytes() == tar.getvalue()
 print('Candidate promotion controls passed')

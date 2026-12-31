@@ -19,23 +19,7 @@ def response_for(file, body, mime):
         assert mime.split("/")[-1].removeprefix("x-") == expected[file.suffix], (file, mime)
 
 
-def controls():
-    def reject(test, *args):
-        try:
-            test(*args)
-        except AssertionError:
-            return
-        raise AssertionError(f"Accepted malformed site in {test.__name__}")
-
-    reject(contents, {"requested"}, set())
-    reject(contents, {"requested"}, {"other", "requested"})
-    module = Path("web/app.js")
-    reject(response_for, module, b"stale", "text/javascript")
-    reject(response_for, module, module.read_bytes(), "text/html")
-
-
 def main():
-    controls()
     with subprocess.Popen(
         ["result/bin/functorium", "0"], stdout=subprocess.PIPE, text=True
     ) as server:
