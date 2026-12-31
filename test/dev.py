@@ -11,7 +11,8 @@ from urllib.request import urlopen
 def check(project):
     for name in ("web", "dist"):
         shutil.copytree(name, project / name)
-    for name in ("build.mjs", "publication.mjs", "dev.mjs", "LICENSE", "THIRD_PARTY_NOTICES.txt"):
+    for name in ("build.mjs", "polaris.mjs", "PHILOSOPHY.md", "publication.mjs", "dev.mjs",
+                 "LICENSE", "THIRD_PARTY_NOTICES.txt"):
         shutil.copyfile(name, project / name)
     shutil.copytree("published", project / "published")
     (project / "test").mkdir()
@@ -34,6 +35,12 @@ def check(project):
                 assert any(line.startswith(b"data: reload") for line in events)
             with urlopen(origin + "style.css", timeout=10) as css:
                 assert b"live reload" in css.read()
+            with urlopen(origin + "events", timeout=10) as events:
+                with (project / "PHILOSOPHY.md").open("a") as article:
+                    article.write("\nA change from the author.\n")
+                assert any(line.startswith(b"data: reload") for line in events)
+            with urlopen(origin + "polaris.html", timeout=10) as page:
+                assert b"<p>A change from the author.</p>" in page.read()
             assert before == catalogue.stat().st_mtime_ns
         finally:
             server.terminate()

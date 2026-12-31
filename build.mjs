@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { polaris } from './web/polaris.js'
+import { polaris } from './polaris.mjs'
 import { mapTables } from './web/columns.js'
 
 // A column stores each distinct JSON value once. An absent property

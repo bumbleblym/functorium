@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {polaris} from '../web/polaris.js'
+import {polaris} from '../polaris.mjs'
 
 const source=readFileSync('PHILOSOPHY.md','utf8')
 const page=readFileSync('dist/polaris.html','utf8')

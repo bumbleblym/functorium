@@ -34,7 +34,7 @@ def main():
             # generated outputs, including modules loaded only on some pages.
             tracked = subprocess.check_output(['git', 'ls-files', 'web/'], text=True)
             required = {Path(path).name for path in tracked.splitlines()} | {
-                'revision.txt', 'licences.html', 'LICENSE', 'THIRD_PARTY_NOTICES.txt',
+                'revision.txt', 'polaris.html', 'licences.html', 'LICENSE', 'THIRD_PARTY_NOTICES.txt',
                 'orion.json', 'views.json', 'frontier.json', 'catalogue.json', 'operations.json', 'guide.json', 'comparisons.json',
             }
             packaged = {file.name for file in assets}
