@@ -30,6 +30,9 @@ body{
 body,button,input,select{font-family:inherit}
 button,a,input,select{font-size:inherit;color:inherit;touch-action:manipulation}
 button,a{cursor:pointer}
+:where(summary,a[href],input,textarea,select){min-height:24px}
+:where(button.tag,.provision button,.neighbours button){min-width:24px}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:none;padding:0;line-height:1.3;white-space:nowrap;font-weight:500}
 button:hover:not(:disabled){color:var(--text)}
 button:disabled{opacity:.42;cursor:default}
@@ -261,6 +264,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
 .result{width:100%;text-align:left;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:5px;color:var(--text);font:400 var(--font-md)/1.35 var(--mono);white-space:normal;overflow-wrap:anywhere}
 .result:hover{background:var(--hover)}
 .result[aria-selected=true]{background:var(--tint);color:var(--accent)}
+.result[aria-selected=true] :is(code,small){color:var(--mid)}
 .result code{color:var(--muted);text-align:right;max-width:42%}
 .empty{padding:20px;color:var(--muted)}
 .modalFoot{padding:12px 20px;color:var(--muted);border-top:1px solid var(--border);display:flex;gap:20px;font-size:var(--font-sm)}
@@ -352,7 +356,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  #mobilePeek::before{position:absolute;top:9px}
  #mobilePeek:focus-visible{outline:none}
  #mobilePeek:focus-visible::before{outline:2px solid var(--accent);outline-offset:3px}
- .drawer #mobilePeek{clip-path:inset(0 0 17px)}
+ .drawer #mobilePeek{height:calc(var(--handle) - 18px)}
  .closePane{display:flex;position:absolute;z-index:2;right:4px;top:0;width:38px;height:32px;color:var(--mid);font-size:var(--font-lg)}
  #details .classHead{--title-top:26px;--title-height:1.7875rem;padding-top:var(--title-top);padding-bottom:8px}
  #details .nameRow{margin-bottom:2px}
@@ -378,7 +382,7 @@ dialog::backdrop{background:#0005;backdrop-filter:blur(2px)}
  .menu{max-height:calc(100dvh - 177px)}
  .suggestions{overflow:auto;flex-wrap:nowrap;margin-top:15px;margin-bottom:0;padding:0 0 5px;scrollbar-width:none}
  .pickWrap .iconBtn{display:none}.pick{font-size:var(--font-sm);padding:11px 6px;white-space:normal;overflow-wrap:anywhere;gap:1px;text-align:left}
- .pick .ic{width:13px}.pickRow #swap{width:23px}
+ .pick .ic{width:13px}.pickRow #swap{width:24px}
  .geminiInner{padding-left:10px;padding-right:10px}
  .contrast{font-size:var(--font-md);padding:6px 0}.cRow{gap:12px}
  .cRow .crumb{font-size:var(--font-xs)}.cRow .lead{font-size:var(--font-md)}

@@ -931,11 +931,22 @@ without filters for full coverage. Installed Chrome can be selected with
   journey that combines selection, navigation and filtering.
 - Exercise both sides of a layout transition and a representative real
   device size. Derive clearances from actual text and painted bounds.
-  Check hit areas separately. Probe both axes of every visible header
-  link and button over 24 CSS pixels, including a 20 px fault. Check
-  Atlas dot selection and hit diameter separately. Require 4.5:1 text
-  contrast on the navigation labels in both themes and make a pale
-  label fail on the light theme. Use pixel evidence for paint failures.
+  Check hit areas separately. In both themes on phone and desktop,
+  walk every Atlas chart, Orion page, Gemini, each Frontier view and
+  its detail page, and Licences. Open the menus, disclosures, settings,
+  guides, search and journey controls. Require 24 CSS pixels on both
+  axes of discrete controls, including offscreen rows. Hit-test exposed
+  targets at the centre and along both axes inside the scrollport.
+  Count enclosing checkbox labels, allow links to flow within prose
+  and measure projected buttons at native scale. Probe paths, compass
+  tips and Atlas dot selection separately.
+- Require 4.5:1 text contrast after compositing CSS colours, including
+  placeholders, selected options and opacity through the ancestor chain.
+  Measure depth-faded diagram and wheel labels at reading depth. Use
+  pixel evidence for the drawing itself. Insert 20 px and clipped
+  controls, a link that loses pointer events and labels near 2:1 on
+  the actual findings pages. Require the audit to identify each fault
+  on the affected element.
 - Set the viewport and motion preference before navigation when testing
   a gesture. For resize tests, let layout settle before measuring the new
   geometry. An existing vertex can remain visible across both layouts.

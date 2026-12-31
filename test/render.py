@@ -94,6 +94,26 @@ def set_motion(page, *, reduced):
         query.dispose()
 
 
+def check_accessibility(browser, url):
+    audit = Path("test/accessibility.mjs").read_text()
+    failures = []
+    for width, height in [(390, 844), (1440, 900)]:
+        for theme in ["light", "dark"]:
+            page = browser.new_page(viewport=dict(width=width, height=height),
+                                    reduced_motion="reduce", color_scheme=theme)
+            try:
+                page.goto(url)
+                page.locator("#vertices .chosen").wait_for()
+                issues = page.evaluate(audit)
+                page.goto(urljoin(url, "licences.html"))
+                issues.extend(page.evaluate(audit))
+                failures.extend(f"{width}px {theme}: {issue}" for issue in issues)
+            finally:
+                page.close()
+    assert not failures, "\n".join(failures)
+    print("Checked target sizes, hit areas and text contrast across pages in both themes")
+
+
 def check_appearance(browser, url):
     page = browser.new_page(color_scheme="light", reduced_motion="reduce")
     page.add_init_script("""{
@@ -112,31 +132,6 @@ def check_appearance(browser, url):
         if initial:
             assert page.evaluate("initialLight") == light
         assert page.evaluate("localStorage.getItem('functorium.theme')") == override
-
-    def navigation_contrast():
-        # Composite the label and its ancestors onto the opaque header
-        # before measuring WCAG relative luminance in the chosen theme.
-        ratios = page.locator('header.top nav button').evaluate_all("""buttons=>{
-          const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true})
-          function luminance(colors) {
-            ctx.clearRect(0,0,1,1)
-            for(const color of colors){
-              ctx.fillStyle=color
-              ctx.fillRect(0,0,1,1)
-            }
-            const [r,g,b,a]=Array.from(ctx.getImageData(0,0,1,1).data,x=>x/255)
-            if(a<1) throw Error('Cannot resolve navigation background')
-            const f=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4
-            return .2126*f(r)+.7152*f(g)+.0722*f(b)
-          }
-          return buttons.filter(el=>el.getClientRects().length).map(el=>{
-            const bg=[]
-            for(let e=el;e;e=e.parentElement)bg.unshift(getComputedStyle(e).backgroundColor)
-            const a=luminance(bg)+.05, b=luminance([...bg,getComputedStyle(el).color])+.05
-            return [el.textContent,Math.max(a,b)/Math.min(a,b)]
-          })
-        }""")
-        assert ratios and all(r >= 4.5 for _, r in ratios), ratios
 
     def faces(percent):
         assert page.locator('#view-faceOpacity').input_value() == str(percent)
@@ -174,15 +169,10 @@ def check_appearance(browser, url):
     opacity=page.locator('#view-faceOpacity')
     light=int(opacity.input_value())
     faces(light)
-    navigation_contrast()
-    pale = page.add_style_tag(content="header.top nav button{color:#b8b8b8!important}")
-    reject(navigation_contrast)
-    pale.evaluate("e=>e.remove()")
     page.emulate_media(color_scheme="dark")
     check(False)
     dark=int(opacity.input_value())
     faces(dark)
-    navigation_contrast()
     assert 0<light<dark<100, (light,dark)
     faded = page.add_style_tag(content="#skeleton polygon{fill-opacity:0!important}")
     reject(faces, dark)
@@ -254,7 +244,7 @@ def check_appearance(browser, url):
     page.locator("#theme").click()
     page.wait_for_selector("html.light #space.bright")
     page.close()
-    print("System appearance, overrides, navigation text contrast, tint and blocked storage passed")
+    print("System appearance, overrides, tint and blocked storage passed")
 
 
 def check_typography(page):
@@ -6503,7 +6493,7 @@ GROUPS = {
     "layout": (check_breakpoints, check_partial_overlap, check_overlaps, check_stage, check_small_controls),
 
     "selectors": (check_switches, check_switch_spring, check_slide),
-    "appearance": (check_appearance, check_halos),
+    "appearance": (check_appearance, check_accessibility, check_halos),
     "typography": (check_typography,),
     "formula": (check_disclosures, check_providers, check_formula),
 

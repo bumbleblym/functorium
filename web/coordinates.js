@@ -4,7 +4,8 @@ import { smoothstep } from './labels.js'
 import { spring } from './toggles.js'
 
 // Signed steps stay unwrapped for repeated gestures in either direction.
-const visualStep = 22
+// Leave a 24px target even at the rear name's 90% scale.
+const visualStep = 27
 const pointerStep = 56
 // At an exact half-step count 28 px in either direction as a change.
 const nearestStop = (value, origin) => value < origin ? -Math.round(-value) : Math.round(value)
@@ -144,7 +145,7 @@ export function setupCoordinates(root, frames, reduced, prefs, change) {
       // A pull down brings the upper name down the front of the wheel.
       const depth = -Math.sin(phase)
       const dial = dials[i]
-      const opacity = (0.825 + 0.175 * level) * (1 - smoothstep(0.35, 0.93, -depth))
+      const opacity = (0.975 + 0.025 * level) * (1 - smoothstep(0.35, 0.93, -depth))
       const scale = 0.95 + 0.05 * level + 0.035 * depth
       dial.style.transform = 'translateY(' + visualStep * (level - 1) / 2 + 'px) scale(' + scale + ')'
       dial.style.opacity = opacity

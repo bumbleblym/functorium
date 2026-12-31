@@ -23,7 +23,7 @@
 .spaceToolbar,.opResult {display:flex;align-items:center;justify-content:space-between}
 .spaceToolbar {grid-area:1/1;gap:8px;align-self:start;margin-inline:var(--tool-inset)}
 .compact #space {--tool-inset:var(--gutter)}
-#cameraReset.home:not(:focus-visible) {opacity:.65}
+#cameraReset.home:not(:focus-visible) {opacity:.85;color:var(--mid)}
 @media(hover:hover) {
   #cameraReset.home:hover {opacity:1}
 }
@@ -383,6 +383,7 @@
 .study .snippet {margin: .8em 0 1.1em}
 .pairCols pre {background:var(--code);border-radius:5px;line-height:1.55}
 .providers {display:flex;flex-wrap:wrap;gap:0 16px;margin-bottom:.65rem}
+#neighbourhood button {min-height:24px;min-width:24px}
 .providers button {min-height:32px;gap:4px;font-family:var(--mono);white-space:normal;overflow-wrap:anywhere}
 .providers.canonical {align-items:center}
 .providers.canonical h4 {margin:0}
