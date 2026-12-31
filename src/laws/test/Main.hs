@@ -60,8 +60,27 @@ main = do
     (fail "Lost or reordered interleaved evidence")
   t:_ <- pure lawCases
   let evidence = validateEvidence termsByRef (\_ _ -> True) bookRecord
-  unless (evidence lawCases == decisions termsByRef bookRecord lawCases &&
-          evidence (lawCases ++ [t]) == Left "Duplicate observation")
+      -- Both paths call assess. Check the decisions against the actual
+      -- observations too, so even identical errors or omissions fail.
+      lawOutcomes = [(r,caseInstance o,caseLeft o /= caseRight o)
+                    | o <- lawCases, LawSubject r <- [caseSubject o]]
+      accounted rules (r,h,differs) = case M.lookup r rules >>= M.lookup h . carrierLevels of
+        Just (_,finding) -> finding /= Untested && (not differs || finding == Falsified)
+        Nothing -> False
+      agrees (Right verified) (Right projected) =
+        verified == projected && M.keysSet verified == M.keysSet termsByRef &&
+        all (accounted verified) lawOutcomes
+      agrees _ _ = False
+      validated = evidence lawCases
+  unless (agrees validated (decisions termsByRef bookRecord lawCases))
+    (fail "Law decisions lost an observation or its counterexample")
+  (failedLaw,carrier):_ <- pure [(r,h) | (r,h,True) <- lawOutcomes]
+  let editLevels f = M.adjust (\d -> d {carrierLevels = f (carrierLevels d)}) failedLaw <$> validated
+      hidden = editLevels (M.insert carrier (ByType,SampleOnly))
+      missing = editLevels (M.delete carrier)
+  unless (not (agrees hidden hidden || agrees missing missing))
+    (fail "Matching decisions concealed an observed failure")
+  unless (evidence (lawCases ++ [t]) == Left "Duplicate observation")
     (fail "Duplicate observation key lost during indexing")
   -- A malformed link must fail before the finite trial or proof is
   -- inspected. A generic probe is itself invalid on a proposal.
@@ -69,11 +88,16 @@ main = do
       ident = modelId claim "M"
       own = EditorialStatement "test" (Models claim "M" Witness :| []) (Dated "2000-01-01" Nothing Nothing ())
       model = Observation (ProposalSubject claim) ["M"] "input" ident "0" "0" Sampled
-      trial row = validateEvidence termsByRef (\_ _ -> True) (assemble [] [] [own] []) [row]
+      modelRecord = assemble [] [] [own] []
+      trial row = validateEvidence termsByRef (\_ _ -> True) modelRecord [row]
       malformed = model { caseScope = GenericProbe }
+      invalid = trial malformed
+      rejected = decisions termsByRef modelRecord [malformed]
+  unless (invalid == rejected && not (agrees invalid rejected))
+    (fail "Identical validation errors passed as decisions")
   unless (trial model == Right M.empty &&
           trial model { caseInstance = ["other"] } == Left ("Invalid model identity for " <> ident) &&
-          trial malformed == Left "Generic observations record law differences only" &&
+          invalid == Left "Generic observations record law differences only" &&
           trial malformed { caseSupport = "" } == Left "Invalid observation support" &&
           trial malformed { caseInstance = ["other"] } == Left ("Invalid model identity for " <> ident) &&
           trial malformed { caseSubject = ProposalSubject "other" } == Left ("Invalid model identity for " <> ident))
