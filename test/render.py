@@ -156,6 +156,9 @@ def check_accessibility(browser, url):
 def check_appearance(browser, url):
     page = browser.new_page(color_scheme="light", reduced_motion="reduce")
     page.add_init_script("""{
+      window.addEventListener('load',()=>{
+        window.initialCube=document.querySelector('#vertices .chosen')?.dataset.point
+      }, {once:true})
       const observer = new MutationObserver(() => {
         if (!document.querySelector('link[rel=stylesheet]')) return
         window.initialLight = document.documentElement.classList.contains('light')
@@ -186,10 +189,15 @@ def check_appearance(browser, url):
     # A direct reading needs the shared catalogue but no Atlas camera or
     # Orion layout. Exercise the reverse of the pending Frontier race too.
     reading=browser.new_page()
+    # Capture the first render in the load handler itself. Waiting for a
+    # locator after navigation would hide a late initial module import.
+    reading.add_init_script("""window.addEventListener('load',()=>{
+      window.initialReading=document.querySelector('.mondrian .begin')?.textContent
+    }, {once:true})""")
     requested=[]
     reading.on("request", lambda request: requested.append(request.url))
     reading.goto(url+'#frontier=mondrian')
-    reading.locator('.mondrian .begin').wait_for()
+    assert reading.evaluate('window.initialReading'), 'Missing reading at window load'
     assert requested.count(urljoin(url,'views.json'))==1
     drawings=('operations.js','orion.json','articles.js','atlas.js')
     for path in drawings:
@@ -214,6 +222,7 @@ def check_appearance(browser, url):
     requests = []
     page.on("request", lambda request: requests.append(request.url))
     page.goto(url)
+    assert page.evaluate('window.initialCube'), 'Missing cube at window load'
     check(True, initial=True)
     catalogue = urljoin(url, "views.json")
     assert requests.count(catalogue) == 1, requests

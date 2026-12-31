@@ -13,13 +13,14 @@ const ids=Object.keys(entries), small=matchMedia('(max-width: 780px)');
 const panel=$('#details'),modal=$('#modal'),canvas=$('#canvas'),plane=$('#plane');
 let state, lastOperation, drawer=false, toastTimer
 let workspace, loading, requested
+function attach(view) {
+  workspace=view
+  document.addEventListener("toggle",view.updateParallel,true)
+  document.addEventListener("change",view.updateParallel)
+  return view
+}
 function diagrams() {
-  return loading ??= import('./workspace.js').then(view=>{
-    workspace=view
-    document.addEventListener("toggle",view.updateParallel,true)
-    document.addEventListener("change",view.updateParallel)
-    return view
-  })
+  return loading ??= import('./workspace.js').then(attach)
 }
 // Commit a route only when its renderer is available. In particular a
 // slow first visit from Frontier cannot undo Back or a newer selection.
@@ -858,5 +859,9 @@ export function navigate(hash){
   })
 }
 const followLocation=()=>navigate(location.hash)
-window.addEventListener('hashchange',followLocation)
-await followLocation()
+export function start(initial) {
+  if(initial.workspace)attach(initial.workspace)
+  if(initial.frontier)frontierView=initial.frontier
+  window.addEventListener('hashchange',followLocation)
+  followLocation()
+}

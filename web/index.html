@@ -12,13 +12,14 @@
 <link rel="modulepreload" href="app.js">
 <link rel="modulepreload" href="data.js">
 <script>
-if (new URLSearchParams(location.hash.slice(1)).has('frontier')) {
+const reading = new URLSearchParams(location.hash.slice(1)).has('frontier')
+if (reading) {
   for (const [href,as] of [['frontier.json','json'],['elevator.js','script']]) {
     document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',as,href}))
   }
 } else {
   // Discover the diagram dependencies in parallel with the catalogue.
-  import('./workspace.js')
+  document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',href:'workspace.js'}))
 }
 </script>
 <script src="appearance.js"></script>
@@ -27,7 +28,6 @@ if (new URLSearchParams(location.hash.slice(1)).has('frontier')) {
 <link rel="stylesheet" href="operations.css">
 <link rel="stylesheet" href="atlas.css">
 <link rel="stylesheet" href="findings.css">
-<script type="module" src="app.js"></script>
 </head>
 <body>
 <header class="top">
@@ -170,5 +170,12 @@ if (new URLSearchParams(location.hash.slice(1)).has('frontier')) {
 <main id="gemini" hidden></main>
 <dialog id="modal"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
+<script>
+// The entry module statically imports the initial renderer. Its first
+// paint can be requested synchronously before the window load event.
+document.body.append(Object.assign(document.createElement('script'),{
+  type:'module',src:reading?'start-frontier.js':'start.js'
+}))
+</script>
 </body>
 </html>

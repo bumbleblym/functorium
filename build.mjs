@@ -47,6 +47,8 @@ export function buildFrontend() {
     'style.css',
     'mark.svg',
     'app.js',
+    'start.js',
+    'start-frontier.js',
     'workspace.js',
     'articles.js',
     'atlas.js',
