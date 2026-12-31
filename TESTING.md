@@ -164,8 +164,8 @@ In [Browser checks](#browser-checks) · Next [Browser performance budgets](#brow
 
 Use a fresh context for independent groups and keep dependent gestures
 together. A route should survive selection, navigation and reload.
-Check the rendered result and the address. Open Polaris from the header,
-including in Bifrost, and check that the reader can return to the view.
+Check the rendered result and the address. Open Polaris from Frontier and
+from its Bifrost milestone, and check that the reader can return to the view.
 The [count walk](test/count-pages.mjs) checks number agreement across
 rendered prose and accessible labels.
 

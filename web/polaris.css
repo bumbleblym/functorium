@@ -1,6 +1,6 @@
 html,body.polarisPage{height:auto;overflow:visible}
 .polarisPage{padding:0 max(20px,env(safe-area-inset-left)) 5rem}
-.polarisPage header{padding:22px 0;border-bottom:1px solid var(--border)}
+.polarisPage header{display:flex;align-items:center;justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--border)}
 .polarisPage .brand{width:fit-content;min-height:32px}
 .polarisPage main{max-width:38em;margin:auto;font-size:clamp(1rem,2vw,1.125rem);line-height:1.7}
 .polarisPage h1{margin-top:clamp(32px,6vw,72px);font-size:clamp(2.75rem,8vw,4.5rem);letter-spacing:-.055em}

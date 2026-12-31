@@ -18,7 +18,7 @@ import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 // The local rendering of an ISO midnight must be a different calendar day.
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
-const {card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
+const {readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
@@ -465,14 +465,21 @@ function checkFlight(plan){
   assert.equal(bearing([-800,-400,0]),2)
 }
 checkFlight(journey)
+// The reading is a document link at both entrances. Removing the
+// milestone or silently turning the link into plain text loses access.
 function checkReading(stops) {
+  const header=readingLinks(stops)
   const href='href="polaris.html"'
+  assert(header.includes(href) && header.includes('Polaris</a>'),'Missing Bifrost link in Frontier')
   const readings=stops.filter(m=>m.reading)
   assert(readings.some(m=>m.reached && m.title==='Polaris' &&
     milestone(m,stops.indexOf(m),new Map(rows.map(r=>[r.id,r]))).includes('<a '+href+'>Philosophy</a>')),
     'Missing Bifrost link to Polaris')
 }
 checkReading(journey.milestones)
+const uncited={subject:'Uncatalogued',id:'unplaced',cites:[]}
+const fallback=itinerary([uncited]).find(m=>m.stars.includes(uncited))
+assert(fallback.reached && !fallback.reading,'An unrelated finding was assigned to a standalone reading')
 assert.throws(()=>checkReading(journey.milestones.map(m=>m.reading?{...m,reading:'missing.html'}:m)),/Bifrost link/)
 for (const {basis,date,conclusions} of lawBook.statements) {
   if (!basis) continue

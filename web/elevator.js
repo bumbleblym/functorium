@@ -71,7 +71,8 @@ function milestoneFor(r){
   const explicit=stops.find(m=>m.unlocks.includes(r.id))
   const introduction=k=>stops.find(m=>m.introduced?.some(t=>t.split(/[^\w]+/).includes(k)))
   return explicit??introduction(r.subject)??r.cites?.map(k=>introduction(k.split('/')[1])).find(Boolean)??
-    stops.findLast(m=>m.reached)
+    // A reading does not inherit unrelated research by being published last.
+    stops.findLast(m=>m.reached&&!m.reading)
 }
 
 export function itinerary(list){
@@ -84,6 +85,13 @@ const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'num
 const milestoneStar=reached=>`<svg class="milestoneStar" viewBox="-12 -12 24 24"
   role="img" aria-label="${reached?'Reached':'Ahead'}"><path d="M0-10Q1-2 10 0Q1 2 0 10Q-1 2-10 0Q-1-2 0-10Z"/></svg>`
 const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'">'+day.format(new Date(date))+'</time>':'')
+
+// Readings have their own documents. Their milestones supply both
+// entrances, so they never enter the registry of filterable views.
+export function readingLinks(stops) {
+  return stops.filter(m=>m.reading).map(m=>
+    `<a class="frontierReading" href="${esc(m.reading)}" title="${esc(m.introduced.join(' · '))}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/><path d="m5 5 1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>${esc(m.title)}</a>`).join('')
+}
 
 export function milestone(m,i,byId) {
   const topics=[...(m.introduced??[]).map(topic=>
@@ -287,7 +295,8 @@ export function showFrontier(root,{mode,finding}){
     <nav class="findTabs" aria-label="Frontier">
     ${Object.entries(findingViews).map(([key,label])=>'<a href="'+esc(link(key))+'" '+(key===mode?'aria-current="page"':'')+'>'+label+'</a>').join('')}
     </nav>
-    ${single?'<a href="'+esc(link(mode))+'">← All findings</a>':walk?'':selector('status','Status',statuses)}
+    ${single?'<a href="'+esc(link(mode))+'">← All findings</a>':''}
+    ${readingLinks(journey.milestones)}
     </div><div class="findBody"></div></div>
     ${single?'':`<div class="findDock">
       ${travel?`<div class="stops">
@@ -300,6 +309,7 @@ export function showFrontier(root,{mode,finding}){
         <input type="search" placeholder="Search" aria-label="Search findings" aria-keyshortcuts="/">
       </label></div>
     </div>`}
+    ${!walk&&!single?selector('status','Status',statuses):''}
     ${climb&&!single?moduleGuide():''}`
   root.scrollTop=0
   const body=root.querySelector('.findBody')

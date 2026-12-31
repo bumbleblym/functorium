@@ -66,7 +66,6 @@ nav button[aria-current=true]:after{content:'';position:absolute;height:2px;left
 #searchBtn{width:clamp(212px,20.5vw,330px);border-radius:9px;padding:0 10px 0 13px;height:38px;background:var(--surface);border:1px solid var(--border);gap:10px;color:var(--muted);font-size:var(--font-md);font-weight:400}
 #searchBtn:hover,.picker>button:hover,.outline:hover{border-color:var(--muted)}
 #searchBtn kbd{margin-left:auto}
-a.iconBtn{display:inline-flex;align-items:center;justify-content:center}
 .iconBtn{width:34px;height:34px;border-radius:7px;color:var(--muted);flex-shrink:0}
 .iconBtn:hover,.controls button:hover{background:var(--hover)}
 .actions .iconBtn svg{width:21px;height:21px}

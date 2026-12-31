@@ -18,20 +18,29 @@
    space for focused links and for the final item on the Errata page. */
 #frontier{--rail:clamp(164px,27cqw,355px);--dock:0px;
  height:calc(100% - var(--h));overflow:auto;overflow-anchor:none;scrollbar-gutter:stable both-edges;font-size:var(--font-md)}
-#frontier:has(.findDock){--dock:92px}
-#frontier:has(.findDock):not(:has(.stops)){--dock:58px}
+#frontier:has(.findDock){--dock:92px;--control:42px;--dock-gap:clamp(8px,1vw,14px)}
+#frontier:has(.findDock):not(:has(.stops)){--dock:96px}
 .findInner{max-width:1440px;margin:auto;container-type:inline-size}
 .stationSymbols{width:0;height:0;position:absolute}
 .findHead,.findTabs,.findingMeta,.findingPlace{display:flex;align-items:center;gap:14px}
 .findHead{position:sticky;top:0;z-index:5;justify-content:space-between;flex-wrap:wrap;background:var(--bg);padding:10px var(--gutter);border-bottom:1px solid var(--border)}
-.findTabs{gap:21px;color:var(--muted);font-weight:500}
+.findTabs{margin-right:auto;gap:21px;color:var(--muted);font-weight:500}
 .findTabs a{padding-block:6px;border-bottom:2px solid transparent}
 .findTabs a[aria-current]{color:var(--text);border-color:currentColor}
-.findHead select,.begin,.stops,.findSearch{background:var(--panel);border:1px solid var(--border);border-radius:22px;
+.frontierReading{display:inline-flex;align-items:center;gap:6px;padding-block:6px;font-weight:500;color:var(--mid)}
+.frontierReading .ic{color:var(--accent)}
+.findFilter select,.begin,.stops,.findSearch{background:var(--panel);border:1px solid var(--border);border-radius:22px;
  color:var(--text);font-size:var(--font-sm)}
 /* Size to the longest option. Centre the label in the space before
    the chevron, with equal margins around the pair. */
-.findFilter{display:flex;align-items:center;position:relative;--arrow:16px;--edge:10px;--gap:6px}
+/* Status belongs to the filters. Keep it accessible before the
+   search is revealed, clear of the launch and wheel buttons. */
+.findFilter{display:flex;align-items:center;position:fixed;z-index:6;
+ right:calc(env(safe-area-inset-right) + var(--dock-gap));
+ bottom:calc(env(safe-area-inset-bottom) + var(--filter-offset, var(--control)) + 10px);
+ --arrow:16px;--edge:10px;--gap:6px}
+.findDock[inert]+.findFilter{--filter-offset:calc(5dvh + 42px)}
+.findDock:has(.position[aria-expanded=true])+.findFilter{--filter-offset:50px}
 .findFilter select{-webkit-appearance:none;appearance:none;cursor:pointer;height:36px;
  text-align:center;text-align-last:center;padding:0 calc(var(--edge) + var(--arrow) + var(--gap)) 0 var(--edge)}
 .findFilter .ic{position:absolute;right:calc(var(--edge) + 1px);width:var(--arrow);height:var(--arrow);pointer-events:none}
@@ -95,9 +104,9 @@
 /* Pin the control stacks to the same corners in both journeys. */
 @property --dock-reveal{syntax:"<number>";inherits:true;initial-value:1}
 .findDock{position:fixed;z-index:6;inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
- height:var(--dock);--gap:clamp(8px,1vw,14px);--control:42px;pointer-events:none;
+ height:var(--dock);pointer-events:none;
  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;
- padding:4px var(--gap);gap:10px;container-type:inline-size}
+ padding:4px var(--dock-gap);gap:10px;container-type:inline-size}
 /* Composite the two corners separately. A group fade would blend an
    empty strip the width of the screen over the moving planet. */
 .stops::before,.findSearch,.openKey,.position{opacity:var(--dock-reveal,1)}
@@ -115,7 +124,7 @@
    on the first frame that reveals these controls. */
 .stops::before,.findSearch{outline:1px solid var(--border)}
 /* The level grows upward from Key, which stays on the bottom edge. */
-.stops{position:relative;width:min(164px,var(--rail) - 2*var(--gap));display:flex;flex-direction:column;
+.stops{position:relative;width:min(164px,var(--rail) - 2*var(--dock-gap));display:flex;flex-direction:column;
  background:none;isolation:isolate;pointer-events:none}
 .stops::before{content:"";position:absolute;inset:0;background:var(--panel);border-radius:inherit;z-index:-1}
 /* Reuse the growing background instead of painting the entire selector
@@ -410,6 +419,7 @@
 .findingCards details small{display:block;font-weight:400}
 .findingCards details>*+*{margin-top:9px}
 .introduced{color:var(--text);font-weight:500}
+.introduced a{color:var(--accent);text-decoration:underline;text-underline-offset:.18em}
 .findingCards article>*,.findingText>*{min-width:0;max-width:100%}
 .findingCards article:only-child{width:min(100%,750px)}
 .findingCards h2{font-weight:560;color:var(--text);font-size:1.12rem;line-height:1.32;letter-spacing:-.015em}
@@ -441,8 +451,10 @@
 }
 @container (width<354px){
  .findHead{padding-inline:6px}
- .findTabs{font-size:var(--font-sm);gap:7px}
- .findHead select{font-size:var(--font-xs)}
+ .findTabs,.frontierReading{font-size:var(--font-sm);gap:7px}
+ .findHead:has(> a:not(.frontierReading)) a{font-size:var(--font-xs)}
+ .findHead:has(> a:not(.frontierReading)) .frontierReading svg{display:none}
+ .findFilter select{font-size:var(--font-xs)}
 }
 @media(max-height:640px){
  .launchTitle{top:3%}
@@ -471,10 +483,10 @@
 }
 @media(max-height:500px){.nearby{display:none}}
 @media(max-height:450px){
- #frontier:has(.findDock){--dock:74px}
- .findDock{--control:34px;padding-block:3px}
+ #frontier:has(.findDock){--dock:74px;--control:34px}
+ .findDock{padding-block:3px}
  .findHead{min-height:38px;padding-block:2px}
- .findHead select{height:32px}
+ .findFilter select{height:32px}
  .landing{padding-block:6px 42px}
  .findingStream .landing header{--title:22px;line-height:1.25;padding-bottom:0}
  .bifrost .landing header{padding-top:0}

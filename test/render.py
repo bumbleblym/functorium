@@ -105,14 +105,24 @@ def check_accessibility(browser, url):
                 page.goto(url)
                 page.locator("#vertices .chosen").wait_for()
                 issues = page.evaluate(audit)
-                page.goto(url)
-                page.locator(".actions #polaris:has(+ #guide)").click()
+                page.locator('#toFrontier').click()
+                if theme == 'dark':
+                    page.locator('.findTabs [href="#frontier=bifrost"]').click()
+                    page.locator('.bifrost .begin').click()
+                    page.locator('.position').click()
+                    page.locator('#destinations [data-stop]').filter(has_text='Polaris').click()
+                    page.locator('.wheelConfirm').click()
+                    page.locator('[data-milestone="polaris"] .introduced a').click()
+                else:
+                    page.locator('.findHead .frontierReading').click()
                 page.wait_for_url(urljoin(url, "polaris.html"))
                 assert page.locator(".subtitle").inner_text().lower() == "philosophy"
                 issues.extend(page.evaluate(audit))
                 page.locator("#structure > .index a").last.click()
                 assert page.evaluate("location.hash && document.querySelector(':target').getBoundingClientRect().top < 40")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                page.locator('a[href="./#frontier=mondrian"]').click()
+                page.locator('.mondrian .begin').wait_for()
                 page.goto(urljoin(url, "licences.html"))
                 issues.extend(page.evaluate(audit))
                 failures.extend(f"{width}px {theme}: {issue}" for issue in issues)
@@ -4317,7 +4327,7 @@ def check_wheel_header(page, url):
                 page.locator('#toFrontier').click()
                 page.locator('.mondrian .begin').click()
                 open_wheel()
-            page.locator('.findHead select').select_option('Checked')
+            page.locator('.findFilter select').select_option('Checked')
             dismissed()
             open_wheel()
             page.locator('.findTabs a[href="#frontier=bifrost"]').click()
@@ -5821,9 +5831,9 @@ def findings_journey(browser, url, w, h):
         assert child.evaluate('e=>e.open') and "xyxzx" in child.locator("li").first.text_content()
         layout()
         proof.locator(".findingMeta a").click()
-        page.locator(".findHead > a").wait_for()
+        page.locator(".findHead > a:not(.frontierReading)").wait_for()
         assert "#frontier=mondrian&finding=" in page.url and page.locator("article[data-finding]").count()==1
-        assert page.locator('.findHead > a').get_attribute('href') == '#frontier=mondrian'
+        assert page.locator('.findHead > a:not(.frontierReading)').get_attribute('href') == '#frontier=mondrian'
         page.keyboard.press('/')
         assert page.get_by_label('Search findings').evaluate('e=>e===document.activeElement')
         page.locator('.findTabs [href="#frontier=errata"]').click()
@@ -6230,8 +6240,8 @@ def check_corners(page, url):
         page.set_viewport_size(dict(width=w,height=h))
         fresh_document(page,url+f"?corners={w}#frontier=mondrian")
         if w==320:
-            # Wider system fonts can push the status filter to another row.
-            page.add_style_tag(content='.findHead {font-family:"DejaVu Sans",sans-serif}')
+            # Check the navigation and filter under wider system fonts too.
+            page.add_style_tag(content='.findHead,.findFilter {font-family:"DejaVu Sans",sans-serif}')
         positions=[]
         for mode in ('mondrian','bifrost'):
             if mode=='bifrost':
@@ -6239,6 +6249,12 @@ def check_corners(page, url):
                 page.locator('.bifrost .begin').wait_for()
             page.locator('.begin').wait_for()
             assert page.locator('.findSearch').is_hidden() and not page.locator('.openKey:visible').count()
+            if mode=='mondrian':
+                assert page.locator('.findFilter select').evaluate("""select=>{
+                  const r=select.getBoundingClientRect()
+                  const start=document.querySelector('.begin').getBoundingClientRect()
+                  return r.bottom<=start.top && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===select
+                }"""), (w,h,'Status blocked before launch')
             if mode=='mondrian' and w==320:
                 assert page.evaluate("""async()=>{
                   const root=document.querySelector('#frontier')
@@ -6305,8 +6321,11 @@ def check_corners(page, url):
                 assert page.evaluate("""()=>{
                   const box=s=>document.querySelector(s).getBoundingClientRect()
                   const station=box('[data-stage="0"] .levelStation'),sky=box('.stations')
-                  const tabs=box('.findTabs'),status=box('.findHead select')
-                  return status.left>=tabs.right && status.top<tabs.bottom &&
+                  const tabs=box('.findTabs'),status=box('.findFilter select'),search=box('.findSearch')
+                  const reading=box('.frontierReading')
+                  return reading.left>=tabs.right && reading.right<=innerWidth && reading.top<tabs.bottom &&
+                    status.bottom<=search.top && Math.abs(status.right-search.right)<1 &&
+                    status.top>tabs.bottom &&
                     station.top>=sky.top && station.bottom<=sky.bottom
                 }"""), (w,h,'header wrapped or station clipped')
             else:

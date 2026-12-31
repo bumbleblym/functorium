@@ -188,9 +188,9 @@ async () => {
       fault('.findTabs a','target',short)
       fault('.findTabs a','target','pointer-events:none')
       fault('.findTabs a','contrast',pale)
-      if (q('.findHead select')) {
-        fault('.findHead select','target',short)
-        fault('.findHead select','target','clip-path:inset(calc(50% - 10px) 0)')
+      if (q('.findFilter select')) {
+        fault('.findFilter select','target',short)
+        fault('.findFilter select','target','clip-path:inset(calc(50% - 10px) 0)')
       }
       if (q('#frontier .begin')) {
         fault('.begin','target',short)

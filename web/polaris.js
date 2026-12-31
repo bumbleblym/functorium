@@ -62,7 +62,7 @@ export function polaris(source) {
 <link rel="stylesheet" href="polaris.css">
 </head>
 <body class="polarisPage">
-<header><a class="brand" href="./"><img src="mark.svg" width="32" alt="">Functorium</a></header>
+<header><a class="brand" href="./"><img src="mark.svg" width="32" alt="">Functorium</a><a href="./#frontier=mondrian">← Frontier</a></header>
 <main>
 <h1><span aria-hidden="true">✧</span> Polaris</h1>
 <p class="subtitle">Philosophy</p>

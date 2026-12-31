@@ -24,7 +24,7 @@ no law.
 
 Compare neighbouring structures in **Gemini**. Visit **Frontier** for
 findings and open questions. [Polaris](https://bumbleblym.github.io/functorium/polaris.html)
-is available beside the guide and from Bifrost. The build renders this
+is a reading in Frontier, also linked from its Bifrost milestone. The build renders this
 standalone article from [Philosophy](PHILOSOPHY.md).
 
 ## Project documents
