@@ -780,7 +780,10 @@ prints the failing case, worker PID, cause and reproduction command
 immediately. It retains the full tracebacks for the final report of all
 failed batches, independent groups and viewport runs. Ordered gestures within one failing group stop at the failing step.
 
-Run the full local matrix in a disposable shell with Chrome and Playwright.
+Use the full local matrix for diagnosis when a focused run cannot
+reproduce a problem, such as contention between workers. The
+[release workflow](#release-workflow) runs the full suite on GitHub.
+To reproduce the matrix locally, use a disposable shell with Chrome and Playwright.
 Replace the outermost shell, including inside a wait loop. In a Bash login
 shell with `set -e`, even explicit `exit 0` can turn into 1 if a logout hook
 like `clear_console` fails without a terminal.
@@ -810,6 +813,11 @@ starts and finishes by engine, ordinal and PID. Case reports can precede
 a teardown error. Check for a missing worker finish, a failed harness
 or an exit after harness completion. The wrapper runs every engine and
 reports all failures together.
+
+On a shared machine, keep other heavy work out of the load and motion
+probes. The local matrix takes the cold WebKit sample first and holds
+workers until all engines finish timing. Serve a private copy of the
+pinned package if another check will write to `dist/` during the run.
 
 CI runs one job per engine. On Linux the installed Chrome uses a single
 process tree with one fresh browser context, window and loopback origin
@@ -1173,7 +1181,7 @@ both declared application and zip.
 ### Release workflow
 
 Budget 20–30 minutes through the live check. Front-load focused work and
-allow the local and hosted matrices to overlap on one settled commit.
+overlap local Linux verification with hosted CI on one settled commit.
 Keep the full checks even if the iteration exceeds the target.
 
 Start from the remote main tip. Use independent worktrees for parallel
@@ -1203,44 +1211,31 @@ Inspect both reports, including when motion fails. The probe runs no
 functional workers and publishes no artifact. Its result cannot promote
 any revision. Delete the temporary branch after reviewing its log.
 
-GitHub Actions decides whether measured browser timings meet the release
-budgets. Always run the local probes and report their diagnostics. A local
-timing miss alone needs no retry and does not prevent promotion. Every
-other local check remains mandatory. Require successful local Linux and
-browser results, including all non-timing checks within the probes.
+GitHub Actions runs the authoritative full browser suite on the
+candidate's Pages archive. Run the relevant browser groups locally
+during development. For loading or motion changes also run the affected
+probes in isolation and report their diagnostics. Local timing misses
+alone need no retry. Resolve every other failure before promotion,
+including negative controls, browser assertions, watchdogs and process
+exits. Use a full local browser matrix only if diagnosis calls for it.
 
-Reserve the full matrix for a settled candidate. Review the integrated
+Reserve full verification for a settled candidate. Review the integrated
 diff and freeze the clean tree once focused checks pass. For a failure,
 preserve the logs, reproduce with the relevant probe, correct the cause
 and settle the revised candidate before full verification. Never run the
-whole matrix solely to collect timings. As soon as the pinned inputs are
-available on GitHub, run the same commit through Actions in parallel
-with local verification.
+whole matrix solely to collect timings. Start the full
+[local Linux workflow](#local-linux-workflow) and push the same commit
+for hosted verification in parallel. The Linux workflow builds the site
+as part of its checks.
 
 ```sh
 rev=$(git rev-parse HEAD)
 git push origin "$rev:refs/heads/candidate/$rev"
 ```
 
-On a shared CPU, build the pinned site first with
-`nix build --no-update-lock-file .#web`. Check its revision and run the
-local browser matrix on a private copy. WebKit, Chrome, Firefox and
-Chromium take turns timing the site, each waiting at the worker barrier.
-Keep the cold WebKit motion probe ahead of every multi-page load probe.
-The last engine to finish its budgets starts workers first. A harness
-that dies before its barrier must still leave the remaining engines
-able to run. Start the full
-[local Linux workflow](#local-linux-workflow) once the budget process
-has exited (look for `Budget finished chromium` or `Budget failed chromium`
-in the new log). The remaining browser checks can overlap it. On a busy
-host give the concurrent Linux build lower scheduling priority with
-`nice` when the build processes inherit it. Leave the browser workers
-and their watchdogs unchanged. Keep both exit statuses. Compare the served copy with
-the final package since shell checks write to `dist/`. With separate
-runners start both jobs immediately.
-
 Verify native and site checks on both Linux architectures and every
-browser. Wait for both local and hosted success before fast-forwarding
+browser on Actions. Require the complete hosted gate and successful
+local Linux verification at the same revision before fast-forwarding
 main. Check that remote main is still the inspected base. If the base or
 candidate changes, integrate and verify the new revision. Keep all
 rebuilds, browser cases and independent shell checks. Preserve the logs.
@@ -1266,8 +1261,10 @@ browser job's status function explicit. GitHub's default `success()`
 includes skipped ancestors. Both the live gate and promotion inspect the
 Actions jobs report for one successful job per engine. Require checkout,
 archive preparation and UI verification in order, and a successful result
-for every reported step. One unconditional UI step runs the Chrome harness
-or the Playwright suite for that engine.
+for every reported step. One unconditional UI step runs the full
+[supervised harness](test/browsers.py) for that engine. The supervisor
+streams its output and checks the budget, the complete worker pool,
+matched starts and finishes, harness completion and process exit.
 
 Run `python3 -B test/promote_test.py`. The [controls](test/promote_test.py)
 shrink the matrix, skip the gate or a step, allow failures, and remove a
@@ -1275,7 +1272,28 @@ test command. With the matrix result still green they also drop or duplicate
 an engine and remove, skip or fail individual steps. Promotion additionally
 rejects an incomplete gate, wrong repository, event, workflow, branch or SHA,
 partial attempts, skipped or failing jobs, missing or ambiguous artifacts,
-changed bytes and a stale revision.
+changed bytes and a stale revision. The controls run the browser step
+with substitute harnesses that omit a budget finish, a whole worker or
+its finish, or fail after printing a complete transcript.
+
+#### Why the full browser run is hosted
+
+We matched eight completed local matrices to first-attempt candidate
+runs by packaged revision and engine. We excluded three interrupted
+matrices and counted the original result before any diagnosis. The
+local Chrome harness used Chromium while Actions used Google Chrome.
+Of 32 engine pairs, 26 passed on both machines and one failed
+on both. Four passed only locally. The sole local failure on a green
+hosted run was a Firefox watchdog at [1b517f9](https://github.com/bumbleblym/functorium/actions/runs/52813979066/job/163483234506).
+All 56 cases passed on the same package with the same four workers and
+deadline once the concurrent Linux build ended.
+
+Hosted WebKit caught the [Bifrost landing issue](https://github.com/bumbleblym/functorium/actions/runs/52799713651/job/163434394527)
+on three revisions that passed locally. The [fix](https://github.com/bumbleblym/functorium/commit/3840403)
+covers the rounded position after keyboard resize. This sample showed
+no confirmed defect found only by the duplicate local run. It cannot
+rule out machine-specific failures. Revisit the decision if a focused
+local check finds a regression that passes on the same hosted revision.
 
 ### Local Linux workflow
 

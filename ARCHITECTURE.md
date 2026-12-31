@@ -1562,9 +1562,12 @@ when earlier jobs were skipped. Every matrix must succeed unless a push
 to main has verified and carried forward the candidate archive. The live
 gate and promotion share a coverage check over the Actions jobs report.
 Chrome, Chromium, Firefox and WebKit must each complete exactly once with
-all browser steps successful. Promotion checks the completed gate itself
-as well. This attests the hosted run. Local Nix runs are a separate release procedure
-and supply no input to the promotion decision. Only the current main tip
+all browser steps successful. Each job requires a completed budget
+before the worker pool, one successful lifetime per expected worker,
+harness completion and a successful process exit. Promotion checks the
+completed gate itself as well. Actions attests the full browser suite.
+Targeted local checks and full local Linux verification are separate
+release requirements that Actions cannot attest. Only the current main tip
 may deploy.
 
 Linux x64 and ARM each enumerate the flake checks. CI selects a work
