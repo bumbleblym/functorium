@@ -17,8 +17,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { catalogue as data, entries, pairings, structuralLinks } from './dist/data.js'
 import layouts from './dist/orion.json' with { type: 'json' }
-import { unionLayout, layoutFor, route, pathFor, nodeW, nodeH } from './dist/graph.js'
-import { pages, unionOf, project, libraries } from './dist/model.js'
+import { unionLayout, route, pathFor, nodeW, nodeH } from './dist/graph.js'
+import { pages, unionOf, graphLayer } from './dist/model.js'
 
 execFileSync(process.execPath, ['--check', 'dist/app.js'])
 for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
@@ -125,7 +125,9 @@ function layoutAsset(original,edges,stored){
 }
 const toy={w:300,h:300,coords:{A:[100,50],B:[100,250]}}
 const arrow={from:'A',to:'B'}
-assert.throws(()=>layoutAsset(toy,[arrow],{...toy,wires:[]}),/stale Orion asset/)
+const reversed = pathFor(toy,{from:arrow.to,to:arrow.from})
+for (const wires of [[], [reversed]])
+  assert.throws(()=>layoutAsset(toy,[arrow],{...toy,wires}),/stale Orion asset/)
 
 function checkWire(graph, edge, lines) {
   const { from, to } = edge
@@ -207,10 +209,10 @@ function separation(coords){
 }
 assert.throws(()=>separation({A:[5,6],B:[5,7]}),/overlaps/)
 
-const presentation = new Map(Object.entries(pairings))
 for (const page of pages) {
-  const { edges } = project(page, { hidden: new Set() })
+  const { edges } = graphLayer(page, { layer: 'current', hidden: new Set() })
   for (const edge of edges) {
+    if (!edge.active) continue
     if (edge.kind === 'superclass') {
       assert(entries[edge.to].parents.includes(edge.from))
       links.add(edge.from + '→' + edge.to)
@@ -222,22 +224,11 @@ for (const page of pages) {
   }
 
   const union = unionOf(page)
-  const address=e=>[e.from,e.to,e.kind]
-  assert.deepEqual([...union.old].map(address),edges.map(address))
   const uniqueEdges = [...new Map(union.edges.map(e=>[e.from+'/'+e.to,e])).values()]
   for (const [i,compact] of [false,true].entries()) {
     const graph = unionLayout(page,compact)
     layoutAsset(graph,union.edges,layouts[page.id][i])
     assert.deepEqual(Object.keys(graph.coords).sort(),[...union.slots].sort())
-    // Prove the current geometry is a restriction first. The union checks
-    // then cover both layers without sampling the same curves twice.
-    const current = layoutFor(page,compact)
-    assert.deepEqual(Object.keys(current.coords).sort(),[...page.slots].sort())
-    for (const slot of page.slots) assert.deepEqual(current.coords[slot],graph.coords[slot])
-    for (const edge of edges){
-      assert.deepEqual(route(current,edge),route(graph,edge))
-      assert.equal(pathFor(current,edge),pathFor(graph,edge))
-    }
     separation(graph.coords)
     // Compute the earliest legal rank independently from the exported covers.
     // A compact band may have staggered labels, never interleaved ranks.
@@ -265,26 +256,6 @@ for (const page of pages) {
     for(const [i,[x,y]] of tips.entries())
       for(const [a,b] of tips.slice(i+1)) assert(Math.hypot(a-x,b-y)>=14,'Overlapping union arrows')
   }
-
-  // Exercise all masks once and cross focus with their boundaries.
-  const ids = page.slots.map(slot => pairings[slot] ?? slot)
-  const wires = edges.map(e => e.from + '/' + e.to)
-  const checkProjection = (hidden, focus) => {
-    const { nodes, edges } = project(page, { hidden, focus, presentation })
-    assert.deepEqual(nodes.map(n => n.slot), page.slots)
-    assert.deepEqual(nodes.map(n => n.id), ids)
-    assert.deepEqual(edges.map(e => e.from + '/' + e.to), wires)
-    for (const n of nodes) assert.equal(n.filtered, hidden.has(entries[n.slot].pkg))
-    for (const e of edges)
-      assert.equal(e.filtered, hidden.has(entries[e.from].pkg) || hidden.has(entries[e.to].pkg))
-  }
-  for (let mask = 0; mask < 2 ** libraries.length; mask++) {
-    const hidden = new Set(libraries.filter((_, i) => mask & (1 << i)))
-    checkProjection(hidden, null)
-  }
-  for (const focus of page.slots)
-    for (const mask of [[], libraries, ...libraries.map(pkg => [pkg])])
-      checkProjection(new Set(mask), focus)
 }
 assert.deepEqual(visited, new Set(names))
 assert.deepEqual(links, new Set(parents.map(r => r.superclass + '→' + r.subclass)))

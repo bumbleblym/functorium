@@ -63,23 +63,6 @@ function pageEdges(page, hierarchy) {
 
 // Filtering and focus affect emphasis, never the wires on a page.
 const wires = new Map(pages.map(page => [page, pageEdges(page, ecosystem)]))
-export function project(page, { hidden, focus, presentation }, hierarchy = ecosystem) {
-  const path = focus ? prerequisites(focus, hierarchy) : null
-  const nodes = page.slots.map((slot) => ({
-    slot,
-    id: presentation?.get(slot) ?? slot,
-    filtered: hidden.has(entries[slot].pkg),
-    dim: !!path && !path.slots.has(slot),
-  }))
-  const links = hierarchy === ecosystem && wires.has(page) ? wires.get(page) : pageEdges(page, hierarchy)
-  const edges = links.map((e) => ({
-    ...e,
-    lit: !!path && path.edges.has(e),
-    filtered: hidden.has(entries[e.from].pkg) || hidden.has(entries[e.to].pkg),
-  }))
-  return { nodes, edges }
-}
-
 // Cache the union once. Layer changes affect visibility, never coordinates.
 const unions = new Map()
 export function unionOf(page) {

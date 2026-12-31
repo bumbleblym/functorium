@@ -389,11 +389,6 @@ export function unionLayout(page, compact) {
   return layouts.get(compact)
 }
 
-export function layoutFor(page,compact) {
-  const graph = unionLayout(page,compact)
-  return {...graph,coords:Object.fromEntries(page.slots.map(id=>[id,graph.coords[id]]))}
-}
-
 // Trim a ray to the actual label outline, including room for the tip.
 function boundary([x, y], [u, v], width, gap) {
   const dx = u - x, dy = v - y

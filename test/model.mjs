@@ -12,7 +12,8 @@ import {
   prerequisites,
   ecosystem,
   libraries,
-  project,
+  graphLayer,
+  unionOf,
 } from '../dist/model.js'
 
 const nearest = (id) => (id === 'Monad' ? 'Bind' : 'Monad')
@@ -111,25 +112,6 @@ for (const [root, ancestors] of [
   assert.deepEqual(prerequisites(root).slots,new Set([root,...ancestors]))
 }
 
-// Exercise the whole hierarchy. Work backwards from the unfiltered
-// declaration graph, where direct but redundant edges are still present.
-function checkFocus(root,view){
-  const ancestors=new Set([root])
-  for(const slot of ancestors)
-    for(const parent of entries[slot].parents)ancestors.add(parent)
-  const lit=view.edges.filter(e=>e.lit)
-  const key=e=>[e.from,e.to,e.kind].join('/')
-  assert.deepEqual(new Set(view.nodes.filter(n=>!n.dim).map(n=>n.slot)),ancestors,'missing ancestor '+root)
-  assert.deepEqual(lit.map(key).sort(),ecosystem.filter(e=>ancestors.has(e.to)).map(key).sort(),'wrong focus edges '+root)
-}
-for(const root of Object.keys(catalogue.atlas.parallel.subjects)){
-  const view=project(locate(root),{focus:root,hidden:new Set(libraries)})
-  checkFocus(root,view)
-  if(root==='MonadPlus'){
-    assert.throws(()=>checkFocus(root,{...view,nodes:view.nodes.filter(n=>n.slot!==root)}),/missing ancestor/)
-    assert.throws(()=>checkFocus(root,{...view,edges:view.edges.filter(e=>e!==view.edges.find(e=>e.lit))}),/wrong focus edges/)
-  }
-}
 for (const page of pages) {
   assert(page.slots.includes(page.start))
   assert.equal(new Set(page.slots).size, page.slots.length)
@@ -245,7 +227,105 @@ for (const compact of [false, true]) {
 }
 
 import { hasLayers, candidates, renames, proposed, proposalsFor, proposalDetails, levelChange } from '../dist/hierarchy.js'
-import { graphLayer, unionOf } from '../dist/model.js'
+
+// The DOM indexes nodes and shipped paths by union order. Check that index
+// against the two hierarchies before using it across masks and selections.
+const declared = catalogue.atlas.superclasses.filter(e=>e.classParent)
+  .map(({superclass:from,subclass:to,kind})=>({from,to,kind}))
+const extensions = catalogue.relationships.filter(e=>e.basis==='extension')
+const address = e=>[e.from,e.to,e.kind].join('/')
+function closure(roots,edges) {
+  const seen=new Set(), pending=[...roots]
+  while (pending.length) {
+    const id=pending.pop()
+    if (seen.has(id)) continue
+    seen.add(id)
+    for (const e of edges) if (e.to===id) pending.push(e.from)
+  }
+  return seen
+}
+// Encode package membership once from the published concepts. A wire
+// belongs to both endpoints. Proposed-only nodes have no package.
+const masks = new Map(libraries.map((pkg,i)=>[pkg,2**i]))
+for (const id of Object.keys(catalogue.atlas.parallel.subjects))
+  assert(masks.has(catalogue.concepts[id].package),'unfilterable class '+id)
+const packageBit = slot=>masks.get(catalogue.concepts[slot]?.package) ?? 0
+const all = 2**libraries.length-1
+const boundaries = [[0,new Set()], [all,new Set(libraries)], ...libraries.map(pkg=>[masks.get(pkg),new Set([pkg])])]
+function* allMasks() {
+  for (let mask=0;mask<=all;mask++)
+    yield [mask,new Set(libraries.filter((_,i)=>mask & (1<<i)))]
+}
+function checkLayer(view,nodes,edges,mask) {
+  assert.equal(view.nodes.length,nodes.length,'Orion node count')
+  assert.equal(view.edges.length,edges.length,'Orion wire count')
+  for (let i=0;i<nodes.length;i++) {
+    const n=view.nodes[i], expected=nodes[i]
+    if (n.slot!==expected.slot || n.id!==expected.id || n.active!==expected.active || n.dim!==expected.dim)
+      assert.fail('wrong Orion node or focus '+expected.slot)
+    if (n.filtered!==!!(mask & expected.bit)) assert.fail('node filter '+n.slot+' mask '+mask)
+  }
+  for (let i=0;i<edges.length;i++) {
+    const e=view.edges[i], expected=edges[i]
+    if (e.from!==expected.from || e.to!==expected.to || e.kind!==expected.kind ||
+        e.active!==expected.active || e.lit!==expected.lit)
+      assert.fail('wrong Orion wire or focus '+address(expected))
+    if (e.filtered!==!!(mask & expected.bit)) assert.fail('wire filter '+address(e)+' mask '+mask)
+  }
+}
+
+function rejectBrokenLayers(view,check) {
+  const {nodes,edges}=view
+  assert.throws(()=>check({edges,nodes:nodes.slice(1)}),/Orion node count/)
+  assert.throws(()=>check({nodes,edges:edges.slice(1)}),/Orion wire count/)
+  assert.throws(()=>check({edges,nodes:nodes.map(n=>({...n,filtered:false}))}),/node filter/)
+  assert.throws(()=>check({nodes,edges:edges.map(e=>({...e,filtered:false}))}),/wire filter/)
+  assert.throws(()=>check({edges,nodes:nodes.map(n=>({...n,dim:false}))}),/wrong Orion node/)
+  assert.throws(()=>check({nodes,edges:edges.map(e=>({...e,lit:false}))}),/wrong Orion wire/)
+  assert.throws(()=>check({nodes,edges:edges.toReversed()}),/wrong Orion wire/)
+}
+
+for (const page of pages) {
+  const current = closure(page.members,declared)
+  const next = closure(page===functor ? [...current,...candidates.keys()] : current,proposed)
+  const within = slots=>e=>slots.has(e.from) && slots.has(e.to)
+  const oldWires = [...declared,...extensions].filter(within(current))
+  const newWires = proposed.filter(within(next))
+  const union = unionOf(page)
+  const wires = new Map([...oldWires,...newWires].map(e=>[address(e),e]))
+  assert.deepEqual([...union.slots].sort(),[...next].sort())
+  assert.deepEqual(union.edges.map(address).sort(),[...wires.keys()].sort())
+
+  for (const [layer,active,links] of [['current',current,oldWires],['proposed',next,newWires]]) {
+    const shown = new Set(links.map(address))
+    const parents = links.filter(e=>e.kind!=='conceptual')
+    function exercise(root,selected,maskCases) {
+      const focused = !!root
+      const path = focused && active.has(root) ? closure([root],parents) : null
+      const nodes = union.slots.map(slot=>({
+        slot,id:slot===root?selected:slot,bit:packageBit(slot),active:active.has(slot),dim:!!path && !path.has(slot),
+      }))
+      const edges = union.edges.map(edge=>{
+        const key=address(edge), {from,to,kind}=wires.get(key)
+        return {from,to,kind,bit:packageBit(from)|packageBit(to),active:shown.has(key),
+          lit:!!path && shown.has(key) && kind!=='conceptual' && path.has(to)}
+      })
+      for (const [mask,hidden] of maskCases) {
+        const view = graphLayer(page,{layer,focused,selected,hidden})
+        checkLayer(view,nodes,edges,mask)
+        if (page===functor && root===page.start && mask===all)
+          rejectBrokenLayers(view,candidate=>checkLayer(candidate,nodes,edges,mask))
+      }
+    }
+    // Sweep every library subset, then cross the boundary masks with
+    // each focus, including presentations and inactive proposed slots.
+    exercise(null,page.start,allMasks())
+    for (const root of next) {
+      exercise(root,root,boundaries)
+      if (pairings[root]) exercise(root,pairings[root],boundaries)
+    }
+  }
+}
 
 if (hasLayers) {
 

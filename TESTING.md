@@ -926,8 +926,9 @@ without filters for full coverage. Installed Chrome can be selected with
   Verify a group in isolation and in the complete suite. Keep default CI
   coverage when adding a faster invocation.
 - Split independent dimensions before multiplying a matrix. For graphs,
-  test every package mask once, exercise focus across package boundaries
-  and check each distinct layout and wire separately. Keep a browser
+  run every package mask through Orion’s live filter on each page and
+  layer. Exercise focus across package boundaries and check each distinct
+  layout and wire separately. Keep a browser
   journey that combines selection, navigation and filtering.
 - Exercise both sides of a layout transition and a representative real
   device size. Derive clearances from actual text and painted bounds.

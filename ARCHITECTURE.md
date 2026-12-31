@@ -818,11 +818,11 @@ stated domain. It cannot upgrade the whole proposal.
 | Identity | Haskell `ConceptId` | A presentation has its own stable ID even when it shares a position with a class. |
 | Page membership | `pages` and `locate` in [model.js](web/model.js) | A page contains all declared prerequisites of its slots. Shared prerequisites can appear on several pages. |
 | Selection | `readRoute`, `writeRoute` and `choose` | The selected ID drives details. A separate flag controls focus. |
-| Presentation | `slotOf` and the presentation map passed to `project` | Equivalence records resolve a form to a class slot. Selecting a form adds a ≃ badge and updates the inspector while preserving the class name. |
+| Presentation | `slotOf` and `graphLayer` | Equivalence records resolve a form to a class slot. Selecting a form adds a ≃ badge and updates the inspector while preserving the class name. |
 | Hierarchy | `ecosystem` | A directed edge records an explicit declaration and its original constraint, including quantified constraints. |
-| Visibility | `project` | Package exclusions come from the class occupying the slot. A form retains its own bibliographic source. |
+| Visibility | `graphLayer` | Package exclusions come from the class occupying the slot and apply to every incident wire. A form retains its own bibliographic source. |
 | Highlighting | `prerequisites` | Traverse all incoming hierarchy edges. Keep every edge even when two paths share a parent. |
-| Coordinates | `layoutFor` in [graph.js](web/graph.js) | Only page and viewport class determine the coordinates. |
+| Coordinates | `unionLayout` in [graph.js](web/graph.js) | Only page and viewport class determine the coordinates. |
 | Viewport | [app.js](web/app.js) | Frame the selected branch on entry to a dense graph. Fit shows the whole plane. Revealing an offscreen target pans only as far as needed. |
 
 Page membership fixes the ordered wire list. A new page or layout rebuilds
