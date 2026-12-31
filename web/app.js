@@ -734,12 +734,26 @@ function showSlice(id, before){
                {transform:'none',width:after.width+'px'}],timing)
  if(!projections) fadingTitle=$('#sliceName').animate([{opacity:0},{opacity:1}],timing)
 }
-let frontierView
+let frontierView, frontierAssets
+function readingAssets(view=import('./elevator.js')) {
+ const styles=new Promise((resolve,reject)=>{
+   const sheet=document.createElement('link')
+   sheet.rel='stylesheet'
+   sheet.href='findings.css'
+   sheet.onload=resolve
+   sheet.onerror=()=>reject(Error('Could not load '+sheet.href))
+   document.head.append(sheet)
+ })
+ // The first layout measures the shaft and controls. Wait for both
+ // the renderer and its styles, even when following a direct link.
+ return Promise.all([view,styles])
+}
 function readFrontier(route){
  const root=$('#frontier')
  if(frontierView)return frontierView.showFrontier(root,route)
  root.setAttribute('aria-busy','true')
- return import('./elevator.js').then(view=>{
+ frontierAssets ??= readingAssets()
+ return frontierAssets.then(([view])=>{
    frontierView=view
    // A slow response must never replace a newer route or selection.
    if(route===state)view.showFrontier(root,route)
@@ -861,7 +875,7 @@ export function navigate(hash){
 const followLocation=()=>navigate(location.hash)
 export function start(initial) {
   if(initial.workspace)attach(initial.workspace)
-  if(initial.frontier)frontierView=initial.frontier
+  if(initial.frontier)frontierAssets=readingAssets(initial.frontier)
   window.addEventListener('hashchange',followLocation)
   followLocation()
 }

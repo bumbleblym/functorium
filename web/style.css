@@ -508,3 +508,19 @@ path.wire[data-level]:not([data-level=""]):not(.dep){stroke:var(--muted)}
 .relations th,.relations td{vertical-align:top;padding:5px 0;overflow-wrap:anywhere}
 .relations th{width:min(116px,40%);padding-right:6px;font-weight:400}
 @media(max-width:930px){.cRow .relations :is(th,td){display:block;width:100%}}
+
+/* Keep all four destination names visible, even on narrow phones. */
+@media (max-width:1040px) {
+ .top .actions i,#searchBtn span,#searchBtn kbd{display:none}
+ #searchBtn{width:34px;background:transparent;padding:0;border:none}
+}
+@media (max-width:500px) {
+ .top .brand{font-size:0;gap:0}
+ .top nav{gap:2px}
+}
+@media (max-width:390px) {
+ .top{padding-inline:5px;gap:1px}
+ .top nav{gap:0}
+ .top nav button{padding-inline:1px;min-width:38px;font-size:11px}
+ .top .actions .iconBtn,.top .actions #searchBtn{width:29px}
+}

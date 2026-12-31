@@ -14,6 +14,7 @@
 <script>
 const reading = new URLSearchParams(location.hash.slice(1)).has('frontier')
 if (reading) {
+  document.head.append(Object.assign(document.createElement('link'),{rel:'preload',as:'style',href:'findings.css'}))
   for (const [href,as] of [['frontier.json','json'],['elevator.js','script']]) {
     document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',as,href}))
   }
@@ -27,7 +28,6 @@ if (reading) {
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="operations.css">
 <link rel="stylesheet" href="atlas.css">
-<link rel="stylesheet" href="findings.css">
 </head>
 <body>
 <header class="top">

@@ -366,7 +366,9 @@ tree directly into the standalone Polaris article.
 The initial route determines which renderers load. A direct Frontier
 visit loads its complete reading and leaves the cube, hierarchy layout
 and comparisons until the reader requests them. A visit to Atlas
-likewise leaves the journeys unloaded.
+likewise defers both the journey code and its stylesheet. The shared
+navigation keeps its phone layout on either route. Load the requested
+styles before measuring the journey.
 
 A route names the selection shared across views. Layout, camera and
 temporary input state can change independently. A delayed result may

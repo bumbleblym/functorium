@@ -199,6 +199,7 @@ def check_appearance(browser, url):
     reading.goto(url+'#frontier=mondrian')
     assert reading.evaluate('window.initialReading'), 'Missing reading at window load'
     assert requested.count(urljoin(url,'views.json'))==1
+    assert requested.count(urljoin(url,'findings.css'))==1
     drawings=('operations.js','orion.json','articles.js','atlas.js')
     for path in drawings:
         assert urljoin(url,path) not in requested, ('eager drawing on Frontier',path)
@@ -226,7 +227,7 @@ def check_appearance(browser, url):
     check(True, initial=True)
     catalogue = urljoin(url, "views.json")
     assert requests.count(catalogue) == 1, requests
-    for path in ('catalogue.json','elevator.js','frontier.json'):
+    for path in ('catalogue.json','elevator.js','frontier.json','findings.css'):
         assert urljoin(url,path) not in requests, ('eager data on Atlas',path)
     # Return to the atlas in the same turn as the first Frontier request.
     # Even a cached import resolves later and must respect the new route.
@@ -240,6 +241,7 @@ def check_appearance(browser, url):
       return reading.hidden && !reading.matches('[aria-busy]') &&
         !reading.querySelector('.stations') && !document.querySelector('#operations').hidden
     }"""), 'A late Frontier response replaced the current route'
+    assert requests.count(urljoin(url,'findings.css'))==1
     opacity=page.locator('#view-faceOpacity')
     light=int(opacity.input_value())
     faces(light)
