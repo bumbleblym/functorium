@@ -5,6 +5,10 @@ Start at the root. Read what each part promises, then open only the part
 whose promise you need to examine. The same structure should let you
 understand the system, run it and change it.
 
+[Code](#code) ·
+[Documents](#documents) ·
+[Pipeline](#pipeline)
+
 **Roles.** A reader takes an input, a writer supplies an output, and a
 participant that does both carries state. In the environment of Reader
 the role is contravariant. In the output of Writer it is covariant. In the
@@ -34,10 +38,6 @@ another expansion. Derive it.
 **Sealing.** Every subtree has the shape of the whole. Its parent folds
 the contracts of its children and can leave their insides closed. The
 same recursion works at every scale.
-
-[Code](#code) ·
-[Documents](#documents) ·
-[Pipeline](#pipeline)
 
 ## Code
 

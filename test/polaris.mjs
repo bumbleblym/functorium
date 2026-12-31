@@ -14,3 +14,16 @@ assert(polaris(source+'\nAnother paragraph.').includes('<p>Another paragraph.</p
 const first=headings.find(([,m])=>m==='###')[0]
 assert.throws(()=>polaris(source.replace(first,'')),/every point/)
 assert.throws(()=>polaris(source.replace(first,'### Something else')),/every point/)
+
+// The published article must contain every paragraph in order. Compare
+// the reader's text, independently of where the renderer places tags.
+const prose=source.split(/\n\n+/).filter(p=>!p.startsWith('#')).map(p=>
+  p.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replaceAll('**','').replaceAll('`','').replace(/\s+/g,' ').trim())
+function checkArticle(html) {
+  const body=html.slice(html.indexOf('<section '))
+  const paragraphs=[...body.matchAll(/<p\b[^>]*>(.*?)<\/p>/gs)].map(([,p])=>
+    p.replace(/<[^>]*>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&').trim())
+  assert.deepEqual(paragraphs,prose)
+}
+checkArticle(page)
+assert.throws(()=>checkArticle(page.replace(/<section ([^>]+)>/, '<section $1><p>Extra material</p>')),assert.AssertionError)
