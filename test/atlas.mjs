@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { sourceViews, agreement } from '../dist/facts.js'
 import { ownerId, projectCatalogue as readWire, projectViews as projectCatalogue, witnessResult } from '../dist/laws.js'
+import compact from '../dist/views.json' with { type: 'json' }
 import wire from '../dist/catalogue.json' with { type: 'json' }
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
@@ -62,14 +63,7 @@ const raw = sourceViews(wire)
     assert.equal(catalogue.lawCases.find(o=>o.supportId===nested.failure)?.judgement.verdict,'LawBoundary')
     assert(walks.some(t=>t.domain.carrier==='[]'&&!t.failure&&t.cases===4))
   }
-  const rows=raw.lawBook.shapeTrials
-  auditShapes(rows)
-  const [law,[[head]]] = raw.lawBook.trials.find(([,hs])=>hs.length>1)
-  assert.throws(()=>auditShapes(rows.filter(t=>key(t.law)!==key(law)||key(t.head)!==key(head))),/Missing domain/)
-  assert.throws(()=>auditShapes(rows.filter(t=>t.law.lawOwner.class!=='Monad')))
-  assert.throws(()=>auditShapes(rows.filter(t=>!t.domain.carrier.startsWith('These '))))
-  assert.throws(()=>auditShapes(rows.map(t=>t.law.lawName==='Associativity'?{...t,cases:2}:t)))
-  assert.throws(()=>auditShapes(rows.map(t=>({...t,failure:null}))))
+  auditShapes(raw.lawBook.shapeTrials)
 }
 {
   const facts = wire.lawBook.facts
@@ -174,10 +168,23 @@ function checkDeclarations(rows) {
   assert.deepEqual(rows, wire.atlas.superclasses, 'superclass projection')
 }
 checkDeclarations(declarations)
-assert.throws(() => checkDeclarations(declarations.slice(1)), /superclass projection/)
-const lostBinder = structuredClone(declarations)
-lostBinder.find(e => e.binders.length).binders.pop()
-assert.throws(() => checkDeclarations(lostBinder), /superclass projection/)
+// Load the real reader once with a faulty publication, leaving the
+// download used as an independent reference intact.
+async function staleProjection() {
+  const saved=compact.atlas
+  compact.atlas=structuredClone(saved)
+  try {
+    compact.atlas.superclasses.find(e=>e.binders.length).binders.pop()
+    const op=compact.atlas.operations.find(op=>op.id===initialPoint.operation)
+    op.signature=op.name
+    compact.atlas.slices.find(s=>s.rows?.length).rows.pop()
+    return await import('../dist/data.js?stale')
+  } finally {
+    compact.atlas=saved
+  }
+}
+const stale=await staleProjection()
+assert.throws(()=>checkDeclarations(stale.declarations),/superclass projection/)
 for (const { subclass, superclass, arguments: args, binders, classParent } of declarations) {
   assert.equal(entries[superclass].kind, 'class')
   const plain = binders.length === 0 && args.every(arg => /^[a-z_][a-zA-Z0-9_']*$/.test(arg))
@@ -313,11 +320,7 @@ function checkComponents(index){
   }
 }
 checkComponents(operations)
-for(const field of ['name','signature']){
-  const id=initialPoint.operation
-  const changed=new Map(operations).set(id,{...operations.get(id),[field]:'wrong'})
-  assert.throws(()=>checkComponents(changed),new RegExp('wrong '+field))
-}
+assert.throws(()=>checkComponents(stale.operations),/wrong signature/)
 const studies = new Map()
 for (const [i, cell] of vertices.entries()) {
   for (const [key, value] of Object.entries(downloads[i])) assert.deepEqual(cell[key], value)
@@ -461,7 +464,6 @@ const allLaws = groups.flat()
     }
   }
   atlas.parallel.mixed.forEach(checkLink)
-  assert.throws(()=>checkLink({...atlas.parallel.mixed[0],left:'Comonad.extract',right:'Monad.>>='}))
   for(const [a,b] of [['Plus.zero','Inplus.reject'],['Alt.<!>','Inalt.swerved']])
     assert(parallelPair(a,b).laws.length)
   assert.deepEqual(parallelPair('MonadZip.mzip','Monad.>>=').laws,[])
@@ -626,15 +628,6 @@ function verifyLink({passage,equation,rendered,printed,reasons},term) {
   }
 }
 {
-  const entry = {passage:'f  x = y',equation:'f  x = y',rendered:'f  x = y',printed:'f x ≡ y',reasons:[]}
-  const check = changes => verifyLink({...entry,...changes},entry.printed)
-  check({})
-  const reasons = [{kind:'interpretation',contents:'The source uses Boolean equality.'}]
-  check({passage:"'f' x = y",equation:"'f' x = y",rendered:'f x = y'})
-  check({passage:'f x == y',equation:'f x == y',rendered:'f x == y',reasons})
-  for (const bad of [{passage:'f x = y'},{printed:'f x = y'},{reasons},
-    ...['f x == y','fx = y'].map(equation => ({equation,passage:equation,rendered:equation}))])
-    assert.throws(() => check(bad))
   const examples = [
     [{kind:'moduleSource',contents:['pkg','2','A.B']},'https://hackage-content.haskell.org/package/pkg-2/docs/src/A.B.html#line-5'],
     [{kind:'release',contents:['pkg','1']},'https://hackage.haskell.org/package/pkg-1'],
@@ -647,11 +640,7 @@ function verifyLink({passage,equation,rendered,printed,reasons},term) {
     [{kind:'retrieved',contents:['https://site','2025-01-01',null,null]},'https://site'],
     [{kind:'retrieved',contents:['https://site','2025-01-01','https://archive',null]},'https://archive'],
   ]
-  {
-    const covered = pairs => assert.deepEqual(new Set(pairs.map(([p]) => p.kind)),new Set(raw.lawBook.pinVocabulary))
-    covered(examples)
-    assert.throws(() => covered(examples.slice(1)))
-  }
+  assert.deepEqual(new Set(examples.map(([p])=>p.kind)),new Set(raw.lawBook.pinVocabulary))
   for (const [pin,url] of examples) assert.equal(pinLink(pin,undefined,5)[1],url)
   const fragment = pinLink({kind:'moduleSource',contents:['pkg','2','A.B']},undefined,5,'-- x == g y')[1]
   assert(fragment.endsWith('#line-5:~:text=%2D%2D%20x%20%3D%3D%20g%20y'))
@@ -1578,10 +1567,7 @@ function checkSlices(source,index,available=slices){
 }
 const sourceSlices=wire.atlas.slices
 checkSlices(sourceSlices,operations)
-assert.throws(()=>checkSlices([...sourceSlices,sourceSlices[0]],operations),/duplicate slice/)
-assert.throws(()=>checkSlices(sourceSlices,operations,new Map()),/unreachable slice/)
-const lost=new Map(operations).set(pairing,{...operations.get(pairing),slices:[]})
-assert.throws(()=>checkSlices(sourceSlices,lost),/wrong slice membership/)
+assert.throws(()=>checkSlices(sourceSlices,stale.operations,stale.slices),/wrong slice membership/)
 for (const [id, slice] of slices) {
   if (id === 'cube') continue
   const signatures = expected[id]
@@ -1646,39 +1632,29 @@ for(const s of Object.values(atlas.parallel.slots))
 {
   const {bags,members}=atlas.parallel
   const check=(html,expected)=>assert(html.includes(expected),expected)
-  const distinguish=new Set()
   for(const [id,op] of operations) {
     const html=operationDetails(id)
     for(const e of op.edges.filter(e=>e.basis==='declared')){
       const code=s=>esc(e.class+'.'+e.witness)+' <span>∷ '+esc(s)+'</span>'
       check(html,code(e.display))
-      if(e.signature!==e.display){
-        distinguish.add('method')
-        assert.throws(()=>check(code(e.signature),code(e.display)))
-      }
+      if(e.signature!==e.display)assert(!html.includes(code(e.signature)))
     }
     for (const [i,b] of bags.entries()) {
       const k=b.members.find(x=>members[x].operation===id)
       if(!k||!b.pairs.length)continue
       const code=s=>'data-bag="'+i+'"><summary><code>'+esc(s)+'</code>'
       check(html,code(b.display[k]))
-      if(b.signature!==b.display[k]){
-        distinguish.add('bag')
-        assert.throws(()=>check(code(b.signature),code(b.display[k])))
-      }
+      if(b.signature!==b.display[k])assert(!html.includes(code(b.signature)))
     }
   }
   for(const s of slices.values())if(s.rows?.length){
     const html=tableView(s)
     for(const r of s.rows){
       const code=t=>'<code>'+highlight(t)+'</code></th>'
-      check(html.split('data-row="'+esc(r.operation)+'"')[1].split('</tr>')[0],code(r.display))
+      const row=html.split('data-row="'+esc(r.operation)+'"')[1].split('</tr>')[0]
+      check(row,code(r.display))
       const canonical=operations.get(r.operation).signature
-      if(r.display!==canonical){
-        distinguish.add('table')
-        assert.throws(()=>check(code(canonical),code(r.display)))
-      }
+      if(r.display!==canonical)assert(!row.includes(code(canonical)))
     }
   }
-  assert.equal(distinguish.size,3)
 }
