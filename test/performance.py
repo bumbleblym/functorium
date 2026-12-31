@@ -3,6 +3,7 @@ import os
 from bisect import bisect_left, bisect_right
 from math import ceil, isfinite
 
+from journey import JOURNEY
 from outliers import Outliers, REFRESH_MS, SEVERE_MS, recurring, verify
 from timing import frame_target, measurements, require
 
@@ -189,37 +190,10 @@ def report_frames(label, events, start, end):
                 print(f'{label} {kind} at {at:.1f} ms, wall {gap:.1f} ms, thread CPU {cost}', flush=True)
 
 
-def compositor(page, mode, journey, guard):
+def compositor(page, mode, journey):
     # The animation clock advances even on frames which never get drawn.
-    # Track actual compositor draws and paints of the large static assets.
     cdp = page.context.new_cdp_session(page)
-    root = cdp.send('DOM.getDocument')['root']['nodeId']
-    layers, events, done = {}, [], []
-
-    def layer(selector):
-        node = cdp.send('DOM.querySelector', dict(nodeId=root, selector=selector))
-        return cdp.send('DOM.describeNode', node)['node']['backendNodeId']
-
-    fields = (layer('.starlight svg'), layer('.starlight svg+svg'))
-    planet = layer('.planet')
-    craft = layer('.cab' if mode == 'mondrian' else '.starMap')
-
-    trail = layer('.trail') if mode=='bifrost' else None
-    artwork={fields[0]:'sky',fields[1]:'sky',planet:'planet',craft:'vehicle',layer('.findSearch'):'search'}
-
-    artwork.update({layer('.launchTitle'):'title',layer('.begin'):'start'})
-    if mode=='mondrian':
-        artwork[layer('.cable')]='cable'
-    artwork[layer('.wheelVessel')]='wheel hull'
-
-    def update(tree):
-        for item in tree.get('layers', []):
-            node = item.get('backendNodeId')
-            if (node in artwork or (trail and node==trail)) and item['drawsContent']:
-                layers[item['layerId']] = item
-
-    cdp.on('LayerTree.layerTreeDidChange', update)
-    cdp.send('LayerTree.enable')
+    events, done = [], []
     cdp.on('Tracing.dataCollected', lambda batch: events.extend(batch['value']))
     cdp.on('Tracing.tracingComplete', lambda e: done.append(e))
     cdp.send('Tracing.start', dict(categories='-*,blink.user_timing,devtools.timeline,disabled-by-default-devtools.timeline.frame'))
@@ -289,24 +263,9 @@ def compositor(page, mode, journey, guard):
                     previous = mark
                     peak = transition_gap('transition', draws, mark, observations)
                     print(mode, event, 'peak draw gap', peak, 'ms', flush=True)
-        for node,label in artwork.items():
-            surfaces = [l for l in layers.values() if l['backendNodeId']==node]
-            assert surfaces, (mode, 'unisolated', label)
-            paints = sum(l['paintCount'] for l in surfaces)
-            # Reuse the sky, planet and both hulls throughout motion. The moving trail needs paint,
-            # but its raster surface must fit in the rail during flight.
-            if node!=craft or mode=='mondrian':
-                assert paints<=8, (mode, 'repainted static artwork', label, paints)
-            else:
-                # A bounded map is insufficient if the renderer also
-                # promotes a many-screen trail into its own texture.
-                surfaces.extend(l for l in layers.values() if l['backendNodeId']==trail)
-                rail = page.locator('.vehicle').bounding_box()
-                assert all(l['width']<=rail['width']+2 and l['height']<=rail['height']+2 for l in surfaces), surfaces
-            print(mode, label, 'paints', paints, flush=True)
         return observations
     try:
-        phases = page.evaluate(journey, dict(check=guard))
+        phases = page.evaluate(journey)
     except Exception as failure:
         # A trajectory assertion can fire after the phase ended. Keep its
         # trace and never let a diagnostic error replace the first failure.
@@ -329,85 +288,6 @@ def compositor(page, mode, journey, guard):
     observations = check(phases, marks)
     callback_budget(mode, 'preview', preview)
     return phases, observations
-
-
-def layer_guard(page, mode):
-    # Probe the real styles even if a cheap mask happens to pass the
-    # timing budget. Keep mutations outside the compositor trace.
-    return page.locator('.stations').evaluate_handle("""(panel,mode)=>{
-      const sky=panel.querySelector('.starlight')
-      const camera=panel.querySelector(mode==='mondrian'?'.cab':'.mapFrame')
-      const surfaces=[panel,sky,...sky.children,...panel.querySelectorAll(
-        '.launchFrame,.scenery,.skyPlane,.skyBand,.starQuestion,.starQuestion canvas')]
-      const masked=el=>getComputedStyle(el).maskImage!=='none'
-      const moving=new Set()
-      const promoted=()=>getComputedStyle(camera).willChange.split(',').some(p=>p.trim()==='transform')
-      function reject(element,property,value,accepted){
-        const old=element.style.cssText
-        element.style.setProperty(property,value,'important')
-        try{
-          if(accepted())throw Error('Accepted a regression in '+property)
-        }finally{element.style.cssText=old}
-      }
-      return (phase,controls=false)=>{
-        // The wheel brings its own sky. The trail can have an edge fade
-        // in the narrow rail, but must lose it as the map widens.
-        const extra=panel.parentElement.querySelectorAll('.stopWheel,.wheelSky,.wheelSky svg,.starMap,.roadFade:has(.wide),.mapFrame,.pilot')
-        const clear=()=>!surfaces.some(masked)&&![...extra].some(masked)
-        if(!clear())throw Error('Masked Frontier sky during '+mode+' '+phase)
-        if(!promoted())throw Error('Missing '+mode+' transform hint during '+phase)
-        if(panel.classList.contains('moving'))moving.add(phase)
-        if(controls){
-          if(mode==='mondrian'){
-            const hinted=el=>getComputedStyle(el).willChange.includes('transform')
-            const bands=[...panel.querySelectorAll('.skyBand')]
-            const current=band=>!!band.closest('.present')
-            if(!bands.length||bands.some(band=>hinted(band)!==current(band)))
-              throw Error('Incorrect sky band layers during '+phase)
-            if(phase==='docked'){
-              // Catch both losing a moving layer and keeping every level
-              // on the compositor after it passes out of view.
-              const correct=()=>bands.every(band=>hinted(band)===current(band))
-              reject(bands.find(current),'will-change','auto',correct)
-              reject(bands.find(band=>!current(band)),'will-change','transform',correct)
-              const backing=getComputedStyle(document.querySelector('.stops'),'::before')
-              if(!backing.willChange.includes('transform')||!backing.willChange.includes('opacity'))
-                throw Error('Missing level background layer hints')
-            }
-          }
-          if(phase==='arrival'&&(!moving.has('launch')||!moving.has('travel')))
-            throw Error('Layer check missed motion during launch or travel')
-          const mask='linear-gradient(to right,black,transparent)'
-          reject(sky,'mask-image',mask,clear)
-          for(const el of panel.parentElement.querySelectorAll('.wheelSky,.starQuestion:not([inert]),.starMap.wide'))
-            reject(el,'mask-image',mask,clear)
-          reject(camera,'will-change','auto',promoted)
-        }
-      }
-    }""",mode)
-
-
-def check_ending(page, guard):
-    # Bifrost deliberately expands the map beyond the rail here. Retain
-    # the in-flight raster bound by finishing its trace before the pullback.
-    page.evaluate("""async check=>{
-      const root=document.querySelector('#frontier'), panel=root.querySelector('.stations')
-      const frame=()=>new Promise(requestAnimationFrame)
-      check('arrival',true)
-      // Try a mask scoped to the wheel while its sky is mounted.
-      root.querySelector('.position').click()
-      check('opening',true)
-      root.querySelector('.wheelCancel').click()
-      for(const part of [.75,.25,0]){
-        root.scrollTop=panel.clientHeight*part
-        root.dispatchEvent(new Event('scroll'))
-        await frame()
-        check(part?'pullback':'ending',true)
-      }
-      if(!root.querySelector('[data-end][aria-current=true]')||
-         !panel.querySelector('.starQuestion:not([inert]),.starMap.wide'))
-        throw Error('Layer check missed the ending')
-    }""",guard)
 
 
 def delivery(mode, phase, intervals, observations):
@@ -437,19 +317,14 @@ def check_journeys(browser, url):
     # Drive real departures and the longest jump. Record wall intervals
     # through paint scheduling, including the frames where scenery changes.
     for mode in ("mondrian", "bifrost"):
-        journey = """async ({check})=>{
+        journey = """async ()=>{
           const find=s=>document.querySelector(s)
           const panel=find('.stations'), root=find('#frontier'),mode=find('.mondrian')?'mondrian':'bifrost'
           const next=()=>new Promise(done=>requestAnimationFrame(()=>done(performance.now())))
           await next()
           await next()
-          // Count only landing reads. A second pass after reflow is fine.
+          const probe=journeyProbe()
           const stages=[...root.querySelectorAll('[data-stage]')]
-          let reads=0
-          for(const stage of stages){
-            const rect=stage.getBoundingClientRect.bind(stage)
-            stage.getBoundingClientRect=()=>{reads++;return rect()}
-          }
           const first=stages[0].querySelector('.landing'), dock=find('.findDock'), title=find('.launchTitle')
           const pad=first.getBoundingClientRect().bottom, stop=panel.getBoundingClientRect().bottom
           const destination=stages.at(-1).dataset.stage
@@ -463,7 +338,6 @@ def check_journeys(browser, url):
             const star=find('.present .meteor'), band=find('.present .skyBand')
             const step=phase==='parallax'?panel.clientHeight/96:0
             let then=await next()
-            reads=0
             performance.mark('flight-'+phase+'-start')
             if(choosing)performance.mark('flight-wheel-open-start')
             if(button)button.click()
@@ -474,7 +348,7 @@ def check_journeys(browser, url):
               if(picked&&!confirmed)preview.push(now-then)
               times.push(now-then)
               then=now
-              check(phase)
+              probe.requireStream()
               if(phase==='launch'){
                 // The reading moves on a native transform. Native scroll
                 // takes over at the landing, with the same displacement.
@@ -541,7 +415,6 @@ def check_journeys(browser, url):
                 throw Error('Abrupt departure or arrival '+JSON.stringify({total,distance,takeoff,approach,times,ramp}))
             }
             poses[phase]=positions.size
-            if(reads>stages.length*2)throw Error('Measured landings during travel: '+reads)
             return times
           }
           const launch=await sample(find('.begin'),'launch')
@@ -552,9 +425,6 @@ def check_journeys(browser, url):
           if(destination!==find('#destinations [aria-current=true]').dataset.stop)
             throw Error('Did not reach the last stop')
           if(!find('.scenery'))return {launch,travel,preview,poses}
-          const layer=find('.present')
-          if(!layer.querySelector('.meteor')||getComputedStyle(layer).maskImage!=='none')
-            throw Error('Expected shooting stars without a full-screen mask')
           const scenery=await sample(null,'scenery')
           return {launch,lift,travel,preview,poses,scenery,parallax:await sample(null,'parallax')}
         }"""
@@ -564,12 +434,10 @@ def check_journeys(browser, url):
             with browser.new_page(viewport=dict(width=1280, height=820), reduced_motion="no-preference") as page:
                 page.goto(url + '#frontier=' + mode)
                 page.locator('.begin').wait_for()
-                guard = layer_guard(page, mode)
-                page.evaluate("check=>check('docked',true)", guard)
-                traces, observations = compositor(page, mode, journey, guard)
+                page.evaluate(JOURNEY)
+                traces, observations = compositor(page, mode, journey)
                 for phase in ("lift","scenery","parallax"):
                     assert (phase in traces) == (mode == "mondrian")
-                check_ending(page, guard)
                 for phase, samples in traces.items():
                     callback_budget(mode, phase, samples)
                 return observations

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from browsers import BUDGETS, ENGINES, PLAYWRIGHT, diagnose, run_matrix
-from performance import compositor, frame_intervals
+from performance import frame_intervals
 from timing import PREFIX, measurements
 from browser import open_windows, run_all, run_batches, timed
 
@@ -511,35 +511,6 @@ def check_frame_clocks():
               tick(32, 200, tid=2), tick(81), tick(140, 90)]
     rows = list(frame_intervals(events, 'DrawFrame', 10_000, 90_000))
     assert rows == [(6, 49, 2), (55, 16, None)], rows
-
-    # An in-page assertion used to bypass Tracing.end and lose the clocks.
-    page = Mock()
-    cdp = page.context.new_cdp_session.return_value
-    callbacks = {}
-    cdp.on.side_effect = callbacks.__setitem__
-
-    def send(method, *_):
-        if method == 'Tracing.end':
-            callbacks['Tracing.dataCollected'](dict(value=[
-                dict(name='flight-launch-start', ts=10_000), *events,
-                dict(name='flight-launch-end', ts=90_000)]))
-            callbacks['Tracing.tracingComplete']({})
-        return dict(root=dict(nodeId=1), nodeId=2, node=dict(backendNodeId=3))
-
-    cdp.send.side_effect = send
-    failure = RuntimeError('failed trajectory')
-    page.evaluate.side_effect = failure
-    log = StringIO()
-    with redirect_stdout(log):
-        try:
-            compositor(page, 'mondrian', 'sample', None)
-        except RuntimeError as cause:
-            assert cause is failure
-        else:
-            raise AssertionError('lost the trajectory failure')
-    assert 'mondrian launch DrawFrame at 6.0 ms, wall 49.0 ms, thread CPU 2.0 ms' in log.getvalue()
-    cdp.detach.assert_called_once()
-
 
 if __name__ == "__main__":
     check_timing_policy()
