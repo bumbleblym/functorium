@@ -86,7 +86,7 @@ DRIVER = """<!doctype html><link rel="icon" href="data:,">
 const [hash, selector]=VIEW
 const report=data=>fetch('/report',{method:'POST',body:JSON.stringify(data)})
 async function run(){
-  await fetch('/start')
+  if (!(await fetch('/start')).ok) throw Error('Cold load start failed')
   const frame=document.createElement('iframe')
   frame.width=390
   frame.height=844
@@ -139,8 +139,11 @@ class Phone(BaseHTTPRequestHandler):
     def do_GET(self):
         name = urlsplit(self.path).path.lstrip("/") or "index.html"
         if name == "start":
-            self.server.ready.wait(30)
-            sleep(self.server.delay)
+            self.server.arrived.set()
+            if not self.server.ready.wait(30):
+                self.send_error(503, "Load drivers did not rendezvous")
+                return
+            sleep(max(0, self.server.start + self.server.delay - monotonic()))
             self.send_response(204)
             self.end_headers()
             return
@@ -243,6 +246,18 @@ def check_drivers(pw):
     coverage(available, PLAYWRIGHT)
 
 
+def release_drivers(phones, ready, deadline):
+    # Target.createTarget acknowledges a window before its driver has
+    # necessarily requested /start. Anchor all delays to one instant.
+    for name, phone in phones.items():
+        if not phone.arrived.wait(max(0, deadline - monotonic())):
+            raise TimeoutError(f"{name} load driver missing at /start")
+    start = monotonic()
+    for phone in phones.values():
+        phone.start = start
+    ready.set()
+
+
 def check_load(engine, chrome=None):
     root = Path("dist")
     files = {f.relative_to(root).as_posix(): gzip.compress(f.read_bytes(), compresslevel=5, mtime=0)
@@ -256,6 +271,7 @@ def check_load(engine, chrome=None):
             target = VIEWS[name]
             phone = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", 0), Phone))
             phone.link, phone.report = Link(), Queue()
+            phone.arrived = Event()
             phone.driver = DRIVER.replace("VIEW", json.dumps(target)).encode()
             # Overlap downloads. Stagger parse and rendering to avoid
             # benchmarking competing views of the site on a single CPU.
@@ -276,8 +292,10 @@ def check_load(engine, chrome=None):
             for url in urls:
                 page = session.new_page(viewport={"width": 500, "height": 1000})
                 page.goto(url, wait_until="domcontentloaded")
-        ready.set()
-        deadline = monotonic() + 20
+        opened = monotonic()
+        deadline = opened + 20
+        release_drivers(phones, ready, deadline)
+        print(f"{engine} waited {(monotonic()-opened)*1000:.0f} ms for all load drivers", flush=True)
 
         def result(name):
             phone = phones[name]

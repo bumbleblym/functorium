@@ -1388,8 +1388,12 @@ focused check use `python3 -B test/load.py webkit`, another Playwright
 engine, or `python3 -B test/load.py chrome google-chrome`. Use a cold
 origin per 390 × 844 frame. Charge every compressed body to the same
 1.6 Mbit/s link for that phone, including concurrent preloads, with
-60 ms request latency. Overlap independent transfers and stagger their
-starts so expected completions are at least 600 ms apart. Keep both
+60 ms request latency. Wait for every empty driver to reach `/start`
+within the existing timeout. A window acknowledgement can precede
+the driver's request. Hold back one driver to verify that no phone
+starts early. Schedule all cold navigations from one instant, keeping
+their transfers independent. Stagger the starts so expected completions
+are at least 600 ms apart. Keep both
 the first-byte window and the expected paint of each navigation clear
 of the other phones’ expected paints through their rendering allowance. Retire each frame
 after measurement. Measure navigation through two consecutive refreshes with

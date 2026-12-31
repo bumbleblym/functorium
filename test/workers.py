@@ -194,6 +194,26 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
                 assert ('worker' in cause) == worker_error, cause
 
 
+def check_load_start():
+    from threading import Event
+    from load import release_drivers
+
+    # Chrome acknowledged both windows, but only the first reached /start.
+    # Expire the deadline without sleeping. No load may have been released.
+    ready = Event()
+    phones = {name: SimpleNamespace(arrived=Event()) for name in ('early', 'late')}
+    phones['early'].arrived.set()
+    try:
+        release_drivers(phones, ready, 0)
+    except TimeoutError as error:
+        assert 'late' in str(error) and not ready.is_set()
+    else:
+        raise AssertionError('Started cold loads before every driver arrived')
+    phones['late'].arrived.set()
+    release_drivers(phones, ready, 0)
+    assert ready.is_set() and phones["early"].start == phones["late"].start
+
+
 def check_timing_policy():
     from load import check, LIMIT_BYTES
     from outliers import Outliers
@@ -282,6 +302,7 @@ def check_frame_clocks():
     assert rows == [(6, 49, 2), (55, 16, None)], rows
 
 if __name__ == "__main__":
+    check_load_start()
     check_timing_policy()
     check_budget_phases()
     check_frame_clocks()
