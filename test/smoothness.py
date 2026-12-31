@@ -115,6 +115,19 @@ def focus_scope(page):
     session.detach()
 
 
+def paced_ticks(count, now=monotonic, pause=sleep):
+    # The document gets every exact vsync. Pace the external driver
+    # from its last actual dispatch, including after a late capture.
+    start = due = now()
+    for i in range(count):
+        remaining = due - now()
+        if remaining > 0:
+            pause(remaining)
+        sent = now()
+        yield start + i/HZ, sent
+        due = sent + 1/HZ
+
+
 def record(page):
     # A request waits for all compositor stages. Supply the same vsync to
     # rAF and native animations, even when the CDP client wakes late. Do
@@ -129,12 +142,9 @@ def record(page):
     session.send('Tracing.start', dict(categories='-*,blink.user_timing,devtools.timeline,'
                        'disabled-by-default-display.framedisplayed,disabled-by-default-devtools.timeline.frame'))
     page.evaluate('() => { window.trip = ('+TRIP+')() }')
-    start = monotonic()
     ticks, damage, images = [], [], []
-    for i in range(5*HZ):
-        at = start + i/HZ
-        sleep(max(0, at-monotonic()))
-        ticks.append(monotonic()*1e6)
+    for at, dispatch in paced_ticks(5*HZ):
+        ticks.append(dispatch*1e6)
         # Capture within this BeginFrame. A separate screenshot request
         # would advance Chrome and could miss a repeated presentation.
         result = session.send(tick, dict(frameTimeTicks=at*1000, interval=PERIOD,
@@ -182,7 +192,14 @@ def presentations(events, damage, label="control"):
     assert len({layer for layer,_ in requested})==1, 'Ambiguous compositor source'
     if incomplete-presented:
         print(label, "missing tiles at ticks", [i for i,k in enumerate(requested) if k in incomplete-presented], flush=True)
-    return {i:swaps[i] for i,k in enumerate(requested) if damage[i] and k in draws and k in presented}
+    shown = {i:swaps[i] for i,k in enumerate(requested) if damage[i] and k in draws and k in presented}
+    if label != "control" and shown:
+        first, last = min(shown), max(shown)
+        for i, k in enumerate(requested):
+            if first < i < last and i not in shown:
+                print(label, "incomplete tick", i, "damage/draw/presented", damage[i],
+                      k in draws, k in presented, flush=True)
+    return shown
 
 
 def frames(events, ticks, damage):
@@ -279,6 +296,20 @@ def controls():
         except AssertionError:
             return
         raise AssertionError(('accepted a frame regression',args,kwargs))
+
+    # One capture takes over four refreshes. The next fast captures must
+    # stay paced and Chromium must still see every consecutive timestamp.
+    clock = 0
+    def advance(delay):
+        nonlocal clock
+        clock += delay
+    virtual, actual = [], []
+    for at, sent in paced_ticks(6, lambda: clock, advance):
+        virtual.append(at)
+        actual.append(sent)
+        advance(.07 if len(actual) == 2 else .001)
+    assert virtual == [i/60 for i in range(6)]
+    assert all(y-x >= 1/60-1e-9 for x,y in zip(actual, actual[1:])), actual
 
     frame = dict(args=dict(layerTreeId=7, frameSeqId=12))
     report = dict(layer_tree_host_id=7, frame_sequence=12, state='STATE_PRESENTED_ALL',

@@ -1571,7 +1571,9 @@ the trip and that only the rows fade at its edges.
 The Chromium budget also runs [the phone compositor check](test/smoothness.py).
 Use the pinned headless shell at 390 × 664 CSS pixels with a separate
 browser per journey. Pace BeginFrame at 60 Hz and wait for the compositor
-to finish each requested refresh. Include the press, first launch and
+to finish each requested refresh. After a late capture, pace dispatch
+from the last actual request. Supply every consecutive 60 Hz timestamp
+to the browser and log the accumulated driver delay. Include the press, first launch and
 opening, selection, confirmation, reopening and cancellation. Require
 damage, a draw and a complete presentation for that layer tree and frame
 number. A late swap acknowledgement can arrive in the next command.
