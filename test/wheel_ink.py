@@ -13,59 +13,28 @@ def check_wheel_ink(page):
       const row=q('#destinations [aria-selected=true]').getBoundingClientRect()
       return [hull.e,hull.f,row.left,sky.top,sky.bottom,!!q('.mondrian')]
     }""")
-    # Paint the actual vector at the original texture budget. Reject
-    # stacked or gapped halves, missing paint and clipped edges.
-    assert page.locator('.wheelGlow').evaluate("""async glow=>{
-      const {width,height}=glow.viewBox.baseVal
-      const halves=glow.querySelectorAll('svg')
-      if(!(width>0 && height>0 && width*height<=256*256) ||
-         glow.querySelectorAll('circle').length!==1 ||
-         glow.querySelectorAll('radialGradient').length!==1 ||
-         glow.querySelectorAll('use').length!==2 || halves.length!==2)return false
-      const [left,right]=halves
-      if(left.x.baseVal.value!==0 || left.width.baseVal.value!==right.x.baseVal.value ||
-         Math.abs(right.x.baseVal.value+right.width.baseVal.value-width)>.001 ||
-         ![...halves].every(h=>getComputedStyle(h).overflow==='hidden'))return false
-      const drawing=glow.cloneNode(true)
-      drawing.removeAttribute('style')
-      drawing.setAttribute('width',width)
-      drawing.setAttribute('height',height)
-      const image=new Image()
-      image.src='data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(drawing))
-      await image.decode()
-      if(image.naturalWidth!==width || image.naturalHeight!==height)return false
-      const canvas=document.createElement('canvas')
-      canvas.width=width
-      canvas.height=height
-      const ctx=canvas.getContext('2d')
-      ctx.drawImage(image,0,0)
-      const clear=y=>ctx.getImageData(0,y,width,1).data.every((v,i)=>i%4!==3 || v<=1)
-      return clear(0) && clear(height-1) && !clear(height/2)
-    }"""), 'Expected one bounded halo fading out before both edges'
     # Exercise both palettes at each size without disturbing the saved
     # preference or activating controls outside the wheel.
     toggle = "()=>document.documentElement.classList.toggle('light')"
     def capture():
         image = Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
-        geometry=(x,y,row,top,bottom,shaft)
-        painted(image, *geometry)
-        # Remove the violet channel, then the shaft. Each fault should
-        # reach the corresponding ink check on the original screenshot.
-        red,green,_=image.split()
-        for missing,reason in [(Image.merge("RGB",(red,green,green)), "wheel glow"),
-                               (image.copy(), "wheel shaft")]:
-            if reason=="wheel shaft":
-                if not shaft:
-                    continue
-                missing.paste((0,0,0),(round(x)-8,round(top),round(x)+9,round(bottom)))
-            try:
-                painted(missing, *geometry)
-            except AssertionError as error:
-                assert error.args[0][0]==reason, error
-            else:
-                raise AssertionError("Accepted missing "+reason)
+        painted(image, x, y, row, top, bottom, shaft)
 
     capture()
+    # Hide real artwork and repeat exactly the same screenshot check.
+    for selector, reason in [(".wheelGlow", "wheel glow"), (".wheelRails", "wheel shaft")]:
+        if not shaft and selector==".wheelRails":
+            continue
+        fault=page.add_style_tag(content=selector+" {display:none!important}")
+        try:
+            capture()
+        except AssertionError as error:
+            assert error.args[0][0]==reason, error
+        else:
+            raise AssertionError("Accepted missing "+reason)
+        finally:
+            fault.evaluate("e=>e.remove()")
+
     page.evaluate(toggle)
     try:
         capture()

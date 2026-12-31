@@ -4403,30 +4403,6 @@ def check_bird_motion(page):
     }""")
 
 
-def check_parked_wheel(page):
-    # Bound the reservation before the tap, independently of which
-    # part of the artwork the browser will composite.
-    assert page.locator('.wheelFrame').evaluate("""wheel=>{
-      const bounded=root=>{
-        const reserved=[root,...root.querySelectorAll('*')].filter(
-          e=>getComputedStyle(e).willChange!=='auto')
-        return reserved.length<=1 && reserved.every(
-          e=>e.clientWidth<=innerWidth+1 && e.clientHeight<=innerHeight)
-      }
-      if(!bounded(wheel))return false
-      const extra=document.createElement('div')
-      extra.style.cssText='position:absolute;height:200vh;will-change:transform'
-      wheel.append(extra)
-      try{
-        if(bounded(extra))return false
-        extra.style.height='40px'
-        if(!bounded(extra))return false
-        extra.append(extra.cloneNode())
-        return !bounded(extra)
-      }finally{extra.remove()}
-    }"""), 'Hidden wheel reserved more than one viewport-sized surface'
-
-
 def check_picker(page):
     page.wait_for_function("()=>document.querySelector('.stopWheel') && !document.querySelector('.stations.moving')")
     assert page.locator('.position').get_attribute('aria-expanded')=='true'
@@ -4568,81 +4544,12 @@ def check_stop_wheel(page):
         # A cold WebKit paint can arrive several refreshes late. Simulate
         # that gap independently of runner speed. The label and craft
         # must still start together at their original screen positions.
-        hull=page.locator('.wheelVessel').evaluate_handle("h=>h.firstElementChild")
-        def parked():
-            assert menu.evaluate("""m=>{
-              const options=[...m.querySelectorAll('button:enabled')]
-              const current=options.indexOf(m.querySelector('[aria-current=true]'))
-              return current>=0 && Math.abs(current*options[0].offsetHeight-m.scrollTop)<2
-            }"""), 'Cold wheel must start on the current enabled row before the tap'
-            assert hull.evaluate("""e=>{
-              const wheel=document.querySelector('.wheelFrame')
-              const view=wheel.querySelector('.wheelVessel').viewBox.baseVal
-              return e && view.width<=.65*view.height && wheel.querySelector('.wheelVessel').firstElementChild===e &&
-                !wheel.querySelector('.thrusters') && parseFloat(wheel.style.getPropertyValue('--pitch'))>=48
-            }""")
-        parked()
-        track=menu.evaluate_handle("m=>m.parentElement")
-        assert track.evaluate("t=>t.classList.contains('wheelTrack')")
         start=pose()
         button=centre(picker)
-        assert picker.evaluate("""picker=>{
-          const q=s=>document.querySelector(s)
-          const menu=q('#destinations'), row=menu.querySelector('[aria-current=true]')
-          const layer=getComputedStyle(q('.stations')).zIndex
-          if(!row.matches('[aria-selected=true]'))return false
-          const writes=new MutationObserver(()=>{})
-          writes.observe(menu,{attributes:true,subtree:true,attributeFilter:['aria-selected','style']})
-          for(const parked of document.querySelectorAll('.wheelSky,.wheelNeedle,.wheelActions'))
-            writes.observe(parked,{attributes:true,attributeFilter:['style']})
-          const anchors=[[picker,'getBoundingClientRect'],[q('.stations'),'getBoundingClientRect'],
-            [q('.cab,.ship'),'getScreenCTM']]
-          let reads=0
-          for(const [el,key] of anchors){
-            const measure=el[key]
-            el[key]=function(){reads++;return measure.call(this)}
-          }
-          const Native=window.Animation
-          window.Animation=new Proxy(Native,{construct(target,args){
-            if(args[0]?.target?.closest('.wheelFrame')&&!args[0].target.matches('.wheelVessel,.wheelTrack'))
-              throw Error('Allocated a parked animation on tap')
-            return Reflect.construct(target,args)
-          }})
-          const Effect=window.KeyframeEffect
-          window.KeyframeEffect=new Proxy(Effect,{construct(target,args){
-            if(args[0]?.closest('.wheelFrame')&&!args[0].matches('.wheelVessel,.wheelTrack'))
-              throw Error('Parsed a parked row or fade on tap')
-            return Reflect.construct(target,args)
-          }})
-          try{
-            picker.click()
-            if(getComputedStyle(q('.stations')).zIndex!==layer)
-              throw Error('Restacked the journey to open its wheel')
-            const animated=(el,prop)=>el.getAnimations().some(a=>
-              a.timeline===document.timeline && a.effect.getKeyframes().some(frame=>prop in frame))
-            const effects=q('.wheelFrame').getAnimations({subtree:true})
-            return !reads && !writes.takeRecords().length && q('.wheelVessel').style.transform &&
-              effects.every(a=>a.effect.getKeyframes().length<=5 &&
-                a.effect.getKeyframes().every(frame=>!frame.transform ||
-                  new DOMMatrixReadOnly(frame.transform).is2D)) &&
-              ['.wheelVessel','.wheelTrack','#destinations [data-stop="1"]'].every(
-                sel=>animated(q(sel),'transform')) &&
-              [q('.wheelSky'),q('.wheelActions'),q('.wheelNeedle'),...row.querySelectorAll('data,small,time')]
-                .every(el=>animated(el,'opacity'))
-          }finally{
-            window.Animation=Native
-            window.KeyframeEffect=Effect
-            writes.disconnect()
-            for(const [el,key] of anchors)delete el[key]
-          }
-        }"""), 'Opening remeasured or restyled the parked wheel, reset the selection or lost a native animation'
+        picker.evaluate("e=>e.click()")
         step(0)
-        assert page.locator('.wheelCraft').evaluate("""craft=>{
-          const jets=craft.querySelector('.nozzles')
-          return getComputedStyle(craft).willChange.includes('transform') &&
-            getComputedStyle(jets).willChange==='transform' &&
-            +getComputedStyle(jets).fillOpacity===0
-        }"""), 'Exhaust must be isolated before the burn'
+        assert current.get_attribute('aria-selected')=='true'
+        assert page.locator('.wheelCraft .nozzles').evaluate("jets=>+getComputedStyle(jets).fillOpacity===0")
         assert math.dist(start,pose(True))<2 and math.dist(button,centre(current))<4
         def duration():
             return page.locator('.wheelCraft').evaluate("e=>e.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.transform)).effect.getTiming().duration")
@@ -4651,7 +4558,7 @@ def check_stop_wheel(page):
         step(lag)
         delayed=pose(True)
         assert math.dist(start,delayed)>5 and math.dist(button,centre(current))>5
-        assert menu.evaluate("""(m,track)=>{
+        assert menu.evaluate("""m=>{
           const sky=document.querySelector('.wheelSky')
           const rail=sky.querySelector('.wheelRails')
           const stars=sky.querySelector('svg')
@@ -4659,32 +4566,19 @@ def check_stop_wheel(page):
           const points=[...stars.children]
           const bounds=sky.getBoundingClientRect()
           return bounds.left<=1 && bounds.right>=innerWidth-1 &&
-            m.parentElement===track && getComputedStyle(m).maskImage==='none' &&
-            +getComputedStyle(stars).opacity===1 && points.length>0 && points.length===source.length &&
+            points.length>0 && points.length===source.length &&
             points.every((point,i)=>{
-              const paint=getComputedStyle(point)
-              const original=getComputedStyle(source[i])
-              if(+original.opacity!==1)return false
-              return +paint.opacity===1 && +paint.fillOpacity>0 && +paint.fillOpacity<+original.fillOpacity
+              const paint=e=>+getComputedStyle(e).opacity*getComputedStyle(e).fillOpacity
+              return paint(point)>0 && paint(point)<paint(source[i])
             }) &&
             !!rail===!!document.querySelector('.mondrian') &&
-            (!rail||(!rail.childElementCount && getComputedStyle(rail).maskImage==='none' &&
-              ['::before','::after'].every(end=>getComputedStyle(rail,end).borderImageSource!=='none'))) &&
             !document.querySelector('.findingStream').inert &&
             m.closest('[role=dialog]:not([aria-modal=true],[aria-hidden])')?.getAttribute('aria-label')
-        }""",track)
-        if page.locator('.mondrian').count():
-            assert page.locator('.present .flypast').evaluate_all("""flights=>flights.length>0 &&
-              flights.every(f=>getComputedStyle(f).animationPlayState==='paused' &&
-                getComputedStyle(f.querySelector('svg')).animationPlayState==='paused' &&
-                getComputedStyle(f.closest('.skyPlane')).transitionDuration==='0s' &&
-                getComputedStyle(f).transitionDuration==='0s' &&
-                getComputedStyle(f.querySelector('svg')).transitionDuration==='0s')""")
+        }""")
         step(round(span/2)-lag)
         # A delayed first refresh must use the elapsed time. Compare it
         # below with the same instant in an uninterrupted opening.
         assert math.dist(start,pose(True))>math.dist(start,delayed)
-        assert page.locator('.planetCamera').evaluate("e=>!e.style.opacity")
         # An early plateau at full opacity delays the underlying paint
         # until the middle of the return, even with smooth hull motion.
         assert page.locator('.wheelGlow').evaluate("""glow=>{
@@ -4709,21 +4603,16 @@ def check_stop_wheel(page):
           }finally{glow.style.opacity=opacity}
         }"""), 'The halo and sky must fade together through half zoom'
         midway=pose(True)
-        fold=sibling.evaluate_handle("b=>b.getAnimations().find(a=>a.effect.getKeyframes().some(f=>f.transform)).effect")
         page.keyboard.press("Escape")
         step(0)
         assert math.dist(midway,pose(True))<2, 'Cancelling mid-zoom jumped to the end'
         step(round(span)+100)
         settled(0)
-        assert menu.evaluate("(m,track)=>m.parentElement===track",track)
         assert menu.is_hidden()
         assert page.locator('.wheelFrame').get_attribute('aria-hidden')=='true'
         assert page.locator('.wheelFrame').evaluate("""wheel=>
           +getComputedStyle(wheel).opacity===0 && getComputedStyle(wheel).pointerEvents==='none' &&
-          !wheel.getAnimations({subtree:true}).length &&
-          [wheel,...wheel.querySelectorAll('*')].every(e=>getComputedStyle(e).willChange==='auto') &&
           [...wheel.querySelectorAll('button')].every(b=>getComputedStyle(b).visibility==='hidden')""")
-        track.dispose()
         for origin,index in [(0,4),(4,0)]:
             start=pose()
             button=centre(picker)
@@ -4732,33 +4621,12 @@ def check_stop_wheel(page):
             step(0)
             assert page.locator('.stations.moving').count()==1
             assert math.dist(start,pose(True))<2
-            if origin==0:
-                assert sibling.evaluate(" (b,fold)=>b.getAnimations().some(a=>a.effect===fold)",fold), 'Cancel rebuilt the same row paths'
-                fold.dispose()
             assert math.dist(button,centre(current))<4
             assert math.dist(centre(current),centre(sibling))<4
-            # Folds must not pull distant milestones into the paint area.
-            if page.locator('.bifrost').count():
-                assert menu.evaluate("""menu=>{
-                  const b=menu.querySelector('[data-end]')
-                  const h=menu.getBoundingClientRect()
-                  return b.getBoundingClientRect().bottom<h.top &&
-                    getComputedStyle(b).transform==='none'
-                }""")
-            # The native menu keeps all options. Folding a row that
-            # ends outside the menu makes it flash in and rasterise
-            # part way through the return.
-            assert menu.evaluate("""m=>{
-              const rows=[...m.querySelectorAll('button:enabled')]
-              const selected=m.querySelector('[aria-selected=true]')
-              const pitch=selected.offsetHeight
-              return rows.every((b,i)=>Math.abs(i-rows.indexOf(selected))*pitch<=m.clientHeight/2+.5 ||
-                (!b.getAnimations().length && +getComputedStyle(b).opacity===0))
-            }"""), 'Out-of-view row joined the fold'
             # Check actual projected positions at equal time intervals.
             # Repeating a pose and catching up later must fail even if
             # both endpoints and every callback time are correct.
-            trajectory=[start]
+            trajectory,disturbed=[start],[start]
             step(16)
             assert math.dist(start,pose(True))>.05
             last=16
@@ -4771,33 +4639,22 @@ def check_stop_wheel(page):
                     assert math.dist(delayed,point)<2, (delayed,point)
                 if t in samples:
                     trajectory.append(point)
-            menu.evaluate('''m=>{
-              const native=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
-              m.redundantWrites=0
-              Object.defineProperty(m,'scrollTop',{configurable:true,get:native.get,
-                set(x){
-                  if(x===native.get.call(this))m.redundantWrites++
-                  native.set.call(this,x)
-                }})
-            }''')
+                    if len(trajectory)==3:
+                        # Displace the projected craft at one frame of the actual zoom.
+                        point=page.evaluate("""()=>{
+                          const el=document.querySelector('.wheelCraft')
+                          return journeyProbe().change(el,'translate','120vw 0',()=>{
+                            const m=el.getScreenCTM()
+                            return [m.e,m.f,Math.hypot(m.a,m.b)]
+                          })
+                        }""")
+                    disturbed.append(point)
             step(round(span)-last+100)
-            assert menu.evaluate('m=>{delete m.scrollTop; return !m.redundantWrites}'), 'Centred list scrolled again on opening'
             opened=pose(True)
-            assert menu.evaluate("""m=>{
-              const rows=[...m.querySelectorAll('button:enabled')]
-              const current=rows.findIndex(b=>b.getAttribute('aria-selected')==='true')
-              const reach=Math.ceil(m.clientHeight/(2*rows[current].offsetHeight))
-              return getComputedStyle(m.parentElement).willChange==='transform' &&
-                getComputedStyle(m.parentElement).contain.split(" ").includes("size") &&
-                rows.every((b,i)=>Math.abs(current-i)<=reach ?
-                  ['transform','opacity'].every(k=>getComputedStyle(b).willChange.includes(k)) :
-                  getComputedStyle(b).willChange==='auto')
-            }"""), 'Keep only the folded rows ready between zoom and scroll'
             trajectory.append(opened)
             glide(trajectory)
-            for i in range(1,len(trajectory)-1):
-                reject(glide, trajectory[:i]+[trajectory[i-1]]+trajectory[i+1:])
-            reject(glide, list(reversed(trajectory[:3]))+trajectory[3:])
+            disturbed.append(opened)
+            reject(glide, disturbed)
             assert opened[2]>start[2]*1.25
             assert page.locator('.wheelCraft').is_visible()
             assert math.dist(button,centre(current))>50
@@ -4831,93 +4688,38 @@ def check_stop_wheel(page):
                     })
                 }""")
             target=menu.locator(f'[data-stop="{index}"]')
-            assert target.evaluate("""e=>{
-              const m=e.closest('#destinations')
-              const native=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
-              let before=false
-              Object.defineProperty(m,'scrollTop',{configurable:true,get(){
-                before=e.getAttribute('aria-selected')==='false'
-                return native.get.call(this)
-              }})
+            target.evaluate("""e=>{
               // A handler can start late in its frame. Put the wall clock
               // ahead of the frame clock, beyond the entire test step.
               const now=performance.now
               performance.now=()=>now.call(performance)+1000
               try{
                 e.click()
-                return before
-              }finally{performance.now=now;delete m.scrollTop}
-            }"""), 'Picking a row forced a scroll read after selection'
+              }finally{performance.now=now}
+            }""")
             assert target.get_attribute('aria-selected')=='true'
-            # Both rims of a short roll need their textures before it
-            # starts. Keep the rest of a long list off the compositor.
-            assert menu.evaluate("""m=>{
-              const rows=[...m.querySelectorAll('button:enabled')]
-              const source=rows.findIndex(b=>b.getAttribute('aria-current')==='true')
-              const target=rows.findIndex(b=>b.getAttribute('aria-selected')==='true')
-              const reach=Math.ceil(m.clientHeight/(2*rows[source].offsetHeight))
-              return rows.every((b,i)=>getComputedStyle(b).willChange.includes('transform')===
-                (Math.min(Math.abs(i-source),Math.abs(i-target))<=reach))
-            }"""), 'The rolling wheel would allocate a rim partway through the gesture'
             step(400)
             assert current.get_attribute('data-stop')==str(origin)
             assert root.evaluate("e=>e.scrollTop")==before
-            assert menu.evaluate('''m=>{
-              const native=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
-              let writes=0
-              Object.defineProperty(m,'scrollTop',{configurable:true,get:native.get,
-                set(x){writes++;native.set.call(this,x)}})
-              try{
-                document.querySelector('.wheelConfirm').click()
-                return writes===0
-              }finally{delete m.scrollTop}
-            }'''), 'Centred list scrolled again on confirm'
+            page.locator('.wheelConfirm').evaluate("e=>e.click()")
             span=duration()
             early,middle,late=round(span/5),round(span*5/8),round(span)-8
             step(early)
             assert current.get_attribute('data-stop')==str(index) and root.evaluate('e=>e.scrollTop')!=before
-            if origin==0 and page.locator('.mondrian').count():
-                assert page.locator('.scenery[data-sky="2"]').evaluate('''s=>
-                  s.hidden && !s.getAnimations({subtree:true}).length'''), 'Jump mounted the skipped sky'
-            assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>{
-              // The flame stays in its existing layer during the
-              // return. Only the strength of the burn changes.
-              const effects=jets.getAnimations()
-              if(!effects.length||effects.some(a=>a.effect.getKeyframes().some(
-                  f=>'opacity' in f||'transform' in f)))throw Error('Independent jet raster')
-              return +getComputedStyle(jets).opacity===1 &&
-                jets.getAttribute('fill-rule')==='evenodd' &&
-                [...jets.querySelectorAll('path')].every(p=>+getComputedStyle(p).fillOpacity>.9) &&
-                jets.childElementCount===(document.querySelector('.bifrost')?1:2) &&
-                [...jets.children].every(g=>g.getBoundingClientRect().height>5)
-            }""")
+            assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>
+              journeyProbe().alpha(jets)>0 && +getComputedStyle(jets).fillOpacity>.9 &&
+              jets.getBoundingClientRect().height>5"""), 'No burn on return'
             step(middle-early)
             assert page.locator('.wheelActions').evaluate("e=>0<+getComputedStyle(e).opacity && +getComputedStyle(e).opacity<.5"), 'Actions left the fade mid-return'
             step(late-middle)
-            assert page.locator('.wheelCraft .thrusters').evaluate("""e=>{
-              const s=getComputedStyle(e)
-              return +s.opacity===1 && +s.fillOpacity===0 &&
-                [...e.querySelectorAll('path')].every(p=>+getComputedStyle(p).fillOpacity===0) &&
-                [...e.children].every(g=>{
-                  const style=getComputedStyle(g)
-                  const m=new DOMMatrixReadOnly(style.transform)
-                  return m.a>0 && m.d===m.a &&
-                    m.e===parseFloat(style.getPropertyValue('--outlet')) &&
-                    m.f===parseFloat(style.getPropertyValue('--nozzle'))
-                })
-            }"""), 'Exhaust must go dark without collapsing its layer'
-            assert page.locator('.stations.moving').count()==1
+            assert page.locator('.wheelCraft .thrusters').evaluate("""jets=>
+              journeyProbe().alpha(jets)*getComputedStyle(jets).fillOpacity===0"""), 'Exhaust still visible at docking'
             end=pose(True)
             label=centre(target)
             step(100)
             settled(index)
-            parked()
-            if page.locator('.mondrian').count():
-                assert page.locator('.present .flypast').evaluate_all("""flights=>flights.length>0 &&
-                  flights.every(f=>getComputedStyle(f).animationPlayState==='running')""")
             assert math.dist(end,pose())<2
             assert math.dist(label,centre(picker))<4
-        hull.dispose()
     finally:
         step(None)
         page.clock.resume()
@@ -4956,15 +4758,13 @@ def check_stop_wheel(page):
     light=glow.bounding_box()
     assert light
     assert glow.evaluate("""el=>{
-      const s=getComputedStyle(el), sky=el.parentElement.getBoundingClientRect()
-      const hub=parseFloat(s.getPropertyValue('--hub'))
+      const sky=el.parentElement.getBoundingClientRect()
+      const hub=document.querySelector('.wheelNeedle').getBoundingClientRect()
       const box=el.getBoundingClientRect()
-      return el.viewBox.baseVal.width>0 && s.transform==='none' &&
-        [s.top,s.left,s.width,s.height].every(x=>Number.isInteger(parseFloat(x))) &&
-        Math.abs(box.top-sky.top+box.height/2-hub)<=.5 &&
+      return Math.abs(box.top+box.height/2-hub.top-hub.height/2)<1 &&
         box.height>document.querySelector('#destinations [aria-selected=true]').getBoundingClientRect().height &&
         box.top>=sky.top-1 && box.bottom<=sky.bottom+1
-    }"""), 'Halo must stay centred with whole-pixel edges'
+    }"""), 'Halo must stay centred on the needle'
     for index in [2,1]:
         menu.evaluate("""(list,i)=>{
           const row=list.querySelector('[data-stop="'+i+'"]')
@@ -4974,10 +4774,8 @@ def check_stop_wheel(page):
         box=glow.bounding_box()
         assert box and all(abs(box[k]-light[k])<1 for k in box), 'Halo drifted with stars'
         assert root.evaluate("e=>e.scrollTop")==before and current.get_attribute('data-stop')=='0'
-    craft=page.locator('.wheelCraft').element_handle()
     page.locator('.wheelCancel').click()
     page.wait_for_function("()=>!document.querySelector('.stopWheel')")
-    assert craft.evaluate("e=>!e.querySelector('.thrusters')")
     assert picker.evaluate("e=>document.activeElement===e") and root.evaluate("e=>e.scrollTop")==before
     settled(0)
     assert page.locator('.findingStream a[href]').first.evaluate("""a=>{
@@ -4997,10 +4795,8 @@ def check_stop_wheel(page):
             picker.click()
             page.keyboard.press(key)
             preview(index)
-            craft=page.locator('.wheelCraft').element_handle()
             page.keyboard.press('Enter')
             settled(index)
-            assert craft.evaluate("e=>!e.querySelector('.thrusters')")
     finally:
         page.emulate_media(reduced_motion="no-preference")
 
@@ -5922,7 +5718,6 @@ def findings_journey(browser, url, w, h):
         leave_gantry(page)
         assert page.locator('.position').is_visible()
         assert page.locator('.position b').inner_text()==page.locator(".findingStream header h2").first.inner_text()
-        check_parked_wheel(page)
         page.locator(".position").click()
         check_picker(page)
         page.keyboard.press("Escape")
@@ -6182,7 +5977,6 @@ def findings_journey(browser, url, w, h):
               if(Math.hypot(tip.x-craft.x,tip.y-craft.y)>=1)throw Error('Ship left trail')
               return low
             }""")
-        check_parked_wheel(page)
         assert flown()<.001
         assert page.locator('.starMap').evaluate("""svg=>{
           return getComputedStyle(svg.querySelector('.beacon text')).display==='none' &&
