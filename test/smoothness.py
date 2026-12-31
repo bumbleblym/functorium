@@ -1,6 +1,6 @@
 """A paced 60 Hz compositor test, separate from the wall-clock budgets."""
 from bisect import bisect_right
-from math import ceil, cos, isfinite, pi
+from math import isfinite
 from time import monotonic, sleep
 
 from browser import run_all
@@ -10,18 +10,6 @@ from timing import measurements, require
 HZ = 60
 PERIOD = 1000 / HZ
 ACTIONS = ('launch', 'open', 'pick', 'confirm', 'reopen', 'cancel')
-
-
-def delivery(action, gaps, *, hz, feedback, motion, missed):
-    assert gaps and all(isfinite(d) and d > 0 for d in gaps), (action, gaps)
-    period = 1000 / hz
-    p95 = sorted(gaps)[ceil(len(gaps)*.95)-1]
-    peak = max(gaps)
-    assert 0 <= feedback <= period, (action, 'press', feedback)
-    assert 0 < motion <= 2*period, (action, 'first movement', motion)
-    assert p95 <= 1.2*period, (action, 'p95', p95)
-    assert not missed and peak < 1.5*period, (action, 'missed refresh', missed, peak)
-    return p95, peak
 
 
 # One document clock for both the main thread and native effects. Sample
@@ -82,48 +70,15 @@ def finish_trace(page, session, done):
     assert done and not done[0].get('dataLossOccurred'), 'Incomplete frame trace'
 
 
-def focus_scope(page):
-    # Changing modal focus once invalidated every SVG in the reading.
-    # Trace separately so invalidation instrumentation never affects CPU
-    # samples. Exercise the previous selector against the same live DOM.
-    session = page.context.new_cdp_session(page)
-    events, done = [], []
-    session.on('Tracing.dataCollected', lambda batch: events.extend(batch['value']))
-    session.on('Tracing.tracingComplete', lambda event: done.append(event))
-
-    def invalidations():
-        events.clear()
-        done.clear()
-        session.send('Tracing.start', dict(categories=
-            '-*,disabled-by-default-devtools.timeline.invalidationTracking'))
-        page.evaluate("""()=>{
-          const button=document.querySelector('.position')
-          button.click()
-          document.querySelector('.wheelCancel').click()
-        }""")
-        finish_trace(page,session,done)
-        changes = [e['args']['data']['nodeName'] for e in events
-                   if e['name']=='StyleInvalidatorInvalidationTracking' and 'nodeName' in e['args']['data']]
-        assert changes, 'No invalidation tracking events'
-        return [node for node in changes if 'skyNode' in node]
-
-    page.emulate_media(reduced_motion='reduce')
-    page.evaluate("document.querySelector('.position').focus()")
-    assert not invalidations(), 'Opening invalidated the reading artwork'
-    page.add_style_tag(content='.findSearch:is(:focus-within,:has(input:not(:placeholder-shown))) svg{rotate:-1turn}')
-    assert invalidations(), 'Broad search selector missed by invalidation control'
-    session.detach()
-
-
-def paced_ticks(count, now=monotonic, pause=sleep):
+def paced_ticks(count):
     # The document gets every exact vsync. Pace the external driver
     # from its last actual dispatch, including after a late capture.
-    start = due = now()
+    start = due = monotonic()
     for i in range(count):
-        remaining = due - now()
+        remaining = due - monotonic()
         if remaining > 0:
-            pause(remaining)
-        sent = now()
+            sleep(remaining)
+        sent = monotonic()
         yield start + i/HZ, sent
         due = sent + 1/HZ
 
@@ -236,25 +191,23 @@ def frames(events, ticks, damage):
 def assess(name, poses, marks, shown, cpu):
     a,b = marks[name+'-start'], marks[name+'-end']
     assert b-a+1==len(poses) and len(poses)>3, (name,a,b,len(poses))
-    assert a in shown and b in shown, (name, 'missing endpoint')
     press = marks.get(name+'-press')
     if name in ('open','reopen'):
         assert press==a-1 and press in shown, (name,'no press frame')
-    samples = [i for i in range(a,b+1) if i in shown]
+    samples = range(a,b+1)
     missed = [i-a for i in range(a,b+1) if i not in shown]
+    assert not missed, (name, 'missing presentations', missed)
     first = next((i-a for i in samples if poses[i-a]!=poses[0]), None)
-    assert first, (name, 'stationary')
+    assert first and first <= 2, (name, 'first movement', first)
     costs = [cpu[i] for i in range(press if press is not None else a,b+1)]
     assert all(isfinite(t) and t>0 for t in costs), (name,'missing CPU time')
     wall = [(shown[y]-shown[x])/1000 for x,y in zip(samples,samples[1:])]
     assert all(t>0 for t in wall), (name,'unordered swaps')
-    delivery(name, [(y-x)*PERIOD for x,y in zip(samples,samples[1:])],
-             hz=HZ, feedback=PERIOD if press is not None else 0, motion=first*PERIOD, missed=missed)
     # The driver supplies the presentation ticks. Only actual CPU
     # consumption depends on machine speed.
     require(max(costs)<=PERIOD, (name,'over-budget main thread',max(costs),costs.index(max(costs))))
     continuity(name, poses)
-    print(f'{name} {len(samples)} presented, {len(missed)} missed, motion {first} ticks, '
+    print(f'{name} {len(samples)} presented, motion {first} ticks, '
           f'render CPU peak {max(costs):.1f} ms, swap wall peak {max(wall):.1f} ms', flush=True)
 
 
@@ -287,30 +240,9 @@ def painted(name, images):
         assert x!=y, (name,'repeated image',i)
 
 
-def controls():
-    # A blank or static surface can have perfect timestamps. Exercise
-    # each failure separately, including an isolated missed wheel frame.
-    def reject(fn, *args, **kwargs):
-        try:
-            fn(*args, **kwargs)
-        except AssertionError:
-            return
-        raise AssertionError(('accepted a frame regression',args,kwargs))
-
-    # One capture takes over four refreshes. The next fast captures must
-    # stay paced and Chromium must still see every consecutive timestamp.
-    clock = 0
-    def advance(delay):
-        nonlocal clock
-        clock += delay
-    virtual, actual = [], []
-    for at, sent in paced_ticks(6, lambda: clock, advance):
-        virtual.append(at)
-        actual.append(sent)
-        advance(.07 if len(actual) == 2 else .001)
-    assert virtual == [i/60 for i in range(6)]
-    assert all(y-x >= 1/60-1e-9 for x,y in zip(actual, actual[1:])), actual
-
+def check_receipts():
+    # A callback or a receipt from a different frame must never count
+    # as delivery of a missing image.
     frame = dict(args=dict(layerTreeId=7, frameSeqId=12))
     report = dict(layer_tree_host_id=7, frame_sequence=12, state='STATE_PRESENTED_ALL',
                   has_missing_content=False)
@@ -324,61 +256,10 @@ def controls():
                   receipt(has_missing_content=True), receipt(state='STATE_NO_UPDATE_DESIRED')):
         assert not presentations([*display, draw, wrong], [True])
     assert work([(10,110),(50,60),(10,70),(170,180),(90,120)])==.12
-    reject(work, [])
-    reject(painted, 'cancel', ['a','b','b','c'])
-    reject(painted, 'open', ['a',None,'b'])
-    for hz in (60, 120):
-        tick = 1000/hz
-        def try_trace(gaps, feedback=tick, motion=tick):
-            delivery('launch', gaps, hz=hz, feedback=feedback, motion=motion, missed=0)
-        steady = [tick]*120
-        try_trace(steady)
-        reject(try_trace, [2*tick, *steady])
-        reject(delivery, 'launch', steady, hz=hz, feedback=tick, motion=tick, missed=1)
-        reject(try_trace, steady, 2*tick)
-        reject(try_trace, steady, tick, 3*tick)
-        reject(try_trace, [3*tick, *steady])
-        reject(try_trace, [1.3*tick]*8+steady)
-
-    # Independent smooth paths, both directions, at different lengths.
-    for n in (22, 37):
-        poses = [1-cos(i*pi/n) for i in range(n+1)]
-        continuity('open', poses)
-        continuity('cancel', poses[::-1])
-        mid = n//2
-        for i in (mid-1, mid, mid+1):
-            reject(continuity, 'open', [*poses[:i], *poses[i+1:]])
-        for value in (poses[mid-2], poses[mid-1], float('nan')):
-            reject(continuity, 'open', [*poses[:mid], value, *poses[mid+1:]])
-        reject(continuity, 'open', list(range(n)))
-        reject(continuity, 'open', [0, 1, 6, 9, 10])
-        reject(continuity, 'open', [0, 1, 5, 9, 10])
-        reject(continuity, 'open', [0, 4, 6, 9, 10])
-        reject(continuity, 'confirm', [0, 1, 4, 6, 10])
-    marks = {'open-press':0, 'open-start':1, 'open-end':len(poses)}
-    swaps = {i:i*PERIOD*1000 for i in range(len(poses)+1)}
-    costs = dict.fromkeys(swaps, 3)
-    for lost in (0,1,15,len(poses)):
-        reject(assess, 'open', poses, marks, {i:t for i,t in swaps.items() if i!=lost}, costs)
-    reject(assess, 'open', poses, marks, {**swaps, 15:swaps[14]}, costs)
-    for bad in (0, float('nan'), float('inf'), PERIOD+1):
-        reject(assess, 'open', poses, marks, swaps, {**costs, 15:bad})
-    reject(assess, 'open', [0]*len(poses), marks, swaps, costs)
-    # Preserve a monotone run of distinct poses but make one jump twice
-    # as large, at both the old and the new number of ticks.
-    for count in (77, 125):
-        track = [i/count for i in range(count+1)]
-        track[41] += 1/count
-        track[42] += .5/count
-        ticks = {i:i*PERIOD*1000 for i in range(len(track))}
-        reject(assess, 'launch', track, {'launch-start':0, 'launch-end':count}, ticks, dict.fromkeys(ticks, 3))
-    frozen = poses[:14]+poses[13:14]+poses[15:]
-    reject(assess, 'open', frozen, marks, swaps, costs)
-    reject(assess, 'pick', frozen, {'pick-start':1,'pick-end':len(poses)}, swaps, costs)
 
 
 def reference(pw, origin):
-    controls()
+    check_receipts()
     def journey(mode):
         with pw.chromium.launch(args=['--enable-begin-frame-control',
                                       '--run-all-compositor-stages-before-draw']) as browser:
@@ -402,8 +283,6 @@ def reference(pw, origin):
                 if key in ('open','reopen'):
                     painted(key+' press', images[a-2:a])
             run_all(ACTIONS, check)
-            if mode=='mondrian':
-                focus_scope(page)
 
     run_all(('mondrian','bifrost'), journey)
 

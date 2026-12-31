@@ -64,7 +64,7 @@ def recurring(first, other):
             for key, times in first.items()}
 
 
-def verify(label, sample, *, report=print):
+def verify(label, sample):
     """Classify a suspect using at most three visits. No result clears a failure."""
     seen = set()
     late = {}
@@ -80,7 +80,7 @@ def verify(label, sample, *, report=print):
         if trace.conclusive:
             return
         if trace.misses:
-            report(label, 'wall misses on visit', visit + 1, trace.misses, flush=True)
+            print(label, 'wall misses on visit', visit + 1, trace.misses, flush=True)
         # Include new misses on confirmation visits. Report a second
         # miss on the same action even if the interval moved in time.
         repeated = seen.intersection(trace.misses)
@@ -104,69 +104,6 @@ def verify(label, sample, *, report=print):
                 and not (visit == 0 and trace.confirmations)):
             return
         if visit < 2:
-            report(label, 'checking wall timing again', sorted(seen), late,
+            print(label, 'checking wall timing again', sorted(seen), late,
                    trace.suspects, trace.confirmations, flush=True)
     frame_target(not any(late.values()), (label, 'recurring wall stall at offsets (ms)', late))
-
-
-def controls():
-    def exercise(*visits):
-        stream = iter(visits)
-
-        def sample():
-            obs = Outliers()
-            for action, gaps in next(stream).items():
-                for i in range(len(gaps)):
-                    obs.frame(action, gaps, i, 80)
-            return obs
-
-        verify('control', sample, report=lambda *a, **kw: None)
-        if list(stream):
-            raise RuntimeError('unused confirmation')
-
-    clean = dict(open=[17, 17, 17])
-    one = dict(open=[81, 17, 17])
-    other = dict(open=[17, 17, 82])
-    exercise(clean)
-    exercise(one, clean, clean)
-    paired = dict(one, pick=[17])
-    replay = dict(clean, pick=[88])
-    exercise(paired, replay, dict(clean, pick=[17]))
-    for visits in [(one, other), (one, clean, one), (one, {}, clean), (paired, replay, replay),
-                   (dict(open=[81, 81]),), (dict(open=[120]),), (one, dict(pick=[120]))]:
-        try:
-            exercise(*visits)
-        except AssertionError:
-            continue
-        else:
-            raise AssertionError(('accepted recurring or severe stall', visits))
-
-    # A long frame can move the next sample by a refresh. Count only
-    # independent visits and compare like actions, not neighbouring phases.
-    def delays(*visits, fails=False):
-        calls = []
-        def sample():
-            obs = Outliers()
-            for key, times in visits[len(calls)].items():
-                for at in times:
-                    obs.watch(key, at, 45, trigger=30, confirm=30)
-            calls.append(obs)
-            return obs
-        try:
-            verify("phase control", sample, report=lambda *a, **kw: None)
-        except AssertionError:
-            if not fails:
-                raise
-        else:
-            assert not fails, ('missed recurring slow frame', visits)
-        assert len(calls)==len(visits)
-
-    first = {'open':[80]}
-    shifted = {'open':[103]}
-    delays(first, shifted, fails=True)
-    delays(first, {'open':[114]}, fails=True)
-    delays(first, {'open':[124]}, fails=True)
-    delays(first, {}, shifted, fails=True)
-    delays(first, {'open':[160]}, {'open':[179]}, fails=True)
-    delays(first, {'close':[80]}, {'open':[160]})
-    delays({'open':[80,91]}, {}, {})

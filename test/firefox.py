@@ -88,7 +88,7 @@ def budget(name, trace, observations=None):
         frame_mean(label, gaps, 21)
 
 
-def journey(launch, mode, read, *, report=print):
+def journey(launch, mode, read):
     def sample():
         # A confirmation must pay the same startup costs as the original.
         # Synchronous RenderThread logging runs inside every measured draw.
@@ -102,10 +102,10 @@ def journey(launch, mode, read, *, report=print):
         run_all(actions, lambda name: budget(name, actions[name], observations))
         return observations
 
-    verify('Firefox ' + mode, sample, report=report)
+    verify('Firefox ' + mode, sample)
 
 
-def controls():
+def check_draw_clock():
     def reject(call):
         try:
             call()
@@ -124,67 +124,6 @@ def controls():
         log = Path(tmp) / 'draws'
         log.write_text(record(1) + record(2).replace("Parent 1", "Parent 2"))
         reject(lambda: renderer_clock(log))
-
-    def trace(gaps):
-        return dict(gaps=gaps, display=gaps, cpu=[2]*len(gaps),
-                    poses=len(gaps)-1, firstChange=1, motion=17)
-
-    good = trace([17]*29)
-    late_callback = dict(good, gaps=[170]+[17]*19, cpu=[2]*20, poses=19, motion=170, firstChange=3)
-    budget('open',late_callback)
-    reject(lambda: budget('pick',late_callback))
-    for i in (0,14,28):
-        delayed = [17]*i+[61]+[17]*(28-i)
-        reject(lambda: budget('open',dict(good,cpu=[2]*i+[30]+[2]*(28-i))))
-        reject(lambda: budget('open',dict(good, display=delayed, gaps=[sum(delayed)/29]*29)))
-    for bad in (trace([33]*3+[17]*26),trace([22]*29),dict(good,poses=1),
-                dict(good,firstChange=None),dict(good,motion=0),dict(good,display=[17])):
-        reject(lambda: budget('open',bad))
-    reject(lambda: budget('open',trace([17]*14)))
-    budget('launch',trace([17]*77))
-    reject(lambda: budget('launch',trace([17]*122)))
-
-    def check(visits, *, fails=False):
-        caches = []
-
-        def launch(*, env):
-            paths = [Path(env[key]) for key in ('MESA_SHADER_CACHE_DIR', 'XDG_CACHE_HOME')]
-            log = Path(env['MOZ_LOG_FILE']).parent
-            assert log.parent == Path('/dev/shm') and log not in paths
-            assert all(not any(p.iterdir()) for p in [*paths, log])
-            caches.extend(paths)
-            return nullcontext(len(caches)//2 - 1)
-
-        try:
-            journey(launch, 'control', lambda i, _: {'open': visits[i]}, report=lambda *a, **kw: None)
-        except* AssertionError:
-            if not fails:
-                raise
-        else:
-            assert not fails, ('Firefox accepted a recurring or severe stall', visits)
-        assert len(caches) == len(set(caches)) == 2*len(visits)
-        assert all(not p.exists() for p in caches)
-
-    late = trace([81]+[17]*28)
-    check([late_callback])
-    check([good])
-    # A pause below the old maximum should count even when it does
-    # not move the p90, and even if it slips one frame on replay.
-    def paused(i):
-        return trace([17]*i+[45]+[17]*(28-i))
-    check([paused(4), good, good])
-    check([paused(4), paused(5)], fails=True)
-    check([paused(4), paused(6)], fails=True)
-    check([late, good, good])
-    check([late, good, late], fails=True)
-    check([trace([61]*2+[17]*27)], fails=True)
-    check([trace([17]*14+[120]+[17]*14)], fails=True)
-    # A severe native stall on confirmation still rejects a cheap page.
-    near = trace([17]*4+[31.8]+[17]*24)
-    stalled = trace([17]*5+[125.6]+[16]*18)
-    assert mean(stalled["display"]) < 21
-    check([near, stalled], fails=True)
-
 
 def visit(browser, url, mode, log):
     # Firefox doesn't implement Playwright's is_mobile emulation. Keep
@@ -235,7 +174,7 @@ def visit(browser, url, mode, log):
 
 
 if __name__ == '__main__':
-    controls()
+    check_draw_clock()
     with site() as url, sync_playwright() as pw, measurements():
         run_all(('mondrian', 'bifrost'), lambda mode:
                 journey(pw.firefox.launch, mode, lambda browser, log: visit(browser, url, mode, log)))

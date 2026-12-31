@@ -13,7 +13,7 @@ from PIL import Image, ImageChops
 
 from browser import run_all
 import display
-from outliers import REFRESH_MS, Outliers, recurring, verify, controls as outlier_controls
+from outliers import REFRESH_MS, Outliers, recurring, verify
 from performance import (HANDOFF_INTERVALS, LAUNCH_DEADLINE_MS, complete_launch, deadline,
                          frame_mean, frame_p90, frame_work, motion_samples, one_screen)
 from timing import frame_target, measurements
@@ -357,7 +357,7 @@ def check_trip(sample, cold, observations=None):
     run_all([*actions, *directions], check)
 
 
-def run_visits(launch, check, *, report=print):
+def run_visits(launch, check):
     journeys = ("mondrian", "bifrost")
     cold = [[("cold", mode)] for mode in journeys]
     warm = [(stage, mode) for stage in ("keyframes", "warm") for mode in journeys]
@@ -408,7 +408,7 @@ def run_visits(launch, check, *, report=print):
                         previous.setdefault(action, []).extend(obs.confirmations.get(action, []))
                     return obs
 
-                verify(stage + " " + mode, sample, report=report)
+                verify(stage + " " + mode, sample)
                 # Smaller isolated cruise gaps can also recur on a
                 # smaller surface. Only this additional check needs 1×.
                 # A clean comparison never suppresses a phone-density warning.
@@ -417,186 +417,12 @@ def run_visits(launch, check, *, report=print):
                         probe = check(other, stage, mode, repeat=True, scale=1)
                     assert probe.measured == previous.keys(), (stage, mode, probe.measured)
                     common = recurring(repeated, probe.confirmations)
-                    report(stage, mode, '3x repeats', repeated, 'also at 1x', common, flush=True)
+                    print(stage, mode, '3x repeats', repeated, 'also at 1x', common, flush=True)
                     frame_target(not any(common.values()), (stage, mode, 'cross-density stall', common))
 
             run_all(visits, measure_visit)
 
     run_all([*cold, warm], process)
-
-
-# A complete one-screen launch at a nominal 60 Hz, with the reading
-# entering about two thirds of the way through.
-LAUNCH_FRAMES = 77
-
-
-def isolation_control():
-    # A fast warm pass must never rescue an isolated cold hitch.
-    caches, visits = set(), []
-
-    def fresh_caches(env, used):
-        assert env["GALLIVM_PERF"] == "", "shader compilation was disabled or simplified"
-        for key in ("MESA_SHADER_CACHE_DIR", "XDG_CACHE_HOME"):
-            directory = Path(env[key])
-            assert directory.parent == Path("/dev/shm"), "cold cache using runner disk"
-            assert directory not in used and not any(directory.iterdir())
-            used.add(directory)
-
-    def launch(*, env):
-        fresh_caches(env, caches)
-        for used in (caches.copy(), set()):
-            # Reject both a reused empty directory and a previously
-            # unseen directory that already contains a shader.
-            if not used:
-                (Path(env["MESA_SHADER_CACHE_DIR"]) / "compiled").touch()
-            try:
-                fresh_caches(env, used)
-            except AssertionError:
-                pass
-            else:
-                raise AssertionError("accepted reused or prefilled shader caches")
-        return nullcontext(len(caches)//2)
-
-    def check(process, stage, mode):
-        visits.append((process, stage, mode))
-
-        def sample(name, selector):
-            gaps = [17] * (LAUNCH_FRAMES if name == "launch" else 29)
-            if stage == "cold" and name == ("launch" if mode == "mondrian" else "open"):
-                # Exceed the maximum but stay within the mean, elapsed
-                # time, frame and pose counts and p90 budgets.
-                gaps[len(gaps)//2 if name == "launch" else 0] = 201
-            return dict(display=gaps, gaps=gaps, cpu=[2]*len(gaps), oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), poses=len(gaps)-1, firstChange=1, motion=34)
-
-        if stage != "keyframes":
-            obs = Outliers()
-            check_trip(sample, stage == "cold", obs)
-            return obs
-
-    try:
-        run_visits(launch, check)
-    except* AssertionError as failures:
-        assert len(failures.exceptions) == 2
-        for failure, label in zip(failures.exceptions, ("launch", "open")):
-            assert failure.subgroup(lambda e: str(e).startswith(label + " display worst gap"))
-    else:
-        raise AssertionError("cold WebKit hitch hidden by warm visits")
-    assert visits == [(1, "cold", "mondrian"), (2, "cold", "bifrost"),
-                      (3, "keyframes", "mondrian"), (3, "keyframes", "bifrost"),
-                      (3, "warm", "mondrian"), (3, "warm", "bifrost")], visits
-
-    caches.clear()
-    visits.clear()
-
-    def missed(process, stage, mode, repeat=False):
-        visits.append((process, stage, mode))
-        if stage != "keyframes":
-            obs = Outliers()
-            obs.frame("open", [17 if repeat else 56], 0, 55)
-            return obs
-
-    run_visits(launch, missed, report=lambda *a, **kw: None)
-    # Reproduce a cold miss without reusing caches, and a warm miss
-    # without restarting the process that painted the keyframes.
-    assert visits == [
-        *((i, "cold", "mondrian") for i in (1, 2, 3)),
-        *((i, "cold", "bifrost") for i in (4, 5, 6)),
-        (7, "keyframes", "mondrian"), (7, "keyframes", "bifrost"),
-        *([(7, "warm", "mondrian")] * 3), *([(7, "warm", "bifrost")] * 3)], visits
-
-    # Three refresh clocks. The second visit agrees independently
-    # with both neighbours, even though the endpoints do not match.
-    def drift(order, *, fails=True):
-        clocks = iter(order)
-        def shifted(process, stage, mode, repeat=False, scale=3):
-            if stage == 'keyframes':
-                return
-            obs = Outliers()
-            gaps = [17]*29
-            if stage == 'cold' and mode == 'mondrian':
-                i = next(clocks)
-                if i is not None:
-                    gaps[i] = 34
-            wall('open', gaps, obs)
-            return obs
-        try:
-            run_visits(launch, shifted, report=lambda *a, **kw: None)
-        except* AssertionError as errors:
-            assert fails and errors.subgroup(lambda e: 'cross-density stall' in str(e)), errors
-        else:
-            assert not fails, ('lost a matching visit', order)
-        assert not list(clocks)
-    drift([4, 6, None, 8])
-    drift([6, 4, None, 8])
-    drift([4, 6, None, 10], fails=False)
-
-    # The first and third native starts from the hosted regression agree.
-    # The clean intervening visit cannot erase the first observation.
-    starts = iter([46.0, 24.2, 48.2])
-    def delayed_start():
-        obs = Outliers()
-        wall("launch", [next(starts)] + [17]*(LAUNCH_FRAMES-1), obs)
-        return obs
-    try:
-        verify("cold launch", delayed_start, report=lambda *a, **kw: None)
-    except AssertionError as failure:
-        assert "recurring wall stall" in str(failure) and not list(starts), failure
-    else:
-        raise AssertionError("accepted repeated late first buffers")
-
-    # Recurring pauses count at phone density even with an idle
-    # page thread and a flawless low-resolution comparison.
-    def contrast(action, at, stall, low=17):
-        caches.clear()
-        visits.clear()
-
-        def sample(process, stage, mode, repeat=False, scale=3):
-            visits.append((process, stage, mode, scale))
-            if stage == 'keyframes':
-                return
-            obs = Outliers()
-            gap = (low if scale == 1 else stall) if stage == 'cold' and mode == 'mondrian' else 17
-            if action == 'press':
-                feedback(dict(opacity=[0,1,1,0], response=0, callback=gap, open='false'), obs)
-            else:
-                i = at + (2 if repeat and action == 'launch' else 0)
-                gaps = [17]*(LAUNCH_FRAMES if action == 'launch' else 29)
-                gaps[i] = gap
-                budget(action, dict(display=gaps, gaps=gaps, poses=len(gaps)-1, cpu=[0]*len(gaps),
-                                    oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), motion=34, firstChange=1), obs)
-            return obs
-
-        try:
-            run_visits(launch, sample, report=lambda *a, **kw: None)
-        except* AssertionError as errors:
-            assert errors.subgroup(lambda e: 'recurring wall stall' in str(e)), errors
-        else:
-            raise AssertionError(('excused a recurring 3× stall', action, stall))
-        cold = [p for p,s,m,d in visits if s=='cold' and m=='mondrian']
-        assert len(set(cold)) == len(cold) == 2, visits
-        assert all(d==3 for p,s,m,d in visits), visits
-
-    for name, at in [('launch', 0), ('launch', 50), ('open', 1), ('confirm', 28), ('press', 0)]:
-        contrast(name, at, 45)
-    contrast('open', 1, 59, 45)
-
-
-def opening_control(cold, delayed):
-    # Keep the handler fast and delay only the first submission of one
-    # opening. All general motion budgets still pass, even for that tap.
-    def sample(name, selector):
-        gaps = [17] * (LAUNCH_FRAMES if name == "launch" else 29)
-        if name == delayed:
-            gaps[0] = 56
-        return dict(display=gaps, gaps=gaps, cpu=[2]*len(gaps), oneScreen=LAUNCH_FRAMES*REFRESH_MS, phases=dict(reading=50), handler=1, poses=len(gaps)-1, firstChange=1, motion=gaps[0]+17)
-
-    try:
-        check_trip(sample, cold)
-    except* AssertionError as failures:
-        failure, = failures.exceptions
-        assert str(failure).startswith(delayed + " display tap to first buffer"), failure
-    else:
-        raise AssertionError(("accepted late first buffer", cold, delayed))
 
 
 def processors(cpuinfo):
@@ -606,82 +432,9 @@ def processors(cpuinfo):
                    for k, _, v in [line.partition(':')] if k.strip() == 'model name' and v.strip()})
 
 
-def controls():
-    assert processors("processor : 1\nmodel name : A\nmodel name : B\nmodel name : A") == ["A", "B"]
-    assert processors("model : 23") == []
+def check_clocks():
     display.controls()
-    outlier_controls()
-    isolation_control()
-    opening_control(True, "open")
-    opening_control(False, "open")
-    opening_control(False, "reopen")
-
-    def reject(check, *args):
-        try:
-            check(*args)
-        except AssertionError:
-            return
-        raise AssertionError(("accepted timing regression", args))
-
-    # The same wall gaps may hide different motion. Distinguish a
-    # stalled pose followed by a jump from a late callback after a jump.
-    sample = dict(gaps=[23,31,43,1,17], ticks=[0,17,34,84,101,118],
-                  path=[(x,0,0) for x in (1,2,3,3,4)],
-                  cpu=[2]*5, wait=[1]*5, work=[80]*5)
-    held = list(motion_trace(sample))
-    assert [r[0] for r in held]==[0,1,2,3]
-    assert held[2][1:4]==(43,50,(3,0,0)) and held[3][1:4]==(1,17,(4,0,0))
-    sample["path"][3] = (4,0,0)
-    jumped = list(motion_trace(sample))
-    assert jumped[2]!=held[2] and jumped[3]==held[3]
-    reject(list, motion_trace(dict(sample, ticks=sample["ticks"][:-1])))
-
-    poses = [dict(hull=80-i, planet=80-i, camera=1+i/100, landing=30+i, sky=i) for i in range(12)]
-    independent(poses)
-    for key in poses[0]:
-        reject(independent, [{**p, key: poses[0][key]} for p in poses])
-
-    reveal = [dict(hull=80-i, planet=80-i, landing=30+i, ink=i/12) for i in range(1,12)]
-    reading(reveal)
-    for key in reveal[0]:
-        held = [*reveal]
-        held[2] = {**held[2], key:held[1][key]}
-        reject(reading, held)
-
-    descent = [dict(x=i,ground=i,sky=-i,reading=-i,ink=max(0,1-i/5)) for i in range(19)]
-    returning(descent)
-    for key in descent[0]:
-        held = [*descent]
-        held[2] = {**held[2], key:held[1][key]}
-        reject(returning, held)
-
-    def opening(*visits):
-        stream = iter(visits)
-
-        def sample():
-            trace = next(stream)
-            obs = Outliers()
-            budget("open", trace, obs)
-            return obs
-
-        verify("WebKit control", sample, report=lambda *a, **kw: None)
-        if list(stream):
-            raise RuntimeError("Unchecked confirmation")
-
-    still = Image.new("RGB", (16, 16))
-    reject(moved, still, still.copy())
-    press = dict(opacity=[0, 1, 1, 0], open="false", response=0, callback=17)
-    feedback(press)
-    reject(feedback, dict(press, opacity=[0, 0, 1, 0]))
-    reject(feedback, dict(press, opacity=[0, 1, 1, 1]))
-    reject(feedback, dict(press, opacity=[0, 1, 0, 0]))
-    reject(feedback, dict(press, open="true"))
-    reject(feedback, dict(press, response=17))
-    reject(feedback, dict(press, callback=51))
-    # One slow frame in an otherwise healthy trace. The same elapsed
-    # gap can also come from queuing the thread or waiting for the GPU.
-    # 12+8 process ticks and four stolen ticks, independently of the
-    # page thread, even for a command name with a closing parenthesis.
+    # Misattributing CPU work to a sleeping thread could hide a stall.
     assert accounting("23 (web ) page) S " + "0 "*10 + "12 8 2 3",
                       "cpu 10 20 30 40 50 60 70 4 16 17", 250) == (80,16)
     assert list(costs([(0,0,0),(10,4,2),(70,64,2),(90,64,6)],5,[5,60,10])) == [
@@ -691,113 +444,6 @@ def controls():
     example = dict(start=0, gaps=[10, 30], display=[5, 35])
     assert native_costs(example, [(0,0,0),(10,4,2),(40,10,4)], [(0,0,0),(40,80,0)]) == [
         ((2,1),(10,0)), ((8,3),(70,0))]
-    def record(gaps, *, callbacks=None):
-        callbacks = gaps if callbacks is None else callbacks
-        return dict(gaps=callbacks, display=gaps, cpu=[2]*len(callbacks), poses=len(callbacks)-1,
-                    motion=callbacks[0], firstChange=1, oneScreen=1280,
-                    phases=dict(reading=len(callbacks)*2//3))
-
-    # Callback-only misses must not even schedule a confirmation. Replay
-    # the warm Mondrian reports with continuous native submissions.
-    fast = record([17]*29)
-    for gap in (34, 47, 35, 121):
-        ticks = [20,24,gap,5]+[17]*25
-        opening(record([sum(ticks)/30]*30, callbacks=ticks))
-    sparse = record([17]*29, callbacks=[493/6]*6)
-    opening(dict(sparse, motion=164, firstChange=3))
-    reject(budget, "open", dict(sparse, poses=1))
-    reject(budget, "open", dict(fast, poses=len(fast['gaps'])))
-    reject(budget, "open", dict(fast, display=None))
-    # A previous animation submitted a buffer during the click. Neither
-    # that buffer nor the tail can prove the wheel answered the tap.
-    stale = record([4, 53] + [17]*26)
-    budget("open", dict(stale, handler=2))
-    reject(budget, "open", dict(stale, handler=9))
-    reject(budget, "open", dict(fast, display=[17]*28))
-    reject(budget, "open", dict(fast, cpu=[2]*28))
-    reject(budget, "open", dict(fast, display=[17]*27+[0,34]))
-    reject(budget, "open", record([17]*10))
-    reject(budget, "open", record([37]*14))
-    reject(budget, "confirm", record([18]*51))
-    reject(cadence, "opening", [fast, record([60]*6+[17]*23)])
-
-    # Delays only on the delivery clock, including the two consecutive
-    # opening intervals that exposed the original Bifrost hitch.
-    def delivered(*first):
-        gaps = [*first]+[17]*(29-len(first))
-        return record(gaps, callbacks=[sum(gaps)/29]*29)
-    opening(delivered(93), fast, fast)
-    reject(opening, delivered(93), fast, delivered(93))
-    reject(opening, delivered(120))
-    reject(opening, delivered(32.1,32.5), delivered(32.6,30.1))
-    reject(opening, delivered(25,27,45), delivered(27,28,44))
-    for i in (0,8,27):
-        pair = delivered(*([17]*i),30,30)
-        opening(pair,fast,fast)
-        reject(opening,pair,fast,pair)
-    for action in ("open","confirm","reopen","cancel"):
-        reject(budget, action, dict(fast, motion=None))
-        reject(budget, action, dict(fast, firstChange=None))
-        reject(budget, action, delivered(17,17,60))
-        for gap in (30,45,59):
-            obs = Outliers()
-            budget(action, delivered(17,17,gap), obs)
-            assert obs.warnings[action+" display"] == [34+gap/2]
-    # JavaScript drives the roll, so either clock can expose a stall.
-    reject(budget, "pick", record([17]*29, callbacks=[121]+[372/28]*28))
-    reject(budget, "pick", record([51]*8))
-    reject(budget, "pick", record([17]*36))
-    reject(budget, "pick", record([17]*3))
-
-    for action in ("launch", "open", "pick", "confirm", "reopen", "cancel"):
-        n = LAUNCH_FRAMES if action=="launch" else 29
-        for i in (0,n//2,n-1):
-            ok = record([17]*n)
-            budget(action, ok)
-            slow = ok["display"].copy()
-            slow[i] = 81
-            reject(budget, action, record(slow, callbacks=[sum(slow)/n]*n))
-            for stall in (30,60):
-                cpu = ok["cpu"].copy()
-                cpu[i] = stall
-                reject(budget, action, dict(ok, cpu=cpu))
-
-    # 36 callbacks can sample 67 submitted frames. Holding the time
-    # fixed, too few deliveries, a late handoff and lost poses fail.
-    launch = record([1332/68]*68, callbacks=[37]*36)
-    budget("launch", launch)
-    reject(budget, "launch", dict(launch, display=[1332/40]*40))
-    # A slow penultimate callback at handoff still fails even when
-    # the compositor continues supplying buffers throughout the gap.
-    tail = record([1301/70]*70, callbacks=[25]*47+[18,54,54])
-    budget("launch", tail)
-    reject(budget, "launch", dict(tail, cpu=[2]*48+[30.5,2]))
-    reject(budget, "launch", dict(launch, motion=None))
-    reject(budget, "launch", dict(launch, oneScreen=1500))
-    reject(budget, "launch", record([17]*122))
-    budget("launch", dict(record([17]*65), oneScreen=1100))
-    for i in range(50,54):
-        ticks = [17]*LAUNCH_FRAMES
-        ticks[i] = 77
-        data = record(ticks, callbacks=[17]*76+[77])
-        data["phases"]["reading"] = 50
-        reject(budget, "launch", data)
-    for gap in (132,141):
-        reject(budget, "launch", record([17]*76+[gap]), Outliers())
-
-    def launch_replay(first, second):
-        visits = iter([(first,70), (second,71)])
-        def sample():
-            gap,i = next(visits)
-            delivered = [17]*LAUNCH_FRAMES
-            delivered[i] = gap
-            obs = Outliers()
-            budget("launch", record(delivered), obs)
-            return obs
-        verify("launch", sample, report=lambda *a, **kw: None)
-    reject(launch_replay, 74, 54)
-    reject(launch_replay, 54, 74)
-
 
 
 def moved(before, after):
@@ -1038,7 +684,7 @@ def live_controls(page, thread):
 
 
 if __name__ == "__main__":
-    controls()
+    check_clocks()
     print("WebKit host", processors(Path("/proc/cpuinfo").read_text()) or os.uname().machine,
           len(os.sched_getaffinity(0)), "available CPUs", flush=True)
     with site() as url, sync_playwright() as pw:

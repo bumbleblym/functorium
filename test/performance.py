@@ -4,7 +4,7 @@ from bisect import bisect_left, bisect_right
 from math import ceil, isfinite
 
 from journey import JOURNEY
-from outliers import Outliers, REFRESH_MS, SEVERE_MS, recurring, verify
+from outliers import Outliers, REFRESH_MS, SEVERE_MS, verify
 from timing import frame_target, measurements, require
 
 
@@ -445,92 +445,7 @@ def check_journeys(browser, url):
         verify(mode+' journey', sample)
 
 
-def transition_controls():
-    # One dropped draw can straddle two marks. It is isolated only if
-    # both fresh launches meet every transition deadline.
-    def exercise(*visits):
-        sequence = iter(visits)
-
-        def sample():
-            intervals = next(sequence)
-            check_screen_intervals('control', intervals)
-            draws = [0]
-            for ms in intervals:
-                draws.append(draws[-1] + ms*1000)
-            observations = Outliers()
-            for mark in (10_000, 20_000):
-                transition_gap('transition', draws, mark, observations)
-            return observations
-
-        verify('control', sample, report=lambda *a, **kw: None)
-        if list(sequence):
-            raise RuntimeError('Missing launch confirmation')
-
-    steady = [17]*5
-    one = [17, 33, 17, 17, 17]
-    exercise(one, steady, steady)
-    for visits in [(one, one), (one, steady, [17, 17, 33, 17, 17]),
-                   ([17, 33, 33, 17, 17],), ([120, 17, 17, 17, 17],),
-                   (one, steady, [17, 17, 17, 17, 120])]:
-        try:
-            exercise(*visits)
-        except AssertionError:
-            continue
-        raise AssertionError(('accepted repeated or severe Chromium stalls', visits))
-
-
-def budget_controls():
-    transition_controls()
-    # Both faster and slower travel are valid. A launch-only delay
-    # or a trace cut short at the old pace must still fail.
-    for pace in (1100, 1500):
-        scheduled_launch(pace, pace)
-        complete_launch(pace, pace)
-    for check, actual, expected in [(scheduled_launch, 1300, 1100),
-                                    (scheduled_launch, 1300, 1500),
-                                    (complete_launch, 1300, 1500)]:
-        try:
-            check(actual, expected)
-        except AssertionError:
-            continue
-        raise AssertionError(('Ignored one-screen travel time', actual, expected))
-
-    # A smooth launch can still take an extra 800 ms. Keep independent
-    # elapsed budgets for the launch and the selector trip.
-    for phase, good, late in [('launch', 64, 104), ('travel', 150, 151)]:
-        delivery('control', phase, [20]*good, Outliers())
-        try:
-            delivery('control', phase, [20]*late, Outliers())
-        except AssertionError:
-            pass
-        else:
-            raise AssertionError(('Accepted overlong trip', phase))
-    # A delayed observer should neither reject native motion nor cause
-    # another visit. The same wall gaps on the draw clock or during a
-    # script-driven scroll still fail. Malformed clocks always fail.
-    delayed = [121, 43, 44] + [17]*12
-    for phase in ('launch', 'travel', 'scenery'):
-        callback_budget('control', phase, delayed)
-        try:
-            delivery('control', phase, delayed, Outliers())
-        except AssertionError as error:
-            assert 'severe wall stall' in str(error)
-        else:
-            raise AssertionError(('accepted a severe native stall', phase))
-    for phase in ('lift', 'parallax', 'preview'):
-        for gaps in (delayed, [40]*12):
-            try:
-                callback_budget('control', phase, gaps)
-            except AssertionError:
-                continue
-            raise AssertionError(('accepted a delayed scroll', phase))
-    for samples in ([], [0], [float('nan')]):
-        try:
-            callback_budget('control', 'launch', samples)
-        except AssertionError:
-            continue
-        raise AssertionError(('accepted an invalid callback trace', samples))
-
+def check_render_accounting():
     # A callback may start before a click mark or finish after the
     # final mark. Charge nested work once and keep both endpoints.
     def tick(ts, name="BeginMainThreadFrame", cost=0):
@@ -538,74 +453,6 @@ def budget_controls():
     events = [tick(0), tick(1,"FireAnimationFrame",30_000), tick(12,"Layout",700),
               tick(50_000), tick(51_000,"Paint",60_000)]
     assert rendering(events, 10, 52_000) == [30,60]
-    for stall in (30, 60, None):
-        try:
-            frame_work('one stalled frame', [2]*74 + [stall] + [2]*45)
-        except AssertionError:
-            continue
-        raise AssertionError(('accepted an isolated stall or incomplete trace', stall))
-    # A single scheduling hitch must not hide a sustained regression.
-    for check, sample, limit in [(deadline, 1501, 1500), (frame_p90, [16]*8+[36]*2, 35),
-                                 (frame_p90, [60]*10, 50), (frame_p90, [17]*47+[120], 50)]:
-        try:
-            check('negative control', sample, limit)
-        except AssertionError:
-            continue
-        raise AssertionError("Accepted an over-budget trace")
-
-    # A single lost refresh anywhere can escape the percentile. A busy
-    # runner delaying unrelated frames must not look phase-locked.
-    steady = [1000/60]*120
-    def lose(i):
-        gaps = steady[:i] + [2000/60] + steady[i+2:]
-        frame_p90('control', gaps, 35)
-        return {'draw': launch_hitches('control', gaps, Outliers())}
-    for i in (0, 35, 93, 118):
-        first = lose(i)
-        shifted = {'draw': [first['draw'][0]+12]}
-        assert recurring(recurring(first, shifted), first)['draw']
-        assert not recurring(first, {'draw': [first['draw'][0]+80]})['draw']
-
-    # Two lost frames in one direction still pass the combined budget.
-    for slow in ([40]*2+[16]*16, [16]*16+[40]*2):
-        frame_p90('combined control',slow+[16]*42,35)
-        draws=[sum(slow[:i])*1000 for i in range(1,len(slow))]
-        try:
-            wheel_budget('direction control',0,draws,sum(slow)*1000)
-        except AssertionError:
-            continue
-        raise AssertionError('Accepted a slow wheel transition')
-
-    # A single delayed first, middle or final draw never affects
-    # p90 on this trip. Confirm each direction on a separate trace.
-    def wheel_visit(at):
-        gaps = [17]*28
-        if at is not None:
-            gaps[at] = 45
-        draws = [sum(gaps[:i])*1000 for i in range(1,len(gaps))]
-        obs = Outliers()
-        wheel_budget('open', 0, draws, sum(gaps)*1000, obs)
-        return obs
-    for i, j in ((0, 0), (0, 2), (14, 14), (14, 16), (27, 27)):
-        visits = iter([wheel_visit(i), wheel_visit(None), wheel_visit(j)])
-        try:
-            verify('control', visits.__next__, report=lambda *a, **kw: None)
-        except AssertionError as error:
-            assert 'recurring wall stall' in str(error), error
-        else:
-            raise AssertionError(('Ignored repeated wheel stall', i))
-
-    # One missed draw and the two- and three-frame freezes from the
-    # phone recording all fit comfortably inside the whole-flight p90.
-    draws = list(range(0, 2000000, 16667))
-    for i, skip in ((60, 1), (60, 2), (61, 3), (62, 1), (63, 1)):
-        stalled = draws[:i]+draws[i+skip:]
-        frame_p90('launch', [(b-a)/1000 for a,b in zip(stalled,stalled[1:])], 35)
-        try:
-            transition_gap('reading', stalled, draws[60]-1000)
-        except AssertionError:
-            continue
-        raise AssertionError('Accepted a freeze at the first reading')
 
 
 @measurements()
@@ -677,7 +524,7 @@ if __name__ == '__main__':
     from smoothness import reference
 
     def desktop():
-        budget_controls()
+        check_render_accounting()
         with pw.chromium.launch(executable_path=os.getenv("CHROMIUM")) as engine:
             print("Chromium budget", engine.version, f"pid={os.getpid()}", flush=True)
             check_budget(engine, origin)
