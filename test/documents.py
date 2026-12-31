@@ -1,0 +1,148 @@
+"""Check each tracked Markdown tree and its links against the checkout."""
+
+import os
+from pathlib import Path
+import re
+from subprocess import check_output
+from urllib.parse import unquote, urlsplit
+
+
+def prose(path, source):
+    """Keep link labels containing code, but ignore links and headings inside it."""
+    lines = []
+    fence = None
+    for line in source.splitlines():
+        if fence:
+            if fence.fullmatch(line):
+                fence = None
+        elif start := re.match(r"^ {0,3}(`{3,}|~{3,})", line):
+            token = start[1]
+            fence = re.compile(rf" {{0,3}}{token[0]}{{{len(token)},}}\s*")
+        elif not line.startswith("    "):
+            lines.append(line)
+    if fence:
+        raise ValueError(f"{path}: unclosed code fence")
+    return re.sub(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", "_", "\n".join(lines), flags=re.S)
+
+
+def slug(title):
+    return title.lower().replace(" ", "-")
+
+
+def link(title):
+    return f"[{title}](#{slug(title)})"
+
+
+def tree(path, text):
+    """Derive the family from heading depth alone, then check the signposts."""
+    stack, anchors = [], set()
+    children, bodies = {}, {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if match := re.match(r"^ {0,3}(#{1,6})\s+(.*)$", line):
+            depth, title = len(match[1]), match[2]
+            if not re.fullmatch(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*", title):
+                raise ValueError(f"{path}: use a simple heading for {title!r}")
+            if slug(title) in anchors:
+                raise ValueError(f"{path}: duplicate heading address for {title}")
+            if depth > len(stack) + 1 or (depth == 1 and stack):
+                raise ValueError(f"{path}: wrong heading depth for {title}")
+            anchors.add(slug(title))
+            del stack[depth - 1:]
+            if stack:
+                children[stack[-1]].append(title)
+            stack.append(title)
+            children[title], bodies[title] = [], []
+        elif stack:
+            bodies[stack[-1]].append(line)
+        else:
+            raise ValueError(f"{path}: content before root heading")
+    if not anchors:
+        raise ValueError(f"{path}: missing root heading")
+    for parent, siblings in children.items():
+        index = " ".join(bodies[parent])
+        for i, child in enumerate(siblings):
+            if link(child) not in index:
+                raise ValueError(f"{path}: {parent} must link to {link(child)}")
+            parts = ["In " + link(parent)]
+            if i:
+                parts.append("Previous " + link(siblings[i - 1]))
+            if i + 1 < len(siblings):
+                parts.append("Next " + link(siblings[i + 1]))
+            expected = " · ".join(parts)
+            if not bodies[child] or bodies[child][0] != expected:
+                raise ValueError(f"{path}: {child} should start with {expected}")
+    return anchors
+
+
+def check(sources, tracked):
+    if not sources:
+        raise ValueError("No documents to check")
+    texts = {path: prose(path, source) for path, source in sources.items()}
+    anchors = {path: tree(path, text) for path, text in texts.items()}
+    targets = set(tracked)
+    targets.update(parent for path in tracked for parent in path.parents)
+    # Inline links (including images) and link definitions, relative to their file.
+    for path, text in texts.items():
+        for match in re.finditer(r"(?:\]\(|^ {0,3}\[[^\]]+\]:)\s*<?([^)\s>]+)", text, re.M):
+            url = urlsplit(match[1])
+            if url.scheme or url.netloc:
+                continue
+            target = Path(os.path.normpath(path.parent / unquote(url.path))) if url.path else path
+            if target not in targets:
+                raise ValueError(f"{path}: missing file {match[1]}")
+            if url.fragment and unquote(url.fragment) not in anchors.get(target, set()):
+                raise ValueError(f"{path}: missing section {match[1]}")
+
+
+def controls():
+    chapter = Path("guide/start.md")
+    book = {
+        Path("book.md"): "# Book\n[Start](guide/start.md#one)\n",
+        chapter: """# Guide
+[One](#one) and [Two](#two). [Book](../book.md#book)
+## One
+In [Guide](#guide) · Next [Two](#two)
+`[sample](missing)`
+```sh
+# Duplicate
+# Duplicate
+[sample](missing)
+```
+## Two
+In [Guide](#guide) · Previous [One](#one)
+""",
+    }
+    check(book, book)
+    for old, new, diagnostic in [
+        ("## Two", "## ONE", "duplicate heading"),
+        ("## One", "### One", "wrong heading depth"),
+        ("[One](#one)", "`[One](#one)`", "must link"),
+        ("In [Guide](#guide)", "In [Two](#two)", "should start"),
+        ("Next [Two](#two)", "Next [One](#one)", "should start"),
+        ("Previous [One](#one)", "Previous [Two](#two)", "should start"),
+        ("../book.md#book", "../missing.md", "missing file"),
+        ("../book.md#book", "../book.md#one", "missing section"),
+    ]:
+        damaged = {**book, chapter: book[chapter].replace(old, new, 1)}
+        try:
+            check(damaged, book)
+        except ValueError as error:
+            if diagnostic not in str(error):
+                raise
+        else:
+            raise AssertionError(f"Accepted {old!r} changed to {new!r}")
+
+
+def verify():
+    controls()
+    paths = check_output(["git", "ls-files", "-z"], text=True).split("\0")
+    tracked = [Path(name) for name in paths if name]
+    docs = {p: p.read_text() for p in tracked if p.suffix.lower() == ".md"}
+    check(docs, tracked)
+    print(f"Checked navigation and links in {len(docs)} documents")
+
+
+if __name__ == "__main__":
+    verify()

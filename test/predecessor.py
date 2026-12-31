@@ -307,6 +307,8 @@ if __name__ == '__main__':
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False)+'\n')
         check_changes()
         sys.exit()
+    import documents
+    documents.verify()
     check_bases()
     verify_planets(planet_editions())
     check_modules()

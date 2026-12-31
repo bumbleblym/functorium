@@ -1,4 +1,4 @@
-"""The Linux workflow and its local entry point. Run with exec, see TESTING.md."""
+"""The Linux workflow and its local entry point. Run with exec, see README.md#verification."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
