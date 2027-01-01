@@ -7,9 +7,8 @@ import json
 def locations(reading):
     """A slot's subject is independent of its neighbours and their order."""
     if "functorium" in reading:
-        # The published local log already has immutable, one-based addresses.
-        for n, row in enumerate(reading["functorium"], 1):
-            yield ["functorium", n, row["date"]], [row["entry"]]
+        for row in reading["functorium"]:
+            yield ["functorium", row["date"]], [row["entry"]]
     elif "document" in reading:
         d = reading["document"]
         for where, ps in d["entries"]:
@@ -66,7 +65,14 @@ def migrate(inline, versions, review):
     for r in record["readings"]:
         if "module" in r:
             r["version"] = versions[r["package"]]
+    # Only the first split allocated local keys with a sequence number.
+    # Replay its allocation exactly once. Later links store the resulting
+    # address, and new addresses are independent of their neighbours.
+    ordinal = 0
     for slot, p in passages(record):
+        if slot[0] == "functorium":
+            ordinal += 1
+            slot = [slot[0], ordinal, slot[1]]
         key = address(slot, p.get("site"), p["quotationText"])
         p["address"] = key
         statements = [{"kind": tag, "contents": value}
@@ -90,7 +96,9 @@ def join(record, ledger):
             current[key] = (row.get("supersedes", 0) + 1, row["statements"])
     for slot, p in passages(result):
         key = p.pop("address")
-        if address(slot, p.get("site"), p["quotationText"]) != key:
+        # Local log keys are checked at allocation and then frozen by
+        # preserve(). They are never recomputed from today's log order.
+        if slot[0] != "functorium" and address(slot, p.get("site"), p["quotationText"]) != key:
             raise ValueError(f"Changed window at {slot}. Review judgements for {key}")
         if key not in current:
             raise ValueError(f"Duplicate or unjudged passage at {slot}: {key}")

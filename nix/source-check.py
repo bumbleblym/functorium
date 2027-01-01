@@ -101,12 +101,12 @@ def check(record, packages, audit=None):
         except (KeyError, ValueError) as e:
             failures.append(f"Unread target {pin}: {e}")
     for reading in record["readings"]:
+        if "functorium" in reading:
+            continue
         slots = {id(p): key for key, rows in locations(reading) for p in rows or []}
         for p in passages(reading):
             if p["address"] != address(slots[id(p)], p.get("site"), p["quotationText"]):
                 failures.append(f"Review judgements for {p['address']}: changed passage or subject at {slots[id(p)]}")
-        if "functorium" in reading:
-            continue
         if "module" in reading:
             default = dict(kind="moduleSource", contents=[reading["package"], reading["version"], reading["module"]["name"]])
         else:

@@ -6,7 +6,7 @@ import sys
 from unittest import TestCase
 
 sys.path.insert(0, "nix")
-from record import join, migrate, passages
+from record import address, join, migrate, passages
 from reviews import migrate_reviews
 
 RECORD = "src/laws/readings.json"
@@ -76,6 +76,11 @@ def preserve(old, prior, new, batches):
         raise ValueError("New judgements need a judge and time")
     if batches[:len(prior)] != prior:
         raise ValueError("Edited judgement history. Append a superseding revision.")
+    previous_keys = {p["address"] for slot, p in passages(old) if slot[0] == "functorium"}
+    for slot, p in passages(new):
+        if slot[0] == "functorium" and p["address"] not in previous_keys:
+            if address(slot, None, p["quotationText"]) != p["address"]:
+                raise ValueError("New local observation needs a stable content address")
     # Compare the actual authored trees including empty and pending slots.
     # An old edition may move intact into the archive.
     successors = new["readings"] + new["archive"]
@@ -147,6 +152,14 @@ def check_layers(git):
 
 def controls(record, ledger):
     rejects = TestCase().assertRaisesRegex
+    appended = deepcopy(record)
+    log = next(r["functorium"] for r in appended["readings"] if "functorium" in r)
+    key = address(["functorium","2030-01-01"], None, "a new observation")
+    log.append(dict(date="2030-01-01",entry=dict(address=key,quotationText="a new observation")))
+    preserve(record, ledger, appended, ledger)
+    log[-1]["entry"]["address"] = address(["functorium",len(log),"2030-01-01"], None, "a new observation")
+    with rejects(ValueError, "stable content address"):
+        preserve(record, ledger, appended, ledger)
     # A pending visit can be completed, even when it finds no law.
     pending = deepcopy(record)
     slot = next(f for r in pending["readings"] if "module" in r
