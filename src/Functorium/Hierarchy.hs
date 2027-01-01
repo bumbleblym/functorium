@@ -20,6 +20,7 @@ import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Functorium.Declarations as D
+import Functorium.Signature (Signature, effectOf)
 import qualified Functorium.Identifiers as C
 import Functorium.Identifiers (ClassId)
 import Functorium.Law hiding (Proposed, Release)
@@ -56,6 +57,7 @@ currentEvidence = Evidence
     lift =<< runIO (BS.readFile file))))
 
 type MethodIndex = Map (ClassId,Text) Text
+type SignatureIndex = Map (ClassId,Text) Signature
 type Arc = (Text,Text,[Text]) -- parent, child and actual arguments
 -- The pin can use an older scale. Preserve its original labels, including
 -- "Supported", without upgrading a historical sample to a checked law.
@@ -146,7 +148,7 @@ mapped index x y = case (normal x,normal y) of
 -- Atlas signatures have already been alpha-normalised, including the
 -- owner. The component alone loses the distinction between zip, liftF2
 -- and application. Compare the operation type as well.
-instantiate :: [(Text,Text,Text)] -> Map LawRef Law -> MethodIndex -> MethodIndex -> [Arc] -> [Proposal]
+instantiate :: [(Text,Text,Text)] -> Map LawRef Law -> MethodIndex -> SignatureIndex -> [Arc] -> [Proposal]
             -> Either Text (Map Text [Text],[Proposal])
 instantiate paired book index types actual ps = do
   let signature c m = maybe (Left ("Missing slot method " <> D.classLabel c <> "." <> m))
@@ -155,7 +157,7 @@ instantiate paired book index types actual ps = do
   pairing <- signature C.Zip "zip"
   mapping <- signature C.Functor "fmap"
   point <- signature C.Applicative "pure"
-  traversal <- snd . T.breakOn " " <$> signature C.Traversable "traverse"
+  traversal <- signature C.Traversable "traverse"
   let slots = [(target,c,b) | FillSlot target c b <- ps]
       unique xs = length xs == length (nub xs)
       invalid x = Left ("Invalid operation slot " <> T.pack (show x))
@@ -185,7 +187,7 @@ instantiate paired book index types actual ps = do
                               | n <- nub ([label c | (c,_) <- M.keys types] ++ [n | ProvidesSlot n _ _ <- ps])]
       caps n = S.unions [M.findWithDefault S.empty p capabilities | p <- S.toList (ancestorsOf n)]
       effects c = [(target,e,caps e) | (target,d,ViaEffect e) <- slots, c == d]
-      traversalTypes n = [e | ((d,_),s) <- M.toList types,label d == n,Just e <- [T.stripSuffix traversal s],
+      traversalTypes n = [e | ((d,_),s) <- M.toList types,label d == n,Just e <- [effectOf traversal s],
                           application `S.member` caps e]
       weakest n f = not (any (\e -> e /= f && S.member e (ancestorsOf f)) (traversalTypes n))
       traversals n = filter (weakest n) (traversalTypes n)
@@ -210,7 +212,7 @@ instantiate paired book index types actual ps = do
               not (or [v `S.isProperSubsetOf` z && z `S.isProperSubsetOf` y | (_,_,z) <- es])
             xs = sort [p | (p,_,y) <- es, immediate y]
             existing = [p | (p,n,_) <- actual,n == target]
-            ops = [m | (m,s) <- declared c,Just f <- [T.stripSuffix traversal s],caps f == allCaps,weakest (label c) f]
+            ops = [m | (m,s) <- declared c,Just f <- [effectOf traversal s],caps f == allCaps,weakest (label c) f]
         unless (lattice c && length ops == 1 && (target == label c) == (v == allCaps) &&
                 (null existing || traversals target == [e]) &&
                 all (not . null . opLaws c) ops) bad
@@ -262,7 +264,7 @@ instantiate paired book index types actual ps = do
     (Left "Ambiguous slot owner")
   pure (M.fromList bindings,concat [xs | (_,_,xs) <- resolved])
 
-project :: [(Text,Text,Text)] -> Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> MethodIndex -> [Text] -> [Arc] -> Either Text Projection
+project :: [(Text,Text,Text)] -> Evidence -> [Observation] -> LawRecord -> Map LawRef Law -> MethodIndex -> SignatureIndex -> [Text] -> [Arc] -> Either Text Projection
 project paired evidence cases record book index types operations actual = do
   verdicts <- validateEvidence book (\_ _ -> True) record cases
   let entries' = editorial record ++ concatMap readingEntries (lawReadings record)

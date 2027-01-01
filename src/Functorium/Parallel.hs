@@ -1,8 +1,9 @@
 {-# LANGUAGE TemplateHaskell, OverloadedStrings, TypeApplications #-}
 -- | Project the typed book onto value slots, independently of the coarser
 -- operation components. A law instance is a question, never a trial.
-module Functorium.Parallel (report, displaySignature, measurements, memberKey, pairing, links, slots) where
+module Functorium.Parallel (report, displaySignature, displayTerm, measurements, memberKey, pairing, links, slots) where
 
+import Functorium.Signature (signatureTerm)
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -29,7 +30,10 @@ import Functorium.Evidence (Provision(..),WitnessName(..),derivedProvisions,deri
 -- Restore both by identity before allocating local names in occurrence
 -- order. Each nested quantifier shadows its own binders only.
 displaySignature :: [Binder] -> [Text] -> Ty -> Text
-displaySignature owners args ty = T.renderTy . snd . T.splitUniversal $ go True fixed ty
+displaySignature owners args = T.renderTy . displayTerm owners args
+
+displayTerm :: [Binder] -> [Text] -> Ty -> Ty
+displayTerm owners args = snd . T.splitUniversal . go True fixed
   where
     fixed = M.fromList (zip args [n | Binder n _ <- owners])
     fresh k used = choose ""
@@ -255,7 +259,7 @@ report key = object ["bags" .= map bag (M.toAscList groups),
     bag ((arity,t),rows) =
       let ms = map fst rows
           subset ks = [identity m | m <- ms,Just k <- [count m],k `elem` ks]
-      in object ["signature" .= T.renderTy (snd (T.splitUniversal t)), "arity" .= arity,
+      in object ["term" .= signatureTerm t, "signature" .= T.renderTy (snd (T.splitUniversal t)), "arity" .= arity,
           "display" .= M.fromList [(identity m,memberDisplay t m) | m <- ms],
           "ownerKinds" .= [show k | Binder _ k <- take arity (fst (T.splitUniversal t))],
           "members" .= map identity ms, "adapters" .= M.fromList [(identity m,a) | (m,Just a) <- rows],

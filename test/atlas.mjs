@@ -239,6 +239,21 @@ for (const [id, entry] of Object.entries(entries)) {
   assert.deepEqual(operationsOf(id), new Set(expected), id)
 }
 
+// Changing the printed layout cannot change which slots are applicable.
+// Changing the term while keeping the same display must affect matching.
+{
+  const changed = structuredClone(raw)
+  for (const e of changed.atlas.provisions) e.signature='display only'
+  assert.deepEqual(projectCatalogue(changed).slots,catalogue.slots)
+  const method = (c,n)=>changed.atlas.provisions.find(e=>e.class===c && e.witness===n)
+  method('ComonadApply','<@>').term=method('Functor','fmap').term
+  assert.throws(()=>projectCatalogue(changed),/slot method/)
+}
+for(const [id,c] of Object.entries(raw.concepts)) if(c.kind==='class'){
+  assert(c.occurrence && !c.occurrence.includes('.'),id)
+  assert(entries[id].url.endsWith('#t:'+c.occurrence),id)
+}
+
 const { interactions, disagreements } = atlas
 {
   const forms = raw.relationships.filter(e=>e.kind==='equivalence')

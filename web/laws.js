@@ -240,7 +240,12 @@ export function projectViews(data) {
 // Instantiate references in the printer environment. In particular a
 // prefix zip application does not inherit the infix fixity of (<@>).
 function deriveSlots(data,proposals,byOwner) {
-  const declared = data.atlas.provisions.filter(e=>e.basis==='declared')
+  const declared = data.atlas.provisions.filter(e=>e.basis==='declared').map(e=>{
+    const {context,body}=e.term
+    const predicate=context.length===1 && context[0].tag==='Requires' && context[0].contents
+    return {...e,typeKey:JSON.stringify(e.term),
+      effect:predicate && predicate[0],underEffect:predicate && JSON.stringify([predicate[1],body])}
+  })
   const direct = id=>data.atlas.superclasses.filter(e=>e.classParent && e.subclass===id).map(e=>e.superclass)
   const of = kind=>proposals.filter(p=>p.kind===kind).map(p=>p.contents)
   const parents = new Map(of('parentsOf'))
@@ -258,26 +263,24 @@ function deriveSlots(data,proposals,byOwner) {
   }
   const own = id=>declared.filter(e=>e.class===id)
   const method = (id,m)=>one(own(id).filter(e=>e.witness===m))
-  const apply = method('Apply','<.>').signature, pair = method('Zip','zip').signature
-  const map = method('Functor','fmap').signature, point = method('Applicative','pure').signature
-  const traverse = method('Traversable','traverse').signature
-  const through = traverse.slice(traverse.indexOf(' '))
+  const apply = method('Apply','<.>').typeKey, pair = method('Zip','zip').typeKey
+  const map = method('Functor','fmap').typeKey, point = method('Applicative','pure').typeKey
+  const through = method('Traversable','traverse').underEffect
   const capabilities = new Set([map,apply,point])
   const offers = id=>supplied.filter(([n])=>n===id).map(([,c,m])=>method(c,m))
   const caps = id=>new Set([...ancestors(id)].flatMap(c=>[...own(c),...offers(c)])
-    .map(e=>e.signature).filter(t=>capabilities.has(t)))
+    .map(e=>e.typeKey).filter(t=>capabilities.has(t)))
   const traversal = id=>{
-    const es = own(id).filter(e=>e.signature.endsWith(through))
-      .map(e=>({...e,effect:e.signature.slice(0,-through.length)}))
+    const es = own(id).filter(e=>e.effect && e.underEffect===through)
     return es.filter(e=>!es.some(f=>f!==e && ancestors(e.effect).has(f.effect)))
   }
   const families = new Map()
   for (const [,owner,b] of of('fillSlot')) {
     if (families.has(owner)) continue
     const walk = b.kind==='viaEffect'
-    const slot = walk ? one(traversal(owner)) : one(own(owner).filter(e=>[apply,pair].includes(e.signature)))
+    const slot = walk ? one(traversal(owner)) : one(own(owner).filter(e=>[apply,pair].includes(e.typeKey)))
     const shape = walk ? {kind:'traversal'} :
-      {kind:slot.signature===apply?'applicationOf':'pairingOf',contents:one(direct(owner))}
+      {kind:slot.typeKey===apply?'applicationOf':'pairingOf',contents:one(direct(owner))}
     const op=slot.witness
     // Discover the family from the ordinary projection. Only a slot's
     // own printer environment requires expanding its definitions again.
@@ -286,10 +289,10 @@ function deriveSlots(data,proposals,byOwner) {
       const used=laws[i].identifiers.filter(r=>r.kind==='method')
       if (!used.some(r=>r.class===owner && r.name===op && !r.instance)) return false
       return shape.kind==='traversal' ?
-        used.every(r=>r.class===owner ? r.name===op : method(r.class,r.name).signature===map)
+        used.every(r=>r.class===owner ? r.name===op : method(r.class,r.name).typeKey===map)
         : used.some(r=>r.class===shape.contents)
     })
-    families.set(owner,{op,shape,terms,signature:slot.display})
+    families.set(owner,{op,shape,terms,signature:slot.display,effectDisplay:slot.effectDisplay})
   }
   return {families,caps,apply,point,capabilities,pointDisplay:method('Applicative','pure').display}
 }
@@ -314,7 +317,8 @@ function instantiate(data,byOwner,env,methods) {
       transformation = caps.size===derived.capabilities.size ? undefined : caps.has(derived.point) ? 'a point-preserving natural transformation' :
         caps.has(derived.apply) ? 'an '+data.lawBook.contexts.find(([,c])=>c===arg)?.[0] :
         'a natural transformation'
-      signature = op+' :: '+family.signature.replace(/^\S+/,arg)
+      const [parameter,body]=family.effectDisplay
+      signature = op+' :: '+arg+' '+parameter+' => '+body
       operation = (!caps.has(derived.apply) && caps.has(derived.point)) ? 'point :: '+derived.pointDisplay : ''
     } else if (shape.kind==='applicationOf') {
       if (binding.kind==='viaMethod') {

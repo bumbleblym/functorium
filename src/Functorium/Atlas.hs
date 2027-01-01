@@ -18,6 +18,8 @@ import Functorium.Evidence
 import qualified Functorium.Interactions as I
 import qualified Functorium.Model as M
 import qualified Functorium.Parallel as Parallel
+import Functorium.Signature (signatureTerm)
+import qualified Functorium.Ty as T
 import Functorium.Operations hiding (direction)
 import qualified Functorium.Shapes as S
 import Functorium.Ty (Binder (..), Kind (..), Ty (..), Head (..), Former (Fun), nameText, renderTy, splitUniversal)
@@ -61,12 +63,17 @@ provisionEdges =
     edge :: M.ClassId -> Text -> Text -> Ty -> [Text] -> Value
     edge c basis name t args
       | length parameters /= length args = error ("wrong owner arity for " ++ Text.unpack name)
-      | otherwise = object
+      | otherwise = object $
           ["class" .= c, "operation" .= key t, "basis" .= basis,
-           "display" .= Parallel.displaySignature (D.parameters (D.declaration c)) args t,
+           "display" .= renderTy named, "term" .= signatureTerm t,
            "witness" .= name, "signature" .= display t,
-           "owner" .= Map.fromList (zip parameters args)]
-      where parameters = [nameText n | Binder n _ <- D.parameters (D.declaration c)]
+           "owner" .= Map.fromList (zip parameters args)] ++
+          ["effectDisplay" .= (renderTy x,renderTy result)
+          | Quant T.Universal [] [T.Class _ [x]] result <- [named]]
+      where
+        params = D.parameters (D.declaration c)
+        parameters = [nameText n | Binder n _ <- params]
+        named = Parallel.displayTerm params args t
 
 -- The source determines the component. Display the slice coordinate
 -- even when its arguments are curried in the opposite order.
@@ -87,8 +94,8 @@ data Priority = Direct | Conversion | Structural | BaseMapping | Coordinate
               | UnitLabel | Introductory | Other deriving (Eq,Ord)
 
 nodes :: Docs -> [Value]
-nodes docs = [object ["id" .= k,"name" .= name,"signature" .= text]
-             | (i,k) <- Map.toList keys, let (_,name,_,text) = names Map.! i]
+nodes docs = [object ["id" .= k,"name" .= name,"signature" .= text,"term" .= signatureTerm ty]
+             | (i,k) <- Map.toList keys, let (_,name,ty,text) = names Map.! i]
   where
     names = Map.fromListWith min $
       concatMap binary binaryOperations ++
@@ -189,7 +196,7 @@ slices docs = object
        "rows" .= [object ["operation" .= key (source r),"name" .= title r,
                           "direction" .= direction r,"strong" .= strong docs r,
                           "requires" .= requires (coordinate r),
-                          "display" .= printed r, "signature" .= display (coordinate r)]
+                          "display" .= printed r, "signature" .= display (coordinate r), "term" .= signatureTerm (coordinate r)]
                  | r <- nubBy same (filter ((== s) . slice) rows)]] ++
       ["boundary" .= boundary tab | boundary tab /= ""]
       where

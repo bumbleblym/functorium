@@ -23,7 +23,7 @@ short :: C.ClassId -> Text
 short = Text.pack . TH.nameBase . classNameGHC . declaration
 
 renderSuper :: Super -> Text
-renderSuper (Super bs cls args) = prefix <> Text.unwords (short cls : map argument args)
+renderSuper s@(Super bs cls args) = prefix <> renderContext (map (renderConstraint . publicPredicate) (Functorium.Declarations.premises s)) <> Text.unwords (short cls : map argument args)
   where
     prefix | null bs = ""
            | otherwise = "forall " <> Text.unwords [nameText n | Binder n _ <- bs] <> ". "
@@ -97,7 +97,7 @@ data Layout = WrapContext | AlignMethods | WrapMethods | TightCommas deriving Eq
 classEntryWith :: [Layout] -> [(TH.Name,TH.Exp)] -> C.ClassId -> [Note]
                -> ([C.Law] -> C.Documentation) -> (C.ConceptId,C.Concept)
 classEntryWith options defaults key notes make =
-  (C.Class key,C.Typeclass (classPackage d) (classModule d)
+  (C.Class key,C.Typeclass (classPackage d) (classModule d) (short key)
     doc { C.definition = header <> body, C.instances = rows })
   where
     doc = make (classLaws key)
@@ -107,7 +107,7 @@ classEntryWith options defaults key notes make =
     args = [nameText n | Binder n _ <- parameters d]
     context = case parents d of
       [] -> ""
-      [s@(Super [] _ _)] -> renderSuper s <> " => "
+      [s@(Super [] _ _)] | null (Functorium.Declarations.premises s) -> renderSuper s <> " => "
       ss -> "(" <> Text.intercalate ", " (map renderSuper ss) <> ") =>" <> separator
     separator | WrapContext `elem` options = "\n      "
               | otherwise = " "

@@ -18,6 +18,7 @@ import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Dual (Dual (..))
+import Functorium.Signature (signatureTerm)
 import Functorium.Ty
 import Functorium.Universe (universe)
 import Functorium.Variance
@@ -154,8 +155,10 @@ operationFields op =
   , "direction" .= show (direction op)
   , "className" .= className op
   , "operationName" .= operationName op
+  , "term" .= signatureTerm (operationTy op)
   , "signature" .= signature op
   , "unitName" .= unitName op
+  , "unitTerm" .= signatureTerm (unitTy op)
   , "unitSignature" .= renderSignature (unitTy op)
   , "unitFree" .= case snd (splitUniversal (unitTy op)) of
       App (Former Fun) [x,y] -> x == unit Sum || y == unit Product

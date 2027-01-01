@@ -41,7 +41,7 @@ import qualified Functorium.Parallel as Parallel
 import GHC.Generics (Generic)
 
 data Concept
-  = Typeclass { package :: Package, moduleName :: Text, documentation :: Documentation }
+  = Typeclass { package :: Package, moduleName :: Text, occurrence :: Text, documentation :: Documentation }
   | Presentation { source :: Source, documentation :: Documentation }
   deriving (Eq, Show)
 
@@ -190,11 +190,11 @@ creditFor record owner f = case nub
 -- Only teaching material belongs to the concept. Class provenance,
 -- presentation references and the laws themselves have other owners.
 teaching :: Concept -> Value
-teaching c = object
+teaching c = object $
   [ "kind" .= String (case c of Typeclass{} -> "class"; Presentation{} -> "presentation")
   , "operations" .= operations d, "description" .= description d
   , "definition" .= definition d, "alternative" .= alternative d
-  , "instances" .= instances d, "example" .= example d, "detail" .= detail d ]
+  , "instances" .= instances d, "example" .= example d, "detail" .= detail d ] ++ ["occurrence" .= occ | Typeclass {occurrence=occ} <- [c]]
   where d = documentation c
 
 -- Check against the running compiler only when producing this release.
@@ -303,7 +303,7 @@ hierarchy c = do
       parents = [(conceptName (Class (superclass e)),conceptName (Class (subclass e)),arguments e)
                 | e <- atlasSuperclasses index, classParent e]
       entry = withObject "provision" $ \o -> (,,,) <$> ((,) <$> o .: "class" <*> o .: "witness")
-        <*> o .: "operation" <*> o .: "signature" <*> o .: "basis"
+        <*> o .: "operation" <*> o .: "term" <*> o .: "basis"
       evidence = proposalEvidence c
   unless (Map.keysSet (H.parameters evidence) ==
           Set.fromList [conceptName k | k@Class{} <- Map.keys (concepts c)]) (Left "Incomplete hierarchy")
@@ -348,10 +348,10 @@ instance FromJSON Catalogue where
                          <*> item .: "definition" <*> item .: "alternative" <*> pure ls
                          <*> item .: "instances" <*> item .: "example" <*> item .: "detail"
           tag <- item .: "kind"
-          unless (length item == 8) (fail "Unexpected concept metadata")
+          unless (length item == (if tag == ("class" :: Text) then 9 else 8)) (fail "Unexpected concept metadata")
           case (key,tag :: Text) of
             (Class k,"class") -> case Map.lookup k declared of
-              Just (pkg,m) -> Typeclass pkg m <$> (get (ClassOwner k) >>= fill)
+              Just (pkg,m) -> Typeclass pkg m <$> item .: "occurrence" <*> (get (ClassOwner k) >>= fill)
               Nothing -> fail "Missing declaration"
             (Form f,"presentation") -> case [k | Equivalence k g _ <- edges, g == f] of
               [k] -> Presentation (creditFor record k f) <$> (get (PresentationOwner f) >>= fill)

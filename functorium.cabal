@@ -51,7 +51,7 @@ library
     Functorium.Ty, Functorium.Normal, Functorium.Law.Syntax, Functorium.Law.Typing,
     Functorium.Constructors, Functorium.Contexts, Functorium.Declarations, Functorium.Reification,
     Functorium.Constructions
-  other-modules: Functorium.Functors, Functorium.LawExchange, Functorium.SlotTrials, Functorium.FillerTests
+  other-modules: Functorium.Signature, Functorium.Functors, Functorium.LawExchange, Functorium.SlotTrials, Functorium.FillerTests
   build-depends:
     functorium-core, functorium-evidence, functorium-laws, template-haskell, bytestring,
     containers >=0.6 && <0.9,
