@@ -125,9 +125,7 @@ def native(path, arch, failures, component="native"):
         expected += ["haskell", "combined", "flake", "wrapper-controls", "promotion-controls",
                      "browser-input-controls", "haddock-controls", "dependency-controls", "versions-controls", "predecessor",
                      "documents", "reservations", "receipts"]
-    if "sources" in expected:
-        expected.append("external-sources")
-        assert calls["external-sources"][-3:] == ("-c", "functorium-sources", "--external")
+    assert not any("--external" in command for command in calls.values())
     prefix = ("nix", "build", "--no-update-lock-file")
     for name in names:
         target = f".#checks.{platform.machine()}-linux.{name}"
@@ -182,6 +180,7 @@ def check_local_plan(path):
                 assert counts[check + "-rebuild"] == 1
         for name in ("site-rebuild", "wrapper-revision", "wrapper-compare"):
             assert counts[name] == 2, name
+        assert not any("--external" in command for _, command in actual)
         assert counts["tests-rebuild"] == 1
         assert counts["site_controls"] == 1
         assert counts["catalogue-review"] == 1
@@ -218,6 +217,7 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     check_local_plan(root)
     native(root, "X64", {})
     native(root, "X64", {"catalogue-review": 1})
+    native(root, "X64", {"sources": 1})
     native(root, "ARM64", {})
     checks["extra"] = extra
     native(root, "ARM64", {"extra-rebuild": 1})

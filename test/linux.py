@@ -111,12 +111,7 @@ def verify(run, arch, component, checks=None):
     def build(name):
         target = f".#checks.{system}.{name}"
         link = [] if name == site else ["--no-link"]
-        passed = nix(name, "build", "-L", *link, target)
-        # A live edition may move. Its review report stays outside the
-        # reproducible derivation and never modifies the package set.
-        if name == "sources":
-            nix("external-sources", "develop", ".#sources", "-c", "functorium-sources", "--external")
-        return passed
+        return nix(name, "build", "-L", *link, target)
 
     def libraries(names):
         # Forward builds use the preceding check's installed outputs. A
