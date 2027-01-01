@@ -105,12 +105,12 @@ The default `nix develop` shell includes both toolchains.
 **Contributing a source.** Add its pin and passages to the reading.
 [Verify the source](LAW.md#verify-a-source) locally, review its windows
 and run the proof. Commit the pin, reading, window hashes, resulting
-link positions and source proof stamp together. Pull request CI
+link positions and source proof checksum together. Pull request CI
 checks the commitments and runs the other checks without the editions.
 
-**Maintainers.** A stamp records a proof run. Anyone can compute the
+**Maintainers.** A checksum records a proof run. Anyone can compute the
 hash. Before submitting a candidate, review the source and independently
-recheck each source whose stamp a contributor added or changed. Use
+recheck each source whose checksum a contributor added or changed. Use
 `python3 -B nix/prove.py SOURCE --recheck` on the reviewed checkout.
 This fetches the pinned edition for an external work and checks the
 result against the submission. Only the maintainer’s proof vouches

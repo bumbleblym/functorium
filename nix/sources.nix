@@ -54,7 +54,7 @@ let
     ln -s ${transport} "$out/transport"
   '';
   # The planner passes just one source as a value, never a dependency on
-  # the full inventory, its positions or another source's proof stamp.
+  # the full inventory, its positions or another source's proof checksum.
   proofFor = observed: part:
     let
       inherit (part) subject edition windows;

@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from source_proofs import audit, command, digest, encoded, partition, read, stamp, source_name
+from source_proofs import audit, command, digest, encoded, partition, read, checksum, source_name
 
 
 def run(*args, **kw):
@@ -45,9 +45,9 @@ def external(plan, pin, edition, fresh):
     return path
 
 
-def changed(part, key, positions, stamps):
+def changed(part, key, positions, checksums):
     try:
-        return stamps.get(key) != stamp(part, positions)
+        return checksums.get(key) != checksum(part, positions)
     except ValueError:
         return True
 
@@ -95,7 +95,7 @@ def main():
     action = cli.add_mutually_exclusive_group()
     action.add_argument("--pin", action="store_true", help="record an external edition before window review")
     action.add_argument("--observed", action="store_true", help="report observed context hashes without writing")
-    action.add_argument("--recheck", action="store_true", help="independently fetch and prove submitted proof stamps")
+    action.add_argument("--recheck", action="store_true", help="independently fetch and prove submitted proof checksums")
     cli.add_argument("--url", action="append", default=[], help="selected issue or comment URL when pinning")
     args = cli.parse_args()
     plan = Path(run("nix", "build", "--no-update-lock-file", "--print-out-paths", "--no-link", ".#sources.plan"))
@@ -111,7 +111,7 @@ def main():
         index[key] = {"sha256": sha, **({"urls": args.url} if args.url else {})}
         write("nix/editions.json", index)
         return
-    stamps = read("nix/source-proofs.json")
+    checksums = read("nix/source-proofs.json")
     positions = read("nix/positions.json")
     windows = read("nix/windows.json")
     parts = partition(subjects, footprint, windows)
@@ -121,7 +121,7 @@ def main():
     for key, part in parts.items():
         if args.source and key not in args.source:
             continue
-        if not (args.observed or args.recheck or changed(part, key, positions, stamps)):
+        if not (args.observed or args.recheck or changed(part, key, positions, checksums)):
             continue
         pin = part["subject"]["pin"]
         print("Checking", source_name(pin), flush=True)
@@ -130,7 +130,7 @@ def main():
             data["file"] = external(plan, pin, part["edition"], args.recheck)
         todo.append(data)
     if not todo:
-        audit(parts, windows, positions, stamps)
+        audit(parts, windows, positions, checksums)
         return
     results = proofs(todo, args.observed, args.recheck)
     if args.observed:
@@ -142,14 +142,14 @@ def main():
         if lines.keys() != part["windows"].keys():
             raise ValueError("Wrong proof coverage for " + command(key))
         positions.update(lines)
-        if args.recheck and stamp(part, lines) != stamps.get(key):
-            raise ValueError("Reproved output differs from submitted proof stamp for " + command(key))
-        stamps[key] = stamp(part, lines)
+        if args.recheck and checksum(part, lines) != checksums.get(key):
+            raise ValueError("Reproved output differs from submitted proof checksum for " + command(key))
+        checksums[key] = checksum(part, lines)
     if not args.source or args.recheck:
-        audit(parts, windows, positions, stamps)
+        audit(parts, windows, positions, checksums)
     if not args.recheck:
         write("nix/positions.json", positions)
-        write("nix/source-proofs.json", stamps)
+        write("nix/source-proofs.json", checksums)
 
 
 if __name__ == "__main__":

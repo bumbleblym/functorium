@@ -114,9 +114,9 @@ nix build .#sources -L
 
 Omit `SOURCE` from the proof command to prove all stale inputs. Each
 source gets its own derivation and a GC root under `result-proofs/`.
-The [proof stamp](nix/source_proofs.py) commits to the source’s pin, edition
-digest, passages, reviewed windows, proved link positions and prover.
-CI recomputes those commitments without fetching editions. See
+The [proof checksum](nix/source_proofs.py) commits to the source’s pin,
+edition digest, passages, reviewed windows, proved link positions and
+prover. CI recomputes those commitments without fetching editions. See
 [Law review](README.md#law-review) for who verifies a contribution.
 
 Only when explicitly asked for a source review, compare the current

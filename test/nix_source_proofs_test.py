@@ -1,4 +1,4 @@
-"""Fault controls for source proof stamps. Never fetch an edition here."""
+"""Fault controls for source proof checksums. Never fetch an edition here."""
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,7 +10,7 @@ import ssl
 import sys
 
 sys.path.insert(0, str(Path("nix").resolve()))
-from source_proofs import audit, partition, stamp, digest, encoded
+from source_proofs import audit, partition, checksum, digest, encoded
 from prove import changed, expression, external, proofs, run
 from transport import tls
 
@@ -23,12 +23,12 @@ class ProofInputs(TestCase):
         self.windows = {"A": "left", "B": "right"}
         self.lines = {"A": 10, "B": 12}
         self.parts = partition(self.subjects, self.inputs, self.windows)
-        self.committed = {k: stamp(p, self.lines) for k, p in self.parts.items()}
+        self.committed = {k: checksum(p, self.lines) for k, p in self.parts.items()}
         audit(self.parts, self.windows, self.lines, self.committed)
 
     def test_imported_module(self):
         # Edit an actual transitive dependency in an isolated checkout.
-        # A change to compilation alone is insufficient. All proof stamps
+        # A change to compilation alone is insufficient. All proof checksums
         # in the planner must become stale even for unchanged quotations.
         with TemporaryDirectory() as tmp:
             run("git", "checkout-index", "--all", "--prefix=" + tmp + "/")
@@ -61,7 +61,7 @@ class ProofInputs(TestCase):
                 after = edit(name, lambda s: s + b"\n-- changed proof input\n")
                 self.assertNotEqual(after, before, name)
                 parts = partition(self.subjects, dict(self.inputs, prover=before), self.windows)
-                recorded = {k: stamp(p, self.lines) for k, p in parts.items()}
+                recorded = {k: checksum(p, self.lines) for k, p in parts.items()}
                 edited = partition(self.subjects, dict(self.inputs, prover=after), self.windows)
                 with self.assertRaises(ValueError) as error:
                     audit(edited, self.windows, self.lines, recorded)
@@ -81,7 +81,7 @@ class ProofInputs(TestCase):
                     audit(parts, data[2], data[3], self.committed)
 
     def test_missing(self):
-        with self.assertRaisesRegex(ValueError, "Missing or stale"):
+        with self.assertRaisesRegex(ValueError, "Missing or stale source proof checksum"):
             audit(self.parts, self.windows, self.lines, {})
         del self.windows["A"]
         with self.assertRaisesRegex(ValueError, "unreviewed quotation"):
@@ -103,7 +103,7 @@ class ProofInputs(TestCase):
         after = partition(self.subjects, self.inputs, self.windows)
         key = digest(self.subjects[0]["pin"])
         self.assertEqual([k for k, p in after.items() if changed(p, k, self.lines, self.committed)], [key])
-        self.assertEqual([k for k, p in after.items() if stamp(p, self.lines) != self.committed[k]], [key])
+        self.assertEqual([k for k, p in after.items() if checksum(p, self.lines) != self.committed[k]], [key])
         new = derive(after)
         self.assertNotEqual(new[0], before[0])
         self.assertEqual(new[1], before[1])
