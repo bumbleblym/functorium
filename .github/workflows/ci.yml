@@ -48,21 +48,15 @@ jobs:
     if: &verify >-
       !cancelled() && needs.promotion.result != 'failure' &&
       needs.promotion.outputs.reused != 'true'
-    name: Check ${{ matrix.component }} (${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
+    name: Check ${{ matrix.component }} (ubuntu-24.04-arm)
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        # Each native runner owns one store for the entire dependency chain.
-        # Resolve the checks in each lane from the flake at run time.
-        component: [native]
-        include:
-          - runner: ubuntu-24.04-arm
-            component: site
+        component: [native, site]
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}-${{ matrix.runner }}-${{ matrix.component }}
+      group: ${{ github.workflow }}-${{ github.ref }}-arm-${{ matrix.component }}
       cancel-in-progress: true
     steps:
       - *checkout
@@ -74,13 +68,32 @@ jobs:
       - name: Verify ${{ matrix.component }} checks
         env:
           COMPONENT: ${{ matrix.component }}
-        run: |
+        run: &verify-component |
           if [[ "$COMPONENT" == native ]]; then
             nix run --no-update-lock-file .#sources.fetch
           fi
           exec python3 -B test/linux.py --component "$COMPONENT"
+
+  # Review the full range in the native X64 store. Only the job that
+  # produces the diff uploads it, even when a commit failed review.
+  review:
+    needs: promotion
+    if: *verify
+    name: Check native (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}-x64-native
+      cancel-in-progress: true
+    steps:
+      - *checkout
+      - *nix
+      - name: Verify native checks
+        env:
+          COMPONENT: native
+        run: *verify-component
       - name: Publish catalogue review
-        if: ${{ !cancelled() && matrix.component == 'site' }}
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: catalogue-review
@@ -181,7 +194,7 @@ jobs:
 
   verification:
     name: Require complete verification
-    needs: [promotion, component, web, browser]
+    needs: [promotion, component, review, web, browser]
     # A skipped job is green in Actions. Always inspect the actual results,
     # including on pull requests, even if a transitive dependency skipped.
     if: ${{ always() }}

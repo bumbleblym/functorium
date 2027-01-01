@@ -43,13 +43,27 @@ def guard(workflow):
         assert [line for line in steps if line.startswith('      - ')] == [
             '      - name: ' + name for name in names]
 
-    # The site runs this same job. A native-only step would be
-    # skipped there, invalidating the review even with a green job.
+    # The shared ARM steps must all run. Only the native X64 job
+    # produces the review. Keep its upload even after a failed verdict.
     component = job('component')
-    steps = component[component.index('    steps:')+1:]
+    assert '    runs-on: ubuntu-24.04-arm' in component
+    assert '        component: [native, site]' in component
+    required(component[component.index('    steps:')+1:])
+    review = job('review')
+    assert '    runs-on: ubuntu-24.04' in review
+    assert '    if: *verify' in review
+    steps = review[review.index('    steps:')+1:]
+    assert [s for s in steps if s.startswith('      - name: ')] == ['      - name: ' + s for s in REVIEW_STEPS]
+    assert '          COMPONENT: native' in steps
+    assert '        run: *verify-component' in steps
     upload = steps.index('      - name: ' + REVIEW_STEPS[-1])
-    assert steps[upload+1] == "        if: ${{ !cancelled() && matrix.component == 'site' }}"
+    assert steps[upload+1] == "        if: ${{ !cancelled() }}"
     required(steps[:upload] + steps[upload+2:])
+    assert '          name: catalogue-review' in steps[upload:]
+    assert '          path: ${{ runner.temp }}/catalogue-review' in steps[upload:]
+    assert '          if-no-files-found: error' in steps[upload:]
+    for lane in (component, review):
+        assert not any('continue-on-error' in line for line in lane)
     browser = job('browser')
     assert '    needs: web' in browser
     assert "    if: ${{ !cancelled() && needs.web.result == 'success' }}" in browser
@@ -73,7 +87,7 @@ def guard(workflow):
     gate = job('verification')
     assert '    name: ' + GATE in gate
     assert '    if: ${{ always() }}' in gate
-    assert '    needs: [promotion, component, web, browser]' in gate
+    assert '    needs: [promotion, component, review, web, browser]' in gate
     assert '      actions: read' in gate
     unconditional(gate, GATE_STEPS)
     assert '          GH_TOKEN: ${{ github.token }}' in gate
@@ -161,6 +175,10 @@ def reject_change(old, new):
 
 verify = '      - name: Verify ${{ matrix.component }} checks'
 reject_change(verify, "      - name: Fetch editions\n        if: matrix.component == 'native'\n" + verify)
+reject_change('if: ${{ !cancelled() }}', 'if: ${{ success() }}')
+reject_change('COMPONENT: native', 'COMPONENT: site')
+reject_change('component: [native, site]', 'component: [native]')
+reject_change('        run: *verify-component', '        if: false\n        run: *verify-component')
 for condition in ('!cancelled() && needs.web.result', 'always()'):
     line, = [line for line in workflow.splitlines(True) if condition in line]
     reject_change(line, '')
@@ -171,7 +189,7 @@ reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
 reject_change('test/browser_reuse.py "$ENGINE"', 'test/browser_reuse.py chrome')
 reject_change('steps.coverage.outputs.artifact', 'matrix.engine')
 reject_change('if-no-files-found: error', 'if-no-files-found: warn')
-for key in ('browser', 'verification'):
+for key in ('component', 'review', 'browser', 'verification'):
     reject_change('  ' + key + ':\n', '  ' + key + ':\n    continue-on-error: true\n')
 for name in set(BROWSER_STEPS + GATE_STEPS):
     step = '      - name: ' + name
@@ -186,8 +204,10 @@ def success(name, steps):
 
 browsers = [success(f'Browser ({e})', BROWSER_STEPS) for e in ENGINES]
 gate = success(GATE, GATE_STEPS)
-review = success('Check site (ubuntu-24.04-arm)', REVIEW_STEPS)
-checks = [success('Check native', ()), review, *browsers, gate]
+site = success('Check site (ubuntu-24.04-arm)', ('Verify site checks',))
+arm = success('Check native (ubuntu-24.04-arm)', ('Verify native checks',))
+review = success('Check native (ubuntu-24.04)', REVIEW_STEPS)
+checks = [arm, site, review, *browsers, gate]
 jobs = [*checks, dict(name='Deploy GitHub Pages', conclusion='skipped'),
         dict(name='Promote candidate', conclusion='skipped')]
 report = dict(total_count=len(jobs), jobs=jobs)
@@ -208,7 +228,7 @@ def current():
 main = 'refs/heads/main'
 for event, ref, reuse in [('push', main, False), ('push', main, True), ('push', 'refs/heads/candidate/'+sha, False),
                           ('pull_request', 'refs/pull/1/merge', False), ('workflow_dispatch', main, False)]:
-    needs = {key: dict(result='skipped' if reuse else 'success') for key in ('component', 'web', 'browser')}
+    needs = {key: dict(result='skipped' if reuse else 'success') for key in ('component', 'review', 'web', 'browser')}
     needs['promotion'] = (dict(result='success', outputs={'reused': 'true' if reuse else ''})
                           if event == 'push' and ref == main else dict(result='skipped'))
     assert verification(needs, event, ref, None if reuse else current) == reuse
@@ -231,7 +251,7 @@ for event, ref, reuse in [('push', main, False), ('push', main, True), ('push', 
                 continue
             raise AssertionError((event, ref, job, change))
 
-fresh = dict(component=dict(result='success'), web=dict(result='success'),
+fresh = dict(component=dict(result='success'), review=dict(result='success'), web=dict(result='success'),
              browser=dict(result='success'), promotion=dict(result='skipped'))
 
 
@@ -244,7 +264,7 @@ def reject_run(rows, total=None):
         verification(fresh, 'workflow_dispatch', main, lambda: bad)
     except ValueError:
         return
-    raise AssertionError('Live gate admitted incomplete browser coverage')
+    raise AssertionError('Live gate admitted incomplete coverage')
 
 
 reject_run(jobs[:-1], len(jobs))
@@ -256,12 +276,17 @@ for browser in browsers:
     reject_run([*jobs, browser])
     for change in [dict(status='queued'), dict(steps=[]), dict(name='Browser (unknown)')]:
         reject_run([dict(j, **change) if j == browser else j for j in jobs])
-reject_run([j for j in jobs if j is not review])
-for job in [*browsers, review, gate]:
+for lane in (site, arm, review):
+    reject_run([j for j in jobs if j is not lane])
+    reject_run([*jobs, lane])
+# A review attached to the former site lane cannot cover the native build.
+reject_run([success(site['name'], ('Verify site checks', REVIEW_STEPS[-1])) if j is site else
+            success(review['name'], ('Verify native checks',)) if j is review else j for j in jobs])
+for job in checks:
     for i, step in enumerate(job['steps']):
         variants = [[dict(step, conclusion=result)] for result in ('skipped', 'failure', 'cancelled', None)]
         variants.append([dict(step, status='in_progress')])
-        if step['name'] in (*BROWSER_STEPS, *GATE_STEPS, *REVIEW_STEPS):
+        if step['name'] in (*BROWSER_STEPS, *GATE_STEPS, *REVIEW_STEPS, 'Verify site checks'):
             variants += [[], [step, step]]
         for variant in variants:
             steps = job['steps'][:i] + variant + job['steps'][i+1:]

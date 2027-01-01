@@ -128,6 +128,11 @@ def verify(run, arch, component, checks=None):
                 if passed and arch == "ARM64":
                     comparisons.append(pool.submit(nix, name + "-rebuild", "build",
                                                    "--rebuild", "--no-link", "-L", ".#" + native_targets[name]))
+            # Resolve each revision in the same store as the native checks.
+            # Locally the full schedule runs here alongside the comparisons.
+            if component is None or (component == "native" and arch == "X64"):
+                output = Path(os.environ.get("RUNNER_TEMP", run.directory)) / "catalogue-review"
+                nix("catalogue-review", "develop", ".#web", "-c", "node", "review/compare.mjs", str(output))
             for job in comparisons:
                 job.result()
 
@@ -139,11 +144,6 @@ def verify(run, arch, component, checks=None):
         if arch == "X64":
             commands.append("python3 test/dev.py")
         nix("web-shell", "develop", ".#" + site, "-c", "bash", "-euc", "\n".join(commands))
-        if arch == "ARM64":
-            # Once per candidate, off the browser dependency path. The
-            # complete local schedule runs this same site lane.
-            output = Path(os.environ.get("RUNNER_TEMP", run.directory)) / "catalogue-review"
-            nix("catalogue-review", "develop", ".#web", "-c", "node", "review/compare.mjs", str(output))
         if not recheck:
             nix("site_controls", "develop", ".#web", "-c", "python3", "-B", __file__,
                 "--site-controls", "--logs", str(run.directory / "site_controls"))

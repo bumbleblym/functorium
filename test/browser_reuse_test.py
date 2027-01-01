@@ -66,7 +66,9 @@ class Reuse(TestCase):
             "runs/11": run,
             "runs/11/jobs?per_page=100": report([
                 *(passed(f"Browser ({e})", BROWSER_STEPS) for e in ENGINES),
-                passed("Check site (ubuntu-24.04-arm)", REVIEW_STEPS), passed(GATE, GATE_STEPS)]),
+                passed("Check site (ubuntu-24.04-arm)", ("Verify site checks",)),
+                passed("Check native (ubuntu-24.04-arm)", ("Verify native checks",)),
+                passed("Check native (ubuntu-24.04)", REVIEW_STEPS), passed(GATE, GATE_STEPS)]),
             self.releases: dict(total_count=1, workflow_runs=[dict(run, id=12, head_branch="main")]),
             "runs/12/jobs?per_page=100": report([passed("Deploy GitHub Pages", (
                 "Check that this commit is still main", "Publish the artifact from this run"))]),
@@ -154,6 +156,7 @@ class Reuse(TestCase):
                 ("runs/11", ["conclusion"], "failure"),
                 ("runs/11", ["event"], "pull_request"),
                 ("runs/11/jobs?per_page=100", ["jobs", 0, "steps", -1, "conclusion"], "skipped"),
+                ("runs/11/jobs?per_page=100", ["jobs", -2, "steps", -1, "conclusion"], "skipped"),
                 (self.releases, ["workflow_runs", 0, "head_sha"], NEW),
                 (self.releases, ["total_count"], 2),
                 ("runs/12/jobs?per_page=100", ["jobs", 0, "steps", -1, "conclusion"], "skipped")]:

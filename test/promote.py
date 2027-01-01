@@ -26,7 +26,7 @@ def candidate(run, repo, sha):
 CHECKOUT = 'Check out the tested revision'
 BROWSER_STEPS = (CHECKOUT, "Fetch this run's Pages archive and prepare the browser",
                  'Verify browser coverage for these inputs', 'Record browser result')
-REVIEW_STEPS = ('Verify site checks', 'Publish catalogue review')
+REVIEW_STEPS = ('Verify native checks', 'Publish catalogue review')
 GATE = 'Require complete verification'
 GATE_STEPS = (CHECKOUT, 'Require native, site and browser coverage or verified promotion')
 
@@ -62,8 +62,16 @@ def require_checks(report):
         require_steps(job, BROWSER_STEPS)
     sites = [j for j in jobs if j['name'].startswith('Check site (')]
     if len(sites) != 1:
+        raise ValueError('Missing or duplicate site job')
+    require_steps(sites[0], ('Verify site checks',))
+    native = [j for j in jobs if j['name'].startswith('Check native (')]
+    if len(native) != 2 or len({j['name'] for j in native}) != 2:
+        raise ValueError('Missing or duplicate native job')
+    reviews = [j for j in native if any(s['name'] == REVIEW_STEPS[-1] for s in j.get('steps', []))]
+    if len(reviews) != 1:
         raise ValueError('Missing or duplicate catalogue review job')
-    require_steps(sites[0], REVIEW_STEPS)
+    for job in native:
+        require_steps(job, REVIEW_STEPS if job is reviews[0] else REVIEW_STEPS[:1])
 
 
 def complete(report):
@@ -90,7 +98,7 @@ def verification(needs, event, ref, current_jobs):
     if reused and not on_main:
         raise ValueError('Only a push to main can promote a candidate')
     required = 'skipped' if reused else 'success'
-    for job in ('component', 'web', 'browser'):
+    for job in ('component', 'review', 'web', 'browser'):
         if needs[job]['result'] != required:
             raise ValueError(f"{job} was {needs[job]['result']}, expected {required}")
     if not reused:

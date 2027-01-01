@@ -115,6 +115,8 @@ def native(path, arch, failures, component="native"):
     expected = names + ["wrapper-lock", "wrapper-clean"]
     if component == "native":
         if arch == "X64":
+            expected.append("catalogue-review")
+            assert list(calls).index("catalogue-review") > max(list(calls).index(name) for name in names)
             for name, row in checks.items():
                 if row["lane"] != "independent":
                     continue
@@ -194,7 +196,9 @@ def check_local_plan(path):
         for line in ("npm test", "python3 test/dev.py"):
             assert actual["web-shell", (*develop, ".#web", "-c", "bash", "-euc", line)] == 1
 
-    reference = commands([("ARM64", None), ("X64", None)])
+    hosted = [(arch, component) for arch in ("ARM64", "X64") for component in ("native", "site")]
+    reference = commands(hosted)
+    assert sum(count for (name, _), count in reference.items() if name == "catalogue-review") == 1
     actual = commands(local_plan(None))
     check_plan(actual, reference)
     for component in ("native", "web", "integration"):
@@ -207,6 +211,7 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     check_isolation(root)
     check_local_plan(root)
     native(root, "X64", {})
+    native(root, "X64", {"catalogue-review": 1})
     native(root, "ARM64", {})
     checks["extra"] = extra
     native(root, "ARM64", {"extra-rebuild": 1})
