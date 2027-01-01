@@ -68,7 +68,14 @@
                   set -- "$@" "$arg"
                 done ;;
             esac
-            exec ghc "$@"
+            ${pkgs.lib.optionalString exporter ''
+              # Cabal gives each suite its own -outputdir. Parallel GHC
+              # linked their modules in completion order, making the two
+              # installed test executables differ on an identical rebuild.
+              case " $* " in
+                *" -outputdir dist/build/"*) set -- "$@" -j1 ;;
+              esac
+            ''}exec ghc "$@"
           ''}"
         ];
         postBuild = pkgs.lib.optionalString (exporter && pkgs.stdenv.hostPlatform.isLinux) ''
