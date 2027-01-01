@@ -22,15 +22,22 @@ let
     (record.readings ++ record.archive));
   scripts = lib.fileset.toSource { root = ./.; fileset = lib.fileset.unions
     [ ./record.py ./windows.py ./windows.json ./source-check.py ./external.py ]; };
+  certificates = ''
+    export SSL_CERT_FILE="${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
+    if [[ -s "''${NIX_SSL_CERT_FILE:-}" && -r "$NIX_SSL_CERT_FILE" ]]; then
+      cat "$SSL_CERT_FILE" "$NIX_SSL_CERT_FILE" > "$TMPDIR/roots.crt"
+      export SSL_CERT_FILE="$TMPDIR/roots.crt"
+    fi
+  '';
   # Only pinned texts enter the locator. Live checks fetch the sources
   # again and compare the reviewed windows independently.
   external = pkgs.runCommand "external-editions.json" {
     nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pymupdf ])) ];
-    impureEnvVars = lib.fetchers.proxyImpureEnvVars ++ [ "NIX_SSL_CERT_FILE" ];
+    impureEnvVars = lib.fetchers.proxyImpureEnvVars;
     outputHashAlgo = "sha256";
     outputHash = "841ebda5649d42aefb15eabffc661acb7065926aa49e436d66cfb631fb958c71";
   } ''
-    export SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
+    ${certificates}
     python -B ${scripts}/external.py --bundle ${pkgs.writeText "documents.json" (builtins.toJSON documents)} > "$out"
   '';
   locate = pkgs.writeShellScript "locate-readings" ''
@@ -43,6 +50,11 @@ in pkgs.runCommand "functorium-source-check" {
   passthru = { inherit reader locate external; };
   inherit projectVersion;
 } ''
+  # A daemon can pass a host path that is not mounted in the sandbox.
+  ( export NIX_SSL_CERT_FILE="$TMPDIR/unmounted.crt"
+    ${certificates}
+    test -s "$SSL_CERT_FILE"
+  )
   mkdir nix
   cp ${./windows.json} nix/windows.json
   cp ${./windows.py} nix/windows.py
