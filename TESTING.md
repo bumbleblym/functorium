@@ -371,8 +371,8 @@ functional matrix nor deployment and produces no promotable archive.
 For a release, capture the reviewed commit once. Run the
 [Linux supervisor](test/linux.py) in a clean, detached Git worktree
 at that exact revision, with logs outside it. The `--candidate` option
-requires the complete local schedule, checks the checkout before any
-build, and identifies the candidate in the result. Keep the existing
+requires the complete local schedule and checks the checkout before any
+build and after both branches finish. It identifies the candidate in the result. Keep the existing
 revision, lock and clean-tree checks after each branch. A later edit
 in the development checkout cannot change the candidate's inputs.
 

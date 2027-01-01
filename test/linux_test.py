@@ -64,7 +64,23 @@ def check_isolation(path):
                 main()
             assert reason in errors.getvalue(), errors.getvalue()
             task.assert_not_called()
-    (frozen / "editing").touch()
+    # Inject an uncommitted change after a successful last branch.
+    # HEAD still matches and each branch returned a complete result.
+    logs = path / "during"
+
+    def branch(run, arch, *command):
+        target = logs / arch
+        target.mkdir()
+        (target / "result.json").write_text('{"failures": {}}')
+        run.records[arch] = dict(status=0)
+        if arch == local_plan(None)[-1][0]:
+            (frozen / "editing").touch()
+
+    args = ["linux.py", "--arch", "both", "--candidate", revision, "--logs", str(logs)]
+    with chdir(frozen), patch("sys.argv", args), patch.object(Run, "task", branch):
+        assert main() == 1
+    report = json.loads((logs / "result.json").read_text())
+    assert "clean" in str(report["failures"]) and all(report["tasks"][arch]["status"] == 0 for arch, _ in local_plan(None))
     with reject(ValueError, "clean"):
         verify_candidate(revision, frozen)
     (frozen / "editing").unlink()

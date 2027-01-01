@@ -274,6 +274,11 @@ def main():
                 if not outer.records[arch].get("status"):
                     outer.records[arch]["wrapper"] = "missing or inconsistent branch completion"
             check_revision(outer, arch, head)
+        if args.candidate:
+            try:
+                verify_candidate(args.candidate)
+            except (ValueError, OSError, subprocess.CalledProcessError) as error:
+                outer.records["candidate"] = {"wrapper": str(error)}
     else:
         verify(outer, args.arch, args.component)
     return outer.finish(os.getenv("GITHUB_STEP_SUMMARY"), candidate=args.candidate)
