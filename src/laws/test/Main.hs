@@ -77,11 +77,11 @@ main = do
           isLeft (accepts (StatedType Functor "pure")) &&
           isLeft (accepts (StatedInstance Functor ["Missing.Instance"])))
     (fail "Statement did not resolve uniquely at its declaring class")
-  let atFile file = validateReadings bookRecord {recordReadings=map place (recordReadings bookRecord)} claims
+  let atFile whereAt = validateReadings bookRecord {recordReadings=map place (recordReadings bookRecord)} claims
         where place (DocumentReading d@Document{pin=ReleaseFile{}}) = DocumentReading d
-                {entries=[(File file,ps) | (_,ps) <- entries d]}
+                {entries=[(whereAt,ps) | (_,ps) <- entries d]}
               place r = r
-  unless (isLeft (atFile "../other")) (fail "A file location must stay inside its source")
+  unless (all (isLeft . atFile) [File "../other", Issue 0, Comment (-1)]) (fail "A file location must stay inside its source")
   (subject,_):_ <- pure claims
   let expected = [(subject,[h],1,Nothing) | h <- ["A","B"]]
       at n = [(subject,["A"],1),(subject,["B"],n)]

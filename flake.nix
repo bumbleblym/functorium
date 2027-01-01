@@ -315,7 +315,7 @@
             packages = haskell.packages ++ [ pkgs.nodejs_24 ];
           });
           sources = pkgs.mkShellNoCC {
-            packages = [ pkgs.python3 local.sources.reader ];
+            packages = [ (pkgs.python3.withPackages (p: [ p.pymupdf ])) local.sources.reader ];
             inherit (local.sources) projectVersion;
           };
           web = pkgs.mkShellNoCC (webInputs // { packages = frontend; });

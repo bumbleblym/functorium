@@ -106,6 +106,9 @@ def native(path, arch, failures, component="native"):
                 assert f".#checks.{platform.machine()}-linux.{name}" in calls[name]
         expected += ["haskell", "combined", "flake", "wrapper-controls", "promotion-controls",
                      "haddock-controls", "dependency-controls", "versions-controls", "predecessor"]
+    if "sources" in expected:
+        expected.append("external-sources")
+        assert calls["external-sources"][-4:] == ("-c", "python3", "-B", "nix/external.py")
     prefix = ("nix", "build", "--no-update-lock-file")
     for name in names:
         target = f".#checks.{platform.machine()}-linux.{name}"

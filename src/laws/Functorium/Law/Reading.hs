@@ -103,7 +103,7 @@ pinKinds :: [Text]
 pinKinds = [Text.pack (constructorTagModifier opts (showConstr c)) |
             c <- dataTypeConstrs (dataTypeOf (undefined :: Pin))]
 
-data DocumentLocation = Section Text | Page Int | Equation Text | File Text
+data DocumentLocation = Section Text | Page Int | Equation Text | File Text | Issue Int | Comment Int
   deriving (Eq,Ord,Show,Generic)
 data Citation = Citation { title :: Text, authors :: [Text], year :: Maybe Int, url :: Text }
   deriving (Eq,Ord,Show,Generic)
@@ -512,6 +512,8 @@ portableInventory record = do
       valid (Section s) = nonblank s
       valid (Equation s) = nonblank s
       valid (File path) = validPath path
+      valid (Issue n) = n > 0
+      valid (Comment n) = n > 0
   unless (all nonblank ids && ids == nub ids && nub (map pin ds) == map pin ds) (Left "Duplicate document")
   forM_ ds $ \d -> do
     let c = citation d
@@ -685,6 +687,8 @@ validateContent record book = do
                 Section t -> nonblank t
                 Equation t -> nonblank t
                 File path -> validPath path
+                Issue n -> n > 0
+                Comment n -> n > 0
               valid dest = Map.member dest refs || Set.member dest unresolved
           unless (valid k) (problem "Unknown or imprecise reference")
         Written r force review -> do

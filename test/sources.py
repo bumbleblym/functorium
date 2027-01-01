@@ -53,3 +53,21 @@ assert check(data, inputs) == (2, [])
 data["unread"].clear()
 assert check(data, inputs)[1] == ["Unrecorded package root a/README.md", "Unrecorded package root a/a.cabal"]
 print("Verified missing, moved, re-exported and unrecorded sources")
+
+# Keep a changed source separate from corruption of an authored layer.
+# A changed qualifier leaves the quotation verbatim on the same line.
+from windows import Audit
+data["unread"] = [["pkg", {"kind": "release", "contents": ["a", "2"]}],
+                  ["manual", {"kind": "releaseFile", "contents": ["a", "2", "README.md"]}]]
+first = Audit({})
+assert verify(data, inputs, first)[1] == []
+assert len(first.observed) == 2
+baseline = Audit(first.observed)
+assert verify(data, inputs, baseline)[1] == [] and not baseline.awaiting
+for source in (b"-- | different qualification\n-- other\n", b"\n-- | new source\n-- other\n",
+               b"-- | new source\n-- gone\n"):
+    changed = Audit(first.observed)
+    files = {**inputs["a"][1], "lib/A.hs": source}
+    assert verify(data, {**inputs, "a": ("2", files)}, changed)[1] == []
+    assert module["header"][0]["address"] in changed.awaiting
+print("A change beside, before or inside a quotation returns it for review")

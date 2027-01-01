@@ -7,6 +7,7 @@ import re
 import sys
 import tarfile
 from record import address, locations
+from windows import Audit, windows as baseline
 
 
 def files(path):
@@ -54,7 +55,7 @@ def passages(node):
             yield from passages(child)
 
 
-def check(record, packages):
+def check(record, packages, audit=None):
     roots = {(name, path) for name, (_, fs) in packages.items()
              if any(r.get("package") == name for r in record["readings"])
              for path in fs if path == name + ".cabal" or readme(path)}
@@ -85,14 +86,14 @@ def check(record, packages):
                 except subprocess.CalledProcessError as e:
                     raise ValueError(f"Cannot lex {name}/{path}") from e
             bodies = [(line, body) for line, tag, body in modules[name, path] if tag == "doc" or code]
-            return f"{name}-{version}/{path}", bodies
+            return f"{name}-{version}/{path}", bodies, fs[path].decode("utf-8")
         else:
             path = rest[0] if rest else name + ".cabal"
             if path not in fs:
                 raise ValueError(f"{name}-{version} missing {path}")
             if path == name + ".cabal" or readme(path):
                 seen.add((name, path))
-        return f"{name}-{version}/{path}", [(1, fs[path].decode("utf-8"))]
+        return f"{name}-{version}/{path}", [(1, fs[path].decode("utf-8"))], fs[path].decode("utf-8")
 
     for _, pin in record["unread"]:
         try:
@@ -113,7 +114,8 @@ def check(record, packages):
         try:
             resolve(default)
         except (KeyError, ValueError) as e:
-            failures.append(f"Source {default}: {e}")
+            if audit is None or not any(passages(reading)):
+                failures.append(f"Source {default}: {e}")
         implementations = list(passages(reading.get("module", {}).get("instances", [])))
         for p in passages(reading):
             text, site = p["quotationText"], p["site"]
@@ -121,18 +123,24 @@ def check(record, packages):
             try:
                 target = resolve(site.get("via", default), p in implementations)
             except (KeyError, ValueError) as e:
-                failures.append(f"Review judgements for {p['address']}: {e} at line {line}: {text!r}")
+                if audit is not None:
+                    audit.flag(p, f"{e} at line {line}")
+                else:
+                    failures.append(f"Review judgements for {p['address']}: {e} at line {line}: {text!r}")
                 continue
             if target is None:  # Reviewed at a non-package pin, including papers.
                 continue
-            path, bodies = target
-            windows = [(start + source.count("\n", 0, m.start()), m.group()) for start, source in bodies
-                       for m in re.finditer(re.escape(text), source)] if text.strip() else []
-            where = [n for n, _ in windows]
-            if not any(n == line and address(slots[id(p)], site, window) == p["address"]
-                       for n, window in windows):
-                reason = "changed" if line in where else f"moved to line(s) {where}" if where else "missing"
-                failures.append(f"{path}:{line} {reason}: {text!r}. Review judgements for {p['address']}")
+            path, bodies, source = target
+            where = [start + body.count("\n", 0, match.start()) for start, body in bodies
+                     for match in re.finditer(re.escape(text), body)] if text.strip() else []
+            if line not in where:
+                reason = f"moved to line(s) {where}" if where else "missing"
+                if audit is not None:
+                    audit.flag(p, f"{path}:{line} {reason}")
+                else:
+                    failures.append(f"{path}:{line} {reason}: {text!r}")
+            elif audit is not None:
+                audit.inspect(p, source, path)
             checked += 1
     for name, path in sorted(roots - seen):
         failures.append(f"Unrecorded package root {name}/{path}")
@@ -140,8 +148,12 @@ def check(record, packages):
 
 
 if __name__ == "__main__":
-    data, inputs = (json.loads(Path(f).read_text()) for f in sys.argv[1:])
-    count, errors = check(data, {k: package(k, path) for k, path in inputs.items()})
+    data, inputs = (json.loads(Path(f).read_text()) for f in sys.argv[1:3])
+    audit = Audit(baseline())
+    count, errors = check(data, {k: package(k, path) for k, path in inputs.items()}, audit)
     if errors:
         raise SystemExit("\n".join(errors))
+    audit.report()
     print(f"Checked {count} package quotations against {len(inputs)} pinned distributions")
+    if sys.argv[3:] == ["--observed"]:
+        print(json.dumps(audit.observed, sort_keys=True))

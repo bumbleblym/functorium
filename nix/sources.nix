@@ -22,6 +22,8 @@ in pkgs.runCommand "functorium-source-check" {
   inherit projectVersion;
 } ''
   mkdir nix
+  cp ${./windows.json} nix/windows.json
+  cp ${./windows.py} nix/windows.py
   cp ${./record.py} nix/record.py
   cp ${./source-check.py} nix/source-check.py
   python -B ${../test/sources.py}
