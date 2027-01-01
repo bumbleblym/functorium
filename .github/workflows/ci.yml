@@ -91,7 +91,7 @@ jobs:
             python3 -B test/nix_outputs.py save
           fi
       - &save
-        name: Save native Nix outputs
+        name: Save native build outputs only
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ steps.stage.outputs.artifact || format('empty-{0}-{1}', runner.arch, env.COMPONENT) }}

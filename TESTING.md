@@ -382,8 +382,9 @@ from the deployed revision at `origin/main`. A successful native job on
 a first-attempt candidate push saves an Actions artifact for seven days.
 Before using it, [verify its origin](test/nix_origin.py), including ancestry,
 repository, architecture, workflow, candidate checks, publication from
-main and the archive digest. An absent, expired or uncertain result leaves
-the ordinary checks to build what they need.
+main and the archive digest. An absent archive leaves the ordinary builds to run.
+An archive that fails authentication fails the job. Skip archives from
+the earlier uploader before downloading them.
 
 Evaluate the candidate’s locked flake. Match each derivation path and
 all its output paths together, including documentation. A component
@@ -391,8 +392,12 @@ that changes can still share unchanged dependencies. Check each selected
 Nix archive’s size and hash. Nix verifies signatures with the public
 key in the authenticated artifact. The signing key is disposable and
 stays out of the upload. Only the restore command sees the temporary
-substituter and public key. Recheck the fixed-output editions against
-the current source pin before adding them to the store.
+substituter and public key. The upload contains only the manifest and
+native build outputs. Publishers’ editions stay outside the cache.
+
+A matching check derivation is substituted like any other output.
+Its build and the tests in that build do not run again. Changes to its
+inputs invalidate it. Commands outside those derivations still run.
 
 Hosted CI runs both Linux architectures. Restoring outputs leaves all
 deliberate rebuilds in place, including byte comparisons of libraries,

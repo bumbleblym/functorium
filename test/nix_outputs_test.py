@@ -1,6 +1,5 @@
 """Exercise the native archive with a real signed, multi-output Nix fixture."""
 from contextlib import redirect_stdout
-from hashlib import sha256
 from io import BytesIO, StringIO
 import json
 import os
@@ -52,12 +51,7 @@ class NativeOutputs(unittest.TestCase):
         cls.doc, cls.out = cls.paths["doc"], cls.paths["out"]
         with TemporaryDirectory() as folder:
             root = Path(folder)
-            pin = root / "fixture-pin"
-            pin.write_bytes(b"fixed")
-            path = cache.command("nix-store", "--add-fixed", "sha256", str(pin)).decode().strip()
-            cls.editions = dict(path=path, name=pin.name, drvPath="pinned",
-                                outputHash=sha256(pin.read_bytes()).hexdigest())
-            cls.inputs = ({cls.drv: [cls.doc, cls.out]}, cls.editions)
+            cls.inputs = {cls.drv: [cls.doc, cls.out]}
             upload = root / "upload"
             upload.mkdir()
             cache.save(upload, SYSTEM, SHA, cls.inputs)
@@ -69,6 +63,7 @@ class NativeOutputs(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, dict(
             NIX_REMOTE="local?root=" + str(self.root),
             NIX_CONFIG="experimental-features = nix-command flakes\nbuild-users-group =\nsubstituters =\n")))
+        self.enterContext(patch.object(cache.nix_origin, "eligible", return_value=True))
         self.manifest = json.loads(self.files["manifest.json"])
 
     def blob(self, **extras):
@@ -81,24 +76,23 @@ class NativeOutputs(unittest.TestCase):
         cache.restore(SYSTEM, SHA, self.blob(), self.inputs)
         self.assertEqual(self.stored(self.doc).read_text(), "source\n")
         self.assertEqual(self.stored(self.out).read_text(), self.doc + "\n")
-        self.assertEqual(self.stored(self.editions["path"]).read_bytes(), b"fixed")
         info = json.loads(cache.command("nix", "path-info", "--json", "--json-format", "1", self.out))
         self.assertEqual(info[self.out]["deriver"], self.drv)
 
     def test_changed_inputs(self):
         # A manifest claiming the same output for another derivation cannot
-        # supply even the unchanged sibling. An independent pin can still hit.
-        self.manifest["outputs"][self.doc]["deriver"] = "other.drv"
+        # supply even the unchanged sibling.
+        self.manifest["outputs"][self.doc]["deriver"] = self.drv.replace("fixture", "other")
         cache.restore(SYSTEM, SHA, self.blob(), self.inputs)
         self.assertFalse(self.stored(self.doc).exists())
         self.assertFalse(self.stored(self.out).exists())
-        self.assertTrue(self.stored(self.editions["path"]).is_file())
 
-    def test_changed_pin(self):
-        after = dict(self.editions, drvPath="changed")
-        cache.restore(SYSTEM, SHA, self.blob(), (self.inputs[0], after))
-        self.assertFalse(self.stored(self.editions["path"]).exists())
-        self.assertTrue(self.stored(self.out).is_file())
+    def test_native_artifacts_only(self):
+        self.assertEqual(set(self.files), {"manifest.json", cache.nar_name(self.doc), cache.nar_name(self.out)})
+        self.assertEqual(set(self.manifest), {"system", "revision", "key", "outputs"})
+        self.manifest["editions"] = {}
+        with self.assertRaises(ValueError):
+            cache.restore(SYSTEM, SHA, self.blob(), self.inputs)
 
     def test_missing_doc(self):
         files = self.files.copy()
@@ -114,7 +108,6 @@ class NativeOutputs(unittest.TestCase):
             with self.subTest(system=system, revision=revision):
                 self.assertRaises(ValueError, cache.restore, system, revision, blob, self.inputs)
                 self.assertFalse(self.stored(self.out).exists())
-                self.assertFalse(self.stored(self.editions["path"]).exists())
 
     def test_changed_nar(self):
         name = cache.nar_name(self.doc)
@@ -129,18 +122,28 @@ class NativeOutputs(unittest.TestCase):
         # A validly structured signature on another path must not import.
         rows = self.manifest["outputs"]
         rows[self.out]["signature"] = rows[self.doc]["signature"]
-        with self.assertRaises(subprocess.CalledProcessError):
-            cache.restore(SYSTEM, SHA, self.blob(), self.inputs)
+        with patch.object(cache.nix_origin, "fetch", return_value=(SHA, self.blob())), \
+                patch.object(cache, "targets", return_value=self.inputs), \
+                self.assertRaises(subprocess.CalledProcessError):
+            cache.main("restore")
         self.assertFalse(self.stored(self.out).exists())
         self.assertFalse(self.stored(self.doc).exists())
-        self.assertFalse(self.stored(self.editions["path"]).exists())
+
+    def test_job_rejects_bad_digest(self):
+        with patch.object(cache.nix_origin, "fetch", side_effect=ValueError("digest mismatch")), \
+                self.assertRaisesRegex(ValueError, "digest mismatch"):
+            cache.main("restore")
+
+    def test_lookup_error_is_not_absence(self):
+        with patch.object(cache.nix_origin, "fetch", side_effect=TimeoutError()), self.assertRaises(TimeoutError):
+            cache.main("restore")
 
     def test_miss(self):
-        with patch.object(cache.nix_origin, "fetch", side_effect=TimeoutError()), \
+        with patch.object(cache.nix_origin, "fetch", return_value=None), \
                 patch.object(cache, "restore") as restore, redirect_stdout(StringIO()) as log:
             cache.main("restore")
         restore.assert_not_called()
-        self.assertIn("unavailable", log.getvalue())
+        self.assertIn("No native archive", log.getvalue())
 
 
 if __name__ == "__main__":

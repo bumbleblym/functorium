@@ -1,5 +1,4 @@
 """Offer previously published native outputs to Nix before running the ordinary checks."""
-from hashlib import sha256
 from io import BytesIO
 import json
 import os
@@ -28,24 +27,18 @@ def targets(system):
 
     describe = """d: { drv = d.drvPath; paths = map (o: d.${o}.outPath) d.outputs; }"""
     packages = select("packages", """p: let describe = """ + describe + """;
-      in {
-        builds = map describe ((builtins.filter (d: d ? cabalFile) (builtins.attrValues p))
-          ++ [ p.catalogue p.testedCatalogue p.publication ]);
-        editions = { path = p.sources.external.outPath;
-                     inherit (p.sources.external) drvPath name outputHash; };
-      }""")
+      in map describe ((builtins.filter (d: d ? cabalFile) (builtins.attrValues p))
+          ++ [ p.catalogue p.testedCatalogue p.publication ])""")
     checks = select("checks", """cs: map (""" + describe + """)
       (builtins.filter (c: c.lane or "native" != "site") (builtins.attrValues cs))""")
-    return ({item["drv"]: sorted(item["paths"]) for item in packages["builds"] + checks},
-            packages["editions"])
+    return {item["drv"]: sorted(item["paths"]) for item in packages + checks}
 
 
 def nar_name(path):
     return Path(path).name.split("-", 1)[0] + ".nar"
 
 
-def save(root, system, revision, inputs):
-    builds, editions = inputs
+def save(root, system, revision, builds):
     missing = set(command("nix-store", "--check-validity", "--print-invalid",
                           *(p for paths in builds.values() for p in paths)).decode().split())
     # In particular the independent sources check runs only on x64.
@@ -76,13 +69,7 @@ def save(root, system, revision, inputs):
                 subprocess.run(["nix", "store", "dump-path", path], stdout=stream,
                                timeout=60, check=True)
 
-    # The network adapter may have used --add-fixed, which has no deriver.
-    # Its output must reproduce the current flake's fixed hash independently.
-    data = Path(editions["path"]).read_bytes()
-    if sha256(data).hexdigest() != editions["outputHash"]:
-        raise ValueError("Incorrect pinned editions")
-    (root / "editions").write_bytes(data)
-    manifest = dict(system=system, revision=revision, key=public, outputs=rows, editions=editions)
+    manifest = dict(system=system, revision=revision, key=public, outputs=rows)
     (root / "manifest.json").write_text(json.dumps(manifest, sort_keys=True))
     print(f"Prepared {len(rows)} native outputs for {system} at {revision}")
 
@@ -95,53 +82,52 @@ def field(pattern, value):
 
 def stage(archive, root, system, revision, inputs):
     """Create a private binary cache containing only matching output groups."""
-    builds, editions = inputs
     files = archive.infolist()
     names = {f.filename for f in files}
     if (len(names) != len(files) or sum(f.file_size for f in files) > nix_origin.MAX_ARCHIVE
             or archive.getinfo("manifest.json").file_size > 1024 * 1024):
         raise ValueError("Ambiguous or oversized archive")
     manifest = json.loads(archive.read("manifest.json"))
+    if set(manifest) != {"system", "revision", "key", "outputs"}:
+        raise ValueError("Unexpected manifest fields")
     if manifest["revision"] != revision or manifest["system"] != system:
         raise ValueError("Mismatched native release")
     public = field(r"functorium-[a-f0-9]+:[A-Za-z0-9+/]{43}=", manifest["key"])
     rows = manifest["outputs"]
-    if names != {"manifest.json", "editions", *map(nar_name, rows)}:
+    if names != {"manifest.json", *map(nar_name, rows)}:
         raise ValueError("Unexpected archive members")
 
     # Never unpack archive paths or accept a supplied substituter URL.
     selected = []
     (root / "nix-cache-info").write_text("StoreDir: /nix/store\n")
-    for drv, paths in builds.items():
-        if not all(p in rows and rows[p]["deriver"] == drv for p in paths):
-            continue
-        for path in paths:
-            row = rows[path]
-            filename = nar_name(path)
-            size = archive.getinfo(filename).file_size
-            if row["narSize"] != size:
-                raise ValueError(f"Wrong NAR size for {path}")
-            digest = field(r"sha256-[A-Za-z0-9+/]{43}=", row["narHash"])
-            sig = field(public.split(":")[0] + r":[A-Za-z0-9+/]{86}==", row["signature"])
-            refs = [Path(field(r"/nix/store/[a-z0-9]{32}-[a-zA-Z0-9+._?=-]+", p)).name
-                    for p in row["references"]]
-            with archive.open(filename) as source, (root / filename).open("xb") as dest:
-                copyfileobj(source, dest)
-            (root / (filename + "info")).write_text(
-                f"StorePath: {path}\nURL: {filename}\nCompression: none\n"
-                f"NarHash: {digest}\nNarSize: {size}\nReferences: {' '.join(refs)}\n"
-                f"Deriver: {Path(drv).name}\nSig: {sig}\n")
-            selected.append(path)
-    if editions == manifest["editions"]:
-        data = archive.read("editions")
-        if sha256(data).hexdigest() != editions["outputHash"]:
-            raise ValueError("Damaged fixed-output edition")
-        (root / editions["name"]).write_bytes(data)
+    for path, row in rows.items():
+        field(r"/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+", path)
+        drv = field(r"/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+\.drv", row["deriver"])
+        filename = nar_name(path)
+        size = archive.getinfo(filename).file_size
+        if row["narSize"] != size:
+            raise ValueError(f"Wrong NAR size for {path}")
+        digest = field(r"sha256-[A-Za-z0-9+/]{43}=", row["narHash"])
+        sig = field(public.split(":")[0] + r":[A-Za-z0-9+/]{86}==", row["signature"])
+        refs = [Path(field(r"/nix/store/[a-z0-9]{32}-[a-zA-Z0-9+._?=-]+", p)).name
+                for p in row["references"]]
+        with archive.open(filename) as source, (root / filename).open("xb") as dest:
+            copyfileobj(source, dest)
+        (root / (filename + "info")).write_text(
+            f"StorePath: {path}\nURL: {filename}\nCompression: none\n"
+            f"NarHash: {digest}\nNarSize: {size}\nReferences: {' '.join(refs)}\n"
+            f"Deriver: {Path(drv).name}\nSig: {sig}\n")
+    for drv, paths in inputs.items():
+        if all(p in rows and rows[p]["deriver"] == drv for p in paths):
+            selected.extend(paths)
     # Nix may realise siblings concurrently. Verify all bytes and signatures
     # first so one bad entry cannot leave a partially imported group.
-    if selected:
+    if rows:
         command("nix", "store", "verify", "--store", root.as_uri(), "--sigs-needed", "1",
-                "--option", "extra-trusted-public-keys", public, *selected)
+                "--option", "extra-trusted-public-keys", public, *rows)
+    for path in rows.keys() - set(selected):
+        (root / nar_name(path)).unlink()
+        (root / (nar_name(path) + "info")).unlink()
     return selected, public
 
 
@@ -152,12 +138,6 @@ def restore(system, revision, blob, inputs):
         root = Path(tmp)
         with ZipFile(BytesIO(blob)) as archive:
             paths, key = stage(archive, root, system, revision, inputs)
-        editions = inputs[1]
-        fixed = root / editions["name"]
-        if fixed.exists():
-            added = command("nix-store", "--add-fixed", "sha256", str(fixed)).decode().strip()
-            if added != editions["path"]:
-                raise ValueError("Unexpected fixed-output store path")
         if paths:
             command("nix-store", "--realise", "--max-jobs", "0", "--option", "builders", "",
                     "--option", "extra-substituters", root.as_uri(),
@@ -168,21 +148,19 @@ def restore(system, revision, blob, inputs):
 def main(action):
     system = platform.machine() + "-" + platform.system().lower()
     if action == "restore":
-        try:
-            source = nix_origin.fetch(system)
-            if source:
-                revision, blob = source
-                os.environ.pop("GH_TOKEN", None)
-                restore(system, revision, blob, targets(system))
-            else:
-                print("No native archive on the prior release")
-        except Exception as exc:
-            print(f"Native cache unavailable ({type(exc).__name__}: {exc}). Run ordinary checks.")
-    elif action == "save":
-        try:
-            revision = nix_origin.candidate_revision()
-        except ValueError:
+        if not nix_origin.eligible():
             return
+        source = nix_origin.fetch(system)
+        if source is None:
+            print("No native archive on the prior release")
+            return
+        revision, blob = source
+        os.environ.pop("GH_TOKEN", None)
+        restore(system, revision, blob, targets(system))
+    elif action == "save":
+        if not nix_origin.eligible():
+            return
+        revision = nix_origin.candidate_revision()
         name = nix_origin.name(system, revision)
         root = Path(os.environ["RUNNER_TEMP"]) / "nix-outputs"
         root.mkdir()

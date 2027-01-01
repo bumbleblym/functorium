@@ -57,9 +57,9 @@ class Origin(TestCase):
             self.jobs: report([
                 *(passed(f"Browser ({e})", BROWSER_STEPS) for e in ENGINES),
                 passed("Check site (ubuntu-24.04-arm)", ("Verify site checks",)),
-                dict(passed("Check native (ubuntu-24.04-arm)", ("Verify native checks", "Save native Nix outputs")),
+                dict(passed("Check native (ubuntu-24.04-arm)", ("Verify native checks", "Save native build outputs only")),
                      head_sha=old, run_id=11, run_attempt=1),
-                dict(passed("Check native (ubuntu-24.04)", (*REVIEW_STEPS, "Save native Nix outputs")),
+                dict(passed("Check native (ubuntu-24.04)", (*REVIEW_STEPS, "Save native build outputs only")),
                      head_sha=old, run_id=11, run_attempt=1),
                 passed(GATE, GATE_STEPS)]),
             "workflows/ci.yml/runs?event=push&branch=main&status=success&head_sha=" + old:
@@ -81,6 +81,11 @@ class Origin(TestCase):
         self.assertEqual(nix_origin.fetch(self.system), (self.old, self.blob))
         self.responses[self.lookup] = dict(total_count=0, artifacts=[])
         self.assertIsNone(nix_origin.fetch(self.system))
+
+    def test_obsolete_archive_never_downloaded(self):
+        self.responses[self.jobs]["jobs"][-2]["steps"][-1]["name"] = "Save native Nix outputs"
+        self.assertIsNone(nix_origin.fetch(self.system))
+        self.assertNotIn("artifacts/42/zip", [c.args[1] for c in self.api.call_args_list])
 
     def test_arm(self):
         query = self.lookup.replace("x86_64", "aarch64")

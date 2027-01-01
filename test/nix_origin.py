@@ -24,11 +24,17 @@ def revision(ref):
     return subprocess.check_output(["git", "rev-parse", "--verify", ref], text=True).strip()
 
 
+def eligible():
+    env = os.environ
+    return (env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_EVENT_NAME") == "push"
+            and env.get("GITHUB_RUN_ATTEMPT") == "1"
+            and env.get("GITHUB_REF", "").startswith("refs/heads/candidate/"))
+
+
 def candidate_revision():
     env = os.environ
     sha = env.get("GITHUB_SHA", "")
-    if (env.get("GITHUB_ACTIONS") != "true" or env.get("GITHUB_EVENT_NAME") != "push"
-            or env.get("GITHUB_RUN_ATTEMPT") != "1" or not re.fullmatch("[0-9a-f]{40}", sha)
+    if (not eligible() or not re.fullmatch("[0-9a-f]{40}", sha)
             or env.get("GITHUB_REF") != "refs/heads/candidate/" + sha or revision("HEAD") != sha):
         raise ValueError("Expected a first-attempt candidate checkout")
     return sha
@@ -71,7 +77,10 @@ def fetch(system):
     if (job["run_id"] != run_id or job["head_sha"] != sha or job["run_attempt"] != 1
             or not complete(jobs)):
         raise ValueError("Incomplete native verification")
-    require_steps(job, ("Verify native checks", "Save native Nix outputs"))
+    # Archives from the previous uploader contain editions. Never download them.
+    if any(step["name"] == "Save native Nix outputs" for step in job["steps"]):
+        return None
+    require_steps(job, ("Verify native checks", "Save native build outputs only"))
     published(get, repo, sha)
 
     archive = actions(repo, f"artifacts/{item['id']}/zip", timeout=60)
