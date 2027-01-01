@@ -548,7 +548,7 @@ export function readingBody(readings) {
     const [who, why] = contents
     if (kind === 'refers') return 'See ' + address(who) + '. ' + why
     return (kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' — ' +
-      (who === 'InstanceSpecific' ? 'Instance specific' : who) + '. ' + why
+      (who === 'InstanceSpecific' ? 'Instance specific' : who === 'QuantifiedHypothesis' ? 'Quantified hypothesis' : who) + '. ' + why
   }
   function note(correction) {
     if (!correction || correction.kind === 'equivalenceSign') return ''

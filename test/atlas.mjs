@@ -1041,7 +1041,7 @@ function auditBook(classes) {
           else links.get(target).push(key(owner))
         }
         else {
-          const reasons = { omitted:['Deprecated','InstanceSpecific'], outside:['Leastness','Operational','Totality','Complexity'] }
+          const reasons = { omitted:['Deprecated','InstanceSpecific'], outside:['Leastness','Operational','Totality','Complexity','QuantifiedHypothesis'] }
           assert(reasons[disposition.kind].includes(owner))
         }
       }
@@ -1104,10 +1104,26 @@ function auditBook(classes) {
         assert.equal(traversal.equation,fixture('null ts = True  ⇒  traverse g ts = Const mempty'))
         assert(traversal.identifiers.some(r => r.name === 'traverse'))
       }
-      const files = from('Witherable').filter(e => e.disposition.kind === 'refers')
-        .map(e => e.disposition.contents[0]).filter(t => t.kind === 'pinned')
-      for (const path of ['Laws.md','Properties.md'])
-        assert(files.some(t => t.contents.kind === 'gitRevision' && t.contents.contents[2] === path))
+      const references = from('Witherable').filter(e => e.disposition.kind === 'refers')
+        .map(e => e.disposition.contents[0])
+      function checkFiles(targets, readings) {
+        for (const path of ['Laws.md','Properties.md']) {
+          const file = documents.find(d => d.pin.kind==='gitRevision' && d.pin.contents[2]===path)
+          assert(file && file.entries.length, 'Missing document '+path)
+          assert(targets.some(t=>t.kind==='documentTarget' && t.contents.url===file.citation.url),
+            'Unresolved document '+path)
+          for (const [at,entry] of file.entries) {
+            assert(readings.some(({source,entries}) => source.kind==='document' &&
+              key(source.contents)===key([file.citation,at]) && entries.some(e => e.firstLine===entry.firstLine && e.passage===entry.passage)), 'Missing reading '+path)
+            assert(pinLink(file.pin,undefined,entry.firstLine)[1].endsWith('#L'+entry.firstLine))
+          }
+        }
+      }
+      const sourcesRead = entries.Witherable.readings
+      checkFiles(references,sourcesRead)
+      assert.throws(()=>checkFiles([],sourcesRead),/Unresolved document/)
+      assert.throws(()=>checkFiles(references,sourcesRead.filter(r=>r.entries.some(e=>
+        e.disposition.kind==='written'))),/Missing reading Properties/)
       const suggestions = from('MonadFail').filter(e => e.wording?.kind === 'ideal')
       assert(suggestions.length)
       for (const {disposition,wording} of suggestions) {

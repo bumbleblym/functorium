@@ -105,12 +105,26 @@ export const lawReadings = [...projectReadings(catalogue.lawRecord)]
 // every independent quotation in the source itself.
 export const lawLocations = new Map()
 const readings = new Map(), sections = new Map()
+// A class can point to a reading whose entire content lies outside
+// the law language. Retain it even when there is no Written relation.
+const citedBy = new Map()
+for (const {source, entries} of lawReadings) {
+  const location = source.kind === 'haddock' && source.contents[2]
+  if (location?.kind !== 'classDoc') continue
+  for (const {disposition:d} of entries) {
+    if (d.kind !== 'refers' || d.contents[0].kind !== 'documentTarget') continue
+    const url = d.contents[0].contents.url
+    if (!citedBy.has(url)) citedBy.set(url, new Set())
+    citedBy.get(url).add(location.contents)
+  }
+}
 const quotations = new Map()
 export const quotesFor = (owner,law) => quotations.get(owner)?.get(law) ?? []
 for (const reading of lawReadings) {
   const { source, entries } = reading
   const [pkg,,location] = source.contents
-  const owners = new Set()
+  const at = source.kind === 'document' ? {kind:'publication',contents:source.contents} : location
+  const owners = new Set(source.kind === 'document' ? citedBy.get(pkg.url) : [])
   // A document can address multiple presentations at different locations.
   // Its written claims identify which owners get this particular reading.
   if (location?.kind === 'methodDoc') owners.add(location.contents[0])
@@ -139,7 +153,6 @@ for (const reading of lawReadings) {
         }
       }
       owners.add(owner)
-      const at = source.kind === 'document' ? {kind:'publication',contents:source.contents} : location
       if (!lawLocations.has(owner)) lawLocations.set(owner,new Map())
       const byName = lawLocations.get(owner)
       if (!byName.has(name)) byName.set(name,[])

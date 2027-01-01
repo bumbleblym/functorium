@@ -13578,5 +13578,283 @@
         "recorded": {"kind": "repository", "contents": ["d2ef6e93983e3ab141d154a87e11b41deadc1880", "2026-12-29T07:30:40Z"]}
       }
     ]
+  },
+  {
+    "reviewer": "Codex",
+    "date": "2027-01-01",
+    "reason": "Read the two files linked from Witherable at their cited revision. Distinguish laws and their consequences from claims that require universally quantified hypotheses.",
+    "judgements": [
+      {
+        "passage": "7649114e661e7504cdcc27400dfc3a806b3aac947773c82be1861c6f57d45d2b",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Naturality"}, {"kind": "every"}, "Strictly"]},
+              {
+                "attitude": "Requires",
+                "polarity": "Holds",
+                "review": {
+                  "reasons": [{"kind": "restated", "contents": "The book binds the applicative transformation tr as t and makes its hypothesis explicit."}],
+                  "excerpt": [61, 31]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "66e9f9a4f2730d7fde55848f1f8eb4cb2c15815d167707bd5c0e3846542b01f4",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Identity via Identity"}, {"kind": "every"}, "Strictly"]},
+              {"attitude": "Requires", "polarity": "Holds", "review": {"reasons": [], "excerpt": [0, 35]}}
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "dc9f429996ecfd84e8023fc11a4a834f8072f5899274de7b7d393ff8f3b39a0f",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Composition"}, {"kind": "every"}, "Strictly"]},
+              {
+                "attitude": "Requires",
+                "polarity": "Holds",
+                "review": {
+                  "reasons": [
+                    {
+                      "kind": "restated",
+                      "contents": "The book exchanges f and g, reverses the equation and names the inner witherMaybe operation as Maybe.wither."
+                    }
+                  ],
+                  "excerpt": [0, 82]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "6d1471457c47ca9684a156891d871e7100ffa5517c364acdcb4fcb7e659c887d",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Conservation"}, {"kind": "every"}, "Strictly"]},
+              {
+                "attitude": "Requires",
+                "polarity": "Holds",
+                "review": {
+                  "reasons": [{"kind": "restated", "contents": "The source derives traverse from wither. The book states the equality in reverse."}],
+                  "excerpt": [0, 35]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "183117ab3d86e7ce620232c1a83157eaf1e5e811e97c44719d849e1d9b0d2ec3",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Conservation"}, {"kind": "every"}, "Strictly"]},
+              {"attitude": "Requires", "polarity": "Holds", "review": {"reasons": [], "excerpt": [0, 35]}}
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "02e5c9f81e6a9f34c864fe1f645fb59aa7eae9f90aa5f09b9452b877127a5d98",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Pure filter via Identity"}, {"kind": "every"}, "Strictly"]},
+              {
+                "attitude": "Requires",
+                "polarity": "Holds",
+                "review": {
+                  "reasons": [{"kind": "restated", "contents": "Wrapping the result in Identity cancels runIdentity and gives the point-free equality in the book."}],
+                  "excerpt": [0, 48]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "3852b8ebea62af8a5ff791b405db613d84d5bba0e74ac46f9d0b891cd4b1a14b",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Pure filter via Identity"}, {"kind": "every"}, "Strictly"]},
+              {"attitude": "Requires", "polarity": "Holds", "review": {"reasons": [], "excerpt": [0, 45]}}
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "bf0dc21b80efce873b00ccc4ba46c328e66be4af288de48a9b81fcf8ef5586e6",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Pure filtering"}, {"kind": "every"}, "Strictly"]},
+              {"attitude": "Requires", "polarity": "Holds", "review": {"reasons": [], "excerpt": [0, 37]}}
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "1a704963f1233dc0795f1d54134b6133e1392b9f3b0102705e102b7a123ad2b8",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Traversal"}, {"kind": "every"}, "Strictly"]},
+              {"attitude": "Requires", "polarity": "Holds", "review": {"reasons": [], "excerpt": [0, 38]}}
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "74aab4a2a6eb1cf517da4ea699b5c52c49ab9be94ab157b261126c1323404a77",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Filterable"}, "lawName": "Remove absent values"}, {"kind": "every"}, "Strictly"]},
+              {
+                "attitude": "Requires",
+                "polarity": "Holds",
+                "review": {"reasons": [], "excerpt": [11, 23]}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "a207487a9f78fbec7ffd95e67949503d7006ec47b06fed98d8ff750af2e45c4c",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Traversal"}, {"kind": "every"}, "Strictly"]},
+              {
+                "attitude": "Requires",
+                "polarity": "Holds",
+                "review": {"reasons": [{"kind": "restated", "contents": "The concluding equation reverses the two sides of canonicity."}], "excerpt": [0, 38]}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "9cbd3f2dfa919c06f1b538db05f94dc9c6f29c2b74e10645452e5622fb103f29",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Traversal"}, {"kind": "every"}, "Strictly"]},
+              {"attitude": "Requires", "polarity": "Holds", "review": {"reasons": [], "excerpt": [0, 38]}}
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "ff9b5ba69e4671704b06be8d5fb95f6dd1c4d6592503c1e2d5d926f5b083e67e",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "assertion",
+            "contents": [
+              {"kind": "lawAt", "contents": [{"lawOwner": {"class": "Witherable"}, "lawName": "Distributivity"}, {"kind": "every"}, "Strictly"]},
+              {
+                "attitude": "Requires",
+                "polarity": "Holds",
+                "review": {
+                  "reasons": [
+                    {
+                      "kind": "restated",
+                      "contents": "The inner traverse acts on Maybe. The book names it Maybe.traverse to distinguish it from the outer traversal."
+                    }
+                  ],
+                  "excerpt": [0, 63]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "passage": "411488c79999613d3be377af5af06cffd5feba80040158304aa1a0a7a1ac875e",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "coverage",
+            "contents": {
+              "kind": "outside",
+              "contents": [
+                "QuantifiedHypothesis",
+                "Emptiness compares all pairs of maps into every result type. The book cannot quantify over types and maps inside an assumption."
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "passage": "1726c4d6043b52c3aeeebbce1b6d7200c9421fdc2ae7a8f7d8c35992eb7ade85",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "coverage",
+            "contents": {"kind": "outside", "contents": ["QuantifiedHypothesis", "The equality of the mapMaybe results assumes emptiness at every result type."]}
+          }
+        ]
+      },
+      {
+        "passage": "26c81dcf9fb0bb130bf55f470b5de5275b4135b8c58000400d5d92d7052b7d1f",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "coverage",
+            "contents": {"kind": "outside", "contents": ["QuantifiedHypothesis", "The equality of the wither results assumes emptiness at every result type."]}
+          }
+        ]
+      },
+      {
+        "passage": "1f61edc907c567ef3acb54120cd23d8436411ea769b94f5ac7c7b882834d4ee4",
+        "recorded": {"kind": "judged", "contents": ["Codex", "2027-01-01T07:11:23Z"]},
+        "statements": [
+          {
+            "kind": "coverage",
+            "contents": {
+              "kind": "outside",
+              "contents": ["QuantifiedHypothesis", "The characterisation quantifies over every applicative effect in one direction and every result type in the other."]
+            }
+          }
+        ]
+      }
+    ]
   }
 ]

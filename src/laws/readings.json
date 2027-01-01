@@ -4910,6 +4910,139 @@
       }
     },
     {
+      "document": {
+        "documentId": "witherable-laws",
+        "pin": {"kind": "gitRevision", "contents": ["https://github.com/fumieval/witherable", "c773974e1eb13f968d28438d4c80d8cdb5630d18", "Laws.md"]},
+        "citation": {"title": "Witherable laws", "authors": ["witherable contributors"]},
+        "entries": [
+          [
+            {"kind": "section", "contents": "Witherable laws"},
+            [
+              {
+                "quotationText": "For every applicative transformation `tr`,\n  \n  ```haskell\n  tr . wither f = wither (tr . f)",
+                "site": {"firstLine": 15},
+                "address": "7649114e661e7504cdcc27400dfc3a806b3aac947773c82be1861c6f57d45d2b"
+              },
+              {
+                "quotationText": "wither (Identity . Just) = Identity",
+                "site": {"firstLine": 24},
+                "address": "66e9f9a4f2730d7fde55848f1f8eb4cb2c15815d167707bd5c0e3846542b01f4"
+              },
+              {
+                "quotationText": "wither (Compose . fmap (witherMaybe g) . f) = Compose . fmap (wither g) . wither f",
+                "site": {"firstLine": 30},
+                "address": "dc9f429996ecfd84e8023fc11a4a834f8072f5899274de7b7d393ff8f3b39a0f"
+              },
+              {
+                "quotationText": "traverse f = wither (fmap Just . f)",
+                "site": {"firstLine": 54},
+                "address": "6d1471457c47ca9684a156891d871e7100ffa5517c364acdcb4fcb7e659c887d"
+              },
+              {
+                "quotationText": "wither (fmap Just . f) = traverse f",
+                "site": {"firstLine": 101},
+                "address": "183117ab3d86e7ce620232c1a83157eaf1e5e811e97c44719d849e1d9b0d2ec3"
+              },
+              {
+                "quotationText": "mapMaybe f = runIdentity . wither (Identity . f)",
+                "site": {"firstLine": 108},
+                "address": "02e5c9f81e6a9f34c864fe1f645fb59aa7eae9f90aa5f09b9452b877127a5d98"
+              },
+              {
+                "quotationText": "wither (Identity . f) = Identity . mapMaybe f",
+                "site": {"firstLine": 161},
+                "address": "3852b8ebea62af8a5ff791b405db613d84d5bba0e74ac46f9d0b891cd4b1a14b"
+              },
+              {
+                "quotationText": "wither (pure . f) = pure . mapMaybe f",
+                "site": {"firstLine": 168},
+                "address": "bf0dc21b80efce873b00ccc4ba46c328e66be4af288de48a9b81fcf8ef5586e6"
+              },
+              {
+                "quotationText": "wither f = fmap catMaybes . traverse f",
+                "site": {"firstLine": 177},
+                "address": "1a704963f1233dc0795f1d54134b6133e1392b9f3b0102705e102b7a123ad2b8"
+              },
+              {
+                "quotationText": "Note that `catMaybes = mapMaybe id`.",
+                "site": {"firstLine": 182},
+                "address": "74aab4a2a6eb1cf517da4ea699b5c52c49ab9be94ab157b261126c1323404a77"
+              },
+              {
+                "quotationText": "fmap catMaybes . traverse f = wither f",
+                "site": {"firstLine": 200},
+                "address": "a207487a9f78fbec7ffd95e67949503d7006ec47b06fed98d8ff750af2e45c4c"
+              }
+            ]
+          ],
+          [
+            {"kind": "section", "contents": "Witherable laws, alternative formulation"},
+            [
+              {
+                "quotationText": "wither f = fmap catMaybes . traverse f",
+                "site": {"firstLine": 210},
+                "address": "9cbd3f2dfa919c06f1b538db05f94dc9c6f29c2b74e10645452e5622fb103f29"
+              },
+              {
+                "quotationText": "traverse f . catMaybes = fmap catMaybes . traverse (traverse f)",
+                "site": {"firstLine": 216},
+                "address": "ff9b5ba69e4671704b06be8d5fb95f6dd1c4d6592503c1e2d5d926f5b083e67e"
+              }
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "document": {
+        "documentId": "witherable-properties",
+        "pin": {"kind": "gitRevision", "contents": ["https://github.com/fumieval/witherable", "c773974e1eb13f968d28438d4c80d8cdb5630d18", "Properties.md"]},
+        "citation": {"title": "Properties of empty values", "authors": ["witherable contributors"]},
+        "entries": [
+          [
+            {"kind": "section", "contents": "Definition"},
+            [
+              {
+                "quotationText": "Suppose that `f` is a `Functor`, `xs :: f a` and that for all `b :: Type` and\nall `f, g :: a -> b`,\n\n```haskell\nfmap f xs = fmap g xs\n```\n\nWe will call `xs` _empty_ because it does not actually contain or produce any `a`s.",
+                "site": {"firstLine": 8},
+                "address": "411488c79999613d3be377af5af06cffd5feba80040158304aa1a0a7a1ac875e"
+              }
+            ]
+          ],
+          [
+            {"kind": "section", "contents": "Theorem 1. mapMaybe with an empty value"},
+            [
+              {
+                "quotationText": "Let `xs :: f a` be empty.\n\nThen for all `c :: Type` and all `h, i :: a -> Maybe c`,\n\n```haskell\nmapMaybe h xs = mapMaybe i xs\n```",
+                "site": {"firstLine": 19},
+                "address": "1726c4d6043b52c3aeeebbce1b6d7200c9421fdc2ae7a8f7d8c35992eb7ade85"
+              }
+            ]
+          ],
+          [
+            {"kind": "section", "contents": "Theorem 2. wither with an empty value"},
+            [
+              {
+                "quotationText": "Suppose `xs :: f a` is empty, `c :: Type`, and `f, g :: a -> f (Maybe b)`.\nThen\n\n```haskell\nwither f xs = wither g xs\n```",
+                "site": {"firstLine": 67},
+                "address": "26c81dcf9fb0bb130bf55f470b5de5275b4135b8c58000400d5d92d7052b7d1f"
+              }
+            ]
+          ],
+          [
+            {"kind": "section", "contents": "Theorem 3"},
+            [
+              {
+                "quotationText": "A value `xs :: t a` is empty if and only if the following holds:\n\nFor all `b`, all `Applicative m`, and all `f, g :: a -> m b`,\n\n```haskell\ntraverse f xs = traverse g xs\n```",
+                "site": {"firstLine": 128},
+                "address": "1f61edc907c567ef3acb54120cd23d8436411ea769b94f5ac7c7b882834d4ee4"
+              }
+            ]
+          ]
+        ]
+      }
+    },
+    {
       "functorium": [
         {
           "date": "2026-12-26",
@@ -7470,17 +7603,6 @@
     }
   ],
   "unread": [
-    [
-      "witherable-properties",
-      {
-        "kind": "gitRevision",
-        "contents": ["https://github.com/fumieval/witherable", "c773974e1eb13f968d28438d4c80d8cdb5630d18", "Properties.md"]
-      }
-    ],
-    [
-      "witherable-laws",
-      {"kind": "gitRevision", "contents": ["https://github.com/fumieval/witherable", "c773974e1eb13f968d28438d4c80d8cdb5630d18", "Laws.md"]}
-    ],
     ["base-description", {"kind": "release", "contents": ["base", "4.21.3.0"]}],
     ["semigroupoids-readme", {"kind": "releaseFile", "contents": ["semigroupoids", "6.0.2", "README.markdown"]}],
     ["comonad-description", {"kind": "release", "contents": ["comonad", "5.0.10"]}],

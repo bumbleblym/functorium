@@ -2152,6 +2152,7 @@ lawsFilterable = Article Documented
         method "drain" =:= method "mapMaybe" :@ (fn QConst :@ fn QNothing)
   ]
 
+type Witherable_Distributivity t = forall a b f. T.Applicative f => (a -> f b) -> t (Maybe a) -> f (t b)
 type Witherable_Traversal t = forall a b f. T.Applicative f => (a -> f (Maybe b)) -> t a -> f (t b)
 type Witherable_Identity t = forall a f. T.Applicative f => t a -> f (t a)
 type Witherable_Conservation t = forall a b f. T.Applicative f => (a -> f b) -> t a -> f (t b)
@@ -2170,6 +2171,11 @@ lawsWitherable = Article Documented
   [ Spec ''Witherable_Traversal $
       Law "Traversal" [ForAll ("f" :| [])] $
         method "wither" :@ "f" =:= at "f" Functor "fmap" :@ method "catMaybes" .:. method "traverse" :@ "f"
+  , Spec ''Witherable_Distributivity $
+      Law "Distributivity" [ForAll ("f" :| [])] $
+        method "traverse" :@ "f" .:. method "catMaybes" =:=
+          at "f" Functor "fmap" :@ method "catMaybes" .:.
+            method "traverse" :@ (at (Fixed ''Maybe) Traversable "traverse" :@ "f")
   , Spec ''Witherable_Identity $
       Law "Identity" [] $
         method "wither" :@ (at "f" Applicative "pure" .:. fn QJust) =:=

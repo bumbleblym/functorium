@@ -135,7 +135,7 @@ data Wording = Required | Ideal | Only (NonEmpty NamedHead)
            | FailsAt (NonEmpty NamedHead) | UpToLaziness (NonEmpty NamedHead)
            | Counterexample Text | Testimony Attitude Polarity Extent Precision (Maybe (Map.Map Text Text)) deriving (Eq,Ord,Show,Generic)
 data Omission = Deprecated | InstanceSpecific deriving (Eq,Ord,Show,Generic)
-data Gap = Leastness | Operational | Totality | Complexity deriving (Eq,Ord,Show,Generic)
+data Gap = Leastness | Operational | Totality | Complexity | QuantifiedHypothesis deriving (Eq,Ord,Show,Generic)
 data Binding = ViaMethod ClassId Text | ViaZip Text | ViaEffect Text
   deriving (Eq,Ord,Show,Generic)
 instance ToJSON Binding where toJSON = genericToJSON opts
@@ -930,15 +930,16 @@ instance FromJSON p => FromJSON (DocumentF p) where
   parseJSON = withObject "document" $ \o -> do
     key <- o .: "pin"
     let release p v = "https://hackage.haskell.org/package/" <> p <> "-" <> v
-        packageUrl = case key of
+        sourceUrl = case key of
+          GitRevision repo rev path -> Just (repo <> "/blob/" <> rev <> "/" <> path)
           Release p v -> Just (release p v)
           ReleaseFile p v path -> Just ("https://hackage-content.haskell.org/package/" <> p <> "-" <> v <> "/src/" <> path)
           _ -> Nothing
-    case packageUrl of
+    case sourceUrl of
       Nothing -> genericParseJSON opts (Object o)
       Just link -> do
         c <- o .: "citation"
-        unless (maybe True (==String link) (KeyMap.lookup "url" c)) (fail "Stale package citation")
+        unless (maybe True (==String link) (KeyMap.lookup "url" c)) (fail "Stale source citation")
         genericParseJSON opts (Object (KeyMap.insert "citation" (Object (KeyMap.insert "url" (String link) c)) o))
 instance ToJSON Citation where toJSON = genericToJSON opts
 instance FromJSON Citation where parseJSON = genericParseJSON opts
