@@ -7,8 +7,6 @@ Exclusions fell from 105 to 71. The catalogue includes all 34 restored instances
 Count one declaration per class and fully qualified head. For example,
 the `Max` and `Min` in the functor utilities each contribute a Semigroup
 and a Monoid. Their namesakes in Data.Semigroup cannot supply those
-dictionaries. The earlier count of 30 is four short. The count alone
-does not establish which declarations were missed.
 The utility `StateT` likewise differs from the one in transformers.
 A shorter import for an existing declaration adds no instance.
 
