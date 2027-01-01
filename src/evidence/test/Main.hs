@@ -52,6 +52,10 @@ main = do
           any (\(n,c) -> any (\other -> not (agrees (n,other)) && c /= other) (rivals n)) peers)
     (fail "Associated family lost the namespace of its class")
   let kindAt n = lookup n externalClasses >>= (\c -> Map.lookup (className c) classKinds)
+  unless (map fst externalHomes == map fst externalClasses &&
+          all (\(_, (p,m)) -> not (Text.null p || Text.null m)) externalHomes &&
+          lookup (mkNameG_tc "foreign" "Other" "Eq") externalHomes == Nothing)
+    (fail "A predicate home was lost or assigned by spelling")
   unless (kindAt ''Eq == Just [T.Type] && kindAt ''Ord == Just [T.Type] &&
           fmap classLabel (lookup ''Coercible externalClasses) == Just (Text.pack (TH.nameBase ''Coercible)) &&
           kindAt (mkNameG_tc "foreign" "Other" "Eq") == Nothing)

@@ -14,7 +14,7 @@ import qualified Language.Haskell.TH as TH
 data Reading = Reading
   { constructorRows :: [(TH.Name,Constructor,Origin)]
   , constructorKeys :: [Maybe (Text,Text,Text)]
-  , predicateHomes :: [(TH.Name,Name,[Kind])]
+  , predicateHomes :: [(TH.Name,Name,[Kind],(Text,Text))]
   , valueModules :: [(TH.Name,Text)]
   , classRows :: [ClassDecl]
   } deriving (Data,Eq)

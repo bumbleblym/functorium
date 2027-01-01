@@ -346,10 +346,10 @@ readCatalogue modules packages quoted = do
     "reading depends on source order: " ++ show
     [(classId x,length (instanceDecls x),length (instanceDecls y))
     | (x,y) <- zip classes reversed, x /= y]
-  let require n = publicHome homes modules n >>= maybe (fail ("No public export for " ++ show n)) (pure . snd)
+  let require n = publicHome homes modules n >>= maybe (fail ("No public export for " ++ show n)) pure
   keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> (Text.pack p,Text.pack m,Text.pack (nameBase n))) <$> publicHome homes modules n
   predicates <- forM contexts $ \n -> do
-    m <- require n
+    (p,m) <- require n
     bare <- barePredicate homes n
     -- Read the predicate kind from its GHC identity. Inferred kind
     -- variables are scoped separately from its visible arguments.
@@ -360,7 +360,7 @@ readCatalogue modules packages quoted = do
         arguments t = fail ("Unexpected constraint kind " ++ pprint t ++ " for " ++ show n)
         label = if bare then nameBase n else m ++ "." ++ nameBase n
     ks <- arguments ty
-    pure (n,named label,ks)
+    pure (n,named label,ks,(Text.pack p,Text.pack m))
   values <- forM quotedNames $ \(_,n) -> do
     m <- valueHome homes modules n
     pure (n,Text.pack m)

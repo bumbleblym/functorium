@@ -2,7 +2,7 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , publicConstructors, constructorKey, headKey, headVariables, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, externalClasses, checkDeclaration, classLabel, className, plainParent, ancestorPositions, ancestors, parameterKind ) where
+  , publicConstructors, constructorKey, headKey, headVariables, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, externalClasses, externalHomes, checkDeclaration, classLabel, className, plainParent, ancestorPositions, ancestors, parameterKind ) where
 
 import Data.List (elemIndex, nub)
 import Data.Functor.Const (Const(..))
@@ -39,12 +39,15 @@ named :: Text -> Name
 named text = maybe (error "empty predicate name") id (mkName text)
 
 externalClasses :: [(TH.Name,C.ClassId)]
-externalClasses = [(n,C.ExternalClass (nameText label)) | (n,label,_) <- predicateHomes reading]
+externalClasses = [(n,C.ExternalClass (nameText label)) | (n,label,_,_) <- predicateHomes reading]
+
+externalHomes :: [(TH.Name,(Text,Text))]
+externalHomes = [(n,home) | (n,_,_,home) <- predicateHomes reading]
 
 classKinds :: Map.Map ClassId [Kind]
 classKinds = Map.fromList $
   [(className (classId d),[kind | Binder _ kind <- parameters d]) | d <- declarations] ++
-  [(predicateId n label,ks) | (n,label,ks) <- predicateHomes reading]
+  [(predicateId n label,ks) | (n,label,ks,_) <- predicateHomes reading]
 
 -- Class variables and method variables are distinct scopes. Check each
 -- superclass at the full applied type, including any quantified arguments.
@@ -167,7 +170,7 @@ publicPredicate :: Constraint Ty -> Constraint Ty
 publicPredicate (Class cls ts) = Class public (map publicArgument ts)
   where
     public = Map.findWithDefault cls cls predicateNames
-    predicateNames = Map.fromList [(key,key) | (n,label,_) <- predicateHomes reading, let key = predicateId n label]
+    predicateNames = Map.fromList [(key,key) | (n,label,_,_) <- predicateHomes reading, let key = predicateId n label]
 publicPredicate eq = fmap publicArgument eq
 
 headLabel :: InstanceDecl -> [Text]
