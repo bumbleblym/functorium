@@ -12,13 +12,13 @@ import { semanticHash } from '../test/semantic-hash.mjs'
 
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
 const draft = 'review/draft.json'
-const hasDraft = rev => git('ls-tree','--name-only',rev,'--',draft) === draft
+export const hasDraft = rev => git('ls-tree','--name-only',rev,'--',draft) === draft
 const pin = (rev,file) => JSON.parse(git('show',rev+':'+file))
 
 function build(rev,target) {
   assert.match(rev,/^[0-9a-f]{40}$/)
   const root = pathToFileURL(git('rev-parse','--show-toplevel'))
-  const ref = 'git+'+root.href+'?rev='+rev+'#'+target
+  const ref = 'git+'+root.href+'?ref=HEAD&rev='+rev+'#'+target
   return execFileSync('nix',['build','--no-update-lock-file','--no-link','--print-out-paths',ref],
     {encoding:'utf8',stdio:['ignore','pipe','inherit']}).trim()
 }

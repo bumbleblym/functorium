@@ -337,7 +337,12 @@
         });
 
       checks = forSystem (pkgs:
-        let packages = self.packages.${pkgs.stdenv.hostPlatform.system};
+        let
+          packages = self.packages.${pkgs.stdenv.hostPlatform.system};
+          # Drafts are expectations for the producer only. The site and
+          # its shell always use the independently published download.
+          expected = if builtins.pathExists ./review/draft.json
+            then ./review/draft.json else ./published/export.json;
         in {
           inherit (packages) core evidence laws;
           sources = packages.sources // { lane = "independent"; };
@@ -346,14 +351,15 @@
             nativeBuildInputs = [ pkgs.nodejs_24 ];
           } ''
             node -e 'const {tag,sha256}=require("${./published/previous.json}");
-              if ([tag,sha256].includes(require("${./published/export.json}").sha256))
+              if ([tag,sha256].includes(require("${expected}").sha256))
                 throw Error("The current publication cannot be its own predecessor")'
             node -e 'require("node:assert/strict").equal(require("${packages.catalogue}/catalogue.json").nixpkgs,
               "${nixpkgs.rev}")'
             node ${./test/previous.mjs} ${./review/class-keys.mjs} ${packages.previousArchive} \
               ${packages.previous} ${packages.catalogue}/catalogue.json
             node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
-            node -p 'require("${./published/export.json}").semantic' | diff -u "$out" -
+            node -p 'require("${expected}").semantic' | diff -u "$out" -
+            diff -u ${expected} ${packages.publication}/export.json
           '') // { rebuild = "functorium"; inherit (packages.functorium) requires; };
         });
     };

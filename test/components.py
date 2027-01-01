@@ -2,6 +2,7 @@
 import json
 import platform
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import re
 import subprocess
 from linux import inventory
@@ -66,6 +67,28 @@ def apple_workflow():
     workflow_targets(workflow, shells)
 
 
+def draft_control(system, drvs):
+    # Alter just the expected hashes in a disposable checkout. The native
+    # check must notice, but neither producer nor web download can change.
+    def inputs(graph):
+        check, = [key for key, drv in graph.items() if drv["name"] == "functorium-catalogue-check"]
+        web, = [drv for drv in graph.values() if drv["name"].startswith("functorium-web-")]
+        archive, = [d for d in web["inputs"]["drvs"] if d.endswith("-functorium-export.json.drv")]
+        publication, = [d for d in graph[check]["inputs"]["drvs"] if d.endswith("-functorium-publication.drv")]
+        return check, (publication, archive)
+
+    with TemporaryDirectory() as root:
+        subprocess.run(["git", "checkout-index", "--all", "--prefix=" + root + "/"], check=True)
+        draft = Path(root, "review/draft.json")
+        draft.write_text(json.dumps(dict(sha256="1"*64, semantic="2"*64)))
+        raw = subprocess.check_output(["nix", "derivation", "show", "--no-update-lock-file",
+                                      ".#web", f".#checks.{system}.catalogue"], cwd=root)
+    before, dependencies = inputs(drvs)
+    after, amended = inputs(json.loads(raw)["derivations"])
+    assert before != after, "The native check ignored a draft"
+    assert dependencies == amended, "A draft pin changed a build input or the site download"
+
+
 def main():
     apple_workflow()
     # Nix deduplicates identical derivations. Asking for both the packages and
@@ -78,6 +101,7 @@ def main():
     raw = subprocess.check_output(["nix", "derivation", "show", "--no-update-lock-file", *packages, *checks])
     drvs = json.loads(raw)["derivations"]
     check_derivations(drvs, edges)
+    draft_control(system, drvs)
     print("Shared native derivations, independent source and web checks and catalogue pin verified")
 
 

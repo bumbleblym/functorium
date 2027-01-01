@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, appendFileSync } from 'node:fs'
-import { checkEditions, webEdition } from './editions.mjs'
+import { checkEditions, hasDraft, webEdition } from './editions.mjs'
 import { findingFacts } from '../web/facts.js'
 import { projectCatalogue } from '../web/laws.js'
 import { materialised, stored } from './stored.mjs'
@@ -23,7 +23,11 @@ function startingPoint(head) {
   if (GITHUB_EVENT_NAME==='pull_request') return event.pull_request.base.sha
   if (GITHUB_REF==='refs/heads/main' && GITHUB_EVENT_NAME==='push') return event.before
   const base = git('merge-base','origin/main',head)
-  return base===head ? head+'^' : base
+  if (base!==head) return base
+  // On an already promoted release its parent can still be a draft.
+  let parent = git('rev-parse',head+'^')
+  while (hasDraft(parent)) parent = git('rev-parse',parent+'^')
+  return parent
 }
 
 function reviewed(record,ledger,wire) {
@@ -66,6 +70,8 @@ function projectionsFor(head) {
 }
 
 function compare(output, revision) {
+  const preview = revision === '--draft'
+  if (preview) revision = undefined
   const head=git('rev-parse','HEAD')
   const base=git('rev-parse','--verify','--end-of-options',(revision ?? startingPoint(head))+'^{commit}')
   assert.notEqual(head,base,'The base must precede the candidate')
@@ -74,6 +80,10 @@ function compare(output, revision) {
   const commits = revisions.map(rev=>({rev,trailers:git('show','-s',
     '--format=%(trailers:key=Catalogue-Change,valueonly)',rev)}))
   assert.equal(git('rev-parse',revisions[0]+'^'),base,'Review requires a first-parent base')
+  // Explicit historical comparisons can span several past releases.
+  // Every candidate and the default local command enforce one iteration.
+  if (!revision) execFileSync('python3',['-B','test/release_range.py',base,head,...(preview ? ['--draft'] : [])],
+    {stdio:'inherit'})
   const review = checkEditions(base,commits,projectionsFor(head))
   const summary = writeReview(output,review)
   console.log(summary)
