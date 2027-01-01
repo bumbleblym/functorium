@@ -3546,6 +3546,17 @@ def check_atlas(browser, root):
             label, = [i["type"] for i in data["concepts"][context]["instances"] if i["key"] == head]
             row = verdict.locator('.carrierResults [data-finding="' + finding + '"]').filter(has_text=label)
             assert row.count() == 1 and (level if finding=="Passed" else "Fails") in row.inner_text()
+        # A closed verdict carries links only. Opening the panel resolves
+        # each passage once and keeps the address clear of the preceding date.
+        disclosure = verdict.locator('.carrierResults details[data-judgements]').first
+        refs = disclosure.evaluate("d=>JSON.parse(d.dataset.judgements)")
+        assert refs and not disclosure.locator("blockquote").count()
+        disclosure.evaluate("d=>d.open=true")
+        disclosure.locator('blockquote').first.wait_for()
+        assert disclosure.locator('small').evaluate_all("""xs=>xs.map(x=>[
+          x.querySelector('code').textContent,getComputedStyle(x).display
+        ])""") == [[a, "block"] for a, _ in refs]
+        disclosure.evaluate("d=>d.open=false")
         for t in observations:
             if t["law"] == ref and "evaluatedInputs" in t["scope"]:
                 ending = "comparison agrees" if int(t["right"]) == 1 else "comparisons agree"

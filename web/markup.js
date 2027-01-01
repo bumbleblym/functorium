@@ -134,7 +134,7 @@ export function lawMarkup({ spans, identifiers, equation }) {
 // stay in the common reading until the reader opens the disclosure.
 export function judgementLinks(refs) {
   if (!refs?.length) return ''
-  return '<details data-judgements="'+esc(JSON.stringify(refs))+'"><summary>Source passages</summary></details>'
+  return '<details class="judgements" data-judgements="'+esc(JSON.stringify(refs))+'"><summary>Source passages</summary></details>'
 }
 
 export function judgementList(refs,resolve) {
