@@ -28,7 +28,7 @@ classLabel :: C.ClassId -> Text
 classLabel = C.conceptName . C.Class
 
 className :: C.ClassId -> Name
-className = named . classLabel
+className = classKey
 
 named :: Text -> Name
 named text = maybe (error "empty predicate name") id (mkName text)
@@ -47,13 +47,13 @@ checkDeclaration :: ClassDecl -> Either (KindRule,KindError) ()
 checkDeclaration decl = do
   let check = inferKindWith (Just classKinds) (parameters decl)
   _ <- check (unit Product)
-  mapM_ (\(Super bs cls xs) -> check (Quant Universal bs [Class (className cls) xs] (unit Product))) (parents decl)
+  mapM_ (\s@(Super bs cls xs) -> check (Quant Universal bs (premises s ++ [Class (className cls) xs]) (unit Product))) (parents decl)
   mapM_ (\(MethodDecl _ t) -> check t) (methods decl)
 
 -- An applied or locally quantified constraint belongs in the declaration,
 -- but cannot supply its class directly at the child's parameters.
 plainParent :: Super -> Bool
-plainParent (Super bs _ args) = null bs && all bare args
+plainParent s@(Super bs _ args) = null bs && null (premises s) && all bare args
   where
     bare (App (Var _) []) = True
     bare _ = False

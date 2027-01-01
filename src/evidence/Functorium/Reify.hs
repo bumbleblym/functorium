@@ -2,7 +2,7 @@
 
 -- | One account of class declarations, instance contexts and witness types.
 module Functorium.Reify
-  ( readCatalogue, inClosure, Names, variables, names, split, variable, binder, predicate, reifyTy, readType, named ) where
+  ( readCatalogue, validClosure, inClosure, Names, variables, names, split, variable, binder, predicate, reifyTy, readType, named ) where
 
 import Control.Monad (forM, unless)
 import Data.Char (isDigit)
@@ -213,16 +213,17 @@ readClass units classes (cls,pkg,source,n) = do
         [m | (ConT m,_) <- [unwind body], m `notElem` map fst classes, nameBase m /= "~"]
       methodPredicates (ForallT _ ctx t) = concatMap predicates ctx ++ methodPredicates t
       methodPredicates t = concatMap methodPredicates (snd (unwind t))
-      constraints = concatMap (methodPredicates . snd) signatures ++
+      constraints = concatMap predicates supers ++ concatMap (methodPredicates . snd) signatures ++
         [m | InstanceD _ ctx _ _ <- inst, m <- concatMap predicates ctx]
   pure (roots,constraints,\visible heads -> do
     ps <- forM (sortOn (map qualified . mentions . bodyOf) supers) $ \s -> do
       let (locals,cs,body) = split s
-      unless (null cs) (fail ("unsupported superclass " ++ pprint s))
       let (bindings,inner) = introduce scope locals
       case unwind body of
         (ConT p,xs) | Just parent <- lookup p classes ->
-          either fail pure $ Super <$> bindings <*> pure parent <*> traverse (reifyTy heads False inner) xs
+          either fail pure $ Under <$> bindings
+            <*> traverse (fmap identifyCondition . predicate classes heads inner) cs
+            <*> ((,) parent <$> traverse (reifyTy heads False inner) xs)
         _ -> fail ("uncatalogued superclass " ++ pprint s)
     ms <- forM signatures $ \(m,t) -> do
       let (locals,cs,body) = split t
@@ -312,11 +313,16 @@ collect units sources = do
   ds <- elaborate readers [c | (_,c,_) <- rows]
   pure (rows,sortOn (qualified . classNameGHC) ds,others)
 
+validClosure :: [Export] -> [String] -> Bool
+validClosure modules ids = distinct ids && distinct aliases &&
+    all (not . null) (ids ++ concat [[p,m,a] | (p,m,a) <- modules])
+  where
+    aliases = [alias | (_,_,alias) <- modules]
+    distinct xs = not (null xs) && length xs == Set.size (Set.fromList xs)
+
 readCatalogue :: [Export] -> [String] -> [Source] -> Q Exp
 readCatalogue modules ids sources = do
-  let aliases = [alias | (_,_,alias) <- modules]
-  unless (not (null ids) && not (null modules) && length aliases == Set.size (Set.fromList aliases))
-    (fail "Empty package closure or ambiguous public import alias")
+  unless (validClosure modules ids) (fail "Empty package closure or ambiguous public import alias")
   let units = Set.fromList ids
   -- Both passes read every declaration independently. Resolve exports
   -- once for the identical ordered inventory of GHC Names.

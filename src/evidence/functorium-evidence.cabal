@@ -83,4 +83,4 @@ test-suite evidence-test
   ghc-options: -Wall
   hs-source-dirs: test
   main-is: Main.hs
-  build-depends: base, functorium-evidence, containers, text
+  build-depends: base, functorium-evidence, functorium-core, containers, text, template-haskell

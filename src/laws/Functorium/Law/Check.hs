@@ -1,3 +1,4 @@
+{-# LANGUAGE PatternSynonyms #-}
 -- The generated witnesses need type checking only. Avoid optimising unused witness bodies.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE OverloadedStrings, TemplateHaskell, RankNTypes, KindSignatures, DeriveFunctor, DeriveFoldable, DeriveTraversable #-}
@@ -20,7 +21,7 @@ import qualified Data.List.NonEmpty as NE
 import Data.Text (Text)
 import qualified Data.Text as Text
 import Data.Void (Void)
-import Functorium.Declarations (ClassDecl (..), Super (..), MethodDecl (..), declaration, methodLabel, plainParent, ancestorPositions)
+import Functorium.Declarations (ClassDecl (..), pattern Super, MethodDecl (..), declaration, methodLabel, plainParent, ancestorPositions)
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Law.Author (Argument (..), Statement, resolveLaw, resolveUses)

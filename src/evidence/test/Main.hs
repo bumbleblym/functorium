@@ -1,4 +1,11 @@
+{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 module Main where
+import qualified Data.Map.Strict as Map
+import qualified Functorium.Ty as T
+import qualified Functorium.Identifiers as I
+import Functorium.Reification (validClosure)
+import qualified Language.Haskell.TH as TH
+import Language.Haskell.TH.Syntax (mkNameG_tc)
 import qualified Functorium.Experiments as E
 import Control.Monad (unless, forM_)
 import Data.Functor.Identity (Identity(..))
@@ -12,6 +19,30 @@ import qualified Functorium.Slots as S
 
 main :: IO ()
 main = do
+  let home = ("p","Data.X","Alias")
+  unless (validClosure [home] ["u"] && not (validClosure [home,("q","Data.X","Alias")] ["u"]) &&
+          not (validClosure [home] []) && not (validClosure [home] ["u","u"]))
+    (fail "Package closure lost identity or accepted duplicate import aliases")
+  -- A homonym has one route for each declaration, and an import can
+  -- intentionally name a re-export instead of its defining module.
+  let functor = declaration I.Functor
+      zipLabels = [classLabel (classId d) | d <- declarations, TH.nameBase (classNameGHC d) == "Zip"]
+  unless (classPackage functor == I.Base && classModule functor == "Data.Functor" &&
+          classNameGHC functor == ''Functor &&
+          length zipLabels == 2 && "Key.Zip" `elem` zipLabels && "Zip" `elem` zipLabels)
+    (fail "Lost the public source of a class or merged homonyms")
+  let kindAt n = lookup n externalClasses >>= (\c -> Map.lookup (className c) classKinds)
+  unless (kindAt ''Eq == Just [T.Type] && kindAt ''Ord == Just [T.Type] &&
+          kindAt (mkNameG_tc "foreign" "Other" "Eq") == Nothing)
+    (fail "External classes must resolve by GHC identity, not occurrence")
+  unless (not (null (inferredKinds (declaration I.Category))) &&
+          any (\(Associated n _ _) -> TH.nameBase n == "Rep") (associatedTypes (declaration I.Representable)))
+    (fail "An inferred kind variable or associated type disappeared")
+  let conditional = Under [] [Dictionary I.Monoid []] (I.Functor,[T.App (T.Var (T.singletonName 'f')) []])
+      assumed = functor { parents = [conditional] }
+  unless (not (plainParent conditional) && not (null (premises conditional)) &&
+          checkDeclaration assumed /= Right ())
+    (fail "An unsatisfied superclass premise was erased")
   unless (E.validate E.trials && not (E.validate []))
     (fail ("Unexpected research observations " ++ show [t | t@(E.Experiment _ _ _ v b) <- E.trials, b /= (v==Nothing)]))
   -- Preserve every other result. Flipping the entire table together
