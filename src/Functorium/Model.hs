@@ -7,7 +7,7 @@
 -- | Domain vocabulary and version 13 of the JSON interchange format.
 module Functorium.Model
   ( Catalogue (..), checkBuild, checkedExport, headComparisons, lawAssessment, hierarchy
-  , ClassId (..), PresentationId (..), ConceptId (..), conceptName
+  , ClassId (..), PresentationId (..), ConceptId (..), conceptName, conceptKey, packageName
   , publication, Atlas (..), Superclass (..), contextReport
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
   , module Functorium.Law
@@ -41,7 +41,7 @@ import qualified Functorium.Parallel as Parallel
 import GHC.Generics (Generic)
 
 data Concept
-  = Typeclass { package :: Package, moduleName :: Text, occurrence :: Text, classSymbol :: Text
+  = Typeclass { package :: Package, moduleName :: Text, occurrence :: Text, classAnchor :: Text
               , inferredBinders :: [Text], documentation :: Documentation }
   | Presentation { source :: Source, documentation :: Documentation }
   deriving (Eq, Show)
@@ -93,6 +93,7 @@ data Comparison = Comparison { left :: ConceptId, right :: ConceptId, text :: Te
 data Atlas = Atlas
   { atlasSuperclasses :: [Superclass]
   , atlasNamedHeads :: Map Text Value
+  , atlasCounterexampleHeads :: [([Text],[Text])]
   , atlasOperations :: [Value]
   , atlasProvisions :: [Value]
   , atlasDerivedCoverage :: Text
@@ -194,15 +195,15 @@ creditFor record owner f = case nub
 -- A public anchor can keep its historic spelling through a change to
 -- the identifier convention. Neither is the occurrence under the module.
 teaching :: ConceptId -> Concept -> (Text,Value)
-teaching ident c = (symbol,object $
-  [ "anchor" .= conceptName ident, "kind" .= String (case c of Typeclass{} -> "class"; Presentation{} -> "presentation")
+teaching ident c = (conceptKey ident,object $
+  [ "anchor" .= anchor, "kind" .= String (case c of Typeclass{} -> "class"; Presentation{} -> "presentation")
   , "operations" .= operations d, "description" .= description d
   , "definition" .= definition d, "alternative" .= alternative d
   , "instances" .= instances d, "example" .= example d, "detail" .= detail d ] ++ metadata)
   where
     d = documentation c
-    (symbol,metadata) = case c of
-      Typeclass {occurrence=occ,classSymbol=k,inferredBinders=bs} ->
+    (anchor,metadata) = case c of
+      Typeclass {occurrence=occ,classAnchor=k,inferredBinders=bs} ->
         (k,["occurrence" .= occ,"inferredBinders" .= bs])
       Presentation{} -> (conceptName ident,[])
 
@@ -340,9 +341,9 @@ instance FromJSON Catalogue where
     versions <- o .: "packages"
     (lang,sources,record,cases,checked,groups,sets) <- o .: "lawBook" >>= readBook versions
     let ids = [Class k | ClassOwner k <- Map.keys groups] ++ [Form f | PresentationOwner f <- Map.keys groups]
-        names = Map.fromList [(conceptName k,k) | k <- ids]
+        names = Map.fromList [(conceptKey k,k) | k <- ids]
         resolve n = maybe (fail "Unknown concept link") pure (Map.lookup n names)
-        target = resolve . conceptName
+        target = resolve . conceptKey
         edge e@(Equivalence c f _)
           | Class c `elem` ids && Form f `elem` ids = pure e
           | otherwise = fail "Dangling equivalence"
@@ -353,7 +354,7 @@ instance FromJSON Catalogue where
     let declared = Map.fromList [(clsName c,(pkgName p,modName m)) | p <- recordPackages record,
                                   m <- pkgModules p, c <- modClasses m]
         get who = maybe (fail "Missing law owner") pure (Map.lookup who groups)
-        project symbol key = withObject "teaching material" $ \item -> do
+        project key = withObject "teaching material" $ \item -> do
           let fill ls = Documentation <$> item .: "operations" <*> item .: "description"
                          <*> item .: "definition" <*> item .: "alternative" <*> pure ls
                          <*> item .: "instances" <*> item .: "example" <*> item .: "detail"
@@ -361,7 +362,7 @@ instance FromJSON Catalogue where
           unless (length item == (if tag == ("class" :: Text) then 11 else 9)) (fail "Unexpected concept metadata")
           case (key,tag :: Text) of
             (Class k,"class") -> case Map.lookup k declared of
-              Just (pkg,m) -> Typeclass pkg m <$> item .: "occurrence" <*> pure symbol <*> item .: "inferredBinders" <*> (get (ClassOwner k) >>= fill)
+              Just (pkg,m) -> Typeclass pkg m <$> item .: "occurrence" <*> item .: "anchor" <*> item .: "inferredBinders" <*> (get (ClassOwner k) >>= fill)
               Nothing -> fail "Missing declaration"
             (Form f,"presentation") -> case [k | Equivalence k g _ <- edges, g == f] of
               [k] -> Presentation (creditFor record k f) <$> (get (PresentationOwner f) >>= fill)
@@ -369,9 +370,8 @@ instance FromJSON Catalogue where
             _ -> fail "Concept ID and kind disagree"
     conceptRows <- o .: "concepts"
     items <- Map.fromList <$> traverse (\(key,v) -> do
-      link <- withObject "anchored article" (.: "anchor") v
-      k <- resolve link
-      entry <- project key k v
+      k <- resolve key
+      entry <- project k v
       pure (k,entry)) (Map.toList conceptRows)
     unless (Map.size conceptRows == Map.size items && Map.keys items == ids && Map.keys versions == Map.keys (Map.fromList [(pkgName p,()) | p <- recordPackages record]))
       (fail "Incomplete hierarchy")

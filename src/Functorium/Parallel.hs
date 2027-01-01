@@ -4,6 +4,7 @@
 module Functorium.Parallel (report, displaySignature, displayTerm, measurements, memberKey, pairing, links, slots) where
 
 import Functorium.Signature (signatureTerm)
+import Functorium.Identifiers (classKey)
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -240,7 +241,8 @@ report key = object ["bags" .= map bag (M.toAscList groups),
       Nothing -> source m
     count m = supplier m >>= (`M.lookup` measurements) >>= S.classify
     symbol k = case k of S.Times -> "×"; S.Plus -> "+"; S.Minimum -> "min"; S.Maximum -> "max" :: Text
-    describe m = object $ ["class" .= owner m, "name" .= method m, "operation" .= operation m,
+    owners = M.fromList [(D.classLabel c,classKey c) | d <- D.declarations, let c = D.classId d]
+    describe m = object $ ["class" .= M.findWithDefault (owner m) (owner m) owners, "name" .= method m, "operation" .= operation m,
       "composition" .= composition (snd (shape m)),
       "basis" .= (case (original m,source m) of
            (Just _,_) -> "declared"; (_,Just _) -> "slot"; _ -> "derived" :: Text)] ++
@@ -293,7 +295,7 @@ report key = object ["bags" .= map bag (M.toAscList groups),
     -- Require the very same constructor on the two sides.
     identities p = nub [i | Law _ [] (Conclusion lhs (Ref b@(Builtin i _)) []) <-
                            M.elems (M.findWithDefault M.empty p mentions), b `elem` toList lhs]
-    effects = [object ["family" .= identity m, "method" .= identity n, "effect" .= T.nameText (T.classSpelling tag),
+    effects = [object ["family" .= identity m, "method" .= identity n, "effect" .= D.classId d,
                     "missingIdentities" .= [i | i <- identities p,not (any ((==[i]) . D.headLabel) (D.instanceDecls d))],
                     "laws" .= M.keys (M.findWithDefault M.empty p mentions)]
               | (m,_,_,t) <- templates, Just p <- [original m], n <- native, n' <- [snd (shape n)],

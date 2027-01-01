@@ -222,10 +222,20 @@ namedHeads = Map.fromList
     mentioned (M.UpToLaziness hs) = toList hs
     mentioned _ = []
 
+-- Preserve the argument boundary from the instance declaration. The
+-- reader must not cut the class name out of the full constraint.
+failedHeads :: [[Text]]
+failedHeads = [M.caseInstance t | t <- Book.lawCases, M.caseOutcome t == M.Differs,
+                                  M.LawSubject{} <- [M.caseSubject t]]
+
 atlas :: [M.Relationship] -> Map.Map M.ConceptId M.Concept -> M.Atlas
 atlas links concepts = M.Atlas
   { M.atlasSuperclasses = superclassEdges
   , M.atlasNamedHeads = namedHeads
+  , M.atlasCounterexampleHeads = Map.toList $ Map.fromList
+      [(k,map (renderTy . D.publicArgument) (D.instanceArguments i))
+      | d <- D.declarations, i <- D.instanceDecls d, Just k <- [D.headKey i],
+        k `elem` failedHeads]
   , M.atlasOperations = nodes docs
   , M.atlasProvisions = provisionEdges
   , M.atlasDerivedCoverage = "Curated lower bound. Other constructions may exist."

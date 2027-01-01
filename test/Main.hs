@@ -1326,9 +1326,15 @@ checkCatalogue = do
       _ -> False
   check "Alt has the SumPairing presentation" $
     any (\r -> case r of Equivalence Alt SumPairing _ -> True; _ -> False) (relationships catalogue)
+  check "public dictionary addresses are independent of class labels" $
+    let rows = [(k,Text.intercalate "/" ["class",packageName p,m,n])
+               | (Class k, Typeclass { package=p, moduleName=m, occurrence=n }) <- Map.toList (concepts catalogue)]
+        linked (k,address) = toJSON k == toJSON address && toJSON (Class k) == toJSON address
+                      && address /= conceptName (Class k) && eitherDecode (encode address) == Right k
+    in not (null rows) && all linked rows && nub (map snd rows) == map snd rows
   check "wire identities may be newer than the local declarations" $
     let renameWire key = Map.findWithDefault key key (Map.fromList
-          [(conceptName (Class ZipWithKey),"ZippedLater"),(conceptName (Form UnitAndJoin),"Updated presentation"),
+          [(conceptName (Class ZipWithKey),"ZippedLater"),(conceptKey (Class ZipWithKey),"ZippedLater"),(conceptName (Form UnitAndJoin),"Updated presentation"),
            ("ApplyTransformation","ApplyTransformationV2"),("witherable","young-package")])
         future (JSON.Object o) = JSON.Object (KeyMap.fromList
           [(Key.fromText (renameWire (Key.toText k)),future v) | (k,v) <- KeyMap.toList o])

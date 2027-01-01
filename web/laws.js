@@ -1,8 +1,9 @@
 // Project the law index without mutating the wire data.
 import { ownerId, carrierSources, modelSources, uniqueRefs } from './facts.js'
 import { sourceViews } from './facts.js'
+import { anchoredCatalogue } from "./identities.js"
 export function projectCatalogue(data) {
-  return projectViews(sourceViews(data))
+  return projectViews(sourceViews(anchoredCatalogue(data)))
 }
 
 // The method scope and the hierarchy must start at the same direct parents.
@@ -430,8 +431,8 @@ function projectInteractions(source,concepts,observations,sources,sets,credits) 
       const [first,second]=a.class===id?[a,b]:[b,a]
       for (const t of failures.get(JSON.stringify([owner,law.lawName])) ?? []) {
         const evidence=at(t.head,law)
-        const inst=concepts[id].instances.find(i=>JSON.stringify(i.key)===JSON.stringify(t.head))
-        const instance=inst.type.slice(inst.type.lastIndexOf(id+' ')+id.length+1)
+        const args=source.counterexampleHeads.find(([h])=>JSON.stringify(h)===JSON.stringify(t.head))
+        const instance=args[1].join(' ')
         disagreements.set(JSON.stringify([left,right,law,t.head]),{
           operation:a.operation,left:first,right:second,law,head:t.head,instance,evidence,
         })

@@ -1,8 +1,10 @@
 // Compare publications including the transition from ordinal references.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+const {anchoredCatalogue} = await import(process.env.FUNCTORIUM_IDENTITIES ?? "../web/identities.js")
 
-function log({lawBook:{facts:{readings,propositions}}}) {
+function log(catalogue) {
+  const {lawBook:{facts:{readings,propositions}}} = anchoredCatalogue(catalogue)
   const count = x=> x && typeof x==='object' ? Object.hasOwn(x,'quotationTextAt') ? 1 :
     Object.values(x).reduce((n,y)=>n+count(y),0) : 0
   const at = readings.findIndex(r=>r.functorium)

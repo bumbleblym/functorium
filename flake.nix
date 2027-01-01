@@ -210,7 +210,7 @@
           nativeBuildInputs = [ pkgs.nodejs_24 ];
         } ''
           node ${./catalogue.mjs} ${functorium}/bin/functorium-catalogue ${./src/evidence/Functorium/Constructions.hs}
-          node ${./test/history.mjs} ${previousArchive} dist/catalogue.json
+          FUNCTORIUM_IDENTITIES=${./web/identities.js} node ${./test/history.mjs} ${previousArchive} dist/catalogue.json
           mv dist "$out"
         '';
         sources = import ./nix/sources.nix { inherit pkgs; readings = ./src/laws/readings.json; };

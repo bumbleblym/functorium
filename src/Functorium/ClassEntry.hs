@@ -98,7 +98,7 @@ data Layout = WrapContext | AlignMethods | WrapMethods | TightCommas | LocalFami
 classEntryWith :: [Layout] -> [(TH.Name,TH.Exp)] -> C.ClassId -> [Note]
                -> ([C.Law] -> C.Documentation) -> (C.ConceptId,C.Concept)
 classEntryWith options defaults key notes make =
-  (C.Class key,C.Typeclass (classPackage d) (classModule d) (short key) (Text.pack (show key))
+  (C.Class key,C.Typeclass (classPackage d) (classModule d) (short key) (classLabel key)
     [nameText n | Binder n _ <- inferredKinds d]
     doc { C.definition = header <> body, C.instances = rows })
   where

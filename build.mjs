@@ -68,6 +68,7 @@ export function buildFrontend() {
     'branches.js',
     'data.js',
     'columns.js',
+    'identities.js',
     'laws.js',
     'facts.js',
     'model.js',

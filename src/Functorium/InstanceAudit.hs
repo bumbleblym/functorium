@@ -26,7 +26,7 @@ exclusions = Map.fromListWith (++)
 
 report :: Exclusions -> BS.ByteString
 report table = B.unlines $ sort
-  [BL.toStrict (encode (object ["class" .= c, "arguments" .= args, "noPublicExport" .= names]))
+  [BL.toStrict (encode (object ["class" .= D.classLabel c, "arguments" .= args, "noPublicExport" .= names]))
   | (c,rows) <- Map.toList table, (args,names) <- rows]
 
 register :: FilePath

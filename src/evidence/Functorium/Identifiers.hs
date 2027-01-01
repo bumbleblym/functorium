@@ -1,13 +1,14 @@
 -- The derived instances are also compiled by Haddock. Keep
 -- their code generation small and share the public-name lookups.
 {-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -F -pgmF ./import-modules #-}
 {-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE DeriveGeneric, PackageImports, QuasiQuotes #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Shared identities for the catalogue and its operation witnesses.
 module Functorium.Identifiers
-  ( Package (..), packageName, knownPackage, classSources, classNamespace, publicAddress, ClassId (..), PresentationId (..), ConceptId (..), conceptName, parseName
+  ( Package (..), packageName, knownPackage, classSources, classNamespace, publicAddress, ClassId (..), PresentationId (..), ConceptId (..), conceptName, conceptKey, classKey, parseName
   ) where
 
 import Data.Ord (comparing)
@@ -18,6 +19,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import Functorium.Universe (localIds)
+import qualified Language.Haskell.TH as TH
 
 import Functorium.ClassNames (declareClasses)
 import qualified Control.Applicative
@@ -193,7 +195,7 @@ publicAddress t = not (T.null (T.strip t)) && not (any (`T.isInfixOf` t)
 data ConceptId = Class ClassId | Form PresentationId
   deriving (Data, Eq, Ord, Show)
 
--- | A stable URL and JSON key, including the original punctuation.
+-- | A stable public route, including the original punctuation.
 conceptName :: ConceptId -> Text
 conceptName (Class c) = classIdentifier c
 conceptName (Form SumPairing) = "Sum pairing"
@@ -201,6 +203,27 @@ conceptName (Form SumUnit) = "Sum unit"
 conceptName (Form UnitAndJoin) = "Unit & join"
 conceptName (Form (ExternalForm t)) = t
 conceptName (Form f) = T.pack (show f)
+
+-- The installed units are supplied by the same package database as
+-- instance discovery. Unit hashes must never enter a public identity.
+unitPackages :: [(String,String)]
+-- Units and packages.
+
+-- | Cross-release identity of a quoted declaration. Use the module of
+-- its public import, including when the defining module is private.
+classKey :: ClassId -> Text
+classKey (ExternalClass key) = key
+classKey c = classKeys Map.! c
+
+classKeys :: Map.Map ClassId Text
+classKeys = Map.fromList
+      [(k,T.intercalate "/" ["class",T.pack (packages Map.! unit),T.pack home,T.pack (TH.nameBase n)])
+      | (k,unit,home,n) <- classSources]
+  where packages = Map.fromList unitPackages
+
+conceptKey :: ConceptId -> Text
+conceptKey (Class c) = classKey c
+conceptKey f = conceptName f
 
 -- Wire order is independent of the declaration order in either build.
 instance Ord ClassId where compare = comparing (conceptName . Class)
@@ -216,7 +239,13 @@ parseName label external = parse
       | otherwise = pure (Map.findWithDefault (external key) key names)
 
 parseClass :: Text -> Parser ClassId
-parseClass = parseName (conceptName . Class) ExternalClass
+parseClass key
+  | T.null (T.strip key) = fail "Empty class identifier"
+  | otherwise = pure (Map.findWithDefault (ExternalClass key) key classNames)
+
+-- The immutable source record predates public wire identifiers.
+classNames :: Map.Map Text ClassId
+classNames = Map.fromList [(n,c) | (c,k) <- Map.toList classKeys, n <- [conceptName (Class c),k]]
 
 parsePresentation :: Text -> Parser PresentationId
 parsePresentation = parseName (conceptName . Form) ExternalForm
@@ -229,15 +258,15 @@ parseConceptId key = do
     ExternalForm{} -> Class <$> parseClass key
     _ -> pure (Form f)
 
-instance ToJSON ClassId where toJSON = String . conceptName . Class
+instance ToJSON ClassId where toJSON = String . classKey
 instance FromJSON ClassId where
   parseJSON = withText "class ID" parseClass
 instance ToJSON PresentationId where toJSON = String . conceptName . Form
 instance FromJSON PresentationId where
   parseJSON = withText "presentation ID" parsePresentation
-instance ToJSON ConceptId where toJSON = String . conceptName
+instance ToJSON ConceptId where toJSON = String . conceptKey
 instance FromJSON ConceptId where parseJSON = withText "concept ID" parseConceptId
-instance ToJSONKey ConceptId where toJSONKey = toJSONKeyText conceptName
+instance ToJSONKey ConceptId where toJSONKey = toJSONKeyText conceptKey
 instance FromJSONKey ConceptId where fromJSONKey = FromJSONKeyTextParser parseConceptId
 
 packageName :: Package -> Text

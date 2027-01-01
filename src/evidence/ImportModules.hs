@@ -75,6 +75,7 @@ preprocess us original src = unlines $
       ["import qualified " ++ show p ++ " " ++ m ++ " as " ++ a | (p,m,a) <- modules]
     emit "  -- Read the installed closure." =
       ["  let exposedModules = " ++ show modules, "      installedUnits = " ++ show (units us)]
+    emit "-- Units and packages." = ["unitPackages = " ++ show (units us)]
     emit line = [line]
 
 main :: IO ()
