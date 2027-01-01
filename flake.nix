@@ -234,7 +234,7 @@
             ./polaris.mjs ./PHILOSOPHY.md ./LICENSE ./THIRD_PARTY_NOTICES.txt
             (fs.fileFilter (file: file.hasExt "mjs") ./test)
           ]);
-          nativeBuildInputs = [ pkgs.nodejs_24 ];
+          nativeBuildInputs = [ pkgs.nodejs_24 pkgs.esbuild ];
           buildPhase = ''
             runHook preBuild
             node build.mjs
@@ -276,7 +276,7 @@
 
       devShells = forSystem (pkgs:
         let
-          frontend = [ pkgs.nodejs_24 pkgs.python3 ];
+          frontend = [ pkgs.nodejs_24 pkgs.python3 pkgs.esbuild ];
           local = self.packages.${pkgs.stdenv.hostPlatform.system};
           webInputs = {
             FUNCTORIUM_EXPORT = local.web.archive;

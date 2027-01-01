@@ -453,6 +453,12 @@ arrow structure and class predicates in those terms. The catalogue
 orders operations by public identity. Decoding and encoding the same
 release must recover identical bytes.
 
+The web build uses the locked esbuild to shorten local JavaScript names
+and whitespace. Each module keeps its URL, exports and import boundaries.
+Start the JSON import before adding competing script preloads, including
+in engines whose preload scanner skips JSON modules. A second import
+must use the same module map entry.
+
 The initial route determines which renderers load. A direct Frontier
 visit loads its complete reading and leaves the cube, hierarchy layout
 and comparisons until the reader requests them. A visit to Atlas

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { allocate, allocateModules } from './web/stations.js'
 import { polaris } from './polaris.mjs'
@@ -53,7 +54,7 @@ export function buildViews() {
 
 export function buildFrontend() {
   mkdirSync('dist', { recursive: true })
-  for (const asset of [
+  const assets = [
     'index.html',
     'polaris.css',
     'appearance.js',
@@ -100,9 +101,16 @@ export function buildFrontend() {
     'toggles.js',
     'sheet.js',
     'operations.css',
-  ]) {
-    copyFileSync('web/' + asset, 'dist/' + asset)
+  ]
+  // Keep module boundaries, imports, public names and first-use loading.
+  // The pinned transformer only shortens local bindings and whitespace.
+  const scripts = []
+  for (const asset of assets) {
+    if (asset.endsWith('.js')) scripts.push('web/' + asset)
+    else copyFileSync('web/' + asset, 'dist/' + asset)
   }
+  execFileSync('esbuild', [...scripts, '--outdir=dist', '--minify-whitespace',
+    '--minify-identifiers', '--charset=utf8', '--log-level=warning'], { stdio: 'inherit' })
   writeFileSync('dist/polaris.html',polaris(readFileSync('PHILOSOPHY.md','utf8')))
   // Preserve the original files and generate a readable static version
   // from the same texts, including when served from a Pages subdirectory.

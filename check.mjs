@@ -17,13 +17,27 @@ import './test/formula.mjs'
 import './test/model.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { catalogue as data, entries, pairings, structuralLinks } from './dist/data.js'
 import { parentIndex } from './dist/laws.js'
 import layouts from './dist/orion.json' with { type: 'json' }
 import { retired } from "./dist/hierarchy.js"
 import { nodeW, nodeH, rankedLayout, pathFor } from './dist/graph.js'
 import { pages, unionOf, graphLayer } from './dist/model.js'
+
+// Keep the same first-use boundaries. Measure the bytes paid on separate
+// HTTP requests, not a single compressed concatenation of the scripts.
+const modules = root => readdirSync(root).filter(f => f.endsWith('.js')).sort()
+const transfer = root => modules(root).reduce((n,file) =>
+  n + gzipSync(readFileSync(root + '/' + file), { level: 5 }).length, 0)
+const authored = transfer('web')
+function checkScripts(root) {
+  assert.deepEqual(modules(root), modules('web'))
+  assert(transfer(root) < authored, 'No script transfer saving')
+}
+assert.throws(() => checkScripts('web'), /No script transfer saving/)
+checkScripts('dist')
 
 execFileSync(process.execPath, ['--check', 'dist/app.js'])
 for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.txt']) {
