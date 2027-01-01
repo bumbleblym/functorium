@@ -2,18 +2,19 @@
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 -- | Compare stable facts, including unread targets, empty slots,
 -- archival and superseded decisions. A visit is distinct from a slot.
-module Review.Stored (stored, publishedRecord, recordFacts, restore, unordered, revisions) where
+module Review.Stored (Snapshot, stored, publishedRecord, recordFacts, restore, unordered, revisions) where
 
 import Control.Monad (unless)
 import Data.Aeson hiding (pairs,decode)
 import Data.Foldable (toList)
 import Data.List (sort)
 import qualified Data.Map.Strict as M
+import Data.Text (Text)
 import Functorium.Law (Reading(..),ModuleF(..),ClassF(..),DocumentF(..),OtherClass(..),Dated(..))
 import Functorium.Law.Facts (WordsAt(..))
 import qualified Functorium.Law.Facts as F
 import Functorium.Law.Record
-import Functorium.Law.Source (Source, reviewed)
+import Functorium.Law.Source (Source, reviewed, upgradeLedger)
 import Functorium.Laws (Ledger, RecordFiles(..))
 import Review.Addresses
 import Review.Print
@@ -113,16 +114,23 @@ restoreLedger rows = toJSON
     grouped = M.fromListWith (++) [(get body "batch",[put "passage" p (get body "decision")])
                                   | (["judgement",p,_],body) <- rows]
 
--- The pinned source check already located each quotation. Reconstruct
--- the full address from those positions and require a matching judgement.
-publishedRecord :: Source -> Ledger -> F.Normal -> Either String Record
-publishedRecord raw ledger (F.Normal sources _ _) = reviewed raw ledger
+type Migration = M.Map Text Text
+type Snapshot = (Migration,RecordFiles)
+
+-- Keep the immutable public reference even when the full key changed.
+publishedRecord :: Migration -> Source -> Ledger -> F.Normal -> Either String Record
+publishedRecord migration raw ledger (F.Normal sources _ _) = reviewed migration raw ledger
   [(text,at,key) | source <- sources,WordsAt (key,_) text (Just at) _ _ <- toList source]
 
-stored :: RecordFiles -> Names -> F.Normal -> Either String Layers
-stored (RecordFiles source ledger raw rows) names facts = do
-  let normal = sorted . map (over "judgements" (sorted . items)) . items
-  record <- publishedRecord source ledger facts
+stored :: Snapshot -> Names -> F.Normal -> Either String Layers
+stored (migration,RecordFiles source earlier raw originalRows) names facts = do
+  -- Translate only the address columns. Compare all other authored
+  -- fields against the original spelling, including quoted hashes.
+  let ledger = upgradeLedger migration earlier
+      rename key = String (M.findWithDefault (str key) (str key) migration)
+      rows = values (over "judgements" (values (over "passage" rename))) originalRows
+      normal = sorted . map (over "judgements" (sorted . items)) . items
+  record <- publishedRecord migration source ledger facts
   -- The publication derives a URL from a Git or release pin. Preserve
   -- whether the original citation actually contained that field.
   let authored = M.fromList [((get d "documentId",get d "pin"),get d "citation") |

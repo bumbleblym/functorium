@@ -30,12 +30,14 @@ main = do
                         (row {R.recorded=receipt day} :| [])
       begin = batch "2026-01-01" (judge Nothing (entry :| []))
       revise n = batch "2026-01-02" (judge (Just n) (R.Coverage (Explains Functor) :| []))
-      audit t = parseEither (F.interpretRecord [] t)
+      audit t = parseEither (F.interpretRecord M.empty [] t)
       invalidReview = isLeft . audit tree
       empty = R.Record [] [] []
       withReceipt r = begin {R.judgements=fmap (\x -> x {R.recorded = r}) (R.judgements begin)}
       history :: [R.Batch (F.Proposition,F.CreditF F.Selection)]
       history = [begin,revise 1]
+  unless (isLeft (parseEither (F.interpretRecord (M.singleton "unused" "old") [] tree) history))
+    (fail "Accepted an orphan migration target")
   let rejects :: (FromJSON a, ToJSON a) => a -> Bool
       rejects row = case toJSON row of
         Object fields ->

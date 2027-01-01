@@ -60,9 +60,12 @@ data Normal = Normal { readings :: [Reading WordsAt], propositions :: [Row], pen
 -- Resolve provenance before interning propositions. In particular, a
 -- reference, coverage note or judgement on a rejected instance cannot be
 -- silently dropped by an assertion-only join.
-interpretRecord :: [(LawRef,Text)] -> R.Record -> [R.Batch (Proposition,CreditF Selection)] -> Parser Authored
-interpretRecord book record batches = do
+interpretRecord :: M.Map Text Text -> [(LawRef,Text)] -> R.Record -> [R.Batch (Proposition,CreditF Selection)] -> Parser Authored
+interpretRecord public book record batches = do
   resolved <- R.resolve record batches
+  let cited = M.fromList [(k,()) | r <- R.readings record ++ R.archive record,
+                    R.Window (R.Address k) _ (Just _) <- toList r]
+  unless (M.null (M.difference public cited)) (fail "Address migration has no corresponding quotation")
   rs <- traverse interpretReading resolved
   let refs = [fst (sourceRef w) | r <- rs, Inline w _ <- toList r]
       shorten (LocalReading xs) = LocalReading [x {obsSupersedes = shortenKey <$> obsSupersedes x} | x <- xs]
@@ -72,7 +75,7 @@ interpretRecord book record batches = do
   where
     -- Public addresses abbreviate the SHA-256 keys. Reject collisions
     -- before export and check full correction targets in the stored tree.
-    shortenKey = T.take 16
+    shortenKey k = T.take 16 (M.findWithDefault k k public)
     laws = M.fromList book
     interpretReading r = traverse (interpretWindow renderer) r
       where renderer = case r of

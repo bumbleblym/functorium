@@ -30,7 +30,7 @@ import qualified Functorium.Law.Record as R
 import qualified Functorium.Law.Source as Source
 import Functorium.Research (Journey(..), Milestone(..), Extension(..))
 import Review.Print
-import Review.Stored (publishedRecord)
+import Review.Stored (Snapshot, publishedRecord)
 import System.Environment (getEnv)
 import System.Process (readProcess)
 
@@ -40,10 +40,10 @@ git args = readProcess "git" args ""
 readAt :: String -> FilePath -> IO BS.ByteString
 readAt rev path = Data.Text.Encoding.encodeUtf8 . T.pack <$> git ["show","--end-of-options",rev ++ ":" ++ path]
 
-editionAt :: String -> IO L.RecordFiles
+editionAt :: String -> IO Snapshot
 editionAt rev = do
   require (length rev == 40 && all isHexDigit rev) "Expected full edition revision"
-  L.readRecordFiles (readAt rev) "src/laws"
+  (,) <$> Source.loadMigration "src/laws" <*> L.readRecordFiles (readAt rev) "src/laws"
 
 utc :: String -> Text
 utc = T.pack . formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%SZ" . posixSecondsToUTCTime . fromInteger . read
@@ -135,7 +135,8 @@ check = do
   base <- getEnv "FUNCTORIUM_BASE"
   require (length base == 40 && all isHexDigit base) "Expected full published revision"
   _ <- git ["merge-base","--is-ancestor",base,"HEAD"]
-  L.RecordFiles priorTree priorLog _ _ <- editionAt base
+  (migration,L.RecordFiles priorTree oldLog _ _) <- editionAt base
+  let priorLog = Source.upgradeLedger migration oldLog
   L.RecordFiles raw batches _ _ <- L.readRecordFiles BS.readFile "src/laws"
   either fail pure (retain (priorTree,priorLog) (raw,batches))
   catalogue <- getEnv "FUNCTORIUM_CATALOGUE" >>= Source.decodeFile
@@ -146,7 +147,7 @@ check = do
   forM_ (milestones journey) $ \m ->
     require (milestone timeline m) ("Unverified milestone " ++ T.unpack (milestoneId m))
   controls
-  current <- either fail pure (publishedRecord raw batches (indexRecord (C.lawRecord catalogue) (C.lawCases catalogue)))
+  current <- either fail pure (publishedRecord migration raw batches (indexRecord (C.lawRecord catalogue) (C.lawCases catalogue)))
   bases (C.proposalEvidence catalogue) priorLog current batches
   let bad = current { R.readings = R.readings current ++ take 1 (R.readings current) }
   require (isLeft (parseEither (R.resolve current) ([] :: Ledger)) &&

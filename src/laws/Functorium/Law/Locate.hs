@@ -36,7 +36,7 @@ import System.FilePath ((</>),normalise,splitDirectories,isAbsolute)
 import System.Process (readProcess)
 
 type Manifest = (FilePath, M.Map Text FilePath, FilePath, FilePath)
-type Baseline = M.Map Text Text
+type Baseline = M.Map Text Context
 type Editions = M.Map Pin [(Text,Text)]
 data File = SourceFile Text Text [(Int,Text,Text)]
 
@@ -119,8 +119,8 @@ pinned (reader,roots,_,_) waiting rs = do
     forM ks $ \k -> (,) k <$> fileAt reader root v dirs k
   pure (M.fromList (concat table))
 
-candidates :: Slot -> [(Text,Text)] -> [(Text,Int,Text)]
-candidates slot rows = [(u,1,T.replace "\r\n" "\n" t) | (u,t) <- rows, wanted u]
+candidates :: Slot -> [(Text,Text)] -> [(Text,Int,Text,Text)]
+candidates slot rows = [(u,1,T.replace "\r\n" "\n" t,t) | (u,t) <- rows, wanted u]
   where wanted u = case slot of
           DocumentSlot _ _ (Comment n) -> ("#issuecomment-" <> T.pack (show n)) `T.isSuffixOf` u
           DocumentSlot _ _ (Issue n) -> ("/issues/" <> T.pack (show n)) `T.isSuffixOf` u
@@ -133,7 +133,7 @@ findAt baseline files docs (slot,q) = do
       code = case slot of ModuleSlot _ _ True -> True; _ -> False
   case M.lookup target files of
     Just (SourceFile path full spans) -> do
-      (_,p) <- choose baseline slot q [(path,n,b) | (n,k,b) <- spans, k=="doc" || code]
+      (_,p) <- choose baseline slot q [(path,n,b,full) | (n,k,b) <- spans, k=="doc" || code]
       pure (p,Just (path,full))
     Nothing -> do
       rows <- maybe (Left ("No source for " ++ show target)) Right (M.lookup target docs)
@@ -155,10 +155,10 @@ positions = getEnv "FUNCTORIUM_LOCATE" >>= decodeFile
 
 position :: Positions -> Slot -> Quote -> Either String Window
 position places slot q =
-  case [p | n <- S.toList (S.fromList (M.elems places)),
-            let p@(Window (Address k) _ _) = identify slot q n, M.lookup k places == Just n] of
-    [p] -> Right p
-    _ -> Left ("Missing or ambiguous proof position at " ++ show slot)
+  let Address k = contentAddress slot q
+  in case M.lookup k places of
+    Just n | n > 0 -> Right (identify slot q n)
+    _ -> Left ("Missing proof position at " ++ T.unpack k ++ " " ++ show slot)
 
 locate :: FilePath -> [Batch a] -> IO Record
 locate root ledger = do
@@ -174,30 +174,27 @@ locate root ledger = do
 printSubjects :: IO ()
 printSubjects = do
   input@(Source _ _ waiting _) <- load "src/laws"
-  places <- positions
   let (now,old) = subjects input
       readingsAt = now ++ old
       pairs = [(slot,q) | r <- readingsAt, (slot,q) <- toList r, case slot of Own{} -> False; _ -> True]
       targets = nub (map snd waiting ++ concatMap pinOf readingsAt ++ map (uncurry origin) pairs)
-      group target = do
-        qs <- forM [(s,q) | (s,q) <- pairs, origin s q == target] $ \(s,q) -> do
-          Window a _ _ <- position places s q
-          pure (s,q,a)
-        let extra = case target of
+      group target =
+        let qs = [(s,q,contentAddress s q) | (s,q) <- pairs, origin s q == target]
+            extra = case target of
               Release p v -> ["roots" .= [f | ReleaseFile p' v' f <- targets, p == p', v == v',
                                          T.toLower (T.takeWhile (/='.') f) == "readme"]]
               _ -> []
-        pure (object (["pin" .= target, "quotes" .= qs] ++ extra))
-  BL.putStrLn . encode =<< either fail pure (traverse group targets)
+        in object (["pin" .= target, "quotes" .= qs] ++ extra)
+  BL.putStrLn (encode (map group targets))
 
-fingerprint :: Baseline -> Located -> (Text,Text,Maybe Text)
+fingerprint :: Baseline -> Located -> (Text,Context,Maybe Text)
 fingerprint baseline (Window (Address key) q (Just (Site n _)),Just (path,full)) =
-  let d = digest full n q
+  let d = contextDigest (M.lookup key baseline) full n q
       reason = path <> ":" <> T.pack (show n) <> " changed or unreviewed source window"
   in (key,d,if M.lookup key baseline == Just d then Nothing else Just reason)
 fingerprint _ _ = error "Cannot inspect a local quotation"
 
-report :: Bool -> [(Text,Text,Maybe Text)] -> IO ()
+report :: Bool -> [(Text,Context,Maybe Text)] -> IO ()
 report include rows = do
   let flags = M.fromList [(k,msg) | (k,_,Just msg) <- rows]
   forM_ (M.toList flags) $ \(k,msg) ->
@@ -344,7 +341,7 @@ external observedNow = do
               | (pair,old) <- zip positions expected]
       compareAt key (Window old@(Address k) _ _,_) found = case found of
         Right result@(Window currentKey _ _,_) | currentKey == old -> fingerprint baseline result
-        _ -> (k,"",Just (T.pack (show key) <> ": " <> either T.pack (const "quotation moved") found))
+        _ -> (k,Nearby "",Just (T.pack (show key) <> ": " <> either T.pack (const "quotation moved") found))
   report observedNow . concat =<< parallel inspect (externalDocs now)
 
 -- The fixtures go through the same Cabal parser and GHC lexer as a
@@ -389,7 +386,7 @@ sourceControls reader = withSourceEncoding $ do
         ordinary txt = lookupAt slot (Quote txt Nothing)
         code = Quote "instance C T where\n  f = id" Nothing
         method = ModuleSlot home ["a","2","A","instances","C T"] True
-        expected = address slots (Just (Site 1 (Just viaPin))) "theorem"
+        expected = address slots (Just viaPin) "theorem"
     (Window actual _ at,_) <- either fail pure (lookupAt slot through)
     expect "re-export key" (actual == expected && at == Just (Site 1 (Just viaPin)))
     expect "ignored re-export" (isLeft (lookupAt slot (Quote "Up to" (Just viaPin))))
@@ -406,11 +403,11 @@ sourceControls reader = withSourceEncoding $ do
         drift = [T.replace "2" "3" original,"\n" <> original,T.replace "other" "gone" original]
     expect "missing baseline" (length first == 2 && all (\(_,_,x) -> isJust x) first)
     expect "unreviewed window admitted" (isLeft (requireReviewed M.empty originalRows))
-    let edited = M.map (const (sha "changed")) baseline
+    let edited = M.map (const (Nearby (sha "changed"))) baseline
     expect "changed context admitted" (isLeft (requireReviewed edited originalRows))
     places <- either fail pure (requireReviewed baseline originalRows)
     expect "proof positions" (position places slot (Quote "other" Nothing) == Right (fst (head originalRows))
-       && isLeft (position (M.map (+1) places) slot (Quote "other" Nothing)))
+       && isLeft (position M.empty slot (Quote "other" Nothing)))
     expect "matching baseline" (all (\r -> let (_,_,x) = fingerprint baseline r in isNothing x) originalRows)
     forM_ drift $ \changed -> do
       T.writeFile file changed
@@ -421,13 +418,28 @@ sourceControls reader = withSourceEncoding $ do
             Right hit -> let (_,_,warn) = fingerprint baseline hit in isJust warn
       expect "adjacent, moved or deleted quotation" (warns (slot,Quote "other" Nothing))
       when ("3" `T.isInfixOf` changed) (expect "unrelated window flagged" (not (warns (method,code))))
-    let duplicate = [("source",1,"other\nfirst\nother")]
+    let duplicate = "other\nfirst\nsecond\nthird\nother"
         q = Quote "other" Nothing
-        pick reviewedWith = choose reviewedWith slot q duplicate
-        Address accepted = address slots (Just (Site 3 Nothing)) "other"
+        pick body approved = choose approved slot q [("source",1,body,body)]
+        Address accepted = address slots Nothing "other"
+        onlyLast = M.singleton accepted (contextDigest Nothing duplicate 5 "other")
         invalid = isLeft . (eitherDecodeStrict' :: BS.ByteString -> Either String Quote)
-    expect "ambiguous occurrence" (isLeft (pick M.empty))
-    expect "reviewed occurrence" (fmap snd (pick (M.singleton accepted "")) == Right (identify slot q 3))
+        invalidMatch text = isLeft (pick text (M.singleton accepted (contextDigest Nothing text 1 "other")))
+        doc h = DocumentSlot (Doi "10.1/source" h) "paper" (Section "A")
+    expect "ambiguous occurrence" (isLeft (pick duplicate M.empty))
+    expect "wrong winning window" (fmap snd (pick duplicate onlyLast) == Right (identify slot q 5))
+    expect "indistinguishable occurrences" (invalidMatch "other other" && invalidMatch "other\nother")
+    let repeated = "A\nB\nC\nother\nD\nE\nF\nB\nC\nother\nD\nE"
+        extended = contextDigest (Just (Wider "" 3 "")) repeated 4 "other"
+    expect "shared context" (isLeft (pick repeated (M.singleton accepted (contextDigest Nothing repeated 4 "other"))))
+    expect "extended context" (fmap snd (pick repeated (M.singleton accepted extended)) == Right (identify slot q 4))
+    expect "line-independent address" (contentAddress slot q == address slots Nothing "other" &&
+       let shifted = "\n" <> duplicate
+       in fmap snd (pick shifted onlyLast) == Right (identify slot q 6) &&
+          contentAddress (doc (sha "before")) q == contentAddress (doc (sha "after")) q)
+    expect "lost identity" (contentAddress slot q /= contentAddress method q &&
+       contentAddress slot through /= contentAddress slot (Quote "theorem" Nothing))
+    expect "aliased targets" (isLeft (aliases (M.fromList [(sha "1",accepted),(sha "2",accepted)])))
     expect "authored coordinates" (all invalid
       ["{\"quotationText\":\"other\",\"address\":\"untrusted\"}",
        "{\"quotationText\":\"other\",\"site\":{\"firstLine\":3}}",

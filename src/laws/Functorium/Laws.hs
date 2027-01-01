@@ -12,7 +12,7 @@ import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text as Text
 import System.FilePath ((</>))
 import Functorium.Law.Locate (locate)
-import Functorium.Law.Source (Source, readTyped, readSourceAt)
+import Functorium.Law.Source (Source,readTyped,readSourceAt,loadMigration,aliases)
 import Functorium.Law.Record (Batch)
 import Functorium.Identifiers
 import Functorium.Law
@@ -57,9 +57,10 @@ loadBook :: FilePath -> IO (LawRecord,[Observation])
 loadBook dir = do
   batches <- loadBatches dir
   recordLayer <- locate dir batches
+  public <- loadMigration dir >>= either fail pure . aliases
   let (evidence,_,_) = observations
   (record,cases) <- either fail pure $ parseEither (\reviews -> do
-    authored <- interpretRecord bookClaims recordLayer reviews
+    authored <- interpretRecord public bookClaims recordLayer reviews
     project (compile authored evidence applications)) batches
   either (fail . Text.unpack) pure (validateReadings record bookClaims)
   either (fail . Text.unpack) pure (validateArticles record [(c,articleSource record c) | c <- localIds])

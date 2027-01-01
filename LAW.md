@@ -68,12 +68,12 @@ the defining pin in `site.via`. Leave out the line number and address.
 Copy the comment body as GHC sees it, preserving line
 breaks, spaces, markup and mistakes, omitting delimiters and continuation
 prefixes. Check this against the source files independently of compilation.
+The [address](ARCHITECTURE.md#record) follows the words and their slot.
 The [locator](src/laws/Functorium/Law/Locate.hs) counts lines from one
-in the pinned source and derives the [address](ARCHITECTURE.md#record).
-If the words occur at several lines, exactly one occurrence must have
-a reviewed window at that address. Check the context before adding the
-chosen address and its digest to the window index. Moving a quotation
-changes its address.
+for citation links. Review the context of the occurrence you mean.
+When multiple occurrences share the default context the locator suggests
+a wider window. Keep both digests. A moved quotation keeps its address
+and must still match exactly one reviewed window.
 
 A citation identifies the work. Its pin identifies exactly what was read.
 For a file in a release, include the relative path. For an unpublished

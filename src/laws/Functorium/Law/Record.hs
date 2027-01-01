@@ -3,7 +3,7 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- | Persistent inputs. Only a judgement can supply a statement. The
--- passage key commits to its pinned slot, site (including its first line) and verbatim text.
+-- passage key commits to its pinned slot, any re-export and verbatim text.
 module Functorium.Law.Record
   ( Address(..), Window(..), Record(..), Batch(..), Judgement(..), Statement(..)
   , Recorded(..), Revision(..), current, resolve, parseSource ) where

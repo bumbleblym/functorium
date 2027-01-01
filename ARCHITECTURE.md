@@ -43,13 +43,15 @@ README, repository file, issue, page or paper. A file can be located
 by path. An unread reference retains its target and pin. An empty
 reading records a visit even when the source states no law.
 
-The [address](src/laws/Functorium/Law/Source.hs) of a quotation is a
-SHA-256 hash of its slot in the reading, its site including the first
-line and any re-export, and its exact UTF-8 text. Equal words at
-different sites remain distinguishable. A new edition gets a new
-record. Retain earlier editions in the archive with their original
-addresses. A changed quotation invalidates the link and identifies
-the judgements needing review.
+The [address](src/laws/Functorium/Law/Source.hs) of a quotation is the
+SHA-256 of its source slot, any re-export and its exact UTF-8 words.
+The slot identifies the source edition and the subject or location.
+A verification digest, archive URL or source line can change without
+changing that identity. The proof supplies a first line for citation
+links. It must find exactly one occurrence with the reviewed context.
+If two occurrences have the same two-line context, retain that digest
+and also review a wider window that distinguishes them. Archive older
+editions under their own slots.
 
 A local [source proof](src/laws/Functorium/Law/Locate.hs) finds each
 quotation in its pinned edition. The [reviewed windows](nix/windows.json)
@@ -91,9 +93,11 @@ Every new decision names its judge and records its own UTC time.
 The [history check](review/Review/History.hs) preserves the published
 record and receipts when new readings or judgements are added.
 
-A public reference pairs the first 16 hexadecimal digits of the
-passage address with the active judgement revision. The build rejects
-ambiguous abbreviations before export. Corrections in the stored log
+A public reference pairs a 16-digit hexadecimal abbreviation with the
+active judgement revision. New references abbreviate the content
+address. The [address migration](src/laws/passage-migration.json) maps
+previous addresses to content addresses so existing references retain
+their published IDs. The build rejects ambiguity before export. Corrections in the stored log
 cite the full address. Every research finding, carrier verdict and
 proposal model follows its cited laws and observations to these
 references, including claims that have no Frontier card. Inserting an

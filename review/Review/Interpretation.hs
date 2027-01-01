@@ -20,7 +20,7 @@ import Review.Addresses
 import Review.Atlas
 import Review.Hash (decodeCatalogue)
 import Review.Print
-import Review.Stored (stored)
+import Review.Stored (Snapshot, stored)
 
 public :: ToJSON a => a -> Value
 public = unmark . toJSON
@@ -149,7 +149,7 @@ reviewRows names method (R.Review refs relations examples repairs) =
           copy = [(["relation",String key,String field],value) | (field,value) <- fields (without keys (toJSON r))]
       in (selected,copy)
 
-project :: L.RecordFiles -> Value -> Value -> Either String Layers
+project :: Snapshot -> Value -> Value -> Either String Layers
 project inputs wire findings = do
   catalogue <- decodeCatalogue wire
   let names = dictionary wire
