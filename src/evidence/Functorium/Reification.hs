@@ -3,8 +3,10 @@
 -- | Project reified method types and independently typed witnesses into
 -- signatures for the same search. The declaration splice owns discovery.
 module Functorium.Reification
-  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH, term, inClosure ) where
+  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH, term, inClosure, WrappedFunctor, StoreT ) where
 
+import Control.Comonad.Trans.Store (StoreT)
+import Data.Functor.Invariant (WrappedFunctor)
 import Control.Monad (forM, unless)
 import qualified Data.Text as Text
 import Functorium.Constructors (byGHC)

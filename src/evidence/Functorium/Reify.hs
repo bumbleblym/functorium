@@ -189,6 +189,17 @@ readClass units classes (cls,pkg,source,n) = do
   unless (clsName == n) (fail ("unexpected class identity " ++ show clsName))
   let (parametersQ,scope) = introduce [] bs
   params <- parametersQ
+  -- Inferred kind variables belong to the declaration even when the
+  -- signature calculus specialises their occurrences to Type.
+  (ks,_,_) <- split <$> reifyType n
+  inferred <- traverse binder ks
+  associated <- forM [h | OpenTypeFamilyD h <- ds] $ \(TypeFamilyHead f vs result _) -> do
+    binders <- traverse binder vs
+    k <- case result of
+      NoSig -> pure T.Type
+      KindSig t -> kind t
+      TyVarSig b -> do T.Binder _ t <- binder b; pure t
+    pure (Associated f binders k)
   let signatures = [(m,t) | SigD m t <- ds]
       dependency (FunDep [a] [b]) = pure (Text.pack (nameBase a),Text.pack (nameBase b))
       dependency d = fail ("unsupported dependency " ++ pprint d)
@@ -228,7 +239,7 @@ readClass units classes (cls,pkg,source,n) = do
                      <*> traverse (reifyTy heads False bound) xs
         pure ((map qualified (concatMap mentions xs), instanceArguments row, instanceContext row),row)
       _ -> fail ("unsupported instance " ++ pprint d)
-    pure (Decl cls n pkg (Text.pack source) params ps deps ms (map snd (sortOn fst is))))
+    pure (Decl cls n pkg (Text.pack source) params inferred associated ps deps ms (map snd (sortOn fst is))))
   where bodyOf t = let (_,_,body) = split t in body
 
 -- Look up a public export by exact GHC identity. Prefer an exposed defining

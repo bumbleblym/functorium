@@ -26,11 +26,15 @@ data ClassDecl = Decl
   , classPackage :: C.Package
   , classModule :: Text
   , parameters :: [Binder]
+  , inferredKinds :: [Binder]
+  , associatedTypes :: [Associated]
   , parents :: [Super]
   , dependencies :: [(Text,Text)]
   , methods :: [MethodDecl]
   , instanceDecls :: [InstanceDecl]
   } deriving (Data,Eq,Show)
+
+data Associated = Associated TH.Name [Binder] Kind deriving (Data,Eq,Show)
 
 data Super = Super [Binder] C.ClassId [Ty] deriving (Data,Eq,Show)
 data MethodDecl = MethodDecl TH.Name Ty deriving (Data,Eq,Show)
