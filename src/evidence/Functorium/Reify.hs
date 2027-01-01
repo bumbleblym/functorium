@@ -2,7 +2,7 @@
 
 -- | One account of class declarations, instance contexts and witness types.
 module Functorium.Reify
-  ( readCatalogue, inClosure, Names, split, variable, binder, predicate, reifyTy, readType, named ) where
+  ( readCatalogue, inClosure, Names, variables, names, split, variable, binder, predicate, reifyTy, readType, named ) where
 
 import Control.Monad (forM, unless)
 import Data.Char (isDigit)

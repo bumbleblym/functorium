@@ -3,14 +3,14 @@
 -- | Project reified method types and independently typed witnesses into
 -- signatures for the same search. The declaration splice owns discovery.
 module Functorium.Reification
-  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH, inClosure ) where
+  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH, term, inClosure ) where
 
 import Control.Monad (forM, unless)
 import qualified Data.Text as Text
 import Functorium.Constructors (byGHC)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Identifiers as C
-import Functorium.Reify (binder, inClosure, named, predicate, readType, split, reifyTy, variable)
+import Functorium.Reify (binder, inClosure, named, predicate, readType, split, reifyTy, variable, variables, names)
 import qualified Functorium.Ty as T
 import qualified Functorium.Variance as V
 import Language.Haskell.TH
@@ -24,6 +24,11 @@ classes = [(D.classNameGHC d,D.classId d) | d <- D.declarations]
 -- owner specialisation or reduction takes place here.
 fromTH :: Type -> Either String T.Ty
 fromTH = readType classes byGHC []
+
+-- Quoted instance arguments share the very same scope and constructor
+-- identities as the heads collected from GHC.
+term :: [Type] -> Either String [T.Ty]
+term args = traverse (reifyTy byGHC False (names [] (concatMap variables args))) args
 
 className :: C.ClassId -> Q Name
 className = pure . D.classNameGHC . D.declaration
@@ -80,11 +85,11 @@ qualifiedSignature cls owner ty = do
             let key = D.classLabel cls <> Text.pack "." <> T.nameText param
             in pure ((n,T.Con (T.Constructor key T.Type [])),[])
           _ -> pure ((n,T.Var x),[T.Binder x (directional n k)])
-      let names = map fst bindings
-      ownerArgs <- either fail pure $ traverse (reifyTy byGHC False names) args
+      let scope = map fst bindings
+      ownerArgs <- either fail pure $ traverse (reifyTy byGHC False scope) args
       let declared = T.Class (named (Text.unpack (D.classLabel cls))) ownerArgs
-      extra <- either fail pure $ traverse (predicate classes byGHC names) (filter (not . isOwner) cs)
-      either fail pure $ T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> reifyTy byGHC True names result
+      extra <- either fail pure $ traverse (predicate classes byGHC scope) (filter (not . isOwner) cs)
+      either fail pure $ T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> reifyTy byGHC True scope result
     _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)
 
 unwind :: Type -> (Type,[Type])
