@@ -836,7 +836,11 @@ export function showFrontier(root,{mode,finding}){
         const readable=pose.reading>0
         if(firstLanding&&showingLanding!==readable){
           showingLanding=readable
-          firstLanding.style.pointerEvents=readable?'':'none'
+          // During scripted flight the landing is a translated preview.
+          // Changing its hit region just as the text starts fading in can
+          // repeat the previous image in Chromium. Enable targets when
+          // stop() commits the scroll, including on interruption.
+          if(departing===undefined)firstLanding.style.pointerEvents=readable?'':'none'
           if(!walk)panel.classList.toggle('flying',readable)
         }
         if(previousPose?.controls!==pose.controls){
@@ -945,7 +949,7 @@ export function showFrontier(root,{mode,finding}){
         for(const track of departure)track.cancel()
         departure=undefined
         for(const effect of linked)effect.play()
-        previous=launch=pose=undefined
+        previous=launch=pose=showingLanding=undefined
         follow(y)
       }
       if(!wheel)panel.classList.remove('moving')

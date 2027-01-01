@@ -20,7 +20,7 @@ TRIP = """async ()=>{
   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
   const panel=q('.stations'), menu=q('#destinations'), picker=q('.position')
   const mark=name=>performance.mark('reference-'+name)
-  const vessel=q('.wheelVessel'), camera=q('.vehicle')
+  const vessel=q('.wheelVessel'), camera=q('.vehicle'), landing=q('.landing')
   const scale=transform=>{
     const {a,b}=new DOMMatrixReadOnly(transform)
     return Math.hypot(a,b)
@@ -51,6 +51,11 @@ TRIP = """async ()=>{
     do{
       await frame()
       series.push(snapshot())
+      if(name==='launch'){
+        const preview=panel.classList.contains('moving')
+        if((getComputedStyle(landing).pointerEvents==='none')!==preview)
+          throw Error('Landing hit targets out of sync with the handoff')
+      }
       if(series.length>240)throw Error('Did not settle '+name)
     }while(panel.classList.contains('moving')||menu.classList.contains('turning'))
     mark(name+'-end')
@@ -255,6 +260,13 @@ def check_receipts():
     for wrong in (receipt(layer_tree_host_id=6), receipt(frame_sequence=13),
                   receipt(has_missing_content=True), receipt(state='STATE_NO_UPDATE_DESIRED')):
         assert not presentations([*display, draw, wrong], [True])
+    # A moving computed pose can still give us the previous screenshot.
+    try:
+        painted('launch', ['pad','rising','rising','reading'])
+    except AssertionError as e:
+        assert e.args == (('launch','repeated image',1),)
+    else:
+        raise AssertionError('Repeated launch capture accepted')
     assert work([(10,110),(50,60),(10,70),(170,180),(90,120)])==.12
 
 
@@ -278,7 +290,7 @@ def reference(pw, origin):
             def check(key):
                 assess(key, poses[key], *data)
                 a,b = data[0][key+'-start'], data[0][key+'-end']
-                if key in ('open','reopen','confirm','cancel'):
+                if key in ('launch','open','reopen','confirm','cancel'):
                     painted(key, images[a:b+1])
                 if key in ('open','reopen'):
                     painted(key+' press', images[a-2:a])
