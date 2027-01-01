@@ -1,0 +1,21 @@
+{
+  "59d12ff4d1f3c5066a045366b4e6475a0093b8470220619a33724b878476305e": {
+    "sha256": "4c462d2abcd658399cec139a40ce2d5dd364dddf2b8edc5cc28c12a884f51809"
+  },
+  "647141df79b724b2e89e28ff0954bf14825cd1d223df040f4a615f9b599b9067": {
+    "sha256": "b4f42b75a80611d27981be1e48e6d3a5dfd30a6db4ce4c9aa7fb9d7709bcec90"
+  },
+  "9e5900d3f3ee403973f9f206abac41a3b5b17fb485805a646dcb100ab024d9a5": {
+    "sha256": "4a553fc73113083fdd5a74b83afd15963680234d80dc828e9c98fe5406e0cf8c"
+  },
+  "a2211b726aa76577802c1d9c490d6acf4de8dd5f708d140bebca6ee9b3bf1513": {
+    "sha256": "b9591fb96980807befbfcece6f3e8d73ca4d357655af0cb40f47609362f3f22e"
+  },
+  "e339f148c9bf0b41fcd1bcf85f9ba8301fe577487a9a83dc72f89f8e7187ae29": {
+    "sha256": "f394ee0efc709da50826af978332b6a8432d1a9398c8c66c34e789ed7977e427",
+    "urls": [
+      "https://github.com/ekmett/comonad/issues/45",
+      "https://github.com/ekmett/comonad/issues/45#issuecomment-414116551"
+    ]
+  }
+}

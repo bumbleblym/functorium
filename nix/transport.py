@@ -1,8 +1,21 @@
 """Network and PDF I/O. This adapter never sees a reading or a judgement."""
 from html.parser import HTMLParser
-import json
+import os
+from pathlib import Path
+import ssl
 import sys
 from urllib.request import Request, urlopen
+
+
+def tls():
+    # Keep the pinned bundle even if a daemon or shell has replaced the
+    # default trust path with a host file. Honour readable local additions.
+    context = ssl.create_default_context(cafile=os.environ["FUNCTORIUM_CA"])
+    for name in ("NIX_SSL_CERT_FILE", "SSL_CERT_FILE"):
+        if path := os.environ.get(name):
+            if Path(path).is_file() and os.access(path, os.R_OK) and Path(path).stat().st_size:
+                context.load_verify_locations(cafile=path)
+    return context
 
 
 class Metadata(HTMLParser):
@@ -14,19 +27,14 @@ class Metadata(HTMLParser):
             self.pdf = data["content"]
 
 
-mode, *args = sys.argv[1:]
-if mode == "format":
-    # Preserve the existing fixed-output byte format, including the
-    # sorted canonical JSON key of each edition.
-    print(json.dumps({json.dumps(pin, sort_keys=True, ensure_ascii=False): rows
-                      for pin, rows in json.load(sys.stdin)}, sort_keys=True))
-elif mode == "pdf":
-    import pymupdf
-    with pymupdf.open(args[0], filetype="pdf") as doc:
-        sys.stdout.write("".join(p.get_text() for p in doc))
-else:
+def run(mode, *args):
+    if mode == "pdf":
+        import pymupdf
+        with pymupdf.open(args[0], filetype="pdf") as doc:
+            sys.stdout.write("".join(p.get_text() for p in doc))
+        return
     request = Request(args[0], headers={"User-Agent": "Functorium-source-review"})
-    with urlopen(request, timeout=35) as response:
+    with urlopen(request, timeout=35, context=tls()) as response:
         raw = response.read()
     if mode == "metadata":
         page = Metadata()
@@ -35,9 +43,12 @@ else:
             raise ValueError("No citation PDF")
         sys.stdout.write(page.pdf)
     elif mode == "binary":
-        with open(args[1], "wb") as output:
-            output.write(raw)
+        Path(args[1]).write_bytes(raw)
     elif mode == "text":
         sys.stdout.write(raw.decode())
     else:
         raise ValueError(mode)
+
+
+if __name__ == "__main__":
+    run(*sys.argv[1:])

@@ -85,21 +85,39 @@ when a pin changes. Keep page, section, file, issue, comment or
 equation locators separate from the citation. For a GitHub comment use
 its numeric comment ID or its permalink with the issue comment fragment.
 
-The [Nix source inputs](nix/sources.nix) pin the selected external texts
-together by digest. An edition change needs review of the text and a
-matching digest for `sources.external`. The exporter locates quotations
-without network access. When the network needs the host’s trust roots,
-`nix run .#sources.fetch` populates that same fixed-output store path using
-the host connection. This fetch supplies the fixed inputs for a build.
+The [local proof](nix/prove.py) uses the package sources in the lock,
+including the compiler tree for boot modules. Each other
+[edition](nix/editions.json) pins a separate fixed-output file in the
+local Nix store. The transport verifies the published digest where
+specified, extracts PDF text and selects the cited issue entries.
+Keep the edition digests and reviewed context hashes in Git. Never put
+the editions in Git or an Actions artifact.
 
-Check the pinned sources for every release. To inspect the observed
-window digests, use `--observed`.
+Use the source identifier printed by the receipt check. For a new
+external pin, first run `python3 -B nix/prove.py SOURCE --pin`. For an
+issue with several entries, give one `--url` per selected permalink in
+the order covered by the digest. To inspect the observed windows and
+then prove the source after review, use
 
 ```sh
-nix build .#sources -L -o result-sources
-cat result-sources
-nix develop .#sources -c functorium-sources --observed
+python3 -B nix/prove.py SOURCE --observed
 ```
+
+Read the surrounding lines. Add the accepted digests to the
+[window index](nix/windows.json) by content address. A proposed digest
+alone never authorises a quotation.
+
+```sh
+python3 -B nix/prove.py SOURCE
+nix build .#sources -L
+```
+
+Omit `SOURCE` from the proof command to prove all stale inputs. Each
+source gets its own derivation and a GC root under `result-proofs/`.
+The [receipt](nix/receipts.py) commits to the source’s pin, edition
+digest, passages, reviewed windows, proved link positions and prover.
+CI recomputes those commitments without fetching editions. See
+[Law review](README.md#law-review) for who verifies a contribution.
 
 Only when explicitly asked for a source review, compare the current
 reading with live upstream texts. This extra network check can alert
@@ -110,7 +128,7 @@ nix develop .#sources -c functorium-sources --external
 ```
 
 Append `--observed` to that command to include the live digests.
-In either report `checked` counts passages. Each `awaitingReview` entry
+In the live report `checked` counts passages. Each `awaitingReview` entry
 identifies a passage by address. Read the surrounding lines again.
 Only after review, add the accepted context digest at the pinned edition
 to the [window index](nix/windows.json). Neither check edits the index.

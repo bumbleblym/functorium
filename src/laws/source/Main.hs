@@ -16,15 +16,15 @@ main = do
 
 run :: [String] -> IO ()
 run args = case args of
-  ["--source-check"] -> sourceCheck
+  ["--prove",input] -> prove False input
   ["--source-controls",reader] -> sourceControls reader
   ["--subjects"] -> printSubjects
-  ["--observed"] -> observedWindows
+  ["--observed",input] -> prove True input
   ["--external"] -> external False
   ["--external","--observed"] -> external True
   ["--locate"] -> printRecord
-  ["--bundle"] -> bundle
+  ["--collect",input] -> collect input
   ["--inventory"] -> inventory
   ["--versions"] -> versions
   ["--version-controls"] -> controls
-  _ -> die "Usage: functorium-sources --source-check|--source-controls READER|--subjects|--observed|--external [--observed]|--locate|--bundle|--inventory|--versions|--version-controls"
+  _ -> die "Usage: functorium-sources --prove SUBJECT|--source-controls READER|--subjects|--observed SUBJECT|--external [--observed]|--locate|--collect PIN|--inventory|--versions|--version-controls"

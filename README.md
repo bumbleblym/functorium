@@ -102,7 +102,21 @@ The default `nix develop` shell includes both toolchains.
 
 [Functorium](#functorium) › [Commands](#commands) › Law review
 
-Before a review, inspect the package versions and enter the locked
+**Contributing a source.** Add its pin and passages to the reading.
+[Verify the source](LAW.md#verify-a-source) locally, review its windows
+and run the proof. Commit the pin, reading, window hashes, resulting
+link positions and source proof receipt together. Pull request CI
+checks the commitments and runs the other checks without the editions.
+
+**Maintainers.** A receipt records a proof run. Anyone can compute the
+hash. Before submitting a candidate, review the source and independently
+prove every receipt added or changed by a contributor. Use
+`python3 -B nix/prove.py SOURCE --recheck` on the reviewed checkout.
+This fetches the pinned edition for an external work and checks the
+result against the submission. Only the maintainer’s proof vouches
+for the source.
+
+For a completeness pass, inspect the package versions and enter the locked
 development environment. The comparison queries current nixpkgs and
 Hackage without changing the lock. See [Run a completeness pass](LAW.md#run-a-completeness-pass)
 for the reading procedure.

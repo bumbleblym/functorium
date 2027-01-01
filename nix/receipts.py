@@ -1,56 +1,84 @@
-"""Check the input commitment of a local quotation proof without its editions."""
-from copy import deepcopy
+"""The hosted gate checks commitments. Only local proof reads editions."""
 from hashlib import sha256
 import json
 from pathlib import Path
+import shlex
 import sys
 
 
-def digest(data):
-    return sha256(json.dumps(data, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+def encoded(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
 
 
-def receipt(footprint, subjects, windows, positions):
-    keys = [key for entry in subjects for _, _, key in entry["quotes"]]
-    if len(keys) != len(set(keys)) or set(keys) != windows.keys() or windows.keys() != positions.keys():
-        raise ValueError("Missing or unreviewed quotation window or position")
-    return digest([footprint, subjects, windows, positions])
+def digest(value):
+    return sha256(encoded(value)).hexdigest()
 
 
-def check(expected, *args):
-    if receipt(*args) != expected:
-        raise ValueError("Source proof out of date. Run nix build .#sources.proof -o result-proof")
+def read(path):
+    return json.loads(Path(path).read_bytes())
 
 
-def controls(inputs):
-    expected = receipt(*inputs)
-    source = next(i for i, row in enumerate(inputs[1]) if row["quotes"])
-    key = inputs[1][source]["quotes"][0][2]
-    for path in [(0, "prover"), (0, "editions"), (1, source, "pin"),
-                 (1, source, "quotes", 0, 1, "quotationText"), (2, key), (3, key)]:
-        copy = deepcopy(inputs)
-        item = copy
-        for part in path[:-1]:
-            item = item[part]
-        item[path[-1]] = "changed"
-        try:
-            check(expected, *copy)
-        except ValueError as e:
-            if "Source proof out of date" not in str(e):
-                raise
+def source_name(pin):
+    return " ".join([pin["kind"], *(str(v) for v in pin["contents"] if v is not None)])
+
+
+def command(key):
+    return f"python3 -B nix/prove.py {shlex.quote(key)}"
+
+
+def partition(subjects, footprint, windows):
+    """Bind each typed source to its own edition and reviewed context only."""
+    external = footprint["external"]
+    used = set()
+    parts = {}
+    for subject in subjects:
+        pin = subject["pin"]
+        key = digest(pin)
+        if key in parts:
+            raise ValueError(f"Duplicate source {source_name(pin)}")
+        addresses = [k for _, _, k in subject["quotes"]]
+        if pin["kind"] in ("moduleSource", "release", "releaseFile"):
+            edition = {"package": pin["contents"][0], "sha256": footprint["packages"][pin["contents"][0]]}
         else:
-            raise AssertionError(f"Stale source receipt accepted at {path}")
+            if key not in external:
+                raise ValueError(f"Missing edition for {source_name(pin)}. Run {command(key)} --pin")
+            edition = external[key]
+            used.add(key)
+        parts[key] = dict(subject=subject, edition=edition, prover=footprint["prover"],
+                          windows={k: windows[k] for k in addresses if k in windows})
+    if external.keys() - used:
+        raise ValueError(f"Unreferenced edition pins: {sorted(external.keys() - used)}")
+    return parts
+
+
+def receipt(part, positions):
+    """Commit also to the proved line numbers used by the catalogue for links."""
+    keys = [k for _, _, k in part["subject"]["quotes"]]
+    if len(keys) != len(set(keys)) or set(keys) != part["windows"].keys():
+        raise ValueError("Missing or unreviewed quotation window")
+    if any(type(positions.get(k)) is not int or positions[k] < 1 for k in keys):
+        raise ValueError("Missing quotation position")
+    return digest([part, {k: positions[k] for k in keys}])
+
+
+def audit(parts, windows, positions, receipts):
+    errors = []
+    keys = set()
+    for key, part in parts.items():
+        keys.update(part["windows"])
+        try:
+            if receipts.get(key) != receipt(part, positions):
+                raise ValueError("Missing or stale source proof receipt")
+        except ValueError as e:
+            errors.append(f"{e} for {source_name(part['subject']['pin'])}. Run {command(key)}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    if positions.keys() != keys or windows.keys() != keys or receipts.keys() != parts.keys():
+        raise ValueError("Unmatched source proof metadata")
 
 
 if __name__ == "__main__":
-    mode, data, subjects, windows, positions, target = sys.argv[1:]
-    inputs = [json.loads(Path(f).read_bytes()) for f in (data, subjects, windows, positions)]
-    if mode == "check":
-        controls(inputs)
-        check(json.loads(Path(target).read_bytes()), *inputs)
-    elif mode == "record":
-        if inputs[-1] != json.loads(Path(target).read_bytes()):
-            raise ValueError("Proved positions differ from citation metadata")
-        print(json.dumps(receipt(*inputs)))
-    else:
-        raise ValueError(mode)
+    subjects, footprint, windows, positions, receipts = map(read, sys.argv[1:])
+    parts = partition(subjects, footprint, windows)
+    audit(parts, windows, positions, receipts)
+    print(f"Verified {len(parts)} source proof receipts for {len(windows)} quotations")

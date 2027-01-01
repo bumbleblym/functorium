@@ -121,13 +121,16 @@ with the published record. An edited passage, deleted judgement or
 forked revision must fail. Every new judgement needs a named reviewer
 and timestamp.
 
-The [source checks](src/laws/Functorium/Law/Locate.hs) flag a change
-beside a quotation even when the words remain on the same line. A
-control changes a single character on the preceding line. The affected
-address alone needs review. The other window must still match. Other
-controls move a quotation, change a comment target and substitute a
-paper. The [edition installer](nix/sources.nix) must reject changed
-bytes even when the store accepts the file.
+The [local proof](nix/prove.py) requires exactly one occurrence in
+its reviewed context. Exercise a neighbouring edit, duplicate matches,
+a wrong comment target and substituted PDF bytes. Release comparison
+requires [source proof receipts](nix/receipts.json) covering every
+quotation and window. The [controls](test/nix_receipts_test.py) alter
+the quotation, context, pin, edition digest, line and prover separately.
+Adding a passage to one source must change only its receipt and proof
+derivation. The hosted command plan and its derivation closures exclude
+edition downloads. CI can check the inputs of a proof without being
+able to attest who ran it.
 
 Vary the passage, its quoted span, the rendering and the printed law
 independently. Check that disagreements require an explanation. The
@@ -425,7 +428,7 @@ test which inputs invalidate each build and whether shared components
 use the same derivation. The exporter and its library build together in
 `.#functorium`. The catalogue and evidence suites in `.#tests` use the
 installed libraries. `.#testedCatalogue` runs them independently of the
-publication hash. CI also verifies pinned sources and the publication.
+publication hash. CI also verifies the source proof receipts and the publication.
 The [origin controls](test/nix_origin_test.py) reject untrusted runs and
 the [store controls](test/nix_outputs_test.py) exercise signed outputs
 and damaged archives in disposable Nix stores.

@@ -2,7 +2,7 @@
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 -- | Local source proof and its smaller, text-free catalogue input.
 module Functorium.Law.Locate
-  ( locate, sourceCheck, sourceControls, printSubjects, external, bundle, observedWindows, printRecord, reviewed, address, fetch, parallel ) where
+  ( locate, sourceControls, printSubjects, prove, collect, external, printRecord, reviewed, address, fetch, parallel ) where
 
 import Control.Exception (bracket,throwIO)
 import Control.Concurrent (forkFinally, newEmptyMVar, putMVar, takeMVar)
@@ -17,10 +17,9 @@ import Control.Monad (forM, forM_, filterM, unless, when)
 import Data.Aeson
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.Foldable (toList)
-import Data.List (nub)
+import Data.List (nub,sort)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, isJust, isNothing)
-import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.IO as T
@@ -31,7 +30,7 @@ import Functorium.Law.Record hiding (address)
 import Functorium.Law.Source
 import Functorium.Law.Facts (Proposition, CreditF, Selection)
 import System.Directory (createDirectory,removePathForcibly,doesFileExist, listDirectory, removeFile, getTemporaryDirectory)
-import System.Environment (getEnv)
+import System.Environment (getEnv,lookupEnv)
 import System.FilePath ((</>),normalise,splitDirectories,isAbsolute)
 import System.Process (readProcess)
 
@@ -97,27 +96,23 @@ pinOf (ModuleReading p v m) = [ModuleSource (packageName p) v (modName m)]
 pinOf (DocumentReading d) = [pin d]
 pinOf LocalReading{} = []
 
--- Check defaults, through-pins and unread roots independently of whether
--- any quotation refers to them. Keep each lexed module only once.
-pinned :: Manifest -> [(Text,Pin)] -> [Reading (Slot,Quote)] -> IO (M.Map Pin File)
-pinned (reader,roots,_,_) waiting rs = do
-  let targets = map snd waiting ++ concatMap pinOf rs ++
-        [origin slot q | r <- rs, (slot,q) <- toList r, notOwn slot]
-      notOwn Own{} = False
-      notOwn _ = True
-      groups = M.fromListWith (++) [(p,[k]) | k <- nub targets, Just p <- [packageOf k]]
-      owners = S.fromList [packageName p | ModuleReading p _ _ <- rs]
-  table <- forM (M.toList groups) $ \(pkg,ks) -> do
-    root <- maybe (fail ("Missing package " ++ T.unpack pkg)) pure (M.lookup pkg roots)
-    (v,dirs) <- distribution reader pkg root
-    when (pkg `S.member` owners) $ do
-      paths <- listDirectory root
-      let files = [f | f <- paths, T.toLower (T.takeWhile (/='.') (T.pack f)) == "readme"]
-          mandatory = Release pkg v : map (ReleaseFile pkg v . T.pack) files
-      unless (all (`elem` ks) mandatory)
-        (fail ("Unrecorded package roots " ++ show (filter (`notElem` ks) mandatory)))
-    forM ks $ \k -> (,) k <$> fileAt reader root v dirs k
-  pure (M.fromList (concat table))
+-- A package description owns the check that each distributed README
+-- appears in the record. Module and README proofs need just their pin.
+isReadme :: Text -> Bool
+isReadme = (== "readme") . T.toLower . T.takeWhile (/='.')
+
+packageFile :: Manifest -> Pin -> [Text] -> IO File
+packageFile (reader,roots,_,_) target listed = do
+  pkg <- maybe (fail "Expected a package pin") pure (packageOf target)
+  root <- maybe (fail ("Missing package " ++ T.unpack pkg)) pure (M.lookup pkg roots)
+  (v,dirs) <- distribution reader pkg root
+  case target of
+    Release{} -> do
+      found <- filter isReadme . map T.pack <$> listDirectory root
+      unless (sort found == sort listed)
+        (fail ("README inventory differs for " ++ T.unpack pkg ++ ": " ++ show found))
+    _ -> pure ()
+  fileAt reader root v dirs target
 
 candidates :: Slot -> [(Text,Text)] -> [(Text,Int,Text,Text)]
 candidates slot rows = [(u,1,T.replace "\r\n" "\n" t,t) | (u,t) <- rows, wanted u]
@@ -139,12 +134,6 @@ findAt baseline files docs (slot,q) = do
       rows <- maybe (Left ("No source for " ++ show target)) Right (M.lookup target docs)
       (url,p) <- choose baseline slot q (candidates slot rows)
       pure (p,(,) url <$> lookup url rows)
-
-editions :: FilePath -> IO Editions
-editions path = do
-  table <- decodeFile path
-  let key = eitherDecodeStrict' . UTF8.encodeUtf8
-  M.fromList <$> traverse (\(k,v) -> (\p -> (p,v)) <$> either fail pure (key k)) (M.toList table)
 
 type Positions = M.Map Text Int
 
@@ -169,23 +158,48 @@ locate root ledger = do
       resolveAt (slot,q) = position places slot q
   either fail pure $ Record <$> traverse (traverse resolveAt) now <*> traverse (traverse resolveAt) old <*> pure waiting
 
--- Include roots with no quotations. Re-exports prove the actual edition
--- containing the passage while retaining the slot of the public import.
-printSubjects :: IO ()
-printSubjects = do
-  input@(Source _ _ waiting _) <- load "src/laws"
+-- Each proof sees only the pinned source that supplies the quotation.
+-- Re-exports still name the subject of the public import.
+data SourceInput = SourceInput Pin [(Slot,Quote,Address)] [Text] deriving (Eq,Show)
+
+instance ToJSON SourceInput where
+  toJSON (SourceInput target qs files) =
+    object (["pin" .= target,"quotes" .= qs] ++ ["roots" .= files | Release{} <- [target]])
+
+instance FromJSON SourceInput where
+  parseJSON = withObject "source proof" $ \o -> do
+    target <- o .: "pin"
+    qs <- o .: "quotes"
+    forM_ qs $ \(slot,q,k) -> do
+      case slot of
+        Own{} -> fail "Local observation in source proof"
+        _ -> pure ()
+      unless (origin slot q == target && contentAddress slot q == k)
+        (fail "Unexpected source pin or quotation address")
+    SourceInput target qs <$> case target of
+      Release{} -> o .: "roots"
+      _ -> pure []
+
+groups :: Source -> Either String [SourceInput]
+groups input@(Source _ _ waiting _) = do
   let (now,old) = subjects input
       readingsAt = now ++ old
       pairs = [(slot,q) | r <- readingsAt, (slot,q) <- toList r, case slot of Own{} -> False; _ -> True]
-      targets = nub (map snd waiting ++ concatMap pinOf readingsAt ++ map (uncurry origin) pairs)
+      targets = nub ([p | (_,p) <- waiting, isJust (packageOf p)] ++
+                      concatMap pinOf readingsAt ++ map (uncurry origin) pairs)
+      owners = nub [Release (packageName p) v | ModuleReading p v _ <- readingsAt]
+      missing = filter (`notElem` targets) owners
       group target =
         let qs = [(s,q,contentAddress s q) | (s,q) <- pairs, origin s q == target]
-            extra = case target of
-              Release p v -> ["roots" .= [f | ReleaseFile p' v' f <- targets, p == p', v == v',
-                                         T.toLower (T.takeWhile (/='.') f) == "readme"]]
+            files = case target of
+              Release p v -> [f | ReleaseFile p' v' f <- targets, p == p', v == v', isReadme f]
               _ -> []
-        in object (["pin" .= target, "quotes" .= qs] ++ extra)
-  BL.putStrLn (encode (map group targets))
+        in SourceInput target qs files
+  unless (null missing) (Left ("Missing package descriptions " ++ show missing))
+  pure (map group targets)
+
+printSubjects :: IO ()
+printSubjects = load "src/laws" >>= either fail (BL.putStrLn . encode) . groups
 
 fingerprint :: Baseline -> Located -> (Text,Context,Maybe Text)
 fingerprint baseline (Window (Address key) q (Just (Site n _)),Just (path,full)) =
@@ -212,31 +226,32 @@ requireReviewed baseline checked = do
     (Left "Duplicate quotation or unmatched reviewed window")
   pure places
 
-audit :: Bool -> IO ()
-audit include = withSourceEncoding $ do
-  raw@(Source _ _ waiting _) <- load "src/laws"
+-- Proving one source never reads the complete source tree, judgement
+-- ledger, position index, another edition or another proof.
+prove :: Bool -> FilePath -> IO ()
+prove observe input = withSourceEncoding $ do
+  SourceInput target qs listed <- decodeFile input
   cfg@(_,_,index,refs) <- manifest
   baseline <- decodeFile index
-  stored <- editions refs
-  let (now,old) = subjects raw
-      allReadings = now ++ old
-  files <- pinned cfg waiting allReadings
-  let checks = [findAt baseline files stored (slot,q) | r <- allReadings, (slot,q) <- toList r,
-                  case slot of Own{} -> False; _ -> True]
+  (files,documentsByPin) <- case packageOf target of
+    Just _ -> do
+      file <- packageFile cfg target listed
+      pure (M.singleton target file,M.empty)
+    Nothing -> do
+      rows <- decodeFile refs
+      verifyRows target rows
+      pure (M.empty,M.singleton target rows)
+  let checks = [findAt baseline files documentsByPin (slot,q) | (slot,q,_) <- qs]
       failures = [msg | Left msg <- checks]
       checked = [result | Right result <- checks]
   unless (null failures) (fail (unlines failures))
-  if include then report True (map (fingerprint baseline) checked)
+  if observe then report True (map (fingerprint baseline) checked)
     else BL.putStrLn . encode =<< either fail pure (requireReviewed baseline checked)
 
 printRecord :: IO ()
 printRecord = do
   batches <- decodeFile "src/laws/judgements.json" :: IO [Batch (Proposition,CreditF Selection)]
   BL.putStrLn . encode =<< locate "src/laws" batches
-
-sourceCheck, observedWindows, bundle :: IO ()
-sourceCheck = audit False
-observedWindows = audit True
 
 -- The transport bridges HTML metadata, HTTP and the PDF library.
 -- All pin semantics, including the decision to trust bytes, are here.
@@ -287,10 +302,20 @@ issue get url = case T.splitOn "/" url of
     where number = T.takeWhile (/='#') part
   _ -> do t <- get url; pure [(url,t)]
 
-collection :: (Text -> IO Text) -> DocumentF Quote -> IO [(Text,Text)]
-collection get doc = do
+-- A retrieval can pin a subset of an issue by permanent URLs.
+-- Only the live monitor selects rows by searching for quotations.
+verifyRows :: Pin -> [(Text,Text)] -> IO ()
+verifyRows target rows = do
+  let urls = map fst rows
+  unless (not (null rows) && nub urls == urls) (fail "Missing or repeated edition URL")
+  case target of
+    Retrieved _ _ _ hash -> verifyDigest hash (UTF8.encodeUtf8 (T.intercalate "\n" (map snd rows)))
+    _ -> pure ()
+
+collection :: (Text -> IO Text) -> Pin -> ([(Text,Text)] -> IO [(Text,Text)]) -> IO [(Text,Text)]
+collection get target selectRows = do
   let plain url = do txt <- get url; pure [(url,txt)]
-  parts <- case pin doc of
+  parts <- case target of
     Doi ident hash -> fetch "metadata" ["https://doi.org/" <> ident] >>= (\url -> paper url hash)
     ArXiv ident hash -> paper ("https://arxiv.org/pdf/" <> ident) hash
     GitRevision repo commit path ->
@@ -299,12 +324,22 @@ collection get doc = do
       in plain (prefix <> "/" <> commit <> "/" <> path)
     Retrieved url _ saved _ -> maybe (issue get url) plain saved
     _ -> fail "Expected an external document"
-  let relevant txt = any (\(Quote q _) -> q `T.isInfixOf` T.replace "\r\n" "\n" txt) doc
-      found = filter (relevant . snd) parts
-  case pin doc of
-    Retrieved _ _ _ hash -> verifyDigest hash (UTF8.encodeUtf8 (T.intercalate "\n" (map snd found)))
-    _ -> pure ()
+  found <- selectRows parts
+  verifyRows target found
   pure found
+
+selectUrls :: [Text] -> [(Text,Text)] -> IO [(Text,Text)]
+selectUrls [] rows = pure rows
+selectUrls urls rows = forM urls $ \link -> case lookup link rows of
+  Just t -> pure (link,t)
+  Nothing -> fail ("Missing edition URL " ++ T.unpack link)
+
+collect :: FilePath -> IO ()
+collect input = withSourceEncoding $ do
+  args <- decodeFile input
+  let request o = (,) <$> o .: "pin" <*> o .:? "urls" .!= []
+  (target,urls) <- either fail pure (parseEither request args)
+  BL.putStrLn . encode =<< collection (fetch "text" . pure) target (selectUrls urls)
 
 -- Bound live work even for large readings. Reconstruct results in source
 -- order so scheduling cannot affect the fixed output.
@@ -321,27 +356,20 @@ parallel f xs = do
 externalDocs :: [Reading Quote] -> [DocumentF Quote]
 externalDocs rs = [d | DocumentReading d <- rs, isNothing (packageOf (pin d))]
 
-bundle = do
-  Source now old _ _ <- load "src/laws"
-  rows <- parallel (\d -> (,) (pin d) <$> collection (fetch "text" . pure) d) (externalDocs (now ++ old))
-  BL.putStrLn (encode rows)
-
 external :: Bool -> IO ()
-external observedNow = do
-  (_,_,index,refs) <- manifest
-  baseline <- decodeFile index
-  stored <- editions refs
+external observedNow = withSourceEncoding $ do
+  baseline <- lookupEnv "FUNCTORIUM_WINDOWS" >>= decodeFile . fromMaybe "nix/windows.json"
   Source now _ _ _ <- load "src/laws"
   let inspect doc = do
         let key = pin doc
-            positions = [(DocumentSlot key (documentId doc) pos,q) | (pos,qs) <- entries doc, q <- toList qs]
-        expected <- either fail pure (traverse (findAt baseline M.empty stored) positions)
-        fresh <- tryIOError (collection (fetch "text" . pure) doc)
-        pure [compareAt key old (either (Left . show) (\rows -> findAt baseline M.empty (M.singleton key rows) pair) fresh)
-              | (pair,old) <- zip positions expected]
-      compareAt key (Window old@(Address k) _ _,_) found = case found of
-        Right result@(Window currentKey _ _,_) | currentKey == old -> fingerprint baseline result
-        _ -> (k,Nearby "",Just (T.pack (show key) <> ": " <> either T.pack (const "quotation moved") found))
+            pairs = [(DocumentSlot key (documentId doc) pos,q) | (pos,qs) <- entries doc, q <- toList qs]
+            relevant txt = any (\(Quote q _) -> q `T.isInfixOf` T.replace "\r\n" "\n" txt) doc
+        fresh <- tryIOError (collection (fetch "text" . pure) key (pure . filter (relevant . snd)))
+        pure [case either (Left . show) (\rows -> findAt baseline M.empty (M.singleton key rows) pair) fresh of
+                Right result -> fingerprint baseline result
+                Left msg -> let Address k = uncurry contentAddress pair
+                            in (k,Nearby "",Just (T.pack (show key ++ ": " ++ msg)))
+             | pair <- pairs]
   report observedNow . concat =<< parallel inspect (externalDocs now)
 
 -- The fixtures go through the same Cabal parser and GHC lexer as a
@@ -371,7 +399,11 @@ sourceControls reader = withSourceEncoding $ do
         through = Quote "theorem" (Just viaPin)
         sample = ModuleReading (ExternalPackage "a") "2" (ModuleDocs "A" [(slot,through)] [] [] [] [] [])
         original = "-- | Up to 2 values.\n-- other\n\n\n\ninstance C T where\n  f = id\n"
-        open = pinned cfg pins [sample]
+        source waiting = Source [fmap snd sample] [] waiting M.empty
+        open = do
+          body <- packageFile cfg home []
+          viaFile <- packageFile cfg viaPin []
+          pure (M.fromList [(home,body),(viaPin,viaFile)])
     mapM_ createDirectory [owner,exposed,exposed </> "lib",exposed </> "src"]
     writeFile (owner </> "owner.cabal") (pkg "owner" "3" ".")
     writeFile (owner </> "Module.hs") "-- | theorem\n"
@@ -380,8 +412,17 @@ sourceControls reader = withSourceEncoding $ do
     writeFile (exposed </> "src/A.hs") "-- | wrong root\n"
     T.writeFile file original
     files <- open
-    refused "unread package root" (pinned cfg [] [sample])
-    refused "version mismatch" (pinned cfg (("v",Release "a" "3"):pins) [sample])
+    let expectedGroups = [SourceInput (Release "a" "2") [] ["README.md"],
+                          SourceInput (ReleaseFile "a" "2" "README.md") [] [],
+                          SourceInput home [] [], SourceInput viaPin [(slot,through,contentAddress slot through)] []]
+    expect "unread package root" (isLeft (groups (source [])))
+    expect "through-pin grouping" (groups (source pins) == Right expectedGroups)
+    expect "round trip of isolated inputs" (eitherDecode (encode expectedGroups) == Right expectedGroups)
+    let bad row = isLeft (eitherDecode (encode row) :: Either String SourceInput)
+    expect "wrong proof pin" (bad (SourceInput home [(slot,through,contentAddress slot through)] []))
+    expect "wrong proof address" (bad (SourceInput viaPin [(slot,through,Address (sha "edited"))] []))
+    refused "missing README root" (packageFile cfg (Release "a" "2") [])
+    refused "version mismatch" (packageFile cfg (Release "a" "3") ["README.md"])
     let lookupAt here q = findAt M.empty files M.empty (here,q)
         ordinary txt = lookupAt slot (Quote txt Nothing)
         code = Quote "instance C T where\n  f = id" Nothing
@@ -451,10 +492,12 @@ sourceControls reader = withSourceEncoding $ do
         fetchIssue url | "comments?" `T.isInfixOf` url = pure "[{\"html_url\":\"https://github.com/example/name/issues/2#issuecomment-7\",\"body\":\"claim\\nqualification\"}]"
                        | otherwise = pure "{\"body\":\"claim\"}"
         claim = Quote "claim" Nothing
-        doc = Document "issue" (Citation "test" [] Nothing page) ref [(Comment 7,pure claim)]
-    rows <- collection fetchIssue doc
+        urls = [page,page <> "#issuecomment-7"]
+    rows <- collection fetchIssue ref (selectUrls urls)
     let select n = findAt M.empty M.empty (M.singleton ref rows) (reply n,claim)
     _ <- either fail pure (select 7)
     expect "wrong comment" (isLeft (select 9))
-    refused "unreviewed issue edit" (collection (fmap (T.replace "qualification" "different") . fetchIssue) doc)
+    refused "unreviewed issue edit" (collection (fmap (T.replace "qualification" "different") . fetchIssue) ref (selectUrls urls))
+    refused "missing comment" (collection fetchIssue ref (selectUrls [page <> "#issuecomment-8"]))
+    refused "omitted issue" (collection fetchIssue ref (selectUrls (tail urls)))
     refused "paper substitution" (verifyDigest (sha "reviewed") "changed")
