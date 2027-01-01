@@ -11,11 +11,7 @@ const {atlas,lawBook}=c
 const {members,bags,slots}=atlas.parallel
 const contexts=new Map(lawBook.contexts)
 const laws=new Map(c.lawSets.map(s=>[s.id,s.conditions]))
-// Pin definitions to their historical names, even after a rename or removal.
-export const journey={corners:findings.journey.corners,milestones:findings.journey.milestones.map(m=>({
-  ...m,entities:m.reached ? Object.entries(m.entities).flatMap(([path,names])=>
-    Object.entries(names).map(([name,line])=>({name,path,line}))) : m.unlocks
-}))}
+export const {journey}=findings
 // The same grouping orders the climb and the key, including the
 // corrections filed under the relevant level in Errata.
 export const levelKinds={

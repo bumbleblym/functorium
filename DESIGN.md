@@ -168,10 +168,10 @@ Keep later refinements with that milestone. For example, Tesseract
 includes the cube’s projections and controls. Work on tests and build
 times alone earns no stop. A day can have several milestones or none.
 
-Use the UTC date of each commit for the gain or later work it marks,
-wherever the reader lives. Keep the first appearance visible and link
-each later change to its own [revision](README.md#journeys). Distinguish
-reached destinations from plans and let readers reach the open questions.
+A [revision](README.md#journeys) marks a milestone reached. Show its
+commit date in UTC wherever the reader lives. Link each gain to the
+commit that shows its diff. Describe each later gain in one line beside
+its own commit link. Keep open questions within reach on the journey ahead.
 
 Keep the reading and the journey in agreement. Search, preview and
 cancellation must preserve the reader's place. A direct link takes

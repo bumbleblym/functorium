@@ -4827,8 +4827,9 @@ def check_stop_wheel(page):
                   }
                   const full=colour('text'),muted=colour('muted'),selected=colour('accent')
                   swatch.remove()
-                  return full!==muted && new Set(milestones.map(m=>m.reached)).size===2 &&
-                    milestones.every(({date,reached},i)=>{
+                  return full!==muted && new Set(milestones.map(m=>!!m.revision)).size===2 &&
+                    milestones.every(({date,revision},i)=>{
+                      const reached=!!revision
                       const row=menu.querySelector('[data-stop="'+i+'"]')
                       const star=row.querySelector('svg[role=img]'),time=row.querySelector('time')
                       const text=getComputedStyle(row.querySelector('strong')).color
@@ -6000,6 +6001,7 @@ def findings_journey(browser, url, w, h):
         at_base()
         lift=page.get_by_label("Jump to milestone")
         milestones=page.evaluate("async()=>(await import('./findings.js')).journey.milestones.map(m=>m.title)")
+        assert 'Dates are UTC.' in page.locator('.launchTitle p').inner_text()
         assert abs(center()-w/2)<2 and page.locator('.vehicle').bounding_box()['width']>=90
         for selector in ('.launchTitle', '.begin', '.ship'):
             box=page.locator(selector).bounding_box()
@@ -6270,23 +6272,35 @@ def findings_journey(browser, url, w, h):
         to_stars()
         page.evaluate("()=>{Math.random=originalRandom}")
         assert all(a!=b for a,b in zip(first_sky,places(),strict=True))
-        # Link the first extension to the files as they were at the time.
-        # The file list is populated only when that revision is opened.
+        # Open from the control, then check every displayed summary and
+        # revision against its own gain, including subsequent disclosures.
         later = page.locator('.laterWork').first
         jump(int(later.evaluate("d=>d.closest('[data-stage]').dataset.stage")))
-        revision = later.locator('[data-changes]').first
-        assert not revision.locator('a').count()
-        later.locator(':scope > summary').click()
-        revision.locator('summary').click()
-        revision.locator('a').first.wait_for()
-        assert revision.evaluate("""el=>{
-          const source=el.parentElement.querySelector('.findingSource')
-          const hash=new URL(source.href).pathname.split('/').at(-1)
-          return el.scrollWidth<=el.clientWidth+1 && [...el.querySelectorAll('a')].every(
-            a=>new URL(a.href).pathname.includes('/blob/'+hash+'/'))
-        }"""), 'Wrong source revision or clipped file list'
-        revision.locator('summary').click()
-        later.locator(':scope > summary').click()
+        later.locator('summary').click()
+        assert later.evaluate("""(first,milestones)=>{
+          if(!first.open)return false
+          const panels=[...document.querySelectorAll('.laterWork')]
+          for(const panel of panels)panel.open=true
+          try{
+            const check=()=>milestones.every(({id,revision,extensions=[]},i)=>{
+              const header=document.querySelector('[data-stage="'+i+'"] [data-milestone]')
+              const link=r=>'https://github.com/bumbleblym/functorium/commit/'+r
+              const original=header.querySelector(':scope > .findingSource')
+              if(header.dataset.milestone!==id||original?.href!==(revision&&link(revision)))return false
+              const items=header.querySelectorAll('.laterWork > div')
+              return items.length===extensions.length && extensions.every(({revision,summary},j)=>{
+                const row=items[j],a=row.querySelector('a')
+                return row.querySelector('p')?.textContent===summary && a?.href===link(revision) &&
+                  a.getBoundingClientRect().width>0 && row.scrollWidth<=row.clientWidth+1
+              })
+            })
+            if(!check())return false
+            const links=panels.flatMap(p=>[...p.querySelectorAll('a')])
+            const last=links.at(-1),original=last.href
+            try{last.href='#missing';return !check()}finally{last.href=original}
+          }finally{for(const panel of panels)panel.open=panel===first}
+        }""",browser.publication()['findings']['journey']['milestones']), 'Missing, clipped or misdirected Bifrost revision'
+        later.locator('summary').click()
         page.emulate_media(reduced_motion="no-preference")
         jump(0)
         page.emulate_media(reduced_motion="reduce")

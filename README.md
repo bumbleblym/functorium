@@ -150,15 +150,14 @@ edition in the site.
 [Functorium](#functorium) › [Commands](#commands) › Journeys
 
 [The journey](src/Functorium/journey.json) follows the
-[Frontier design](DESIGN.md#frontier). Give each reached milestone a
-`first` file and marker for its first appearance. Record later gains
-under `extensions` in first-parent order. Each has a summary and its
-own `first` marker. The index uses the committing instant in UTC
-and resolves files, names and line numbers at each revision, even if
-the code has since moved. Refresh it with
+[Frontier design](DESIGN.md#frontier). Mark a milestone reached with the
+full Git `revision` of the gain and its committer’s UTC `date`. Group
+later gains under `extensions`, each with a full revision and a one-line
+summary. The commit links lead to the diffs on GitHub. To check those
+revisions and dates in a full checkout, run
 
 ```sh
-python3 -B test/predecessor.py --index
+python3 -B test/predecessor.py
 ```
 
 The web build reads the permanent [planet](web/planets.json) and

@@ -205,8 +205,6 @@
 .landing button:hover{color:var(--accent)}
 .landing .introduced{line-height:1.45}
 .laterWork>div{border-top:1px solid var(--subtle);padding-top:10px;margin-top:10px}
-.laterWork .findingCites{overflow-wrap:anywhere;padding-inline-start:1em}
-.laterWork .findingCites li+li{margin-top:8px}
 
 .mondrian .landing header{padding-bottom:16px}
 :is(.mondrian,.bifrost) .findTotal{position:absolute;clip-path:inset(100%)}

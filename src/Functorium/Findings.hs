@@ -217,13 +217,11 @@ audit comparisons subjects claims value = do
     (Left ("Invalid derivation for " <> k))
   stops <- either (Left . T.pack) Right $ parseEither
     (withObject "road" $ \o -> o .: "milestones" >>= mapM (withObject "stop" $ \m ->
-      (,,,,) <$> m .: "id" <*> m .: "requires" <*> m .: "reached" <*> m .:? "revision" <*> m .:? "changed" .!= [])) journey
+      (,) <$> m .: "id" <*> m .: "requires")) journey
   let valid _ [] = True
-      valid seen ((k,needs,done,rev,paths):xs) = not (T.null k) && k `notElem` seen &&
-        all (`elem` seen) (needs :: [Text]) && needs == nub needs &&
-        done == maybe False ((==40) . T.length) rev && done == not (null (paths :: [Text])) &&
-        paths == nub paths && valid (k:seen) xs
-  unless (not (null stops) && valid [] stops) (Left "Invalid milestone dependency or change")
+      valid seen ((k,needs):xs) = not (T.null k) && k `notElem` seen &&
+        all (`elem` seen) (needs :: [Text]) && needs == nub needs && valid (k:seen) xs
+  unless (not (null stops) && valid [] stops) (Left "Invalid milestone dependency")
   forM_ rows $ \r -> do
     let atRoot k = any (\n -> slug n == k && case place n of Headline -> True; _ -> False) rows
         placed = case place r of

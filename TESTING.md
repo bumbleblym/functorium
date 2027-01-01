@@ -225,11 +225,11 @@ Use a fresh context for independent groups and keep dependent gestures
 together. A route should survive selection, navigation and reload.
 Check the rendered result and the address. Open Polaris from Frontier and
 from its Bifrost milestone, and check that the reader can return to the view.
-For [Bifrost history](README.md#journeys), verify the first appearance and
-each extension separately against Git. Check the date on both sides of
-midnight in UTC, render it in a different zone and follow a later
-definition to its line in that revision. Remove a file or definition
-from the extension alone to check that the original stop cannot mask it.
+For [Bifrost history](README.md#journeys), check that each milestone and
+later gain links to its actual revision. Derive reached status from that
+revision. Compare each milestone date with its committer’s UTC date,
+including both sides of midnight. Render it in a different time zone
+and corrupt the final link to check that an earlier gain cannot mask it.
 The [count walk](test/count-pages.mjs) checks number agreement across
 rendered prose and accessible labels. It distinguishes literal quantities
 in the published copy from inflected counts issued by the renderer.

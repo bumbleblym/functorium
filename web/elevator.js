@@ -142,7 +142,7 @@ function milestoneFor(r){
   const introduction=k=>stops.find(m=>m.introduced?.some(t=>t.split(/[^\w]+/).includes(k)))
   return explicit??introduction(r.subject)??r.cites?.map(k=>introduction(k.split('/')[1])).find(Boolean)??
     // A gain without any findings of its own leaves earlier research in place.
-    stops.findLast(m=>m.reached&&m.unlocks.length)
+    stops.findLast(m=>m.revision&&m.unlocks.length)
 }
 
 export function itinerary(list){
@@ -167,41 +167,25 @@ export function readingLinks(stops) {
 const repository='https://github.com/bumbleblym/functorium'
 const revisionLink=rev=>`<a class="findingSource" href="${repository}/commit/${rev}">View revision ${rev.slice(0,7)}\u00a0↗︎</a>`
 
-// A name can move between edits. Resolve each definition in the postimage
-// of its own change. Build this list only when the reader requests it.
-export function revisionFiles({changed,entities,revision}){
-  return '<ul class="findingCites">'+changed.map(path=>{
-    const url=repository+'/blob/'+revision+'/'+path.split('/').map(encodeURIComponent).join('/')
-    const names=Object.entries(entities[path]??{}).map(([name,line])=>
-      '<a href="'+url+'#L'+line+'">'+esc(name)+'</a>')
-    return '<li><a href="'+url+'">'+esc(path)+'</a>'+
-      (names.length?'<div><code>'+names.join(', ')+'</code></div>':'')+'</li>'
-  }).join('')+'</ul>'
-}
-
 function laterWork(changes){
   if(!changes?.length)return ''
-  return `<details class="laterWork"><summary>Later work</summary><small>Dates in UTC</small>
-    ${changes.map(({date,revision,summary})=>`<div>
-      ${dateLabel(date)} <p>${esc(summary)}</p>${revisionLink(revision)}
-      <details data-changes="${revision}"><summary>Files and definitions</summary></details>
-    </div>`).join('')}</details>`
+  return `<details class="laterWork"><summary>Later work</summary>
+    ${changes.map(({revision,summary})=>`<div><p>${esc(summary)}</p>${revisionLink(revision)}</div>`).join('')}</details>`
 }
 
 export function milestone(m,i,byId) {
-  const topics=[...(m.introduced??[]).map(topic=>
-    m.reading?'<a href="'+esc(m.reading)+'">'+esc(topic)+'</a>':esc(topic)),...(m.views??[]).map(view=>
-    '<a href="'+esc(link(view))+'">'+esc(findingViews[view])+'</a>')]
+  const topics=(m.introduced??[]).map(topic=>
+    m.reading?'<a href="'+esc(m.reading)+'">'+esc(topic)+'</a>':esc(topic))
   const notes=m.unlocks.filter(id=>!byId.has(id)).map(k=>{
     const {heading,href,text}=citation(k)
     const corner=journey.corners[k.split('/')[1]]
     return '<p><a href="'+esc(href)+'">'+inline(heading)+'</a>'+(heading.endsWith('?')?' ':'. ')+inline(text)+
       (corner?' '+inline(corner.known)+' '+inline(corner.why):'')+'</p>'
   })
-  return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
+  return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.revision?'Reached':'Ahead'}</small>
     <h2>${stopName(m)}</h2><p>${esc(m.summary)}</p>
-    ${m.reached?`<p class="introduced">${topics.join(', ')}</p>
-      ${revisionLink(m.revision)}${laterWork(m.extensions)}`:''}
+    ${topics.length?`<p class="introduced">${topics.join(', ')}</p>`:''}
+    ${m.revision?revisionLink(m.revision)+laterWork(m.extensions):''}
     ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
 export function landing(stop,i,walk,byId,empty=false) {
@@ -231,7 +215,8 @@ const includes=(r,f)=>(!f.status||r.status===f.status)&&(matches(r,f)||r.childre
 
 export function launchSummary(walk,chosen){
   return (walk?prose.count(journey.milestones.length,'milestone'):prose.count(floors.length,'level'))+
-    ', '+prose.count(chosen.length,'finding')+', '+prose.count(chosen.filter(r=>r.novel).length,'novel finding')
+    ', '+prose.count(chosen.length,'finding')+', '+prose.count(chosen.filter(r=>r.novel).length,'novel finding')+
+    (walk?'. Dates are UTC.':'')
 }
 export const findingTotal=(mode,n)=>prose.count(n,mode==='errata'?'correction':'finding')
 
@@ -424,12 +409,6 @@ export function showFrontier(root,{mode,finding}){
   const body=root.querySelector('.findBody')
   body.addEventListener('toggle',({target})=>{
     if(!target.open||target.childElementCount>1)return
-    if(target.matches('[data-changes]')){
-      const stop=journey.milestones.find(m=>m.id===target.closest('[data-milestone]').dataset.milestone)
-      const change=stop.extensions.find(c=>c.revision===target.dataset.changes)
-      target.insertAdjacentHTML('beforeend',revisionFiles(change))
-      return
-    }
     if(!target.matches('[data-passages]'))return
     const row=byId.get(target.closest('[data-finding]').dataset.finding)
     target.insertAdjacentHTML('beforeend',sourcePassages(row))
@@ -495,8 +474,8 @@ export function showFrontier(root,{mode,finding}){
     const points=walk&&course(stops)
     const ending='The stars'
     const buttons=stops.map((stop,i)=>`<button data-stop="${i}" ${visits(stop,i)?'':'disabled'}
-        ${walk?`data-reached="${stop.reached}"`:''}>
-      <data value="${i}">${walk?milestoneStar(stop.reached)+(i+1):i}</data>
+        ${walk?`data-reached="${!!stop.revision}"`:''}>
+      <data value="${i}">${walk?milestoneStar(!!stop.revision)+(i+1):i}</data>
       <strong>${stopName(stop)}</strong> <small>${stop.stars.length}</small></button>`)
     if(menu){
       menu.hidden=true

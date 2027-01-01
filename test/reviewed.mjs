@@ -116,14 +116,14 @@ export const road = {
       "foundry"
     ],
     "unlocks": [],
-    "text": "02 / Reached Tesseract 19 Dec 2026 Choosing how to combine inputs and outputs determines a binary operation and its unit. The 2 Atlas charts show the same choices from different angles. Product and Sum, One and Zero as their units View revision ce4fdef ↗︎ Later work Dates in UTC 20 Dec 2026 Labels follow the projected cube and compass as they turn. View revision 2c30609 ↗︎ Files and definitions 21 Dec 2026 Switching charts moves each operation to its new coordinates on the same cube. View revision b4ce068 ↗︎ Files and definitions 21 Dec 2026 Rotating through the fourth dimension brings the opposite cube into view. View revision 1a0e714 ↗︎ Files and definitions 21 Dec 2026 The chart and projection controls share a toolbar. View revision 71aa406 ↗︎ Files and definitions 22 Dec 2026 Turning the drum switches between operational and categorical coordinates. View revision dae0733 ↗︎ Files and definitions 22 Dec 2026 The compass and coordinate controls highlight each other. View revision a8ff5bc ↗︎ Files and definitions"
+    "text": "02 / Reached Tesseract 19 Dec 2026 Choosing how to combine inputs and outputs determines a binary operation and its unit. The 2 Atlas charts show the same choices from different angles. Product and Sum, One and Zero as their units View revision ce4fdef ↗︎ Later work Labels follow the projected cube and compass as they turn. View revision 2c30609 ↗︎ Switching charts moves each operation to its new coordinates on the same cube. View revision b4ce068 ↗︎ Rotating through the fourth dimension brings the opposite cube into view. View revision 1a0e714 ↗︎ The chart and projection controls share a toolbar. View revision 71aa406 ↗︎ Turning the drum switches between operational and categorical coordinates. View revision dae0733 ↗︎ The compass and coordinate controls highlight each other. View revision a8ff5bc ↗︎"
   },
   "keystone": {
     "requires": [
       "foundry"
     ],
     "unlocks": [],
-    "text": "03 / Reached Keystone 23 Dec 2026 Kinds tell us which arguments a type former accepts. Writing types as normal products of powers gives a curried function and its uncurried form the same structural key. Kinds for type formers, a → b → c and (a, b) → c View revision 59b40c1 ↗︎ Later work Dates in UTC 23 Dec 2026 The kind of a function arrow tracks its contravariant input and covariant output. View revision 187183f ↗︎ Files and definitions 23 Dec 2026 The catalogue checks the kind of each argument before applying a type former. View revision 6042093 ↗︎ Files and definitions"
+    "text": "03 / Reached Keystone 23 Dec 2026 Kinds tell us which arguments a type former accepts. Writing types as normal products of powers gives a curried function and its uncurried form the same structural key. Kinds for type formers, a → b → c and (a, b) → c View revision 59b40c1 ↗︎ Later work The kind of a function arrow tracks its contravariant input and covariant output. View revision 187183f ↗︎ The catalogue checks the kind of each argument before applying a type former. View revision 6042093 ↗︎"
   },
   "rosetta": {
     "requires": [
@@ -131,35 +131,35 @@ export const road = {
       "keystone"
     ],
     "unlocks": [],
-    "text": "04 / Reached Rosetta 24 Dec 2026 Methods with different signatures can express the same operation. The Atlas groups them when it can convert each signature to the other. Functor and Contravariant signatures, Invariant changes of representation View revision 35e3e71 ↗︎ Later work Dates in UTC 24 Dec 2026 The Atlas groups interchangeable methods across charts. View revision 0144046 ↗︎ Files and definitions"
+    "text": "04 / Reached Rosetta 24 Dec 2026 Methods with different signatures can express the same operation. The Atlas groups them when it can convert each signature to the other. Functor and Contravariant signatures, Invariant changes of representation View revision 35e3e71 ↗︎ Later work The Atlas groups interchangeable methods across charts. View revision 0144046 ↗︎"
   },
   "census": {
     "requires": [
       "rosetta"
     ],
     "unlocks": [],
-    "text": "05 / Reached Census 24 Dec 2026 GHC supplies the classes, methods and instances. Their types tell us where they belong. Apply on pairs under Semigroup, Applicative on pairs under Monoid View revision 7d5c1de ↗︎ Later work Dates in UTC 24 Dec 2026 Class identities and operation providers come from GHC declarations. View revision eac8c98 ↗︎ Files and definitions"
+    "text": "05 / Reached Census 24 Dec 2026 GHC supplies the classes, methods and instances. Their types tell us where they belong. Apply on pairs under Semigroup, Applicative on pairs under Monoid View revision 7d5c1de ↗︎ Later work Class identities and operation providers come from GHC declarations. View revision eac8c98 ↗︎"
   },
   "codex": {
     "requires": [
       "census"
     ],
     "unlocks": [],
-    "text": "06 / Reached Codex 25 Dec 2026 Every law has an owner and a precise expression, so the same equation can be printed and tested. Functor identity and composition, Apply associativity View revision 07a463e ↗︎ Later work Dates in UTC 28 Dec 2026 The book checks each term against the types of the methods it uses. View revision dcd4afd ↗︎ Files and definitions"
+    "text": "06 / Reached Codex 25 Dec 2026 Every law has an owner and a precise expression, so the same equation can be printed and tested. Functor identity and composition, Apply associativity View revision 07a463e ↗︎ Later work The book checks each term against the types of the methods it uses. View revision dcd4afd ↗︎"
   },
   "scriptorium": {
     "requires": [
       "codex"
     ],
     "unlocks": [],
-    "text": "07 / Reached Scriptorium 25 Dec 2026 Each documented law links to the passage that states it in a particular edition. Foldable and Traversable equations, MonadZip laws at their sources View revision 1c39c18 ↗︎ Later work Dates in UTC 27 Dec 2026 A source link takes readers to the quoted words within a comment. View revision 4e8ad53 ↗︎ Files and definitions"
+    "text": "07 / Reached Scriptorium 25 Dec 2026 Each documented law links to the passage that states it in a particular edition. Foldable and Traversable equations, MonadZip laws at their sources View revision 1c39c18 ↗︎ Later work A source link takes readers to the quoted words within a comment. View revision 4e8ad53 ↗︎"
   },
   "crucible": {
     "requires": [
       "scriptorium"
     ],
     "unlocks": [],
-    "text": "08 / Reached Crucible 26 Dec 2026 Running a law on a Haskell instance can expose a counterexample that the types alone cannot rule out. Alternative and its distribution laws, MonadZip naturality View revision 5b43edb ↗︎ Later work Dates in UTC 27 Dec 2026 Each finite check records its inputs and draws contrasts from them. View revision 66e4069 ↗︎ Files and definitions"
+    "text": "08 / Reached Crucible 26 Dec 2026 Running a law on a Haskell instance can expose a counterexample that the types alone cannot rule out. Alternative and its distribution laws, MonadZip naturality View revision 5b43edb ↗︎ Later work Each finite check records its inputs and draws contrasts from them. View revision 66e4069 ↗︎"
   },
   "double-exposure": {
     "requires": [
@@ -167,7 +167,7 @@ export const road = {
       "crucible"
     ],
     "unlocks": [],
-    "text": "09 / Reached Double Exposure 26 Dec 2026 The current and proposed hierarchies share a layout. Switching between them reveals which requirements change from Invariant to Phantom. ComonadApply and its parents, Fallback and left catch View revision e413298 ↗︎ Later work Dates in UTC 26 Dec 2026 Class positions stay fixed when readers switch hierarchies. View revision 22eb779 ↗︎ Files and definitions 27 Dec 2026 Proposed arrows show each model’s result and any counterexample. View revision 9a2c0cd ↗︎ Files and definitions"
+    "text": "09 / Reached Double Exposure 26 Dec 2026 The current and proposed hierarchies share a layout. Switching between them reveals which requirements change from Invariant to Phantom. ComonadApply and its parents, Fallback and left catch View revision e413298 ↗︎ Later work Class positions stay fixed when readers switch hierarchies. View revision 22eb779 ↗︎ Proposed arrows show each model’s result and any counterexample. View revision 9a2c0cd ↗︎"
   },
   "proving-ground": {
     "requires": [
@@ -175,7 +175,7 @@ export const road = {
       "double-exposure"
     ],
     "unlocks": [],
-    "text": "10 / Reached Proving Ground 27 Dec 2026 A check tells us about the type and inputs it tried. A proof has to justify every step. Equality derivations for class laws, Alt left catch on lists and Maybe View revision fa9b54b ↗︎ Later work Dates in UTC 27 Dec 2026 Proofs can cite equations from presentations and law sets as well as classes. View revision 68178fc ↗︎ Files and definitions"
+    "text": "10 / Reached Proving Ground 27 Dec 2026 A check tells us about the type and inputs it tried. A proof has to justify every step. Equality derivations for class laws, Alt left catch on lists and Maybe View revision fa9b54b ↗︎ Later work Proofs can cite equations from presentations and law sets as well as classes. View revision 68178fc ↗︎"
   },
   "provenance": {
     "requires": [
@@ -191,14 +191,14 @@ export const road = {
       "provenance"
     ],
     "unlocks": [],
-    "text": "12 / Reached Menagerie 27 Dec 2026 2 methods can have the same type and obey different laws. The Atlas tries each method in the same role. Pointed and Apply as traversal effects, AffineShape and SingletonShape View revision 05f6df5 ↗︎ Later work Dates in UTC 28 Dec 2026 The Atlas compares methods of the same type by their laws and the number of outputs. View revision 99394a5 ↗︎ Files and definitions"
+    "text": "12 / Reached Menagerie 27 Dec 2026 2 methods can have the same type and obey different laws. The Atlas tries each method in the same role. Pointed and Apply as traversal effects, AffineShape and SingletonShape View revision 05f6df5 ↗︎ Later work The Atlas compares methods of the same type by their laws and the number of outputs. View revision 99394a5 ↗︎"
   },
   "ledger": {
     "requires": [
       "menagerie"
     ],
     "unlocks": [],
-    "text": "13 / Reached Ledger 27 Dec 2026 Comparing releases shows when a proposed class first appeared and how the evidence changed. First proposals for Align and Alt refinements, Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎ Later work Dates in UTC 27 Dec 2026 Proposal dates distinguish design notes from the first mention in the repository. View revision 1f3c958 ↗︎ Files and definitions"
+    "text": "13 / Reached Ledger 27 Dec 2026 Comparing releases shows when a proposed class first appeared and how the evidence changed. First proposals for Align and Alt refinements, Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎ Later work Proposal dates distinguish design notes from the first mention in the repository. View revision 1f3c958 ↗︎"
   },
   "watershed": {
     "requires": [
@@ -212,7 +212,7 @@ export const road = {
       "watershed"
     ],
     "unlocks": [],
-    "text": "15 / Reached Star Chart 28 Dec 2026 Mondrian groups findings by what they concern. Bifrost traces their history. Errata compares each correction with its source. Mondrian , Bifrost , Errata View revision 77a3048 ↗︎ Later work Dates in UTC 28 Dec 2026 Each Bifrost planet has a silhouette and surface that distinguish it in monochrome. View revision efd8516 ↗︎ Files and definitions 28 Dec 2026 Mondrian shows a finding’s kind in its hull and its status in the fittings. View revision a076555 ↗︎ Files and definitions 28 Dec 2026 Each Mondrian level begins at a distinct station. View revision 7c8a404 ↗︎ Files and definitions 28 Dec 2026 Mondrian ends with open questions and Bifrost with a constellation of milestones. View revision 078bbe2 ↗︎ Files and definitions 28 Dec 2026 Bifrost traces the route between planets as a path of stars. View revision d26b99a ↗︎ Files and definitions 29 Dec 2026 A wheel lets readers choose a level or milestone before travelling there. View revision fced8c5 ↗︎ Files and definitions"
+    "text": "15 / Reached Star Chart 28 Dec 2026 Mondrian groups findings by what they concern. Bifrost traces their history. Errata compares each correction with its source. View revision 77a3048 ↗︎ Later work Each Bifrost planet has a silhouette and surface that distinguish it in monochrome. View revision efd8516 ↗︎ Mondrian shows a finding’s kind in its hull and its status in the fittings. View revision a076555 ↗︎ Each Mondrian level begins at a distinct station. View revision 7c8a404 ↗︎ Mondrian ends with open questions and Bifrost with a constellation of milestones. View revision 078bbe2 ↗︎ Bifrost traces the route between planets as a path of stars. View revision d26b99a ↗︎ A wheel lets readers choose a level or milestone before travelling there. View revision fced8c5 ↗︎"
   },
   "harbour": {
     "requires": [
@@ -237,7 +237,7 @@ export const road = {
       "provenance"
     ],
     "unlocks": [],
-    "text": "18 / Reached Marginalia 1 Jan 2027 Each passage has a stable address in the record. A later judgement can supersede an earlier judgement. Both stay linked to the original words. Passage addresses, Judgement revisions View revision 392c3b5 ↗︎ Later work Dates in UTC 1 Jan 2027 Each interpretation points back to a passage and the revision of the judgement it uses. View revision 43501cf ↗︎ Files and definitions 1 Jan 2027 Readers can open the passages behind a result for a law, a model or a pair of methods. View revision 3992e62 ↗︎ Files and definitions"
+    "text": "18 / Reached Marginalia 1 Jan 2027 Each passage has a stable address in the record. A later judgement can supersede an earlier judgement. Both stay linked to the original words. Passage addresses, Judgement revisions View revision 392c3b5 ↗︎ Later work Each interpretation points back to a passage and the revision of the judgement it uses. View revision 43501cf ↗︎ Readers can open the passages behind a result for a law, a model or a pair of methods. View revision 3992e62 ↗︎"
   },
   "twin-suns": {
     "requires": [

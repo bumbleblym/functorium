@@ -16,7 +16,7 @@ import reservedPlanets from '../web/planets.json' with { type: 'json' }
 import modules from '../dist/modules.json' with { type: 'json' }
 import issued from '../dist/planets.json' with { type: 'json' }
 import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
-import {findingViews, readRoute, writeRoute} from '../dist/model.js'
+import {readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
 import {guideArticle} from '../dist/articles.js'
 import {proposalDetails} from '../dist/hierarchy.js'
@@ -26,7 +26,7 @@ import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 // The local rendering of an ISO midnight must be a different calendar day.
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
-const {sourcePassages,revisionFiles,readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
+const {sourcePassages,launchSummary,readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
@@ -537,7 +537,7 @@ function checkFlight(plan){
     assert(Math.abs(x)<80)
   }
   assert.deepEqual(points,course(plan.milestones.map(m=>({id:m.id}))))
-  assert.deepEqual(points,course(plan.milestones.map(m=>({...m,reached:!m.reached,requires:[],unlocks:[]}))))
+  assert.deepEqual(points,course(plan.milestones.map(m=>({...m,revision:m.revision?undefined:'a'.repeat(40),requires:[],unlocks:[]}))))
   assert.deepEqual(issued,reservedPlanets,'Review and reserve new planets before release')
   assert.deepEqual(allocate(plan.milestones),issued,'Every milestone has a planet')
   const slots=Object.values(issued)
@@ -706,14 +706,14 @@ function checkReading(stops) {
   const href='href="polaris.html"'
   assert(header.includes(href) && header.includes('Polaris</a>'),'Missing Bifrost link in Frontier')
   const readings=stops.filter(m=>m.reading)
-  assert(readings.some(m=>m.reached && m.title==='Polaris' &&
+  assert(readings.some(m=>m.revision && m.title==='Polaris' &&
     milestone(m,stops.indexOf(m),new Map(rows.map(r=>[r.id,r]))).includes('<a '+href+'>Philosophy</a>')),
     'Missing Bifrost link to Polaris')
 }
 checkReading(journey.milestones)
 const uncited={subject:'Uncatalogued',id:'unplaced',cites:[]}
 const fallback=itinerary([uncited]).find(m=>m.stars.includes(uncited))
-assert(fallback.reached && !fallback.reading,'An unrelated finding was assigned to a standalone reading')
+assert(fallback.revision && !fallback.reading,'An unrelated finding was assigned to a standalone reading')
 assert.throws(()=>checkReading(journey.milestones.map(m=>m.reading?{...m,reading:'missing.html'}:m)),/Bifrost link/)
 for (const {basis,date,conclusions} of lawBook.statements) {
   if (!basis) continue
@@ -731,9 +731,9 @@ for (const {basis,date,conclusions} of lawBook.statements) {
 {
   const stops=journey.milestones
   const probe={id:'unplaced',subject:'No introduction'}
-  const at=stops.findLastIndex(m=>m.reached)
-  const active={id:'with research',reached:true,unlocks:['a question']}
-  stops.splice(at+1,0,active,{id:'archive',reached:true,unlocks:[]})
+  const at=stops.findLastIndex(m=>m.revision)
+  const active={id:'with research',revision:'a'.repeat(40),unlocks:['a question']}
+  stops.splice(at+1,0,active,{id:'archive',revision:'b'.repeat(40),unlocks:[]})
   try {
     const home=itinerary([probe]).find(m=>m.stars.includes(probe))
     assert.equal(home.id,active.id)
@@ -741,87 +741,63 @@ for (const {basis,date,conclusions} of lawBook.statements) {
 }
 
 assert.match(guideArticle(),/Bifrost[^<]+UTC\./)
-function verifyExtensions(m,source,html){
-  const later=source.extensions??[]
-  assert.equal(m.extensions?.length??0,later.length,'Omitted revision')
-  assert.equal(html.includes('Later work'),!!later.length)
-  if(later.length)assert.match(text(html),/Dates in UTC /,'Wrong time zone')
-  for(const [i,change] of later.entries()){
-    const {revision,date,summary,entities,changed}=change
-    const step=m.extensions[i]
-    assert.equal(step.revision,revision,'Wrong revision')
-    assert(html.includes('href="https://github.com/bumbleblym/functorium/commit/'+revision+'"'))
-    assert(html.includes(esc(summary)))
-    const label=html.match(new RegExp('<time datetime="'+date+'">([^<]+)</time>'))?.[1]
-    assert.equal(Date.parse(label+' UTC'), Date.parse(date))
-    const files=revisionFiles(step)
-    for(const path of changed){
-      const url='https://github.com/bumbleblym/functorium/blob/'+revision+'/'+encodeURI(path)
-      assert(files.includes('href="'+url+'"'),path)
-      for(const [name,line] of Object.entries(entities[path]??{}))
-        assert(files.includes('href="'+url+'#L'+line+'">'+esc(name)+'</a>'),'Missing definition '+name)
-    }
+const commit='https://github.com/bumbleblym/functorium/commit/'
+function verifyExtensions(m,html){
+  const later=m.extensions??[]
+  const section=html.match(/<details class="laterWork"><summary>Later work<\/summary>(.*?)<\/details>/s)
+  assert.equal(!!section,!!later.length,'Missing later work')
+  const rendered=[...(section?.[1]??'').matchAll(/<div>(.*?)<\/div>/gs)]
+  assert.equal(rendered.length,later.length,'Omitted revision')
+  for(const [i,entry] of later.entries()){
+    const {summary,revision}=entry
+    assert.deepEqual(Object.keys(entry).sort(),['revision','summary'])
+    assert(summary.trim() && !/[\r\n]/.test(summary))
+    assert(rendered[i][1].includes('<p>'+esc(summary)+'</p>'),'Wrong summary')
+    assert(rendered[i][1].includes('href="'+commit+revision+'"'),'Wrong revision')
+    assert(!rendered[i][1].includes('<details'),'Unexpected source panel')
   }
 }
 
-// The same file and name can have a different address in a later change.
+// Each gain has its own link, even when two summaries mention the same file.
 {
-  const original=journey.milestones[0]
-  const fixture={...original,extensions:['a','b'].map((k,i)=>({
-    revision:k.repeat(40),date:'2027-01-0'+(i+1),summary:'Work '+k,
-    changed:['web/a.js','web/a.css'],entities:{'web/a.js':{setup:i+2}},
-  }))}
+  const extensions=['a','b'].map(k=>({revision:k.repeat(40),summary:'Work '+k+' on a#b?.js'}))
+  const fixture={...journey.milestones[0],extensions}
   const html=milestone(fixture,0,new Map())
-  verifyExtensions(fixture,fixture,html)
-  assert.throws(()=>verifyExtensions(fixture,fixture,html.replace('Dates in UTC','Dates in UTC+1')),/Wrong time zone/)
-  const broken=structuredClone(fixture)
-  broken.extensions[1].entities['web/a.js'].setup=2
-  assert.throws(()=>verifyExtensions(broken,fixture,html),/Missing definition/)
-  broken.extensions[0].revision=broken.extensions[1].revision
-  assert.throws(()=>verifyExtensions(broken,fixture,html),/Wrong revision/)
-  broken.extensions.pop()
-  assert.throws(()=>verifyExtensions(broken,fixture,html),/Omitted revision/)
+  verifyExtensions(fixture,html)
+  const [a,b]=extensions
+  assert.throws(()=>verifyExtensions(fixture,html.replace(b.revision,a.revision)),/Wrong revision/)
+  assert.throws(()=>verifyExtensions(fixture,html.replace(b.summary,a.summary)),/Wrong summary/)
+  assert.throws(()=>verifyExtensions(fixture,html.replace(/<div>.*?<\/div>/s,'')),/Omitted revision/)
 }
+assert.match(launchSummary(true,rows),/Dates are UTC\./)
 
 function auditRoad(plan){
   const seen=new Set(),placed=new Set()
   const byId=new Map(rows.map(r=>[r.id,r]))
   assert.deepEqual(plan.milestones.map(m=>m.id),Object.keys(road))
   let ahead=false
-  const views=new Set()
   for(const m of plan.milestones){
-    assert(m.id && !seen.has(m.id) && m.title && m.summary && (m.entities.length||!m.reached))
-    assert.equal(typeof m.reached,'boolean')
-    if(!m.reached)ahead=true
-    if(ahead)assert(!m.reached)
+    assert(m.id && !seen.has(m.id) && m.title && m.summary)
+    for(const key of ['changed','entities','first','views','reached'])
+      assert(!Object.hasOwn(m,key),'Unexpected '+key+' at '+m.id)
+    if(!m.revision)ahead=true
+    if(ahead)assert(!m.revision)
     assert(m.requires.every(k=>seen.has(k)))
     const html=milestone(m,0,byId)
-    if(m.reached){
+    if(m.revision){
       assert.match(m.date,/^\d{4}-\d\d-\d\d$/)
       const heading=html.match(/<h2>(.*?) <time datetime="([^"]+)">([1-9]\d? [A-Z][a-z]{2,3} \d{4})<\/time><\/h2>/)
       assert(heading,m.title)
       const [,title,iso,label]=heading
       assert.equal(title,esc(m.title))
       assert.equal(iso,m.date)
-      assert(html.includes('href="https://github.com/bumbleblym/functorium/commit/'+m.revision+'"'))
+      assert(html.includes('href="'+commit+m.revision+'"'))
       assert.equal(Date.parse(label+' UTC'),Date.parse(m.date))
-      assert(m.introduced.length||m.views?.length)
-      for(const view of m.views??[]){
-        assert(!views.has(view)&&m.summary.includes(findingViews[view]))
-        assert(html.includes('<a href="#frontier='+view+'">'+findingViews[view]+'</a>'))
-        views.add(view)
-      }
       const rendered=text(html)
-      for(const topic of m.introduced)assert(rendered.includes(topic))
-      const source=findings.journey.milestones.find(s=>s.id===m.id)
-      verifyExtensions(m,source,html)
-      for(const {path,name,line} of m.entities){
-        assert(m.changed.includes(path) && line>0 && source.entities[path][name]===line)
-      }
-      assert.equal(m.entities.length,Object.values(source.entities).flatMap(Object.keys).length)
+      for(const topic of m.introduced??[])assert(rendered.includes(topic))
+      verifyExtensions(m,html)
     }else{
-      assert(!('date' in m)&&!html.includes('<time'))
-      assert.deepEqual(m.entities,m.unlocks)
+      assert(!('date' in m || 'extensions' in m || html.includes('<time') || html.includes(commit)))
     }
     for(const id of m.unlocks){
       assert(roadmap.has(id)&&!placed.has(id),id)
@@ -830,7 +806,6 @@ function auditRoad(plan){
     assert.deepEqual(stop(m,seen.size,byId),road[m.id],m.id)
     seen.add(m.id)
   }
-  assert.deepEqual(views,new Set(Object.keys(findingViews)))
   const open=atlas.slices.find(s=>s.id==='cube').cells.filter(t=>!t.methods.length).map(t=>t.id)
   assert.deepEqual(new Set(Object.keys(plan.corners)),new Set(open))
   for(const id of open)for(const field of ['fill','known','why'])assert(plan.corners[id][field]?.trim())
