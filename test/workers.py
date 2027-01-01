@@ -196,7 +196,7 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
 
 
 def check_focus(render):
-    from focus import plan, run
+    from focus import BEHAVIOURS, plan, run
 
     # The previous sheet and startup regressions escaped narrower groups.
     def selection(*changes, groups=()):
@@ -208,9 +208,11 @@ def check_focus(render):
         assert "counts" in names
         return probes, set(names)
 
+    reachable = set().union(*(selection(key)[1] for key in BEHAVIOURS))
+    assert reachable == render.GROUPS.keys(), render.GROUPS.keys() - reachable
     plain, text = selection("text")
     assert not plain
-    assert {"coordinates", "sheets", "typography"} <= text
+    assert {"coordinates", "sheets", "typography", "layout"} <= text
     probes, startup = selection("startup")
     assert {"appearance", "catalogue"} <= startup
     assert any(c[0] == "test/browser.py" and c[-1] == "chrome-test" and "--viewport" not in c

@@ -10,7 +10,16 @@ from browsers import BUDGETS, PLAYWRIGHT
 from timing import PREFIX
 
 
-BEHAVIOURS = ("text", "startup", "assets", "motion")
+BEHAVIOURS = {
+    "text": ("coordinates", "sheets", "typography", "layout"),
+    "startup": ("appearance", "catalogue"),
+    "assets": ("appearance",),
+    "motion": ("selectors", "feedback"),
+    "frontier": ("frontier_controls", "frontier_phone", "frontier_desktop"),
+    "hierarchy": ("branches", "settings"),
+    "cube": ("camera", "nested"),
+    "operations": ("formula", "catalogue"),
+}
 
 
 def plan(changes, groups, engine, workers, chrome):
@@ -18,15 +27,13 @@ def plan(changes, groups, engine, workers, chrome):
     if "motion" in changes:
         yield ["test/" + BUDGETS[engine]]
     selected = ["counts"]
-    if "text" in changes:
-        selected.extend(["coordinates", "sheets", "typography"])
+    for change in changes:
+        selected.extend(BEHAVIOURS[change])
     if "assets" in changes or "startup" in changes:
-        selected.append("appearance")
         for target in dict.fromkeys(["webkit", engine]):
             yield ["test/load.py", target]
         if "startup" in changes:
             # The full native harness already runs Chrome's load probe.
-            selected.append("catalogue")
             yield ["test/browser.py", "--workers", str(workers), *chrome]
         else:
             yield ["test/load.py", "chrome", *chrome]

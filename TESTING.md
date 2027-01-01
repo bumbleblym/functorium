@@ -333,10 +333,14 @@ cases within each selected group.
 
 | Behaviour at risk | Selection | What to inspect |
 |---|---|---|
-| Text length, labels or font metrics | `text` | Coordinates at every size, folded and expanded sheets, typography |
+| Text length, labels or font metrics | `text` | Coordinates at every size, folded and expanded sheets, typography and responsive layout |
 | Initial route, module loading or navigation | `startup` | Content at window load, interrupted navigation, inspectors, native Chrome at all sizes and the asset checks |
 | Shared scripts, styles or catalogue payload | `assets` | Requests on first use, appearance, cold loads in WebKit, Chrome and the selected engine |
-| Animation or gesture timing | `motion` | The selected engine's motion probe before any other browser work |
+| Animation or gesture timing | `motion` | The selected engine's motion probe first, then selectors and feedback |
+| Journeys, filters and findings | `frontier` | Controls, phone and desktop reading |
+| Class relationships and overrides | `hierarchy` | Branches, settings and camera |
+| Cube manipulation | `cube` | Camera, wires and nested projections |
+| Operations and providers | `operations` | Formulae, disclosures and catalogue interactions |
 | A particular control or view | `--group` | Add its interaction groups, including both ends of a navigation change |
 
 For instance, a longer label in the shared catalogue needs both `text`
