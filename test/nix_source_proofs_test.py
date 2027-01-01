@@ -1,4 +1,4 @@
-"""Fault controls for source proof receipts. Never fetch an edition here."""
+"""Fault controls for source proof stamps. Never fetch an edition here."""
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -10,7 +10,7 @@ import ssl
 import sys
 
 sys.path.insert(0, str(Path("nix").resolve()))
-from receipts import audit, partition, receipt, digest, encoded
+from source_proofs import audit, partition, stamp, digest, encoded
 from prove import changed, expression, external, proofs, run
 from transport import tls
 
@@ -23,8 +23,31 @@ class ProofInputs(TestCase):
         self.windows = {"A": "left", "B": "right"}
         self.lines = {"A": 10, "B": 12}
         self.parts = partition(self.subjects, self.inputs, self.windows)
-        self.committed = {k: receipt(p, self.lines) for k, p in self.parts.items()}
+        self.committed = {k: stamp(p, self.lines) for k, p in self.parts.items()}
         audit(self.parts, self.windows, self.lines, self.committed)
+
+    def test_imported_module(self):
+        # Edit an actual transitive dependency in an isolated checkout.
+        # A change to compilation alone is insufficient. All proof stamps
+        # in the planner must become stale even for unchanged quotations.
+        with TemporaryDirectory() as tmp:
+            run("git", "checkout-index", "--all", "--prefix=" + tmp + "/")
+            def fingerprint():
+                return run("nix", "eval", "--no-update-lock-file", "--raw", ".#sources.prover", cwd=tmp)
+            before = fingerprint()
+            for name in ("laws/Functorium/Law/Record.hs", "evidence/Functorium/Identifiers.hs"):
+                source = Path(tmp, "src", name)
+                original = source.read_bytes()
+                source.write_bytes(original + b"\n-- changed proof input\n")
+                after = fingerprint()
+                source.write_bytes(original)
+                self.assertNotEqual(after, before, name)
+                parts = partition(self.subjects, dict(self.inputs, prover=before), self.windows)
+                recorded = {k: stamp(p, self.lines) for k, p in parts.items()}
+                edited = partition(self.subjects, dict(self.inputs, prover=after), self.windows)
+                with self.assertRaises(ValueError) as error:
+                    audit(edited, self.windows, self.lines, recorded)
+                self.assertEqual(str(error.exception).count("prove.py"), len(parts))
 
     def test_stale(self):
         for path in [(0, 0, "pin", "contents", 1), (0, 0, "quotes", 0, 1, "quotationText"),
@@ -62,7 +85,7 @@ class ProofInputs(TestCase):
         after = partition(self.subjects, self.inputs, self.windows)
         key = digest(self.subjects[0]["pin"])
         self.assertEqual([k for k, p in after.items() if changed(p, k, self.lines, self.committed)], [key])
-        self.assertEqual([k for k, p in after.items() if receipt(p, self.lines) != self.committed[k]], [key])
+        self.assertEqual([k for k, p in after.items() if stamp(p, self.lines) != self.committed[k]], [key])
         new = derive(after)
         self.assertNotEqual(new[0], before[0])
         self.assertEqual(new[1], before[1])

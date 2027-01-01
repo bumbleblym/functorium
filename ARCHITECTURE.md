@@ -57,9 +57,12 @@ A local [source proof](src/laws/Functorium/Law/Locate.hs) finds each
 quotation in its pinned edition. The [reviewed windows](nix/windows.json)
 bind the surrounding lines. An absent or changed window blocks release.
 The catalogue gets only [line numbers](nix/positions.json) for links.
-CI checks the [source proof receipt](nix/receipts.json) against the
-current inputs without fetching publishers’ texts. A receipt records
-that the prover ran. Only a maintainer who has run it can vouch for it.
+CI checks the [source proof stamp](nix/source-proofs.json) against the
+current inputs without fetching publishers’ texts. The prover hash covers
+the lock, build scripts and every source tree in the prover’s local
+Cabal dependency closure. Reading data enters each proof separately.
+A stamp records a proof run. Only a maintainer who has run the prover
+can vouch for it.
 The judgement log separately records what the reader concluded.
 [Live source review](LAW.md#verify-a-source) compares current upstream
 texts on explicit request.

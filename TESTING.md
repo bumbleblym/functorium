@@ -124,10 +124,10 @@ and timestamp.
 The [local proof](nix/prove.py) requires exactly one occurrence in
 its reviewed context. Exercise a neighbouring edit, duplicate matches,
 a wrong comment target and substituted PDF bytes. Release comparison
-requires [source proof receipts](nix/receipts.json) covering every
-quotation and window. The [controls](test/nix_receipts_test.py) alter
+requires [source proof stamps](nix/source-proofs.json) covering every
+quotation and window. The [controls](test/nix_source_proofs_test.py) alter
 the quotation, context, pin, edition digest, line and prover separately.
-Adding a passage to one source must change only its receipt and proof
+Adding a passage to one source must change only its stamp and proof
 derivation. The hosted command plan and its derivation closures exclude
 edition downloads. CI can check the inputs of a proof without being
 able to attest who ran it.
@@ -468,7 +468,7 @@ test which inputs invalidate each build and whether shared components
 use the same derivation. The exporter and its library build together in
 `.#functorium`. The catalogue and evidence suites in `.#tests` use the
 installed libraries. `.#testedCatalogue` runs them independently of the
-publication hash. CI also verifies the source proof receipts and the publication.
+publication hash. CI also verifies the source proof stamps and the publication.
 The [origin controls](test/nix_origin_test.py) reject untrusted runs and
 the [store controls](test/nix_outputs_test.py) exercise signed outputs
 and damaged archives in disposable Nix stores.

@@ -93,7 +93,7 @@ specified, extracts PDF text and selects the cited issue entries.
 Keep the edition digests and reviewed context hashes in Git. Never put
 the editions in Git or an Actions artifact.
 
-Use the source identifier printed by the receipt check. For a new
+Use the source identifier printed by the source proof check. For a new
 external pin, first run `python3 -B nix/prove.py SOURCE --pin`. For an
 issue with several entries, give one `--url` per selected permalink in
 the order covered by the digest. To inspect the observed windows and
@@ -114,7 +114,7 @@ nix build .#sources -L
 
 Omit `SOURCE` from the proof command to prove all stale inputs. Each
 source gets its own derivation and a GC root under `result-proofs/`.
-The [receipt](nix/receipts.py) commits to the source’s pin, edition
+The [proof stamp](nix/source_proofs.py) commits to the source’s pin, edition
 digest, passages, reviewed windows, proved link positions and prover.
 CI recomputes those commitments without fetching editions. See
 [Law review](README.md#law-review) for who verifies a contribution.

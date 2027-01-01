@@ -51,7 +51,7 @@ def partition(subjects, footprint, windows):
     return parts
 
 
-def receipt(part, positions):
+def stamp(part, positions):
     """Commit also to the proved line numbers used by the catalogue for links."""
     keys = [k for _, _, k in part["subject"]["quotes"]]
     if len(keys) != len(set(keys)) or set(keys) != part["windows"].keys():
@@ -61,24 +61,24 @@ def receipt(part, positions):
     return digest([part, {k: positions[k] for k in keys}])
 
 
-def audit(parts, windows, positions, receipts):
+def audit(parts, windows, positions, stamps):
     errors = []
     keys = set()
     for key, part in parts.items():
         keys.update(part["windows"])
         try:
-            if receipts.get(key) != receipt(part, positions):
-                raise ValueError("Missing or stale source proof receipt")
+            if stamps.get(key) != stamp(part, positions):
+                raise ValueError("Missing or stale source proof stamp")
         except ValueError as e:
             errors.append(f"{e} for {source_name(part['subject']['pin'])}. Run {command(key)}")
     if errors:
         raise ValueError("\n".join(errors))
-    if positions.keys() != keys or windows.keys() != keys or receipts.keys() != parts.keys():
+    if positions.keys() != keys or windows.keys() != keys or stamps.keys() != parts.keys():
         raise ValueError("Unmatched source proof metadata")
 
 
 if __name__ == "__main__":
-    subjects, footprint, windows, positions, receipts = map(read, sys.argv[1:])
+    subjects, footprint, windows, positions, stamps = map(read, sys.argv[1:])
     parts = partition(subjects, footprint, windows)
-    audit(parts, windows, positions, receipts)
-    print(f"Verified {len(parts)} source proof receipts for {len(windows)} quotations")
+    audit(parts, windows, positions, stamps)
+    print(f"Verified {len(parts)} source proof stamps for {len(windows)} quotations")

@@ -42,7 +42,7 @@ specific regression.
 Skip the [local catalogue comparison](TESTING.md#laws-and-observations) when
 its inputs are unchanged. Otherwise review one integrated diff and
 [publish once](README.md#catalogue-publication) if the catalogue changes.
-[Re-prove contributed receipts](README.md#law-review) before trusting them.
+[Recheck contributed proof stamps](README.md#law-review) before trusting them.
 Run [live source monitoring](LAW.md#verify-a-source) only on explicit
 request for a source review.
 

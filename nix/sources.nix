@@ -1,4 +1,4 @@
-{ pkgs, exporter, packages, data }:
+{ pkgs, exporter, packages, data, local }:
 let
   inherit (pkgs) lib;
   hs = pkgs.haskellPackages;
@@ -35,14 +35,25 @@ let
   # Commit to portable source inputs. Store paths of compiled executables
   # would make the same proof different on each architecture.
   footprint = json "source-footprint.json" {
-    prover = builtins.hashString "sha256" (builtins.toJSON (map (builtins.hashFile "sha256") [
-      ../flake.lock ./Source.hs ./transport.py ./sources.nix ./receipts.py ./prove.py
-      ../src/laws/source/Main.hs ../src/laws/Functorium/Law/Source.hs
-      ../src/laws/Functorium/Law/Locate.hs ../src/laws/Functorium/Law/Reading.hs
-    ]));
+    inherit prover;
     packages = lib.mapAttrs (_: src: src.outputHash or src.src.outputHash) packageSources;
     external = builtins.fromJSON (builtins.readFile ./editions.json);
   };
+  # Use the exact source trees Cabal builds, including local dependencies.
+  # Their Nix source paths are content hashes independent of the host.
+  closure = builtins.genericClosure {
+    startSet = [ { key = "laws"; } ];
+    operator = item: map (key: { inherit key; }) local.${item.key}.requires;
+  };
+  buildFiles = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../flake.nix ../flake.lock
+      (lib.fileset.fileFilter (f: !(f.hasExt "json")) ./.)
+    ];
+  };
+  prover = builtins.hashString "sha256" (builtins.toJSON
+    ([ buildFiles ] ++ map (item: local.${item.key}.src) closure));
   transport = pkgs.writeShellScript "transport" ''
     export FUNCTORIUM_CA=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
     exec ${pkgs.python3.withPackages (p: [ p.pymupdf ])}/bin/python -B ${./transport.py} "$@"
@@ -58,7 +69,7 @@ let
     ln -s ${transport} "$out/transport"
   '';
   # The planner passes just one source as a value, never a dependency on
-  # the full inventory, its positions or another source's receipt.
+  # the full inventory, its positions or another source's proof stamp.
   proofFor = observed: part:
     let
       inherit (part) subject edition windows;
@@ -83,11 +94,11 @@ let
       ${exporter} ${if observed then "--observed" else "--prove"} ${json "source.json" subject} > "$out/positions.json"
     '';
 in pkgs.runCommand "functorium-source-check" {
-  passthru = { inherit reader locate transport plan proofFor; };
+  passthru = { inherit reader locate transport plan proofFor prover; };
   inherit projectVersion;
 } ''
   ${exporter} --source-controls ${reader}/bin/source-info
-  ${pkgs.python3}/bin/python -B ${./receipts.py} ${plan}/subjects.json ${footprint} \
-    ${./windows.json} ${locate} ${./receipts.json}
+  ${pkgs.python3}/bin/python -B ${./source_proofs.py} ${plan}/subjects.json ${footprint} \
+    ${./windows.json} ${locate} ${./source-proofs.json}
   touch "$out"
 ''
