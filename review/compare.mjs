@@ -10,9 +10,9 @@ function git(...args) {
   return execFileSync('git',args,{encoding:'utf8',maxBuffer:64<<20})
 }
 
-function project({revision},bytes) {
+function project({revision,released},bytes) {
   const catalogue = JSON.parse(bytes)['catalogue.json']
-  const inputs = [JSON.stringify(revision),catalogue]
+  const inputs = [JSON.stringify(released),JSON.stringify(revision),catalogue]
   return JSON.parse(guard('project','['+inputs.join(',')+']'))
 }
 
@@ -24,14 +24,14 @@ function compare(output, options) {
   const {base,declarations} = JSON.parse(execFileSync('python3',['-B','test/release_range.py','--range',...options]))
   guard('controls','')
   const [prior,bytes] = editions(base,preview)
-  const read = revision => ({revision, tree:git('rev-parse',revision+':src/laws')})
-  const [before,after] = projections(project,read(base),read(head),prior,bytes)
+  const read = revision => ({revision, released:revision===base, tree:git('rev-parse',revision+':src/laws')})
+  const [[before,moves],[after]] = projections(project,read(base),read(head),prior,bytes)
   let verdict, failure
   try { verdict = guard('assess',JSON.stringify([before,after,declarations])) }
   catch (error) { failure = error; verdict = '**Rejected** '+error.message }
   assert.equal(git('rev-parse','HEAD').trim(),head,'Revision changed during comparison')
-  const summary = writeReview(output,{base,head,before,after,verdict})
-  console.log(summary)
+  const summary = writeReview(output,{base,head,before,after,verdict,moves})
+  console.log(summary.split('<details>',1)[0])
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary)
   if (failure) throw failure
 }

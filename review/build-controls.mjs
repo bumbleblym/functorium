@@ -29,10 +29,14 @@ assert.equal(first,last)
 
 const output = mkdtempSync(join(tmpdir(),'edition-'))
 try {
-  const data = {base:'base',head:'head',verdict:'interpretation changed',
+  const data = {moves:[['old','new','a\n| quote'],['prior','now','other']],base:'base',head:'head',verdict:'interpretation changed',
     before:{interpretation:'["a"]\t1\n'},after:{interpretation:'["a"]\t2\n'}}
   writeReview(output,data)
   const read = file => readFileSync(join(output,file),'utf8')
+  const rows = read('addresses.jsonl').trim().split('\n')
+  assert.deepEqual(rows.map(line=>JSON.parse(line)),[
+    {oldKey:'old',newKey:'new',quotation:'a\n| quote'}, {oldKey:'prior',newKey:'now',quotation:'other'}])
+  for (const row of rows) assert(read('review.md').includes(row))
   assert.match(read('catalogue.diff'),/-\["a"\]\t1\n\+\["a"\]\t2/)
   assert.match(read('review.md'),/interpretation \(\+1, −1\)/)
   assert.throws(()=>writeReview(output,{...data,after:{}}),/Missing comparison layer/)

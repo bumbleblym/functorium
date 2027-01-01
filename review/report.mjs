@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export function writeReview(output,{base,head,before,after,verdict}) {
+export function writeReview(output,{base,head,before,after,verdict,moves}) {
   for (const side of ['base','candidate']) mkdirSync(join(output,side),{recursive:true})
   const lines = ['## Catalogue review','','Comparing `'+base+'` with `'+head+'`.','',verdict,'']
   let patch = ''
@@ -24,7 +24,15 @@ export function writeReview(output,{base,head,before,after,verdict}) {
   }
   writeFileSync(join(output,'catalogue.diff'),patch)
   lines.push('',patch ? 'Inspect the changes in `catalogue.diff` in the **catalogue-review** artifact.'
-                      : 'The release diff is empty.')
+                      : 'No catalogue facts or exported fields changed.')
+  if (moves.length) {
+    const changes = moves.map(([oldKey,newKey,quotation])=>({oldKey,newKey,quotation}))
+    const listing = changes.map(row=>JSON.stringify(row)).join('\n')+'\n'
+    writeFileSync(join(output,'addresses.jsonl'),listing)
+    lines.push('','<details><summary>'+moves.length+' re-keyed quotations</summary>','',
+      'Each row gives the released key, its content key and the verbatim quotation.','',
+      '    '+listing.trimEnd().replaceAll('\n','\n    '),'','</details>')
+  }
   const report = lines.join('\n')+'\n'
   writeFileSync(join(output,'review.md'),report)
   return report

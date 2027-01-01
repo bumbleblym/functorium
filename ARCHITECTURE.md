@@ -100,7 +100,15 @@ A public reference pairs a 16-digit hexadecimal abbreviation with the
 active judgement revision. New references abbreviate the content
 address. The [address migration](src/laws/passage-migration.json) maps
 previous addresses to content addresses so existing references retain
-their published IDs. The build rejects ambiguity before export. Corrections in the stored log
+their published IDs. The migration is frozen at its first commit. The
+[temporary verifier](review/Review/Migration.hs) reconstructs the earlier
+address from the published slot, pin, site and words, and the content
+address from the same reading. Only an exact correspondence permits a
+comparison. Once the published base uses content keys, retire the map and
+the old address function. The history gate rejects continued use of the
+migration at that boundary.
+
+The build rejects ambiguity before export. Corrections in the stored log
 cite the full address. Every research finding, carrier verdict and
 proposal model follows its cited laws and observations to these
 references, including claims that have no Frontier card. Inserting an

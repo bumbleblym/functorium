@@ -175,6 +175,13 @@ of `assess` with independent changes.
 | Explain an interpretation change | Reject it alone, with editorial changes or with only a content declaration. Accept a new reading, a new judgement or an explicit interpretation declaration. |
 | Report intent | Check the verdict for no change, used and unused declarations, including an interpretation already explained by a judgement. |
 
+While the published ledger has line-based keys, the review lists each
+transition in `review.md` and `addresses.jsonl` with both full keys and the
+quotation. Recompute the transition before comparing judgements. The
+controls swap two entries, add and remove a key and move a published
+line. The [history check](review/Review/History.hs) freezes the original
+file and rejects line-based keys in the candidate.
+
 The [candidate printer](review/Review/Print.hs) must preserve every
 fact, its identity and the order of its arguments. Reading the text
 back must recover the same facts exactly once. The export layer also
@@ -184,7 +191,9 @@ exercise the printer and the append-only rules independently.
 
 The guard reads both revisions through the exporter’s decoders. The
 [edition hash](review/Review/Hash.hs) uses the catalogue encoder and
-includes every superclass pair. The guard derives [findings](review/Review/Findings.hs)
+includes every superclass pair. It sorts operations by identity, keeps
+derived provisions and takes table rows from slices with authored seeds.
+The atlas checks cover inferred rows independently. The guard derives [findings](review/Review/Findings.hs)
 from typed propositions, observations and selectors independently of
 the web reader. A report confined to one head cannot supply the source
 for another head’s verdict.

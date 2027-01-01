@@ -6,6 +6,7 @@ module Review.Controls (check) where
 import Control.Exception (ErrorCall,displayException,evaluate,try)
 import Control.Monad (unless)
 import Data.Aeson
+import qualified Data.ByteString.Lazy as BL
 import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.Map.Strict as M
@@ -25,6 +26,8 @@ import Review.Atlas
 import Review.Findings (carrierFacts, backings, slotClaims)
 import Review.Hash
 import Review.Interpretation
+import qualified Review.Migration as Migration
+import qualified Functorium.Law.Source as Source
 import Review.Policy
 import Review.Print
 import Review.Stored
@@ -88,6 +91,36 @@ check = do
       pending = C.ModuleReading C.Base "1" (C.ModuleDocs "M" [] [] [] [] [] [("unread",Nothing),("empty",Just [])])
       record = R.Record [d,pending] [] []
       rows = recordFacts record
+  -- Independent SHA-256 fixtures from the two historical wire formats.
+  let oldA = "ed5eecd8f563f194523857c8965361d3db8c6de523319e6dd3b59f2416525585"
+      oldB = "fa9ef4589cef6031c72b1e4baa7ebc7bac59acf0fc47d7d87878867b9fa24a74"
+      newA = "4b1136cc0abc1f3e9a6f772eb7ed60bfe542bc0a935cbe6d9c7e69d9c2404a6b"
+      newB = "7ee411c6fcf076ac42605d72ec8a84a5b7b2411e22ddfb69042169ec58ba5df1"
+      readingOf xs = C.ModuleReading C.Base "1" (C.ModuleDocs "Demo" xs [] [] [] [] [])
+      sourceBlock = Source.Source [readingOf [Source.Quote "First" Nothing,Source.Quote "Second" Nothing]] [] [] M.empty
+      atLine key txt i = F.WordsAt (T.take 16 key,1) txt (Just (C.Site i Nothing)) [] []
+      published i = F.Normal [readingOf [atLine oldA "First" i,atLine oldB "Second" 2]] [] []
+      moves = M.fromList [(oldA,newA),(oldB,newB)]
+      swapped = M.fromList [(oldA,newB),(oldB,newA)]
+      transition = Migration.verify sourceBlock (published 1)
+  expect (transition moves == Right [(oldA,newA,"First"),(oldB,newB,"Second")])
+    "Missing address transitions"
+  rejected "differs from the published" (transition swapped)
+  rejected "differs from the published" (transition (M.delete oldA moves))
+  rejected "differs from the published" (transition (M.insert "extra" "unknown" moves))
+  rejected "No unique released site" (Migration.verify sourceBlock (published 3) moves)
+  let oldKeys = M.keysSet moves
+      newKeys = M.keysSet (M.fromList [(newA,()),(newB,())])
+      frozen = Migration.frozen (BL.toStrict (encode moves))
+  expect (Migration.boundary True moves oldKeys == Right () &&
+          Migration.boundary False moves newKeys == Right ()) "Wrong migration boundary"
+  -- The same set of keys survives a swap of both the table and the
+  -- decisions. The frozen bytes and recomputed pairs each catch it.
+  rejected "Edited address migration" (frozen (BL.toStrict (encode swapped)))
+  rejected "Retire" (Migration.boundary True moves newKeys)
+  rejected "Missing released" (Migration.boundary True moves (M.keysSet (M.delete oldA moves)))
+  rejected "Old address" (Migration.boundary False moves oldKeys)
+  rejected "Missing re-keyed" (Migration.boundary False moves mempty)
   let unlocated = object ["readings" .= [fmap (const (object ["quotationText" .= String "missing"])) d],
                           "archive" .= ([] :: [Value]),"unread" .= ([] :: [Value])]
   rejected "published position" (publishedRecord M.empty (decodeAs unlocated) [] (F.Normal [] [] []))
