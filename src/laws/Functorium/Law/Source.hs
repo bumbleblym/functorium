@@ -5,13 +5,13 @@
 module Functorium.Law.Source
   ( Source(..), Quote(..), Slot(..), load, subjects, packageOf, address
   , local, reviewed, identify, contentAddress, Context(..), contextDigest, sha, choose, matches, decodeFile
-  , loadMigration, aliases, upgradeLedger, readTyped, readSourceAt
+  , readTyped, readSourceAt
   ) where
 
 import Control.Monad (unless)
 import qualified Crypto.Hash.SHA256 as SHA
 import Data.Aeson
-import Data.Aeson.Types (Parser,parseEither)
+import Data.Aeson.Types (parseEither)
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BL
@@ -136,28 +136,6 @@ identify :: Slot -> Quote -> Int -> Window
 identify slot q@(Quote txt viaPin) line =
   Window (contentAddress slot q) txt (Just (Site line viaPin))
 
--- Existing links retain their issued public IDs. Every new passage
--- takes its public ID from its content address directly.
-type Migration = M.Map Text Text
-
-loadMigration :: FilePath -> IO Migration
-loadMigration root = decodeFile (root </> "passage-migration.json")
-
-aliases :: Migration -> Either String Migration
-aliases migration = do
-  let reverseKeys = M.fromList [(new,old) | (old,new) <- M.toList migration]
-  unless (M.size reverseKeys == M.size migration && M.disjoint migration reverseKeys)
-    (Left "Passage migration is not one-to-one")
-  mapM_ (parseEither (parseJSON :: Value -> Parser Address) . String)
-    (M.keys migration ++ M.keys reverseKeys)
-  pure reverseKeys
-
-upgradeLedger :: Migration -> [Batch a] -> [Batch a]
-upgradeLedger migration = map upgrade
-  where
-    upgrade b = b {judgements = fmap rekey (judgements b)}
-    rekey j = let Address a = passage j in j {passage=Address (M.findWithDefault a a migration)}
-
 -- Only inherited receipts use the original sequence-based allocation.
 local :: [Batch a] -> Int -> Text -> Quote -> Either String Window
 local _ _ _ (Quote _ (Just _)) = Left "Stored coordinates on a local observation"
@@ -221,18 +199,17 @@ choose baseline slot q@(Quote txt _) candidates =
       | otherwise -> Left ("No unique reviewed occurrence at " ++ show slot ++ ": " ++
           T.unpack (UTF8.decodeUtf8 (BL.toStrict (encode (map proposal hits)))))
 
--- Resolve the site against its edition's public abbreviation, then
--- require the full content address in the migrated judgement ledger.
-reviewed :: Migration -> Source -> [Batch a] -> [(Text,Site,Text)] -> Either String Record
-reviewed migration input@(Source _ _ waiting _) ledger positions = do
-  public <- aliases migration
+-- Resolve each published position using its content address and check
+-- the full address in the judgement ledger.
+reviewed :: Source -> [Batch a] -> [(Text,Site,Text)] -> Either String Record
+reviewed input@(Source _ _ waiting _) ledger positions = do
   let (now,old) = subjects input
       index = M.fromListWith (++) [(txt,[(at,k)]) | (txt,at,k) <- positions]
       recover (Own i day,q) = local ledger i day q
       recover (slot,q@(Quote txt hint)) =
         case S.toList (S.fromList [line | (Site line viaPin,k) <- M.findWithDefault [] txt index,
               viaPin == hint, let Address key = contentAddress slot q,
-              T.take 16 (M.findWithDefault key key public) == k]) of
+              T.take 16 key == k]) of
           [line] -> Right (identify slot q line)
           _ -> Left ("Missing or ambiguous published position at " ++ show slot)
   record <- Record <$> traverse (traverse recover) now <*> traverse (traverse recover) old <*> pure waiting

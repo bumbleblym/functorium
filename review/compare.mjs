@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { editions, projections } from './editions.mjs'
+import { editions, projections, checkTransition } from './editions.mjs'
 import { guard } from './guard.mjs'
 import { writeReview } from './report.mjs'
 import './build-controls.mjs'
@@ -25,7 +25,7 @@ function compare(output, options) {
   guard('controls','')
   const [prior,bytes] = editions(base,preview)
   const read = revision => ({revision, released:revision===base, tree:git('rev-parse',revision+':src/laws')})
-  const [[before,moves],[after]] = projections(project,read(base),read(head),prior,bytes)
+  const {before,after,moves} = checkTransition(projections(project,read(base),read(head),prior,bytes))
   let verdict, failure
   try { verdict = guard('assess',JSON.stringify([before,after,declarations])) }
   catch (error) { failure = error; verdict = '**Rejected** '+error.message }

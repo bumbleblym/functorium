@@ -123,7 +123,7 @@ check = do
   rejected "Missing re-keyed" (Migration.boundary False moves mempty)
   let unlocated = object ["readings" .= [fmap (const (object ["quotationText" .= String "missing"])) d],
                           "archive" .= ([] :: [Value]),"unread" .= ([] :: [Value])]
-  rejected "published position" (publishedRecord M.empty (decodeAs unlocated) [] (F.Normal [] [] []))
+  rejected "published position" (publishedRecord (decodeAs unlocated) [] (F.Normal [] [] []))
   expect (unordered (restore rows) == unordered (restore (reverse rows))) "Source order changed the review"
   expect (restore rows /= restore (filter ((/= "visited") . headKey) rows)) "Lost a visit"
   expect (restore rows /= restore (filter ((/= "passage") . headKey) rows)) "Lost a passage"

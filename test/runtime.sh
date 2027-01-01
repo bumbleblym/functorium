@@ -8,7 +8,7 @@ root=$(cd "${FUNCTORIUM_DATA:-.}" && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch"/src/{laws,Functorium,evidence} "$scratch"/web
-files=(src/Functorium/{findings,review,journey}.json src/laws/{judgements,readings,passage-migration}.json
+files=(src/Functorium/{findings,review,journey}.json src/laws/{judgements,readings}.json
        src/evidence/exclusions.jsonl web/renames.json flake.lock)
 for file in "${files[@]}"; do
   ln -s "$root/$file" "$scratch/$file"

@@ -480,7 +480,6 @@ sourceControls reader = withSourceEncoding $ do
           contentAddress (doc (sha "before")) q == contentAddress (doc (sha "after")) q)
     expect "lost identity" (contentAddress slot q /= contentAddress method q &&
        contentAddress slot through /= contentAddress slot (Quote "theorem" Nothing))
-    expect "aliased targets" (isLeft (aliases (M.fromList [(sha "1",accepted),(sha "2",accepted)])))
     expect "authored coordinates" (all invalid
       ["{\"quotationText\":\"other\",\"address\":\"untrusted\"}",
        "{\"quotationText\":\"other\",\"site\":{\"firstLine\":3}}",

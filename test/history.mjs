@@ -20,7 +20,28 @@ function verify(previous,next) {
 
 const [archive,current]=process.argv.slice(2)
 const previous=log(JSON.parse(JSON.parse(readFileSync(archive))['catalogue.json']))
-const next=log(JSON.parse(readFileSync(current)))
+const catalogue=JSON.parse(readFileSync(current))
+const next=log(catalogue)
+
+// The locator indexes source lines by full content address. Check the
+// public abbreviation independently of the exporter's shortening code.
+const positions=JSON.parse(readFileSync(process.env.FUNCTORIUM_LOCATE ?? 'nix/positions.json'))
+function* quotations(value) {
+  if (!value || typeof value!=='object') return
+  if (value.sourceRef && value.position) yield value
+  else for (const item of Object.values(value)) yield* quotations(item)
+}
+const cited=[...quotations(catalogue.lawBook.facts.readings)]
+function checkKeys(rows) {
+  const published=new Map(rows.map(({sourceRef:[key],position:{firstLine}})=>[key,firstLine]))
+  assert.equal(published.size,rows.length,'Duplicate quotation key')
+  for (const [full,line] of Object.entries(positions))
+    assert.equal(published.get(full.slice(0,16)),line,'Wrong public quotation key or line for '+full)
+  assert.equal(published.size,Object.keys(positions).length,'Unlocated quotation')
+}
+checkKeys(cited)
+const [first,...others]=cited
+assert.throws(()=>checkKeys([{...first,sourceRef:['wrong']},...others]),/Wrong public quotation key/)
 verify(previous,next)
 function reject(change) {
   const copy=structuredClone(next)

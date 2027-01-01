@@ -175,12 +175,17 @@ of `assess` with independent changes.
 | Explain an interpretation change | Reject it alone, with editorial changes or with only a content declaration. Accept a new reading, a new judgement or an explicit interpretation declaration. |
 | Report intent | Check the verdict for no change, used and unused declarations, including an interpretation already explained by a judgement. |
 
+[Catalogue history](test/history.mjs) checks every public quotation key
+and line against the locator's full addresses. Substituting an unrelated
+key must fail even if the line is unchanged.
+
 While the published ledger has line-based keys, the review lists each
 transition in `review.md` and `addresses.jsonl` with both full keys and the
 quotation. Recompute the transition before comparing judgements. The
 controls swap two entries, add and remove a key and move a published
 line. The [history check](review/Review/History.hs) freezes the original
-file and rejects line-based keys in the candidate.
+file and rejects line-based keys in the candidate. Changing anything
+else in the law record must fail the transition comparison.
 
 The [candidate printer](review/Review/Print.hs) must preserve every
 fact, its identity and the order of its arguments. Reading the text

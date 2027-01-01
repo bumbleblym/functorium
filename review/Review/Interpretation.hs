@@ -18,7 +18,8 @@ import qualified Functorium.Research as R
 import Review.Addresses
 import Review.Atlas
 import Review.Findings (Verdict, findingFacts)
-import Review.Hash (decodeCatalogue)
+import Review.Hash (decodeCatalogue, digest)
+import Data.Text (Text)
 import Review.Print
 import Review.Stored (Snapshot, stored)
 import qualified Review.Migration as Migration
@@ -151,7 +152,7 @@ reviewRows names method (R.Review refs relations examples repairs) =
           copy = [(["relation",String key,String field],value) | (field,value) <- fields (without keys (toJSON r))]
       in (selected,copy)
 
-project :: Bool -> Snapshot -> Value -> Either String (Layers,[Migration.Move])
+project :: Bool -> Snapshot -> Value -> Either String (Layers,[Migration.Move],Text)
 project released inputs@(migration,L.RecordFiles source _ _ _) wire = do
   catalogue <- decodeCatalogue wire
   let names = dictionary wire
@@ -161,7 +162,8 @@ project released inputs@(migration,L.RecordFiles source _ _ _) wire = do
       comparison = decodeAs (get wire "lawAssessment")
       counts rows = [(["count",k],toJSON n) | (k,n) <- M.toList (M.fromListWith (+) [(tag,1::Int) | (tag:_,_) <- rows])]
   moves <- if released then Migration.verify source (X.facts book) migration else pure []
-  layers <- stored inputs names (X.facts book)
+  let expected = Migration.rekey moves (X.facts book)
+  layers <- stored inputs names expected
   case catalogue of
     C.Catalogue _lock packages _language _sources _sets _record _cases _trials concepts links
                 _comparisons _release research index' -> do
@@ -177,4 +179,4 @@ project released inputs@(migration,L.RecordFiles source _ _ _) wire = do
       semantics <- checked (records ++ counts records)
       content <- checked (editorial notes journey ++ copy)
       published <- checked (exportRows (toJSON catalogue))
-      pure (M.insert "export" published (M.insert "interpretation" semantics (M.insert "content" content layers)),moves)
+      pure (M.insert "export" published (M.insert "interpretation" semantics (M.insert "content" content layers)),moves,digest (encode expected))

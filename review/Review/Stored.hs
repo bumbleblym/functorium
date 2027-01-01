@@ -14,7 +14,8 @@ import Functorium.Law (Reading(..),ModuleF(..),ClassF(..),DocumentF(..),OtherCla
 import Functorium.Law.Facts (WordsAt(..))
 import qualified Functorium.Law.Facts as F
 import Functorium.Law.Record
-import Functorium.Law.Source (Source, reviewed, upgradeLedger)
+import Functorium.Law.Source (Source, reviewed)
+import Review.Migration (upgradeLedger)
 import Functorium.Laws (Ledger, RecordFiles(..))
 import Review.Addresses
 import Review.Print
@@ -117,9 +118,8 @@ restoreLedger rows = toJSON
 type Migration = M.Map Text Text
 type Snapshot = (Migration,RecordFiles)
 
--- Keep the immutable public reference even when the full key changed.
-publishedRecord :: Migration -> Source -> Ledger -> F.Normal -> Either String Record
-publishedRecord migration raw ledger (F.Normal sources _ _) = reviewed migration raw ledger
+publishedRecord :: Source -> Ledger -> F.Normal -> Either String Record
+publishedRecord raw ledger (F.Normal sources _ _) = reviewed raw ledger
   [(text,at,key) | source <- sources,WordsAt (key,_) text (Just at) _ _ <- toList source]
 
 stored :: Snapshot -> Names -> F.Normal -> Either String Layers
@@ -130,7 +130,7 @@ stored (migration,RecordFiles source earlier raw originalRows) names facts = do
       rename key = String (M.findWithDefault (str key) (str key) migration)
       rows = values (over "judgements" (values (over "passage" rename))) originalRows
       normal = sorted . map (over "judgements" (sorted . items)) . items
-  record <- publishedRecord migration source ledger facts
+  record <- publishedRecord source ledger facts
   -- The publication derives a URL from a Git or release pin. Preserve
   -- whether the original citation actually contained that field.
   let authored = M.fromList [((get d "documentId",get d "pin"),get d "citation") |

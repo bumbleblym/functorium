@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { candidate, projections } from './editions.mjs'
+import { candidate, projections, checkTransition } from './editions.mjs'
 import { writeReview } from './report.mjs'
 
 const bytes = Buffer.from('publication'), changed = Buffer.from('publicatioN')
@@ -41,3 +41,7 @@ try {
   assert.match(read('review.md'),/interpretation \(\+1, −1\)/)
   assert.throws(()=>writeReview(output,{...data,after:{}}),/Missing comparison layer/)
 } finally { rmSync(output,{recursive:true,force:true}) }
+
+const transition = ['before',[['old','new','quote']],'expected']
+assert.throws(()=>checkTransition([transition,['after',[],'changed']]),/differs beyond/)
+assert.throws(()=>checkTransition([['before',[],'same'],['after',[],'same']]),/Missing published/)

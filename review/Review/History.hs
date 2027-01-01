@@ -59,7 +59,7 @@ editionAt released rev = do
   files@(L.RecordFiles _ ledger _ _) <- L.readRecordFiles (readAt rev) "src/laws"
   let keys = S.fromList [k | b <- ledger, j <- toList (R.judgements b), let R.Address k = R.passage j]
   either fail pure (Migration.boundary released migration keys)
-  pure (migration,files)
+  pure (if released then migration else M.empty,files)
 
 utc :: String -> Text
 utc = T.pack . formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%SZ" . posixSecondsToUTCTime . fromInteger . read
@@ -152,7 +152,7 @@ check = do
   require (length base == 40 && all isHexDigit base) "Expected full published revision"
   _ <- git ["merge-base","--is-ancestor",base,"HEAD"]
   (migration,L.RecordFiles priorTree oldLog _ _) <- editionAt True base
-  let priorLog = Source.upgradeLedger migration oldLog
+  let priorLog = Migration.upgradeLedger migration oldLog
   L.RecordFiles raw batches _ _ <- L.readRecordFiles BS.readFile "src/laws"
   either fail pure (retain (priorTree,priorLog) (raw,batches))
   catalogue <- getEnv "FUNCTORIUM_CATALOGUE" >>= Source.decodeFile
@@ -163,7 +163,7 @@ check = do
   forM_ (milestones journey) $ \m ->
     require (milestone timeline m) ("Unverified milestone " ++ T.unpack (milestoneId m))
   controls
-  current <- either fail pure (publishedRecord migration raw batches (indexRecord (C.lawRecord catalogue) (C.lawCases catalogue)))
+  current <- either fail pure (publishedRecord raw batches (indexRecord (C.lawRecord catalogue) (C.lawCases catalogue)))
   bases (C.proposalEvidence catalogue) priorLog current batches
   let bad = current { R.readings = R.readings current ++ take 1 (R.readings current) }
   require (isLeft (parseEither (R.resolve current) ([] :: Ledger)) &&

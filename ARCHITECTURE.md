@@ -96,17 +96,16 @@ Every new decision names its judge and records its own UTC time.
 The [history check](review/Review/History.hs) preserves the published
 record and receipts when new readings or judgements are added.
 
-A public reference pairs a 16-digit hexadecimal abbreviation with the
-active judgement revision. New references abbreviate the content
-address. The [address migration](src/laws/passage-migration.json) maps
-previous addresses to content addresses so existing references retain
-their published IDs. The migration is frozen at its first commit. The
-[temporary verifier](review/Review/Migration.hs) reconstructs the earlier
-address from the published slot, pin, site and words, and the content
-address from the same reading. Only an exact correspondence permits a
-comparison. Once the published base uses content keys, retire the map and
-the old address function. The history gate rejects continued use of the
-migration at that boundary.
+A public reference pairs the first 16 hexadecimal digits of the passage
+address with the active judgement revision. Every quotation uses its
+content address directly.
+
+For the change of public keys, the [temporary verifier](review/Review/Migration.hs)
+reconstructs both addresses from the published reading and checks the
+[frozen map](src/laws/passage-migration.json). Updating only the quotation
+and attribution references must reproduce the candidate law record
+exactly. The history gate rejects continued use of the map once the
+published base uses content keys.
 
 The build rejects ambiguity before export. Corrections in the stored log
 cite the full address. Every research finding, carrier verdict and
