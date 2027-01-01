@@ -2,16 +2,13 @@ import { catalogue, classParents, operations, pinLink } from './data.js'
 import { prose, numerals, sentence, list, trialDomain, codeBlock, esc, testDomain, domainDetails, referenceText } from './markup.js'
 import guide from './guide.json' with { type: 'json' }
 
-const { hierarchy, lawBook } = catalogue
+import { proposalIndex, edgeKey } from './facts.js'
+const { hierarchy } = catalogue
+const { bases, candidates, retired, adjunctions, familySources, claims, rationales, optics, proposedOn } = proposalIndex(catalogue,pinLink)
+export { bases, candidates, retired }
 export const hasLayers = !!hierarchy
 export const renames = new Map(hierarchy.evidence.renames)
-export const bases = hierarchy.projection.operationSlots
-export const candidates = new Map()
-export const retired = new Set()
-const adjunctions = new Map(), familySources = new Map()
-const claims = new Map(), rationales = new Map(), optics = []
 export const proposalClaims = () => claims.values()
-const edgeKey = (a,b) => 'edge/' + a + '/' + b
 export const supportLabels = {Stated:'Stated', Proposed:'Proposed', ByType:'By type', ByLaws:'By laws', Supported:'Supported', Checked:'Checked', Proved:'Proved'}
 export const levelChange = ([now,old]) =>
   old === null ? 'New — '+supportLabels[now] : old === now ? supportLabels[now] : supportLabels[old]+' → '+supportLabels[now]
@@ -25,94 +22,6 @@ const changedRule = key => rules[hierarchy.projection.ruleChanges?.[key]]
 const proposalLabel = (key,assessment) => levelChange(assessment) +
   (changedRule(key) ? '. Rule change' : '') +
   (hasFailure(assessment) ? ('. Refuted') : '')
-
-const proposedOn = new Map()
-function read(passages, publication) {
-  for (const row of passages) {
-    const [q,ids,site,sourceRef] = Array.isArray(row) ? row : []
-    const statements = row.conclusions ?? ids.map(i => lawBook.claims[i])
-    for (const disposition of statements) {
-      if (disposition.kind !== 'proposes') continue
-      const {kind,contents:[a,b,c,d]} = disposition.contents
-      const text = row.rationale ?? lawBook.quotations[q]
-      function link(key,ids,title,extra={}) {
-        const assessment = hierarchy.projection.assessments[key]
-        if (!assessment) return // unchanged GHC prerequisite
-        if (!claims.has(key)) claims.set(key,{ids,title,assessment,sources:[],key})
-        const [credit,url] = site ? pinLink(site.via ?? publication.pin,undefined,site.firstLine,text) : []
-        claims.get(key).sources.push({sourceRef:row.sourceRef ?? sourceRef,text,dated:row.date,publication:url ? {...publication,url,title:credit} : publication,...extra})
-      }
-      const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
-      switch (kind) {
-        case 'introduce':
-          proposedOn.set(a,row)
-          candidates.set(a,{alias:b,kind:Object.hasOwn(bases,a)?'Operation slot':'Proposed class'})
-          link((Object.hasOwn(bases,a)?'slot/':'class/')+a,[a],a)
-          break
-        case 'operationSlot': link('slot/'+a,[a],a); break
-        case 'pairFamily':
-          for(const target of [c,d]) parent(a,target)
-          break
-        case 'slotFamily': familySources.set(a,text); break
-        case 'adjoints':
-          for (const id of [a,b]) adjunctions.set(id,{left:a,right:b,text})
-          break
-        case 'fillSlot': {
-          if (a===b) familySources.set(b,text)
-          const {equations,parents} = catalogue.slots.get(a)
-          if (equations.length) {
-            rationales.set(a,text)
-            for (const p of parents) parent(p,a)
-          } else {
-            retired.add(a)
-            link('retire/'+a,[a],'Remove '+a,{replacements:parents})
-          }
-          break
-        }
-        case 'parentsOf':
-          rationales.set(a,text)
-          for (const p of b) parent(p,a)
-          break
-        case 'requireParent': parent(a,b); break
-        case 'withdraw': link('withdraw/'+a+'/'+b,[a,b],'Withdraw '+a+' → '+b); break
-        case 'retire':
-          retired.add(a)
-          link('retire/'+a,[a],'Remove '+a,{replacements:b})
-          break
-        case 'restate': link('restate/'+a+'/'+b,[a,b],a+' restates '+b); break
-        case 'mapsLaw': {
-          const ids = [b,c].map(ref=>ref.lawOwner.class)
-          link(a,ids,ids.join(' → '),{mapping:[b,c]})
-          break
-        }
-        case 'worksAs': {
-          const key = 'optics/'+a+'/'+b
-          for (const id of [a,b]) candidates.set(id,{alias:id,kind:'Optic'})
-          link(key,[a,b],a+' works as '+b,{requires:[c,d]})
-          optics.push({from:a,to:b,key,kind:'optics'})
-          break
-        }
-      }
-    }
-  }
-}
-if (hasLayers) {
-  read(lawBook.statements)
-  for (const work of lawBook.works)
-    for (const [at,ps] of work.entries) read(ps,{...work.citation,pin:work.pin,at:at.contents})
-  for (const [pkg,mod] of lawBook.modules) {
-    const pin = {kind:'moduleSource',contents:[pkg,catalogue.packages[pkg],mod.name]}
-    const citation = {pin,title:pkg+' · '+mod.name,url:'https://hackage-content.haskell.org/package/'+pkg+'-'+catalogue.packages[pkg]+'/docs/'+mod.name.replaceAll('.','-')+'.html'}
-    read(mod.header,citation)
-    for (const [,ps] of [...mod.sections,...mod.functions,...mod.instances ?? []]) if(ps) read(ps,citation)
-    for (const cls of mod.classes) {
-      read(cls.doc,citation)
-      for (const [,ps] of cls.methods) read(ps,citation)
-    }
-  }
-  for (const key of Object.keys(hierarchy.projection.assessments))
-    if (!claims.has(key)) throw Error('Missing proposal source '+key)
-}
 
 const projection = hierarchy?.projection
 const omitted = (arcs,e) => arcs?.some(([from,to,args]) => from === e.superclass && to === e.subclass &&

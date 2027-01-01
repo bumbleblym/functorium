@@ -1,4 +1,5 @@
 // Project the law index without mutating the wire data.
+import { ownerId, carrierSources, modelSources, uniqueRefs } from './facts.js'
 import { sourceViews } from './facts.js'
 export function projectCatalogue(data) {
   return projectViews(sourceViews(data))
@@ -39,7 +40,7 @@ export function projectViews(data) {
     [key(r),{scope,bad,base,heads}]))
   const shapes = Map.groupBy(data.lawBook.shapeTrials,t=>key(t.law))
   const trials = new Map(data.lawBook.trials?.map(([r,heads]) => [key(r),heads]))
-  const reports = data.reports ?? []
+  const reports = (data.reports ?? []).map(({ref,head,status})=>({ref,head,status,sourceRefs:carrierSources(data.origins,ref,head)}))
   const reportsByLaw = Map.groupBy(reports,t=>key(t.ref))
   const byOwner = new Map()
   const byHead = new Map()
@@ -178,7 +179,8 @@ export function projectViews(data) {
         if (!Array.isArray(heads)) throw Error('Missing carrier assessments '+k)
         info.defaultLevel = base
         info.carriers = heads.map(([head,level,finding]) =>
-          ({head,instance:instanceName(id,head,true),level,finding}))
+          ({head,instance:instanceName(id,head,true),level,finding,
+            sourceRefs:carrierSources(data.origins,{lawOwner:owner,lawName:name},head)}))
         // Every sampled search also has a generic domain. Show the two
         // bounds together without upgrading finite agreement to a proof.
         const counts = new Map(trials.get(k)?.map(([h,n])=>[JSON.stringify(h),n]))
@@ -205,7 +207,8 @@ export function projectViews(data) {
     const row = {...raw,law:raw.subject ?? raw.law}
     if (row.law.proposal) {
       const statement = support.get(row.support)
-      proposalCases.push({supportId:row.support,role:statement?.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
+      proposalCases.push({sourceRefs:modelSources(data.origins,row.law.proposal,row.support),
+        supportId:row.support,role:statement?.role,key:row.law.proposal,head:row.instance,model:row.instance.join(' '),
         scope:statement?.contents,axes:row.scope?.axes,domain:row.input,result:witnessResult(row)})
       continue
     }
@@ -218,7 +221,7 @@ export function projectViews(data) {
     const binds = assessment.get(key(row.law)).bad.some(matches)
     const result = witnessResult(row)
     const judgement = row.scope.kind==='genericProbe' && judgements.get(JSON.stringify([key(row.law),row.instance]))
-    lawCases.push({...row,...observationInput(row),judgement,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
+    lawCases.push({...row,...observationInput(row),sourceRefs:carrierSources(data.origins,row.law,row.instance),judgement,result,head:row.instance,instance,support:backing,supportId:row.support,binds,outcome})
   }
   {
     const witnesses = groupRows(lawCases,t=>t.supportId)
@@ -228,6 +231,7 @@ export function projectViews(data) {
       const [key,id,role] = d.contents.contents
       for (const t of witnesses.get(id) ?? [])
         proposalCases.push({key,role,head:t.head,model:t.instance,scope:t.law.lawName,law:t.law,
+          supportId:id,sourceRefs:uniqueRefs([...modelSources(data.origins,key,id),...carrierSources(data.origins,t.law,t.head)]),
           axes:t.scope?.axes,domain:t.domain ?? 'The test uses the following input.',code:t.code,result:t.result})
     }
   }
@@ -437,7 +441,7 @@ function projectInteractions(source,concepts,observations,sources,sets,credits) 
   return {...source,slices,interactions,disagreements:[...disagreements.values()]}
 }
 
-export const ownerId = owner => owner.class ?? owner.presentation ?? owner.set
+export {ownerId}
 
 // Expand symbol references in traversal order. Tokens use those same
 // identities after the printer rearranges an application into infix form.

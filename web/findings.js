@@ -1,5 +1,6 @@
 // An index, not a second book. A view can group a claim with its tests,
 // but it must never assign their best outcome to the claim itself.
+import { findingFacts, isErratum, erratumId, lawId } from './facts.js'
 import { catalogue as c, entries, lawAddress, lawReadings, pinLink } from './data.js'
 import { modelLabel, proposalClaims, candidates, proposed } from './hierarchy.js'
 import { prose, numerals, sentence, list, evidenceText } from './markup.js'
@@ -38,13 +39,14 @@ const law=(owner,name)=>(c.concepts[owner]?.laws??laws.get(owner)).find(l=>l.nam
 const cube=atlas.slices.find(s=>s.id==='cube').cells
 const proposals=new Map(Array.from(proposalClaims(),p=>[p.key,p]))
 
-export const isErratum=entry=>entry.reasons?.some(r=>r.kind==='erratum')
+export {isErratum}
+export {findingPassage} from './data.js'
 export function* corrections(){
   for(const {entries} of lawReadings) for(const entry of entries) if(isErratum(entry)){
     const [owner,name]=lawAddress(entry.disposition.contents)
     const {pin,firstLine,passage}=entry
     const link=pinLink(pin,undefined,firstLine,passage)
-    yield {id:['erratum',owner,name,...pin.contents,firstLine].join('/'),owner,name,entry,link}
+    yield {id:erratumId(entry),owner,name,entry,link}
   }
 }
 
@@ -187,8 +189,7 @@ function evidence(n,r) {
       (t.failure?' revealed a difference in '+t.difference:' gave matching results')+'.'})))
   const models=r.modelsFor?c.proposalCases.filter(t=>t.key===r.modelsFor).map(modelTest):[]
   const checks=[...experiments,...laws,...runs,...shapes,...models]
-  const status=proofs.length?'Proved':checks.length||r.axes?'Checked':n.basis==='Argument'?'Argued':'Conjectured'
-  return {statements:n.statements?.map(({left,right})=>left+' = '+right),status,checks,proofs}
+  return {statements:n.statements?.map(({left,right})=>left+' = '+right),checks,proofs}
 }
 
 // Group the actual parallels along the chart axes. A pair counts at most
@@ -222,11 +223,9 @@ function note(slug) {
 }
 
 function* findingsOnly(){
-  const covered=new Set()
   for(const {slug:headline} of placed('headline')){
     const children=placed('child',headline).map(n=>n.slug)
     const row=note(headline)
-    for(const id of [headline,...children])for(const address of relations[id]?.laws??[])covered.add(JSON.stringify(address))
     yield {...row,children:children.map(note)}
   }
   for(const [subject,relation] of Object.entries(relations))if(relation.model) {
@@ -236,24 +235,20 @@ function* findingsOnly(){
     if(!cases.length)throw Error('Missing model for '+subject)
     yield {id,kind:'Class',subject,heading:relation.heading,
       text:relation.lead,context:p.sources.map(s=>s.text),
-      ...reviewFields(relation),status:'Checked',checks:cases.map(modelTest)}
+      ...reviewFields(relation),checks:cases.map(modelTest)}
   }
-  for(const {ref} of c.reports){
-    const k=byLaw(ref)
-    if(covered.has(k))continue
-    covered.add(k)
-    const address=lawAddress(ref),[subject,name]=address
+  const reports=new Map(c.reports.map(({ref})=>[lawId(ref),ref]))
+  for(const {id,subject,kind} of research.values())if(kind==='Law'){
+    const address=lawAddress(reports.get(id)), [,name]=address, k=JSON.stringify(address)
     const state=outcomes(address)
-    if(!state.reports.some(r=>r.status!=='Reported but not reproduced'))continue
     const {rows,summary,dispositions}=result(address)
     const examples=rows.filter(t=>t.result==='Counterexample')
-    if(!examples.length)continue
     const readings=(linkedReadings.get(k)??[]).map(e=>pinLink(e.pin,undefined,e.firstLine,e.passage))
     const prior=state.reports.some(r=>r.status==='Reported and reproduced')?readings:[]
     const review=findings.review.counterexamples[address.join('/')]
     if(!review)throw Error('Missing finding introduction for '+address)
-    yield {id:'law/'+address.join('/'),kind:'Law',subject,...review,
-      formula:law(...address).equation,status:'Checked',novel:!prior.length,prior,related:prior.length?[]:readings.length||!entries[subject]?readings:
+    yield {id,kind,subject,...review,
+      formula:law(...address).equation,novel:!prior.length,prior,related:prior.length?[]:readings.length||!entries[subject]?readings:
         [[entries[subject].mod+' '+entries[subject].version,entries[subject].url]],
       text:review.lead,contribution:summary,stance:'Contradicting',lawName:name,
       checks:dispositions.map(text=>({text:text.replace('calls fail _ = mzero a popular definition','describes returning mzero from fail as a popular definition')})),examples}
@@ -262,7 +257,7 @@ function* findingsOnly(){
   for(const {id,owner,name,entry,link} of corrections()){
     const heading=findings.review.repairs[owner+'/'+name]
     if(!heading)throw Error('Missing correction for '+owner+'/'+name)
-    yield {id,kind:'LawErratum',heading,status:'Argued',subject:owner,novel:true,lawName:name,
+    yield {id,kind:'LawErratum',heading,subject:owner,novel:true,lawName:name,
       before:entry.equation,formula:entry.printed,source:link,sourceRef:entry.sourceRef,
       known:'The '+owner+' documentation states the original law.',
       contribution:'Functorium proposes a correction to the '+owner+' documentation.',
@@ -270,63 +265,14 @@ function* findingsOnly(){
   }
 }
 
-// The same law can be stated, qualified and challenged at different
-// passages. Keep those judgements separate even when their words agree.
-const lawId = ref => 'law/'+lawAddress(ref).join('/')
-const origins = new Map()
-const passageIndex = new Map()
-function cite(key,sourceRef) {
-  if(!origins.has(key))origins.set(key,[])
-  origins.get(key).push(sourceRef)
-}
-for(const {entries} of lawReadings)for(const entry of entries){
-  const {sourceRef,disposition:{kind,contents}}=entry
-  passageIndex.set(sourceRef[0],entry)
-  if(kind==='written')cite(lawId(contents),sourceRef)
-  if(kind==='explains')cite('explains/'+contents,sourceRef)
-}
-for(const row of lawBook.statements){
-  const {conclusions,sourceRef}=row
-  passageIndex.set(sourceRef[0],row)
-  for(const {kind,contents} of conclusions){
-    if(kind==='original'||kind==='judges')cite(lawId(contents[0]),sourceRef)
-    if(kind==='supports')cite(lawId(contents[1]),sourceRef)
-    if(kind==='explains')cite('explains/'+contents,sourceRef)
-    if(kind==='models')cite(contents[0],sourceRef)
-    if(kind==='proposes'&&contents.kind==='usesWitness')cite(contents.contents[0],sourceRef)
-  }
-}
-for(const [key,p] of proposals)for(const {sourceRef} of p.sources)cite(key,sourceRef)
-
-export function findingPassage([address,revision]){
-  const source=passageIndex.get(address)
-  if(!source||source.sourceRef[1]!==revision)throw Error('Unknown finding judgement '+address)
-  return source
-}
-
-function trace(r){
-  const byAddress=new Map()
-  function add(ref){
-    findingPassage(ref)
-    byAddress.set(ref[0],ref)
-  }
-  if(r.sourceRef)add(r.sourceRef)
-  const note=r.id.startsWith('note/')&&notes.get(r.id.slice('note/'.length))
-  const relation=note&&relations[note.slug]
-  const related=[...(r.cites??[]),...(r.contextIds??[]).flatMap(s=>notes.get(s).cites)]
-  if(relation?.modelsFor)related.push(relation.modelsFor)
-  for(const address of relation?.positions??[])related.push('law/'+address.join('/'))
-  for(const key of relation?.trials??[])related.push(lawId(trialIndex.get(JSON.stringify(key)).law))
-  for(const key of [r.id,...related])for(const ref of origins.get(key)??[])add(ref)
-  if(!byAddress.size)throw Error('No judgement for '+r.id)
-  return [...byAddress.values()]
-}
+// Select cards only after tracing the complete research inventory.
+const research = new Map(findingFacts(c,findings,proposals,lawReadings).research.map(r=>[r.id,r]))
 
 function locateRow(r){
   const erratum=r.kind.endsWith('Erratum')
   const pages=erratum?['errata']:['mondrian','bifrost']
   const lines=[...r.proofs??[],...(r.checks??[]).map(t=>[t.text,t.domain,t.code].filter(Boolean).join(' '))]
-  return {...r,sourceRefs:trace(r),lines,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
+  return {...r,...research.get(r.id),lines,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
     stance:r.stance??(erratum?'Contradicting':r.novel?'Novel':'Restating'),href:orion(r.subject)}
 }
 export const renderInventory=()=>Array.from(findingsOnly(),locateRow)

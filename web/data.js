@@ -1,5 +1,6 @@
 // Adapt the portable catalogue to the existing graph and inspector.
 import { projectCatalogue, ownerId, parentIndex } from './laws.js'
+import { projectReadings } from './facts.js'
 import { unpackViews } from './columns.js'
 import views from './views.json' with { type: 'json' }
 
@@ -58,49 +59,13 @@ export function citationTitle({title,authors,year}, at) {
   return at ? work + ' · ' + at.kind[0].toUpperCase() + at.kind.slice(1) + ' ' + at.contents : work
 }
 
-// One quotation may assert several claims.
-function claims(rows) {
-  return rows.flatMap(row => row.assertions.map(assertion => ({passage:row.quotationText, ...assertion})))
-}
-
-function* projectReadings(record) {
-  for (const { name: pkg, version, modules } of record.packages) {
-    const row = (kind, contents, entries) => ({
-      source: { kind: 'haddock', contents: [pkg, version, { kind, contents }] }, entries,
-    })
-    for (const module of modules) {
-      yield row('moduleHeader', module.name, claims(module.header))
-      for (const [key, entries] of module.sections)
-        yield row('moduleSection', [module.name,key], claims(entries))
-      for (const [cls,doc,methods] of module.additional ?? []) {
-        if (doc) yield row('otherClassDoc',[module.name,cls],claims(doc))
-        for (const [n,ps] of methods)
-          if (ps) yield row('otherMethodDoc',[module.name,cls,n],claims(ps))
-      }
-      for (const [name,ps] of module.instances ?? [])
-        yield row('instanceDoc',[module.name,name],claims(ps))
-      for (const [name,ps] of module.functions ?? [])
-        if (ps) yield row('functionDoc',[module.name,name],claims(ps))
-      for (const { name, doc, methods } of module.classes) {
-        yield row('classDoc', name, claims(doc))
-        for (const [method, ps] of methods) yield row('methodDoc', [name, method], claims(ps))
-      }
-    }
-  }
-  for (const { citation, entries } of record.documents) {
-    const locations = new Map()
-    for (const [at, entry] of entries) {
-      const key = JSON.stringify(at)
-      if (!locations.has(key)) locations.set(key, [at, []])
-      locations.get(key)[1].push(...claims(entry))
-    }
-    for (const [at, claims] of locations.values()) {
-      yield {source:{kind:'document',contents:[citation,at]}, entries:claims}
-    }
-  }
-}
-
 export const lawReadings = [...projectReadings(catalogue.lawRecord)]
+const passageIndex = new Map(catalogue.lawBook.statements.map(r=>[r.sourceRef[0],r]))
+export function findingPassage([address,revision]){
+  const source=passageIndex.get(address)
+  if(!source||source.sourceRef[1]!==revision)throw Error('Unknown finding judgement '+address)
+  return source
+}
 // Inverse of the Written relation. Deduplicate source locations, retaining
 // every independent quotation in the source itself.
 export const lawLocations = new Map()
@@ -136,6 +101,7 @@ for (const reading of lawReadings) {
     }
   }
   for (const entry of entries) {
+    passageIndex.set(entry.sourceRef[0],entry)
     const {disposition} = entry
     if (disposition.kind === 'written') {
       const [owner,name] = lawAddress(disposition.contents)

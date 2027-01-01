@@ -5,6 +5,7 @@ import {glide,nearestStop} from '../dist/transit.js'
 // page generators or their membership and status predicates.
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
+import {findingFacts} from '../dist/facts.js'
 import {inventory,renderInventory,findingPassage,citation,journey,credit,result,levelKinds} from '../dist/findings.js'
 import {course,dock,bearing,allocateModules,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField,trailPath} from '../dist/stations.js'
 import { journeyAssets } from '../build.mjs'
@@ -172,6 +173,64 @@ const rows=inventory()
   assert.throws(()=>findingPassage([a,n+1]),/Unknown finding judgement/)
   const foreign=rows.flatMap(r=>r.sourceRefs).find(([id])=>!new Map(sample.sourceRefs).has(id))
   assert.throws(()=>trace({...sample,sourceRefs:[foreign]}),/Missing judgement/)
+  // The notes are the source of the research inventory. A placement
+  // routes readers to a note, but cannot decide whether it has evidence.
+  const {research,carriers,models}=findingFacts({...c,findings})
+  const byId=new Map(research.map(f=>[f.id,f]))
+  for(const note of findings.notes){
+    const fact=byId.get('note/'+note.slug)
+    assert(fact,note.slug+' dropped with placement '+note.place.kind)
+    trace({...fact,cites:note.cites})
+  }
+  assert.deepEqual(new Set(byId.keys()),new Set([
+    ...findings.notes.map(n=>'note/'+n.slug),...rows.flatMap(r=>[r,...r.children].map(t=>t.id))]))
+  for(const r of rows.flatMap(r=>[r,...r.children])){
+    const fact=byId.get(r.id)
+    assert.equal(fact.status,r.status)
+    assert.deepEqual(fact.sourceRefs,r.sourceRefs)
+  }
+  const unplaced=findings.notes.find(n=>n.place.kind==='excluded')
+  const lost=structuredClone(findings)
+  lost.notes.find(n=>n.slug===unplaced.slug).cites=[]
+  assert.throws(()=>findingFacts({...c,findings:lost}),/No judgement for/)
+
+  // Every scoped verdict needs the judgements for that head. Another
+  // head of the very same law or proposal is not an interchangeable link.
+  function scoped(facts,expected) {
+    assert.deepEqual(facts.map(t=>t.id).sort(),expected.sort())
+    for(const t of facts) {
+      const refs=new Map(t.sourceRefs)
+      assert(refs.size)
+      for(const [a,n] of refs)assert.equal(sources.get(a).sourceRef[1],n)
+    }
+  }
+  scoped(carriers,c.lawAssessment.flatMap(([law,,,,hs])=>hs.map(([head])=>[law,head])))
+  scoped(models,Object.entries(c.hierarchy.projection.assessments).flatMap(([id,row])=>row[3].map(([head])=>[id,head])))
+  const id=JSON.stringify
+  function checkHeads(facts){
+    const at=new Map(facts.map(t=>[id(t.id),new Map(t.sourceRefs)]))
+    for(const {proposition:{contents:[law,extent]},attributions} of propositions.filter(p=>p.proposition.kind==='lawAt')){
+      if(extent.kind!=='heads')continue
+      for(const head of extent.contents) for(const [a] of attributions) {
+        const row=at.get(id([law,head]))
+        if(row&&!superseded.has(a))assert(row.has(a),'Missing carrier judgement '+a)
+      }
+    }
+  }
+  checkHeads(carriers)
+  assert.throws(()=>checkHeads(carriers.map(t=>({...t,sourceRefs:[]}))),/Missing carrier judgement/)
+  function checkModels(rows){
+    for(const t of c.proposalCases){
+      const row=rows.find(r=>id(r.id)===id([t.key,t.head]))
+      const wanted=t.supportId
+      const found=propositions.some(({proposition:p,attributions})=>p.kind==='modelAt'&&p.contents[0]===t.key&&
+        attributions.some(([a,{witness}])=>witness===wanted&&new Map(row.sourceRefs).has(a)))
+      assert(found,'Missing model judgement '+id(row.id))
+    }
+  }
+  checkModels(models)
+  assert.throws(()=>checkModels(models.map(t=>({...t,sourceRefs:[]}))),/Missing model judgement/)
+
 }
 
 account(findings.notes,rows)
