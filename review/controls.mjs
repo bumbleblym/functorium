@@ -140,3 +140,9 @@ const renamedRoute = {concepts:{[id]:{kind:'class',anchor:'Another.Zip'}}}
 const lines=stored(moduleSource,[],renamedRoute).record
 assert(lines.includes('"classes","'+id+'"') && lines.includes('"quotationText":"Key.Zip"'))
 assert.throws(()=>stored(moduleSource,[],{concepts:{}}),/Unknown class in source slot/)
+
+import { materialised } from './stored.mjs'
+const original = materialised(source,[{...ledger[0],inheritedFrom:'source'}])
+assert.match(original, /"source"/)
+assert.match(original, /"abc"/)
+assert.equal(materialised({...source,readings:[]},ledger),'')

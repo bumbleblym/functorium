@@ -156,3 +156,17 @@ export function stored(record, ledger, wire) {
   assert.deepStrictEqual(normal([...batches.values()]), normal(ledger), 'Judgement lost data in print')
   return {record:readings,judgements}
 }
+
+// The logical review compares the same facts across storage formats.
+// Show the materialised fields separately so their deletion is visible.
+export function materialised(record, ledger) {
+  const rows = []
+  for (const [[tag,key],value] of recordFacts(record)) {
+    if (tag !== 'passage' || !key) continue
+    const site = value.passage.site
+    rows.push([['address',key],site ? {firstLine:site.firstLine} : {}])
+  }
+  for (const [i,batch] of ledger.entries())
+    if (own(batch,'inheritedFrom')) rows.push([['batch',i],{inheritedFrom:batch.inheritedFrom}])
+  return checked(rows)
+}

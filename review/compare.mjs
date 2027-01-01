@@ -6,7 +6,7 @@ import { readFileSync, appendFileSync } from 'node:fs'
 import { sha256 } from '../publication.mjs'
 import { findingFacts } from '../web/facts.js'
 import { projectCatalogue } from '../web/laws.js'
-import { stored } from './stored.mjs'
+import { materialised, stored } from './stored.mjs'
 import { editorial, interpretation } from './interpretation.mjs'
 import { mapClassIds } from '../web/identities.js'
 import { migrate } from './migrate.mjs'
@@ -49,7 +49,8 @@ function reviewed(record,ledger,wire) {
   const expanded = execFileSync('python3',['-B','nix/record.py'],{
     input:JSON.stringify([record,ledger,positions]),encoding:'utf8',maxBuffer:64<<20})
   // Remove the obsolete marker only from historical batch envelopes.
-  return stored(JSON.parse(expanded),ledger.map(({inheritedFrom,...batch})=>batch),wire)
+  const facts = stored(JSON.parse(expanded),ledger.map(({inheritedFrom,...batch})=>batch),wire)
+  return {...facts, materialised:materialised(record,ledger)}
 }
 
 function editions(head) {

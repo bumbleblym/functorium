@@ -166,7 +166,10 @@ the computation itself, explain it in the commit and include the Git
 trailer `Catalogue-Change: interpretation`. A commit declaring
 `Catalogue-Change: refactor` must preserve the record, judgements, interpretation and editorial
 content. Review finding titles, arguments and each journey field as
-content. A change there cannot explain a change in interpretation. No declaration permits a rewrite of the stored history.
+content. A change there cannot explain a change in interpretation.
+The materialised fields diff shows which stored addresses, line numbers
+and batch references were removed. The record and judgement comparisons
+still require the same facts after reconstructing them. No declaration permits a rewrite of the stored history.
 
 [Check the term](LAW.md#check-the-term) specifies what the types establish.
 Isolate a type error from a stale rendering. Exercise an ill-typed
