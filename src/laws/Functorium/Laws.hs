@@ -3,15 +3,16 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | The law book with its checked publication record.
-module Functorium.Laws (module Functorium.Law.Examples,Sides(..), operationParameters, pairParameters, checkedParallels, classLaws, articleSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, loadBatches, loadBook, probeCoverage, G.Report(..), shapeCoverage, shapeControl, book) where
+module Functorium.Laws (module Functorium.Law.Examples,Sides(..), operationParameters, pairParameters, checkedParallels, classLaws, articleSource, formLaws, formOwner, formVocabulary, transformationOwner, transformationSets, ownedSets, Ledger, RecordFiles(..), readRecordFiles, readBatchesAt, loadBatches, loadBook, probeCoverage, G.Report(..), shapeCoverage, shapeControl, book) where
 
 import Functorium.Universe (localIds)
-import Data.Aeson (encode, eitherDecodeStrict')
+import Data.Aeson (Value, encode, eitherDecodeStrict')
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text as Text
 import System.FilePath ((</>))
 import Functorium.Law.Locate (locate)
-import Functorium.Law.Source (decodeFile)
+import Functorium.Law.Source (Source, readTyped, readSourceAt)
 import Functorium.Law.Record (Batch)
 import Functorium.Identifiers
 import Functorium.Law
@@ -33,8 +34,22 @@ operationParameters = $(operationBinders >>= dataToExpQ (const Nothing))
 pairParameters :: [(Text.Text,Text.Text,Text.Text)]
 pairParameters = [(k,l,v) | (k,l,v,ms) <- operationParameters,(Zip,"zip") `elem` ms]
 
-loadBatches :: FilePath -> IO [Batch (Proposition,CreditF Selection)]
-loadBatches dir = decodeFile (dir </> "judgements.json")
+type Ledger = [Batch (Proposition,CreditF Selection)]
+
+-- Preserve authored spelling for the independent round-trip checks.
+data RecordFiles = RecordFiles Source Ledger Value Value
+
+readBatchesAt :: (FilePath -> IO BS.ByteString) -> FilePath -> IO (Ledger,Value)
+readBatchesAt reader dir = readTyped reader (dir </> "judgements.json")
+
+readRecordFiles :: (FilePath -> IO BS.ByteString) -> FilePath -> IO RecordFiles
+readRecordFiles reader dir = do
+  (source,raw) <- readSourceAt reader dir
+  (ledger,rows) <- readBatchesAt reader dir
+  pure (RecordFiles source ledger raw rows)
+
+loadBatches :: FilePath -> IO Ledger
+loadBatches dir = fst <$> readBatchesAt BS.readFile dir
 
 -- Decode and interpret each edition against the same checked GHC witnesses.
 -- Only this step depends on the current passages or judgement log.

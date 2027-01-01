@@ -2,10 +2,9 @@
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 -- | Compare the candidate with the immutable published reading and
 -- ledger. Git authenticates the cited dates and the release's ancestry.
-module Review.History (check) where
+module Review.History (check, editionAt) where
 
 import Control.Monad (forM_,unless)
-import Data.Aeson (FromJSON,eitherDecodeStrict')
 import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString as BS
 import Data.Char (isHexDigit)
@@ -22,8 +21,11 @@ import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import Functorium.Law (OtherClass(..), ClassF(..), DocumentF(Document), ModuleF(..), Reading(..), Dated(..), Proposal(..), IntroductionBasis(..))
 import qualified Functorium.Law
-import qualified Functorium.Laws
-import Functorium.Law.Facts (Proposition(..), CreditF, Selection)
+import qualified Functorium.Laws as L
+import Functorium.Laws (Ledger)
+import qualified Functorium.Model as C
+import qualified Functorium.Hierarchy as H
+import Functorium.Law.Facts (Proposition(..), indexRecord)
 import qualified Functorium.Law.Record as R
 import qualified Functorium.Law.Source as Source
 import Functorium.Research (Journey(..), Milestone(..), Extension(..))
@@ -32,18 +34,16 @@ import Review.Stored (publishedRecord)
 import System.Environment (getEnv)
 import System.Process (readProcess)
 
-type Ledger = [R.Batch (Proposition,CreditF Selection)]
-
 git :: [String] -> IO String
 git args = readProcess "git" args ""
 
-readAt :: FromJSON a => String -> String -> IO a
-readAt rev path = either fail pure . eitherDecodeStrict' . Data.Text.Encoding.encodeUtf8 . T.pack
-                =<< git ["show",rev ++ ":" ++ path]
+readAt :: String -> FilePath -> IO BS.ByteString
+readAt rev path = Data.Text.Encoding.encodeUtf8 . T.pack <$> git ["show","--end-of-options",rev ++ ":" ++ path]
 
-record, ledger :: String
-record = "src/laws/readings.json"
-ledger = "src/laws/judgements.json"
+editionAt :: String -> IO L.RecordFiles
+editionAt rev = do
+  require (length rev == 40 && all isHexDigit rev) "Expected full edition revision"
+  L.readRecordFiles (readAt rev) "src/laws"
 
 utc :: String -> Text
 utc = T.pack . formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%SZ" . posixSecondsToUTCTime . fromInteger . read
@@ -59,10 +59,10 @@ introductions batches = do
   pure [(k,n) | (k,R.Revision _ _ body) <- M.toList revisions,
         R.Assertion (Hierarchy (Introduce n _),_) <- toList body]
 
-bases :: Ledger -> R.Record -> Ledger -> IO ()
-bases prior r js = do
+bases :: H.Evidence -> Ledger -> R.Record -> Ledger -> IO ()
+bases hierarchy prior r js = do
   known <- introductions prior
-  aliases <- M.fromList <$> Source.decodeFile "web/renames.json"
+  let aliases = M.fromList (H.renames hierarchy)
   rows <- either fail pure (parseEither (R.resolve r) js)
   forM_ [(k,name,day,basis) | LocalReading xs <- rows,
          Dated day basis _ (R.Window k _ _,R.Revision _ _ body) <- xs,
@@ -75,7 +75,7 @@ bases prior r js = do
       date <- T.strip . T.pack <$> git ["show","-s","--format=%as",rev]
       require (day == date) failure
       unless ((k,name) `elem` known) $ do
-        let names at = map snd <$> (readAt at ledger >>= introductions)
+        let names at = map snd <$> (L.readBatchesAt (readAt at) "src/laws" >>= introductions . fst)
         prev <- names (rev ++ "^")
         here <- names rev
         require (any (\n -> n `notElem` prev && M.findWithDefault n n aliases == name) here) failure
@@ -135,22 +135,19 @@ check = do
   base <- getEnv "FUNCTORIUM_BASE"
   require (length base == 40 && all isHexDigit base) "Expected full published revision"
   _ <- git ["merge-base","--is-ancestor",base,"HEAD"]
-  priorTree <- readAt base record
-  priorLog <- readAt base ledger
-  bytes <- BS.readFile record
-  raw <- either fail pure (eitherDecodeStrict' bytes)
-  batches <- Functorium.Laws.loadBatches "src/laws"
+  L.RecordFiles priorTree priorLog _ _ <- editionAt base
+  L.RecordFiles raw batches _ _ <- L.readRecordFiles BS.readFile "src/laws"
   either fail pure (retain (priorTree,priorLog) (raw,batches))
   catalogue <- getEnv "FUNCTORIUM_CATALOGUE" >>= Source.decodeFile
-  let journey = decodeAs (get (get catalogue "findings") "journey")
+  let journey = decodeAs (get (C.findings catalogue) "journey")
   timeline <- M.fromList . map (\line -> case words line of
     [instant,k] -> (T.pack k,T.take 10 (utc instant))
     _ -> error "Invalid Git timestamp") . lines <$> git ["rev-list","--timestamp","HEAD"]
   forM_ (milestones journey) $ \m ->
     require (milestone timeline m) ("Unverified milestone " ++ T.unpack (milestoneId m))
   controls
-  current <- either fail pure (publishedRecord bytes batches (decodeAs (get (get catalogue "lawBook") "facts")))
-  bases priorLog current batches
+  current <- either fail pure (publishedRecord raw batches (indexRecord (C.lawRecord catalogue) (C.lawCases catalogue)))
+  bases (C.proposalEvidence catalogue) priorLog current batches
   let bad = current { R.readings = R.readings current ++ take 1 (R.readings current) }
   require (isLeft (parseEither (R.resolve current) ([] :: Ledger)) &&
            isLeft (parseEither (R.resolve bad) batches) &&

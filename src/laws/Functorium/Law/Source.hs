@@ -4,7 +4,7 @@
 -- address. Only the cited edition can supply the missing coordinates.
 module Functorium.Law.Source
   ( Source(..), Quote(..), Slot(..), load, subjects, packageOf, address
-  , local, reviewed, identify, digest, sha, choose, matches, decodeFile
+  , local, reviewed, identify, digest, sha, choose, matches, decodeFile, readTyped, readSourceAt
   ) where
 
 import Control.Monad (unless)
@@ -50,8 +50,21 @@ instance FromJSON Source where
 decodeFile :: FromJSON a => FilePath -> IO a
 decodeFile path = either (fail . ((path ++ ": ") ++)) pure =<< eitherDecodeFileStrict' path
 
+-- The exporter owns the paths and codecs. A revision reader can change
+-- where bytes come from, never the interpretation of those bytes.
+readTyped :: FromJSON a => (FilePath -> IO BS.ByteString) -> FilePath -> IO (a,Value)
+readTyped reader path = do
+  bytes <- reader path
+  either (fail . ((path ++ ": ") ++)) pure $ do
+    value <- eitherDecodeStrict' bytes
+    typed <- parseEither parseJSON value
+    pure (typed,value)
+
+readSourceAt :: (FilePath -> IO BS.ByteString) -> FilePath -> IO (Source,Value)
+readSourceAt reader root = readTyped reader (root </> "readings.json")
+
 load :: FilePath -> IO Source
-load root = decodeFile (root </> "readings.json")
+load root = fst <$> readSourceAt BS.readFile root
 
 -- The first two alternatives have a pin and a subject. Only an instance
 -- slot can quote the implementation itself instead of a Haddock comment.
@@ -146,9 +159,8 @@ choose baseline slot q@(Quote txt _) candidates =
 
 -- Review a published position only when it reconstructs the full
 -- identity in the ledger as well as the abbreviation in the catalogue.
-reviewed :: BS.ByteString -> [Batch a] -> [(Text,Site,Text)] -> Either String Record
-reviewed input ledger positions = do
-  raw@(Source _ _ waiting _) <- eitherDecodeStrict' input
+reviewed :: Source -> [Batch a] -> [(Text,Site,Text)] -> Either String Record
+reviewed raw@(Source _ _ waiting _) ledger positions = do
   let (now,old) = subjects raw
       index = M.fromListWith (++) [(txt,[(at,k)]) | (txt,at,k) <- positions]
       recover (Own i day,q) = local ledger i day q

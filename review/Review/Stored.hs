@@ -6,20 +6,17 @@ module Review.Stored (stored, publishedRecord, recordFacts, restore, unordered, 
 
 import Control.Monad (unless)
 import Data.Aeson hiding (pairs,decode)
-import qualified Data.ByteString as BS
-import qualified Data.ByteString.Lazy as BL
 import Data.Foldable (toList)
 import Data.List (sort)
 import qualified Data.Map.Strict as M
 import Functorium.Law (Reading(..),ModuleF(..),ClassF(..),DocumentF(..),OtherClass(..),Dated(..))
-import Functorium.Law.Facts (Proposition,CreditF,Selection,WordsAt(..))
+import Functorium.Law.Facts (WordsAt(..))
 import qualified Functorium.Law.Facts as F
 import Functorium.Law.Record
-import Functorium.Law.Source (reviewed)
+import Functorium.Law.Source (Source, reviewed)
+import Functorium.Laws (Ledger, RecordFiles(..))
 import Review.Addresses
 import Review.Print
-
-type Ledger = [Batch (Proposition,CreditF Selection)]
 
 recordFacts :: Record -> [Fact]
 recordFacts (Record active old pending) =
@@ -118,15 +115,14 @@ restoreLedger rows = toJSON
 
 -- The pinned source check already located each quotation. Reconstruct
 -- the full address from those positions and require a matching judgement.
-publishedRecord :: BS.ByteString -> Ledger -> F.Normal -> Either String Record
+publishedRecord :: Source -> Ledger -> F.Normal -> Either String Record
 publishedRecord raw ledger (F.Normal sources _ _) = reviewed raw ledger
   [(text,at,key) | source <- sources,WordsAt (key,_) text (Just at) _ _ <- toList source]
 
-stored :: Value -> Value -> Names -> F.Normal -> Either String Layers
-stored raw rows names facts = do
+stored :: RecordFiles -> Names -> F.Normal -> Either String Layers
+stored (RecordFiles source ledger raw rows) names facts = do
   let normal = sorted . map (over "judgements" (sorted . items)) . items
-  ledger <- eitherDecode (encode rows)
-  record <- publishedRecord (BL.toStrict (encode raw)) ledger facts
+  record <- publishedRecord source ledger facts
   -- The publication derives a URL from a Git or release pin. Preserve
   -- whether the original citation actually contained that field.
   let authored = M.fromList [((get d "documentId",get d "pin"),get d "citation") |

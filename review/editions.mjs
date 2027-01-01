@@ -25,9 +25,9 @@ export function candidate({actual,generated,pin,download,bytes}, preview=false) 
 }
 
 export function projections(project, old, current, prior, bytes) {
-  const before = project(...old,prior)
-  const same = bytes.equals(prior) && old.length===current.length && old.every((v,i)=>v===current[i])
-  return [before,same ? before : project(...current,bytes)]
+  const before = project(old,prior)
+  const same = bytes.equals(prior) && old.tree===current.tree
+  return [before,same ? before : project(current,bytes)]
 }
 
 export function editions(base, preview) {

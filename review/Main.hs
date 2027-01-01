@@ -19,7 +19,10 @@ main = do
   let request f = BL.getContents >>= either die pure . (eitherDecode >=> f)
       output a = BL.putStr (encode a)
   case args of
-    ["project"] -> request (\(source,ledger,catalogue,findings) -> project source ledger catalogue findings) >>= output
+    ["project"] -> do
+      (rev,catalogue,findings) <- request Right
+      editionInput <- History.editionAt rev
+      either die output (project editionInput catalogue findings)
     ["assess"] -> request (\(before,after,declarations) -> assess before after declarations) >>= Text.putStrLn
     ["hash"] -> BL.getContents >>= either die output . edition
     ["semantic"] -> request (fmap semantic . decodeCatalogue) >>= Text.putStrLn

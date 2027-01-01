@@ -17,14 +17,14 @@ for (const key of ['sha256','semantic']) {
 }
 assert.throws(()=>candidate({...matched,download:changed}),/publication differ/)
 
-const inputs = ['source','judgements']
+const inputs = {revision:'before',tree:'law-record'}
 const project = (...args)=>args
-for (const [rows,body] of [[inputs,changed],[['edited','judgements'],bytes],[['source','edited'],bytes]]) {
+for (const [rows,body] of [[inputs,changed],[{revision:'after',tree:'edited'},bytes]]) {
   const [a,b] = projections(project,inputs,rows,bytes,body)
-  assert.deepEqual(a,[...inputs,bytes])
-  assert.deepEqual(b,[...rows,body])
+  assert.deepEqual(a,[inputs,bytes])
+  assert.deepEqual(b,[rows,body])
 }
-const [first,last] = projections(project,inputs,[...inputs],bytes,Buffer.from(bytes))
+const [first,last] = projections(project,inputs,{...inputs,revision:"other"},bytes,Buffer.from(bytes))
 assert.equal(first,last)
 
 const output = mkdtempSync(join(tmpdir(),'edition-'))

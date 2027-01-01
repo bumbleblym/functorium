@@ -12,10 +12,10 @@ function git(...args) {
   return execFileSync('git',args,{encoding:'utf8',maxBuffer:64<<20})
 }
 
-function project(raw,ledger,bytes) {
+function project({revision},bytes) {
   const catalogue = JSON.parse(bytes)['catalogue.json']
   const findings = findingFacts(projectCatalogue(JSON.parse(catalogue)))
-  const inputs = [raw,ledger,catalogue,JSON.stringify(findings)]
+  const inputs = [JSON.stringify(revision),catalogue,JSON.stringify(findings)]
   return JSON.parse(guard('project','['+inputs.join(',')+']'))
 }
 
@@ -27,7 +27,7 @@ function compare(output, options) {
   const {base,declarations} = JSON.parse(execFileSync('python3',['-B','test/release_range.py','--range',...options]))
   guard('controls','')
   const [prior,bytes] = editions(base,preview)
-  const read = rev => ['readings','judgements'].map(file=>git('show',rev+':src/laws/'+file+'.json'))
+  const read = revision => ({revision, tree:git('rev-parse',revision+':src/laws')})
   const [before,after] = projections(project,read(base),read(head),prior,bytes)
   let verdict, failure
   try { verdict = guard('assess',JSON.stringify([before,after,declarations])) }

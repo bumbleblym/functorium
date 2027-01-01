@@ -6,7 +6,6 @@ module Review.Controls (check) where
 import Control.Exception (ErrorCall,displayException,evaluate,try)
 import Control.Monad (unless)
 import Data.Aeson
-import qualified Data.ByteString.Lazy as BL
 import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.Map.Strict as M
@@ -15,7 +14,9 @@ import qualified Functorium.Findings as N
 import qualified Functorium.Law.Facts as F
 import qualified Functorium.Law.Record as R
 import qualified Functorium.LawExchange as X
+import qualified Functorium.Laws as L
 import qualified Functorium.Model as C
+import System.IO.Error (tryIOError)
 import qualified Functorium.Research as E
 import Review.Addresses
 import Review.Atlas
@@ -56,6 +57,21 @@ check = do
   b <- either fail pure (exported (payload [False,False]))
   rejected "Refactor changed exported fields" (assess a b ["refactor"])
   expect (assess a b [] == Right "export changed") "Missed an export-only change"
+  -- A revision reader supplies bytes. Unknown fields in either file
+  -- must follow the same rejection path as a local authored edition.
+  let source = "{\"readings\":[],\"archive\":[],\"unread\":[]}"
+      files raw logBytes path = case path of
+        "record/readings.json" -> pure raw
+        "record/judgements.json" -> pure logBytes
+        _ -> fail ("Unexpected authored input " ++ path)
+      refused path reader = do
+        result <- tryIOError (L.readRecordFiles reader "record")
+        case result of
+          Left e | path `isInfixOf` displayException e -> pure ()
+          _ -> fail ("Invalid historical input accepted: " ++ path)
+  _ <- L.readRecordFiles (files source "[]") "record"
+  refused "readings.json" (files "{\"future\":true}" "[]")
+  refused "judgements.json" (files source "[{\"future\":true}]")
   let k = R.Address (T.replicate 64 "a")
       p = R.Window k "A\nquotation\twith \"escapes\"" (Just (C.Site 3 Nothing))
       d = C.DocumentReading (C.Document "id" (C.Citation "Title" [] Nothing "url")
@@ -65,7 +81,7 @@ check = do
       rows = recordFacts record
   let unlocated = object ["readings" .= [fmap (const (object ["quotationText" .= String "missing"])) d],
                           "archive" .= ([] :: [Value]),"unread" .= ([] :: [Value])]
-  rejected "published position" (publishedRecord (BL.toStrict (encode unlocated)) [] (F.Normal [] [] []))
+  rejected "published position" (publishedRecord (decodeAs unlocated) [] (F.Normal [] [] []))
   expect (unordered (restore rows) == unordered (restore (reverse rows))) "Source order changed the review"
   expect (restore rows /= restore (filter ((/= "visited") . headKey) rows)) "Lost a visit"
   expect (restore rows /= restore (filter ((/= "passage") . headKey) rows)) "Lost a passage"

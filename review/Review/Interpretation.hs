@@ -149,8 +149,8 @@ reviewRows names method (R.Review refs relations examples repairs) =
           copy = [(["relation",String key,String field],value) | (field,value) <- fields (without keys (toJSON r))]
       in (selected,copy)
 
-project :: Value -> Value -> Value -> Value -> Either String Layers
-project raw ledger wire findings = do
+project :: L.RecordFiles -> Value -> Value -> Either String Layers
+project inputs wire findings = do
   catalogue <- decodeCatalogue wire
   let names = dictionary wire
       book = decodeAs (get wire "lawBook")
@@ -158,7 +158,7 @@ project raw ledger wire findings = do
       graph = decodeAs (get h "projection") :: H.Projection
       comparison = get wire "lawAssessment"
       counts rows = [(["count",k],toJSON n) | (k,n) <- M.toList (M.fromListWith (+) [(tag,1::Int) | (tag:_,_) <- rows])]
-  layers <- stored raw ledger names (X.facts book)
+  layers <- stored inputs names (X.facts book)
   case catalogue of
     C.Catalogue _lock packages _language _sources _sets _record _cases _trials concepts links
                 _comparisons _release research index' -> do
