@@ -345,9 +345,8 @@
                 throw Error("The current publication cannot be its own predecessor")'
             node -e 'require("node:assert/strict").equal(require("${packages.catalogue}/catalogue.json").nixpkgs,
               "${nixpkgs.rev}")'
-            node -e 'const fs=require("node:fs"); require("node:assert/strict").deepEqual(
-              require("${packages.catalogue}/catalogue.json").hierarchy.evidence.previous,
-              JSON.parse(fs.readFileSync("${packages.previous}")))'
+            node ${./test/previous.mjs} ${./review/class-keys.mjs} ${packages.previousArchive} \
+              ${packages.previous} ${packages.catalogue}/catalogue.json
             node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
             node -p 'require("${./published/export.json}").semantic' | diff -u "$out" -
           '') // { rebuild = "functorium"; inherit (packages.functorium) requires; };

@@ -1,3 +1,4 @@
+import { classKeys } from './class-keys.mjs'
 import assert from 'node:assert/strict'
 import { mapClassIds } from '../web/identities.js'
 
@@ -6,18 +7,8 @@ import { mapClassIds } from '../web/identities.js'
 // predicate outside its class catalogue lacks a recorded home. Require
 // an unambiguous resolution in the first typed signature vocabulary.
 export function migrate(base, current) {
-  const byAnchor = new Map(Object.values(base.concepts).map(c=>[c.anchor,c]))
-  const oldClasses = Object.entries(base.concepts).filter(([,c])=>c.kind==='class')
-  if (oldClasses.every(([key])=>key.startsWith('class/'))) return base
-  assert(!oldClasses.some(([key])=>key.startsWith('class/')), 'Mixed concept vocabularies')
-  const keys = new Map()
-  for (const {module:m,package:pkg} of base.lawBook.facts.readings) {
-    for (const {name} of m?.classes ?? []) {
-      const {occurrence}=byAnchor.get(name)
-      keys.set(name,['class',pkg,m.name,occurrence].join('/'))
-    }
-  }
-  assert.equal(keys.size,oldClasses.length)
+  const keys = classKeys(base)
+  if ([...keys].every(([id,k])=>id===k)) return base
   const external = new Map()
   function visit(x, f) {
     if (!x || typeof x!=='object') return
