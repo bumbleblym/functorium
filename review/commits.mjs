@@ -1,0 +1,32 @@
+// Keep the endpoint diff for reviewers. A permission or an addition in a
+// different commit cannot explain even a transient change to these facts.
+import { enforce, policy } from './policy.mjs'
+
+export function assess(before, after, trailers) {
+  const intent = policy(trailers)
+  const added = before.record !== after.record || before.judgements !== after.judgements
+  const changed = before.interpretation !== after.interpretation
+  const unused = intent === 'interpretation' && (!changed || added) ||
+    intent === 'content' && trailers.trim() && !added
+  const result = [intent, added && 'new source or judgement', changed && 'interpretation changed',
+    unused && 'unused declaration'].filter(Boolean).join(', ')
+  enforce(before,after,intent)
+  return result
+}
+
+export function checkRange(base, commits, edition) {
+  const first = edition(base)
+  let before = first
+  const lines = [], errors = []
+  for (const {rev,trailers} of commits) {
+    const after = edition(rev)
+    try {
+      lines.push('- `'+rev+'` '+assess(before,after,trailers))
+    } catch (error) {
+      lines.push('- `'+rev+'` **Rejected** '+error.message)
+      errors.push(rev+' '+error.message)
+    }
+    before = after
+  }
+  return {before:first, after:before, lines, errors}
+}

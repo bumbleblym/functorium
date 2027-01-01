@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { parse } from './text.mjs'
 
-// A trailer describes the whole change set, not an individual file.
+// A trailer describes one commit.
 export function policy(trailers) {
   const declarations = new Set(trailers.trim().split(/\s+/).filter(Boolean))
   assert(declarations.size <= 1, 'Conflicting Catalogue-Change declarations')

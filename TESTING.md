@@ -131,8 +131,8 @@ that disagreements require an explanation. The reviewer's explanation
 itself remains a human judgement.
 
 Review the candidate against the branch point with main. To compare
-a clean checkout with another ancestor whose publication is the current
-or previous pin, supply the revision as a second argument.
+a clean checkout with another first-parent ancestor, supply its revision
+as a second argument.
 
 ```sh
 nix develop .#web -c node review/compare.mjs result-review
@@ -147,11 +147,15 @@ for a stored format change and check it against the old reading.
 The [controls](review/controls.mjs) omit a field, renumber symbols,
 edit history, skip a revision and change a verdict.
 
+Review each commit against its parent using its own Git trailers, stored
+files and pinned publication. Each change to the published interpretation
+belongs with its pin. The summary reports unnecessary declarations and
+the endpoint diff stays readable even when intermediate changes cancel.
 The default is a content change. Record and judgement lines can only
 be added. Review which passages and decisions were added and follow
 each changed interpretation line back to its grounds. For a change to
 the computation itself, explain it in the commit and include the Git
-trailer `Catalogue-Change: interpretation`. A change set declaring
+trailer `Catalogue-Change: interpretation`. A commit declaring
 `Catalogue-Change: refactor` must have an empty diff across all three
 layers. No declaration permits a rewrite of the stored history.
 

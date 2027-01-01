@@ -10,7 +10,8 @@ import { projectCatalogue } from '../web/laws.js'
 import { stored } from './stored.mjs'
 import { interpretation } from './interpretation.mjs'
 import { migrate } from './migrate.mjs'
-import { enforce, policy } from './policy.mjs'
+import { checkRange } from './commits.mjs'
+import './commit-controls.mjs'
 import './controls.mjs'
 
 const exec = (command,...args) => execFileSync(command,args,{encoding:'utf8',maxBuffer:64<<20}).trim()
@@ -33,11 +34,37 @@ function publication(path, digest) {
   return JSON.parse(JSON.parse(bytes)['catalogue.json'])
 }
 
-function edition(rev, wire) {
-  const record=read(rev,'src/laws/readings.json')
-  const ledger=read(rev,'src/laws/judgements.json')
-  const findings=findingFacts(projectCatalogue(structuredClone(wire)))
-  return {...stored(record,ledger),interpretation:interpretation(wire,findings)}
+// Project each distinct publication once. Stored editions can change
+// independently of their export, so key those by both Git blobs as well.
+function editions(head) {
+  const latest = pin(head)
+  const current = publication(FUNCTORIUM_EXPORT,latest)
+  const layers = new Map(), releases = new Map()
+  function release(rev) {
+    const hash = pin(rev)
+    if (!releases.has(hash)) {
+      // The first change after this pin records its exact predecessor.
+      // Use that revision's fixed-output derivation for intermediate releases.
+      const next = hash === latest ? null :
+        git('log','--first-parent','--reverse','--format=%H',rev+'..'+head,'--','published/export.json')
+          .split('\n').find(id=>pin(id)!==hash)
+      const ref = next && read(head,'published/previous.json').sha256 !== hash
+        ? 'git+'+new URL('file://'+git('rev-parse','--show-toplevel')).href+'?rev='+next : '.'
+      const wire = next ? migrate(publication(exec('nix','build','--no-update-lock-file',
+        '--no-link','--print-out-paths',ref+'#previousArchive'),hash),current) : current
+      const findings = findingFacts(projectCatalogue(structuredClone(wire)))
+      releases.set(hash,{wire,interpretation:interpretation(wire,findings)})
+    }
+    return releases.get(hash)
+  }
+  return rev => {
+    const paths = ['src/laws/readings.json','src/laws/judgements.json']
+    const blobs = git('rev-parse',...paths.map(path=>rev+':'+path))
+    const {wire,interpretation} = release(rev)
+    const key = blobs+'\n'+pin(rev)
+    if (!layers.has(key)) layers.set(key,stored(...paths.map(path=>read(rev,path)),wire))
+    return {...layers.get(key),interpretation}
+  }
 }
 
 function compare(output, revision) {
@@ -45,15 +72,14 @@ function compare(output, revision) {
   const base=git('rev-parse','--verify','--end-of-options',(revision ?? startingPoint(head))+'^{commit}')
   assert.notEqual(head,base,'The base must precede the candidate')
   git('merge-base','--is-ancestor',base,head)
-  const intent=policy(git('log','--format=%(trailers:key=Catalogue-Change,valueonly)',base+'..'+head))
-  const current=publication(FUNCTORIUM_EXPORT,pin(head))
-  const old=pin(base)===pin(head) ? current : publication(
-    exec('nix','build','--no-update-lock-file','--no-link','--print-out-paths','.#previousArchive'), pin(base))
-  const before=edition(base,migrate(old,current))
-  const after=edition(head,current)
+  const revisions = git('rev-list','--first-parent','--reverse',base+'..'+head).split('\n')
+  const commits = revisions.map(rev=>({rev,trailers:git('show','-s',
+    '--format=%(trailers:key=Catalogue-Change,valueonly)',rev)}))
+  assert.equal(git('rev-parse',revisions[0]+'^'),base,'Review requires a first-parent base')
+  const {before,after,lines,errors} = checkRange(base,commits,editions(head))
   const filename=(side,layer)=>join(output,side,layer+'.txt')
   for (const side of ['base','candidate']) mkdirSync(join(output,side),{recursive:true})
-  const summary=['## Catalogue review','', 'Comparing `'+base+'` with `'+head+'` ('+intent+').',
+  const summary=['## Catalogue review','', 'Comparing `'+base+'` with `'+head+'`.', '', ...lines,
     '', 'The **catalogue-review** artifact contains both readings and `catalogue.diff`.', '']
   const changes=[]
   for (const layer of Object.keys(before)) {
@@ -80,7 +106,7 @@ function compare(output, revision) {
   console.log(report)
   if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,report)
   // Leave the complete review available even when a policy gate rejects it.
-  enforce(before,after,intent)
+  if (errors.length) throw Error(errors.join('\n'))
 }
 
 compare(process.argv[2] ?? 'result-review',process.argv[3])
