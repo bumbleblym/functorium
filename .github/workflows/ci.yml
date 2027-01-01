@@ -71,13 +71,14 @@ jobs:
         with:
           install_url: https://releases.nixos.org/nix/nix-2.35.2/install
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
-      - name: Fetch pinned editions with runner trust roots
-        if: matrix.component == 'native'
-        run: nix run --no-update-lock-file .#sources.fetch
       - name: Verify ${{ matrix.component }} checks
         env:
           COMPONENT: ${{ matrix.component }}
-        run: exec python3 -B test/linux.py --component "$COMPONENT"
+        run: |
+          if [[ "$COMPONENT" == native ]]; then
+            nix run --no-update-lock-file .#sources.fetch
+          fi
+          exec python3 -B test/linux.py --component "$COMPONENT"
       - name: Publish catalogue review
         if: ${{ !cancelled() && matrix.component == 'site' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -33,13 +33,23 @@ def guard(workflow):
         assert match, key
         return match[1].rstrip().splitlines()
 
+    def required(steps):
+        assert not any(re.match(r'''^\s+(?:- )?["']?if["']?\s*:''', line) for line in steps)
+
     def unconditional(lines, names):
         steps = lines[lines.index('    steps:')+1:]
-        assert not any(re.match(r'''^\s+(?:- )?["']?if["']?\s*:''', line) for line in steps)
+        required(steps)
         assert not any('continue-on-error' in line for line in lines)
         assert [line for line in steps if line.startswith('      - ')] == [
             '      - name: ' + name for name in names]
 
+    # The site runs this same job. A native-only step would be
+    # skipped there, invalidating the review even with a green job.
+    component = job('component')
+    steps = component[component.index('    steps:')+1:]
+    upload = steps.index('      - name: ' + REVIEW_STEPS[-1])
+    assert steps[upload+1] == "        if: ${{ !cancelled() && matrix.component == 'site' }}"
+    required(steps[:upload] + steps[upload+2:])
     browser = job('browser')
     assert '    needs: web' in browser
     assert "    if: ${{ !cancelled() && needs.web.result == 'success' }}" in browser
@@ -149,6 +159,8 @@ def reject_change(old, new):
     raise AssertionError(f'Accepted change from {old} to {new}')
 
 
+verify = '      - name: Verify ${{ matrix.component }} checks'
+reject_change(verify, "      - name: Fetch editions\n        if: matrix.component == 'native'\n" + verify)
 for condition in ('!cancelled() && needs.web.result', 'always()'):
     line, = [line for line in workflow.splitlines(True) if condition in line]
     reject_change(line, '')
