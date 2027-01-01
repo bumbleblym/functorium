@@ -79,7 +79,7 @@ const fixture = {
   atlas:{superclasses:[],provisions:[],pairs:[],operations:[{id:'x',term:'y'}],
     slices:[{id:'s',rows:[{operation:'x',direction:'lax',requires:[],strong:[]}]}],
     interactions:[{instance:['M'],members:['x'],laws:[],keys:{},unit:null,binary:null,kinds:[],implementations:[]}],
-    parallel:{members:{},mixed:[{left:'x',right:'y',laws:[]}],slots:{}}},
+    parallel:{members:{x:{class:id,name:'x',operation:'x'},y:{class:id,name:'y',operation:'x'}},mixed:[{left:'x',right:'y',laws:[]}],slots:{}}},
   hierarchy:{projection:{added:[],suppressed:[],slotEdges:[],redundantCurrent:[],
     conjunctions:{},operationSlots:{},pairFamilies:{},slotParents:{},assessments:{}}},
   findings:{notes:[],experiments:{},derivations:{},headComparisons:{}}
@@ -98,3 +98,36 @@ for (const entity of [fixture,fixture.concepts[id],fixture.concepts[id].instance
 fixture.lawBook.contexts.push(['id',id,'unprinted'])
 assert.throws(check,/Unclassified context/)
 fixture.lawBook.contexts.pop()
+
+// A class can have the same public occurrence as another dictionary. The
+// finding, its references, the model and its proposal use the same keys.
+const band='class/functorium/Functorium.Hierarchy/Band'
+function renamed(anchor) {
+  const wire=structuredClone(fixture)
+  wire.concepts[id].anchor=anchor
+  wire.lawBook.facts.propositions.push({proposition:{kind:'hierarchy',
+    contents:{kind:'introduce',contents:['Band','nickname']}},attributions:[],evidence:[]})
+  const edge='edge/Band/'+anchor
+  wire.hierarchy.projection.assessments[edge]=['Stated','Checked',[],[]]
+  const finding = key => ({id:key,sourceRefs:[]})
+  return interpretation(wire,{
+    research:[{...finding('class/Band'),subject:'Band',claims:[edge,'law/'+anchor+'/Act']}],
+    carriers:[finding([{lawName:'Act',lawOwner:{class:anchor}},['M']])],
+    models:[finding([edge,['M']])]
+  })
+}
+const findings = renamed(label)
+assert.equal(findings,renamed('Other.Zip'))
+assert(findings.includes('edge/'+band+'/'+id))
+assert(findings.includes('law/'+id+'/Act'))
+assert(!findings.includes('"class/Band"'))
+
+// Migration accepts only changes of representation. A many-to-one
+// substitution must fail the inverse check even when both labels exist.
+import { storedJudgements, claimAddress } from './references.mjs'
+const aliases = new Map([['Band',band],[label,id]])
+const resolve = name => aliases.get(name) ?? name
+assert.equal(claimAddress('edge/Band/'+id,resolve,aliases),'edge/'+band+'/'+id)
+assert.equal(claimAddress('class/Band/M/N',resolve,aliases),band+'/M/N')
+assert.throws(()=>storedJudgements([{...ledger[0],judgements:[
+  ...labelEdition(label),...labelEdition(id)]}],dictionary),/Irreversible class/)

@@ -1,3 +1,4 @@
+import { addresses } from './addresses.mjs'
 import assert from 'node:assert/strict'
 import { json, checked } from './text.mjs'
 
@@ -60,6 +61,7 @@ export function interpretation(data, findings) {
   exhausted('hierarchy projection',projectionExtra)
   const {notes,journey,review,experiments,derivations,headComparisons,...claimsExtra} = claims
   exhausted('findings',claimsExtra)
+  const ids = addresses(data)
   const records = laws(book)
   const fact = (kind,id,value) => records.push([[kind,id], value])
   function relation(kind, table) {
@@ -87,20 +89,23 @@ export function interpretation(data, findings) {
     for (const [head,support,outcome] of tuples('carrier',3,carriers)) fact('carrier',[id,head],{support,outcome})
   }
 
-  for (const {proposition,attributions,evidence,candidates,...other} of propositions) {
+  for (const {proposition:subject,attributions,evidence,candidates,...other} of propositions) {
     exhausted('proposition',other)
+    const proposition = ids.proposition(subject)
     fact('proposition',proposition,true)
     for (const [source,claims] of Map.groupBy(tuples('attribution',2,attributions),([source])=>source)) {
       const assertions = claims.map(([,credit])=>{
         // Excerpt spellings belong to the quotation and printer. Retain the decision.
+        if (credit.witness) credit = {...credit,witness:ids.address(credit.witness)}
         if (!credit.review) return credit
         const {raw,rendered,printed,...review} = credit.review
         return {...credit,review}
       })
       fact('attribution',[proposition,source],sorted(assertions))
     }
-    for (const [key,...result] of evidence) fact('evidence',[proposition,key],result)
-    for (const [head,trial] of Object.entries(candidates ?? {})) fact('candidate',[proposition,head],trial)
+    for (const [key,...result] of evidence) fact('evidence',[proposition,ids.address(key)],result)
+    for (const [head,trial] of Object.entries(candidates ?? {})) fact('candidate',[proposition,head],
+      trial.kind==='reuses' ? {...trial,contents:ids.address(trial.contents)} : trial)
   }
   for (const [law,heads] of tuples('trial',2,trials))
     for (const [head,...outcome] of heads) fact('trial',[law,head],outcome)
@@ -113,10 +118,10 @@ export function interpretation(data, findings) {
     fact('relationship',[from ?? classId,to ?? presentationId],{...rest,...(assumptions && {assumptions})})
   for (const {id,term,name,signature,...extra} of operations) {
     exhausted('operation',extra)
-    fact('operation',id,term)
+    fact('operation',ids.address(id),term)
   }
   for (const {class:owner,operation,witness,basis,display,effectDisplay,signature,...rest} of provisions)
-    fact('provision',[owner,operation,witness,basis],rest)
+    fact('provision',[owner,ids.address(operation),witness,basis],rest)
   for (const {id,a,b,...flip} of pairs) fact('flip',[a,b],flip)
   for (const {id,cells,rows,name,shape,boundary,charts,...extra} of slices) {
     exhausted('slice',extra)
@@ -130,40 +135,49 @@ export function interpretation(data, findings) {
     }
     for (const {operation,direction,requires,strong,display,name,signature,term,...other} of rows ?? []) {
       exhausted('slice row',other)
-      fact('slice',[id,operation],{operation,direction,requires,strong})
+      fact('slice',[id,ids.address(operation)],{operation:ids.address(operation),direction,requires,strong})
     }
   }
   for (const {instance,members,laws,keys,unit,binary,kinds,implementations,assumptions,refs,title,...extra} of interactions) {
     exhausted('interaction',extra)
     fact('interaction',[instance,members],{laws:sorted(laws),keys,unit,binary,kinds,implementations})
   }
-  relation('member',members)
+  for (const [id,m] of Object.entries(members))
+    fact('member',ids.method(id),{...m,class:ids.owner(m.class),operation:ids.address(m.operation),
+      ...(m.source && {source:ids.method(m.source)})})
   for (const {left,right,laws,...extra} of mixed) {
     exhausted('mixed law',extra)
-    fact('mixed',[left,right],sorted(laws))
+    fact('mixed',[ids.method(left),ids.method(right)],sorted(laws))
   }
   for (const [id,{trials,...slot}] of Object.entries(slots)) {
-    fact('slot',id,slot)
+    fact('slot',id,{...slot,base:ids.owner(slot.base),fillers:slot.fillers.map(ids.method),
+      prototype:ids.method(slot.prototype),adapters:Object.fromEntries(
+        Object.entries(slot.adapters).map(([k,v])=>[ids.method(k),v]))})
     for (const {law,methods,...result} of trials)
-      fact('slot trial',[id,law,methods,result.domain.carrier],result)
+      fact('slot trial',[id,law,methods.map(ids.method),result.domain.carrier],result)
   }
 
   // Release-relative deltas are not claims about the current hierarchy.
   for (const [kind,edges] of Object.entries({added,suppressed,slotEdges,redundantCurrent}))
-    for (const [parent,child,...terms] of edges) fact(kind,[parent,child],terms)
-  for (const [kind,table] of Object.entries({conjunctions,operationSlots,pairFamilies,slotParents})) relation(kind,table)
+    for (const [parent,child,...terms] of edges) fact(kind,[ids.owner(parent),ids.owner(child)],terms)
+  for (const [kind,table] of Object.entries({conjunctions,slotParents}))
+    for (const [id,parents] of Object.entries(table)) fact(kind,ids.owner(id),parents.map(ids.owner))
+  for (const [id,role] of Object.entries(operationSlots)) fact('operationSlots',ids.owner(id),role)
+  for (const [id,[base,apply,zip,...laws]] of Object.entries(pairFamilies))
+    fact('pairFamilies',ids.owner(id),[ids.owner(base),ids.owner(apply),ids.owner(zip),...laws])
   for (const [id,[support,level,links,models,...extra]] of Object.entries(assessments)) {
     exhausted('proposal',extra)
-    fact('proposal',id,{support,level,links:sorted(links)})
-    for (const [head,...result] of models) fact('model',[id,head],result)
+    fact('proposal',ids.address(id),{support,level,links:sorted(links.map(ids.address))})
+    for (const [head,...result] of models) fact('model',[ids.address(id),head],result)
   }
 
   for (const {slug,headline,argument,place,...note} of notes)
-    fact('claim',slug,note)
-  for (const [kind,table] of Object.entries({experiments,derivations,headComparisons})) relation(kind,table)
+    fact('claim',slug,ids.note(note))
+  for (const [kind,table] of Object.entries({experiments,derivations})) relation(kind,table)
+  for (const [id,n] of Object.entries(headComparisons)) fact('headComparisons',ids.address(id),n)
   for (const [family,rows] of Object.entries(findings)) {
     for (const {id,sourceRefs,...body} of rows)
-      fact('finding',[family,id],{...body,sourceRefs:sorted(sourceRefs)})
+      fact('finding',[family,ids.finding(id)],{...ids.note(body),sourceRefs:sorted(sourceRefs)})
   }
   for (const [name,rows] of Map.groupBy(records,([[tag]])=>tag)) fact('count',name,rows.length)
   return checked(records)
