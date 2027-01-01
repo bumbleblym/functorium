@@ -39,3 +39,17 @@ for (const n of [-1, 0.5, counts[0] + 1]) {
 const misplaced = structuredClone(views.instances)
 misplaced.columns.owner.values[0] = 'missing owner'
 assert.throws(() => unpackViews({ ...views, instances: misplaced }), /Unknown instance owner/)
+
+// Transport each credit beside the passage it cites. A corrupt row must
+// never attach the credit to a different proposition or lose it silently.
+const claims = structuredClone(views)
+const facts = claims.lawBook.facts
+const total = catalogue.lawBook.facts.propositions.reduce((n,r) => n + r.attributions.length, 0)
+assert(total > 0 && facts.propositions.every(row => !('attributions' in row)))
+const issued = facts.readings.flatMap(r => (r.functorium ?? []).flatMap(e => e.entry.credits ?? []))
+assert(issued.length > 0 && issued.length < total)
+issued[0][0] = facts.propositions.length
+assert.throws(() => unpackViews(claims), /Unknown proposition/)
+const wrongLaw = structuredClone(views)
+wrongLaw.atlas.parallel.mixed[0].laws[0] = views.lawRefs.length
+assert.throws(() => unpackViews(wrongLaw), /Unknown law reference/)

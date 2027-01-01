@@ -1,7 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { allocate, allocateModules } from './web/stations.js'
 import { polaris } from './polaris.mjs'
-import { mapTables, mapSignatures } from './web/columns.js'
+import { mapTables, mapSignatures, mapClaims, packCredits } from './web/columns.js'
 
 function dictionary() {
   const indices = new Map(), values = []
@@ -38,10 +38,11 @@ export function buildViews() {
     }
     return [owner, { ...concept, instances: concept.instances.length }]
   }))
-  const views = mapTables({ ...shared, concepts }, pack)
+  const { index: law, values: lawRefs } = dictionary()
+  const views = mapTables(mapClaims({ ...shared, concepts }, law, packCredits), pack)
   const { index, values: signatures } = dictionary()
   const atlas = mapSignatures(views.atlas, index)
-  writeFileSync('dist/views.json', JSON.stringify({ ...views, atlas, signatures, instances: pack(rows) }))
+  writeFileSync('dist/views.json', JSON.stringify({ ...views, atlas, signatures, lawRefs, instances: pack(rows) }))
   writeFileSync('dist/frontier.json', JSON.stringify(findings))
 }
 

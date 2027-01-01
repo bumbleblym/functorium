@@ -41,7 +41,73 @@ function unpack({ size, columns }) {
   return rows
 }
 
-export function unpackViews({ instances, concepts, signatures, ...data }) {
+// Place each credit next to its quotation for the site's compressed
+// download. The coordinates below restore property order within the
+// proposition table only. The passage identity always comes from sourceRef.
+function mapPassages(x, convert) {
+  if (Array.isArray(x)) return x.map(y => mapPassages(y, convert))
+  if (!x || typeof x !== 'object') return x
+  if (x.sourceRef) return convert(x)
+  const out = {}
+  for (const key of Object.keys(x)) out[key] = mapPassages(x[key], convert)
+  return out
+}
+
+export function packCredits({ propositions, readings, ...facts }) {
+  const bySource = new Map()
+  const rows = propositions.map(({ attributions, ...row }, i) => {
+    attributions.forEach(([key, credit], j) => {
+      if (!bySource.has(key)) bySource.set(key, [])
+      bySource.get(key).push([i, j, credit])
+    })
+    return row
+  })
+  const sources = mapPassages(readings, p => {
+    const [key] = p.sourceRef
+    const credits = bySource.get(key)
+    bySource.delete(key)
+    return credits ? { ...p, credits } : p
+  })
+  if (bySource.size) throw Error('Unresolved passage credit')
+  return { ...facts, propositions: rows, readings: sources }
+}
+
+function unpackCredits({ propositions, readings, ...facts }) {
+  const rows = propositions.map(p => ({ ...p, attributions: [] }))
+  const sources = mapPassages(readings, ({ credits = [], ...p }) => {
+    for (const [i, j, credit] of credits) {
+      if (!rows[i]) throw Error('Unknown proposition ' + i)
+      const list = rows[i].attributions
+      if (list[j]) throw Error('Duplicate attribution')
+      list[j] = [p.sourceRef[0], credit]
+    }
+    return p
+  })
+  return { ...facts, propositions: rows, readings: sources }
+}
+
+// A claim and the parallel-slot report often cite the same law.
+export function mapClaims({ lawBook, lawAssessment, atlas, ...rest }, ref, credits) {
+  const { parallel } = atlas
+  const laws = row => ({ ...row, laws: row.laws.map(ref) })
+  const pairs = pair => ({ ...pair, instances: pair.instances.map(r => ({ ...r, law: ref(r.law) })) })
+  const bags = parallel.bags.map(b => ({ ...b, pairs: b.pairs.map(pairs) }))
+  const table = rows => rows.map(([id, ...values]) => [ref(id), ...values])
+  const facts = credits(lawBook.facts)
+  for (const row of facts.propositions) {
+    const p = row.proposition
+    if (p.kind === 'lawAt') {
+      const [id, ...args] = p.contents
+      row.proposition = { ...p, contents: [ref(id), ...args] }
+    }
+  }
+  return { ...rest, lawAssessment: table(lawAssessment),
+    lawBook: { ...lawBook, facts, trials: table(lawBook.trials) },
+    atlas: { ...atlas, parallel: { ...parallel, bags,
+      mixed: parallel.mixed.map(laws), effects: parallel.effects.map(laws) } } }
+}
+
+export function unpackViews({ instances, concepts, signatures, lawRefs, ...data }) {
   const classes = Object.fromEntries(Object.entries(concepts).map(([id, c]) =>
     [id, { ...c, instances: [] }]))
   for (const { owner, type, ...row } of unpack(instances)) {
@@ -56,5 +122,8 @@ export function unpackViews({ instances, concepts, signatures, ...data }) {
     if (!Number.isInteger(i) || !signatures[i]) throw Error('Unknown signature ' + i)
     return signatures[i]
   })
-  return { ...views, atlas, concepts: classes }
+  return mapClaims({ ...views, atlas, concepts: classes }, i => {
+    if (!Number.isInteger(i) || !lawRefs[i]) throw Error('Unknown law reference ' + i)
+    return lawRefs[i]
+  }, unpackCredits)
 }
