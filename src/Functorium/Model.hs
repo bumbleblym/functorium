@@ -387,9 +387,9 @@ instance FromJSON Catalogue where
           Just k -> length [() | DeclaredInstance key _ _ <- rows k, key == h] == 1
           Nothing -> False
     let wellFormed k = let ks = [key | DeclaredInstance key _ _ <- rows k]
-                       in all (publicAddress . instanceType) (rows k) &&
+                       in all (portableAddress . instanceType) (rows k) &&
                           length ks == length (rows k) &&
-                          all (\key -> not (null key) && all publicAddress key) ks
+                          all (\key -> not (null key) && all portableAddress key) ks
     unless (all wellFormed (Map.keys declared)) (fail "Missing instance head")
     unless (Map.keys sources == map Class (Map.keys declared)) (fail "Invalid law source")
     either (fail . Text.unpack) pure (validateArticles record [(c,s) | (Class c,s) <- Map.toList sources])

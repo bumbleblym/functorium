@@ -11,7 +11,8 @@ import Control.Monad (forM, unless)
 import Functorium.Constructors (byGHC)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Identifiers as C
-import Functorium.Reify (binder, inClosure, validClosure, exposedClass, predicate, readType, split, reifyTy, variable, variables, names)
+import Functorium.ClassNames (exposedClass)
+import Functorium.Reify (binder, inClosure, validClosure, predicate, readType, split, reifyTy, variable, variables, names)
 import qualified Functorium.Ty as T
 import qualified Functorium.Variance as V
 import Language.Haskell.TH

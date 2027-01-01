@@ -1,14 +1,13 @@
 -- The derived instances are also compiled by Haddock. Keep
 -- their code generation small and share the public-name lookups.
 {-# OPTIONS_GHC -O0 #-}
-{-# OPTIONS_GHC -F -pgmF ./import-modules #-}
 {-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE DeriveGeneric, PackageImports, QuasiQuotes #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Shared identities for the catalogue and its operation witnesses.
 module Functorium.Identifiers
-  ( Package (..), packageName, knownPackage, classSources, classNamespace, publicAddress, ClassId (..), PresentationId (..), ConceptId (..), conceptName, conceptKey, classKey, classRoute, parseName
+  ( Package (..), packageName, knownPackage, classSources, classNamespace, ClassId (..), PresentationId (..), ConceptId (..), conceptName, conceptKey, classKey, classRoute, parseName
   ) where
 
 import Data.Ord (comparing)
@@ -183,15 +182,6 @@ data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Pr
 data PresentationId = Semigroupal | Monoidal | SumPairing | SumUnit | Join | UnitAndJoin | ExternalForm Text
   deriving (Data, Eq, Show)
 
--- Module exposure is a property of the installed database. A portable
--- address has the additional requirement that it name a stable API,
--- even when the defining library also exposes implementation modules.
--- Check portable identifiers on input too, including a head embedded
--- in a generated support identifier. Display text is not an address.
-publicAddress :: Text -> Bool
-publicAddress t = not (T.null (T.strip t)) && not (any (`T.isInfixOf` t)
-  ["-internal:", "-internal-", ":Internal.", ".Internal."])
-
 -- | A reference to either kind of catalogue entry.
 data ConceptId = Class ClassId | Form PresentationId
   deriving (Data, Eq, Ord, Show)
@@ -205,11 +195,6 @@ conceptName (Form UnitAndJoin) = "Unit & join"
 conceptName (Form (ExternalForm t)) = t
 conceptName (Form f) = T.pack (show f)
 
--- The installed units are supplied by the same package database as
--- instance discovery. Unit hashes must never enter a public identity.
-unitPackages :: [(String,String)]
--- Units and packages.
-
 -- | Cross-release identity of a quoted declaration. Use the module of
 -- its public import, including when the defining module is private.
 classKey :: ClassId -> Text
@@ -218,9 +203,8 @@ classKey c = classKeys Map.! c
 
 classKeys :: Map.Map ClassId Text
 classKeys = Map.fromList
-      [(k,T.intercalate "/" ["class",T.pack (packages Map.! unit),T.pack home,T.pack (TH.nameBase n)])
-      | (k,unit,home,n) <- classSources]
-  where packages = Map.fromList unitPackages
+      [(k,T.intercalate "/" ["class",T.pack pkg,T.pack home,T.pack (TH.nameBase n)])
+      | (k,pkg,home,n) <- classSources]
 
 conceptKey :: ConceptId -> Text
 conceptKey (Class c) = classKey c

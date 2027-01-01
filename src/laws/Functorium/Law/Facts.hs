@@ -249,7 +249,7 @@ project index = do
   forM_ rows $ \(Row p cs ts _) -> do
     unless (not (null cs) && nub cs == cs) (fail ("Missing or duplicate attribution for " ++ show p))
     case p of
-      LawAt _ (Heads hs) _ -> unless (sort (nub hs) == hs && not (null hs) && all (\h -> not (null h) && all publicAddress h) hs)
+      LawAt _ (Heads hs) _ -> unless (sort (nub hs) == hs && not (null hs) && all (\h -> not (null h) && all portableAddress h) hs)
         (fail "Invalid proposition heads")
       _ -> pure ()
     forM_ [vs | (_,c) <- cs, Just vs <- [about c]] $ \vs ->

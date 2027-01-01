@@ -136,7 +136,7 @@ instance FromJSON LawIdentifier where
       "local" -> pure (Local n)
       "builtin" -> do
         g <- Global <$> o .: "module" <*> o .: "arity"
-        unless (not (Text.null n) && publicAddress (publicModule g <> "." <> n)) (fail "Invalid quoted name")
+        unless (not (Text.null n) && portableAddress (publicModule g <> "." <> n)) (fail "Invalid quoted name")
         pure (Builtin n g)
       _ -> fail "Unknown law identifier kind"
 

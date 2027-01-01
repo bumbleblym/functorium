@@ -838,9 +838,9 @@ checkCatalogue = do
              _ -> False
       _ -> False
   check "private paths cannot enter keys or supporting statement addresses" $
-    all (not . publicAddress) ["ghc-internal:Max", "search/Alt/x/ghc-internal:Par1",
+    all (not . portableAddress) ["ghc-internal:Max", "search/Alt/x/ghc-internal:Par1",
       "containers:Data.Sequence.Internal.Seq", "search/Alt/x/p:Internal.T"] &&
-    publicAddress "base:GHC.Generics.Par1"
+    portableAddress "base:GHC.Generics.Par1"
   check "compiler-private prerequisite and builtin paths fail decoding" $
     let hidden = Builtin "id" (Global "GHC.Internal.Base" Nothing) :: LawIdentifier
         alter entry = entry { documentation = doc { instances = map rewrite (instances doc) } }
@@ -1333,10 +1333,10 @@ checkCatalogue = do
                       && address /= conceptName (Class k) && eitherDecode (encode address) == Right k
     in not (null rows) && all linked rows && nub (map snd rows) == map snd rows
   check "wire identities may be newer than the local declarations" $
-    let futureKey = "class/young-package/New.Module/ZippedLater"
+    let futureKey = "class/young-package-internal/New.Internal.Module/ZippedLater"
         renameWire key = Map.findWithDefault key key (Map.fromList
           [(conceptName (Class ZipWithKey),"ZippedLater"),(conceptKey (Class ZipWithKey),futureKey),("$" <> conceptKey (Class ZipWithKey),"$" <> futureKey),(conceptName (Form UnitAndJoin),"Updated presentation"),
-           ("ApplyTransformation","ApplyTransformationV2"),("witherable","young-package")])
+           ("ApplyTransformation","ApplyTransformationV2"),("witherable","young-package-internal")])
         future (JSON.Object o) = JSON.Object (KeyMap.fromList
           [(Key.fromText (renameWire (Key.toText k)),future v) | (k,v) <- KeyMap.toList o])
         future (JSON.Array xs) = JSON.Array (fmap future xs)
@@ -1347,7 +1347,7 @@ checkCatalogue = do
       Success c -> toJSON c == wire && isLeft (checkBuild c) &&
         Map.member (Class (ExternalClass futureKey)) (concepts c) &&
         Map.member (Form (ExternalForm "Updated presentation")) (concepts c) &&
-        Map.member (ExternalPackage "young-package") (packages c) &&
+        Map.member (ExternalPackage "young-package-internal") (packages c) &&
         ExternalSet "ApplyTransformationV2" `elem` map lawSetId (lawSets c) &&
         broken c { concepts = Map.delete (Class (ExternalClass futureKey)) (concepts c) }
       Error e -> error e

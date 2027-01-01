@@ -2,7 +2,7 @@
 
 -- | One account of class declarations, instance contexts and witness types.
 module Functorium.Reify
-  ( readCatalogue, validClosure, exposedClass, inClosure, Names, variables, names, split, variable, binder, predicate, reifyTy, readType, named ) where
+  ( readCatalogue, validClosure, inClosure, Names, variables, names, split, variable, binder, predicate, reifyTy, readType, named ) where
 
 import Control.Monad (forM, unless)
 import Data.Data (Data, cast, gmapQ)
@@ -248,33 +248,52 @@ readClass units classes (cls,pkg,source,n) = do
     pure (Decl cls n pkg (Text.pack source) params inferred associated ps deps ms (map snd (sortOn fst is))))
   where bodyOf t = let (_,_,body) = split t in body
 
--- Look up a public export by exact GHC identity. Prefer an exposed defining
--- module, then a short re-export in the same package. Search public GHC.*
--- modules too, after the ordinary library modules.
+-- The package database supplies the imports. Resolve the qualified name
+-- through each alias, so a homonym can never establish a re-export.
 type Export = (String,String,String)
 
-publicHome :: Homes -> [Export] -> Name -> Q (Maybe (String,String))
-publicHome homes modules n = search (sortOn priority modules)
+exportOf :: [Export] -> Name -> Q (Maybe (String,String))
+exportOf = findExport (\_ _ -> True)
+
+findExport :: (String -> String -> Bool) -> [Export] -> Name -> Q (Maybe (String,String))
+findExport _ [] _ = pure Nothing
+findExport accept ((p,m,alias):ms) n = do
+  let resolve = if nameSpace n == Just TcClsName then lookupTypeName else lookupValueName
+  found <- resolve (alias ++ "." ++ nameBase n)
+  if found == Just n && accept p m then pure (Just (p,m)) else findExport accept ms n
+
+-- All exposed imports compete for an external predicate. Break ties
+-- within the catalogue's packages by preferring the definition, then
+-- the shortest extension of an existing public import path.
+predicateHome :: Homes -> [(String,String)] -> [Export] -> Name -> Q (Maybe (String,String))
+predicateHome homes imports exposed = resolve
   where
-    occ = nameBase n
+    paths = Map.fromListWith Set.union
+      [(pkg,Set.fromList (prefixes path)) | (pkg,path) <- imports]
+    prefixes path = [take i path | (i,'.') <- zip [0..] path] ++ [path]
+    distance pkg path = length (filter (`Set.notMember` known) (prefixes path))
+      where known = Map.findWithDefault Set.empty pkg paths
+    ranked = sortOn (\(p,m,_) -> (distance p m, length m, m, p)) exposed
+    resolve n = exportOf (sortOn priority ranked) n
+      where priority (p,m,_) = (Map.notMember p paths, p /= packageOf homes n, Just m /= nameModule n)
+
+-- Only data constructors, types in instance heads and quoted values
+-- require portable spellings. Missing spellings leave the evidence intact.
+portableHome :: Homes -> [Export] -> Name -> Q (Maybe (String,String))
+portableHome homes modules n = findExport permitted (sortOn priority modules) n
+  where
+    permitted p m = portableAddress (Text.pack (p ++ ":" ++ m ++ "." ++ nameBase n))
     unit = packageOf homes n
     scope = fromMaybe "" (nameModule n)
     preferred = if "GHC." `isPrefixOf` scope then "base" else unit
     priority (p,m,_) = (p /= preferred, p /= unit || m /= scope, "GHC." `isPrefixOf` m, length m, m)
-    -- Some instance heads contain unexported implementation types. Keep
-    -- their declarations for inference, but never manufacture an address.
-    search [] = pure Nothing
-    search ((p,m,alias):ms) = do
-      let resolve = if nameSpace n == Just TcClsName then lookupTypeName else lookupValueName
-      found <- resolve (alias ++ "." ++ occ)
-      if found == Just n then pure (Just (p,m)) else search ms
 
 -- GHC's syntax constructors (for example list cons) can be quoted but
 -- have no ordinary lookupValueName entry. Verify the constructor by
 -- reification and its built-in result type in the exposed defining module.
 valueHome :: Homes -> [Export] -> Name -> Q String
 valueHome homes modules n = do
-  found <- publicHome homes modules n
+  found <- portableHome homes modules n
   case found of
     Just (_,m) -> pure m
     Nothing -> do
@@ -282,7 +301,7 @@ valueHome homes modules n = do
       case info of
         DataConI con t parent | con == n, intrinsic (result t) -> do
           let defining = [e | e@(_,m,_) <- modules, Just m == nameModule n]
-          publicHome homes defining parent >>= maybe missing (pure . snd)
+          portableHome homes defining parent >>= maybe missing (pure . snd)
         _ -> missing
   where
     missing = fail ("No public export for quoted value " ++ show n)
@@ -331,20 +350,15 @@ validClosure modules packages = distinct ids && distinct aliases &&
     aliases = [alias | (_,_,alias) <- modules]
     distinct xs = not (null xs) && length xs == Set.size (Set.fromList xs)
 
--- The public import may be a re-export. Its unit, not the unit
--- defining the name, must expose that particular module.
-exposedClass :: [Export] -> Homes -> String -> String -> Maybe String
-exposedClass modules homes unit modul = do
-  pkg <- Map.lookup unit homes
-  if any (\(p,m,_) -> p == pkg && m == modul) modules then Just pkg else Nothing
-
 readCatalogue :: [Export] -> [(String,String)] -> [(C.ClassId,String,String,Name)] -> Q Exp
 readCatalogue exposed packages quoted = do
   let homes = Map.fromList packages
-  sources <- forM quoted $ \(cls,unit,modul,n) -> case exposedClass exposed homes unit modul of
-    Nothing -> fail ("Class import not exposed in the evidence closure: " ++ modul ++ " " ++ unit)
-    Just pkg -> pure (cls,C.knownPackage (Text.pack pkg),modul,n)
   unless (validClosure exposed packages) (fail "Empty package closure or ambiguous public import alias")
+  sources <- forM quoted $ \(cls,pkg,modul,n) -> do
+    let imported = [e | e@(p,m,_) <- exposed, p == pkg, m == modul]
+    found <- exportOf imported n
+    unless (found == Just (pkg,modul)) (fail ("Class import does not export " ++ show n))
+    pure (cls,C.knownPackage (Text.pack pkg),modul,n)
   -- Both passes read every declaration independently. Resolve exports
   -- once for the identical ordered inventory of GHC Names.
   forward@(rows,classes,contexts) <- collect homes sources
@@ -353,13 +367,9 @@ readCatalogue exposed packages quoted = do
     "reading depends on source order: " ++ show
     [(classId x,length (instanceDecls x),length (instanceDecls y))
     | (x,y) <- zip classes reversed, x /= y]
-  -- Every exposed module contributed to the reading above. Only apply
-  -- the portable address policy when choosing homes for publication.
-  let modules = [e | e@(p,m,_) <- exposed, C.publicAddress (Text.pack (p ++ ":" ++ m ++ "."))]
-      require n = publicHome homes exposed n >>= maybe (fail ("No public export for " ++ show n)) pure
-  keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> (Text.pack p,Text.pack m,Text.pack (nameBase n))) <$> publicHome homes modules n
+  let resolve = predicateHome homes [(pkg,m) | (_,pkg,m,_) <- quoted] exposed
   predicates <- forM contexts $ \n -> do
-    (p,m) <- require n
+    (p,m) <- resolve n >>= maybe (fail ("No public export for " ++ show n)) pure
     bare <- barePredicate homes n
     -- Read the predicate kind from its GHC identity. Inferred kind
     -- variables are scoped separately from its visible arguments.
@@ -371,8 +381,11 @@ readCatalogue exposed packages quoted = do
         label = if bare then nameBase n else m ++ "." ++ nameBase n
     ks <- arguments ty
     pure (n,named label,ks,(Text.pack p,Text.pack m))
+  keys <- forM rows $ \(n,_,_) -> do
+    home <- portableHome homes exposed n
+    pure (fmap (\(p,m) -> (Text.pack p,Text.pack m,Text.pack (nameBase n))) home)
   values <- forM quotedNames $ \(_,n) -> do
-    m <- valueHome homes modules n
+    m <- valueHome homes exposed n
     pure (n,Text.pack m)
   let public = catMaybes keys
   unless (length public == Set.size (Set.fromList public)) (fail "Ambiguous public type identity")

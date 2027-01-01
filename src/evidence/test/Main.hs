@@ -30,8 +30,12 @@ main = do
           not (validClosure [home] []) && not (validClosure [home] (units ++ units)) &&
           not (validClosure [home] [("opaque","p")]))
     (fail "Package closure lost identity or accepted duplicate import aliases")
-  let resolve = exposedClass [("p-3d","Data.Internal.A","A"),home] (Map.fromList units)
-  unless (resolve "opaque" "Data.Internal.A" == Just "p-3d" &&
+  let resolve = exposedClass [(["opaque"],"p-3d",["Data.Internal.A","Data.X"]),
+                              (["sibling"],"p-3d",["Data.Y"]),
+                              (["other"],"q-internal",["Internal.B"])]
+  unless (resolve "opaque" "Data.Internal.A" == Just ("p-3d","Data.Internal.A") &&
+          resolve "other" "Internal.B" == Just ("q-internal","Internal.B") &&
+          resolve "sibling" "Data.X" == Nothing &&
           resolve "opaque" "Data.Hidden" == Nothing && resolve "other" "Data.X" == Nothing)
     (fail "Public class import must be exposed by its own unit, regardless of spelling")
   -- A homonym has one route for each declaration, and an import can

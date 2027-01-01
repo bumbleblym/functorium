@@ -13,7 +13,7 @@ module Functorium.Law.Reading
   , opts, validPin, validDate, validTime, namedKey, validateReview, pinKinds
   , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), Binding (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
-  , checkHistory, publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
+  , checkHistory, portableAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
   ) where
 
 import Functorium.ProposalEvidence (Trial, checkInputs, counts, contrasts, domainValues)
@@ -34,9 +34,9 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import GHC.Generics (Generic)
-import Functorium.Declarations (ClassDecl (..), headKey, declarations, methodLabel, packageVersions, sourceVersions)
+import Functorium.Declarations (portableAddress, ClassDecl (..), headKey, declarations, methodLabel, packageVersions, sourceVersions)
 import Functorium.Law.Syntax (LawSetId (..), LawF (premises, terms), Premise (Assuming), Term ((:@)))
-import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, parseName, publicAddress)
+import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, parseName)
 
 -- This tree is the interpreted projection. Each stored reading and its
 -- re-export pins carry the edition actually reviewed.
@@ -646,7 +646,7 @@ validateContent record book = do
           Explains{} -> True
           Summary{} -> True
           StatedType _ k -> nonblank k
-          StatedInstance _ h -> not (null h) && all publicAddress h
+          StatedInstance _ h -> not (null h) && all portableAddress h
           ExpectationFor k (LawSubject r) _ _ -> nonblank k && Map.member r bookIndex
           Models k j _ -> nonblank k && nonblank j
           _ -> False
@@ -674,7 +674,7 @@ validateContent record book = do
       case docDisposition e of
         Proposes{} -> pure ()
         StatedType _ k -> unless (nonblank k) (problem "Missing method")
-        StatedInstance _ h -> unless (not (null h) && all publicAddress h) (problem "Missing instance")
+        StatedInstance _ h -> unless (not (null h) && all portableAddress h) (problem "Missing instance")
         Omitted _ why q -> do
           reason why
           unless (all (\t -> nonblank t && t `Text.isInfixOf` quote) q) (problem "Missing omitted quotation")
@@ -692,7 +692,7 @@ validateContent record book = do
               valid dest = Map.member dest refs || Set.member dest unresolved
           unless (valid k) (problem "Unknown or imprecise reference")
         Written r force review -> do
-          let named (NamedHead n vs) = publicAddress n && all nonblank vs && nub vs == vs
+          let named (NamedHead n vs) = portableAddress n && all nonblank vs && nub vs == vs
               check names = unless (all named names && distinct (map namedKey (toList names)))
                                  (problem "Missing or duplicate instance name")
               distinct xs = nub xs == xs
@@ -852,11 +852,11 @@ validateEvidence book known record results = do
   -- proof steps or the book. The linked set must equal all evidence keys
   -- below, so this also checks the public addresses of every statement.
   forM_ results $ \t -> do
-    unless (publicAddress (caseSupport t)) (Left "Invalid observation support")
+    unless (portableAddress (caseSupport t)) (Left "Invalid observation support")
     case caseSubject t of
       LawSubject _ -> pure ()
       ProposalSubject k ->
-        unless (nonblank k && not (null (caseInstance t)) && all publicAddress (caseInstance t) &&
+        unless (nonblank k && not (null (caseInstance t)) && all portableAddress (caseInstance t) &&
                 caseSupport t == modelId k (Text.intercalate "/" (caseInstance t)))
           (Left ("Invalid model identity for " <> caseSupport t))
   unless (Set.size (Set.fromList keys) == length keys) (Left "Duplicate observation")

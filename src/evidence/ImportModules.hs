@@ -57,10 +57,12 @@ closure database packages = traverse root packages >>= walk Map.empty
       | otherwise = Left ("Missing installed dependency " ++ key)
 
 -- TH reports wired-in names under their unversioned unit identity.
-units :: [Unit] -> [(String,String)]
-units us = Set.toList . Set.fromList $
-  [(key,package u) | u <- us, key <- identifier u : [package u | package u `elem` wired]]
+unitIds :: Unit -> [String]
+unitIds u = identifier u : [package u | package u `elem` wired]
   where wired = map unitIdString wiredInUnitIds
+
+units :: [Unit] -> [(String,String)]
+units us = Set.toList (Set.fromList [(key,package u) | u <- us, key <- unitIds u])
 
 aliases :: [Unit] -> [(String,String,String)]
 aliases us = [(p,m,"Exposed" ++ show i) | (i,(p,m)) <- zip [1::Int ..] entries]
@@ -75,7 +77,8 @@ preprocess us original src = unlines $
       ["import qualified " ++ show p ++ " " ++ m ++ " as " ++ a | (p,m,a) <- modules]
     emit "  -- Read the installed closure." =
       ["  let exposedModules = " ++ show modules, "      installedUnits = " ++ show (units us)]
-    emit "-- Units and packages." = ["unitPackages = " ++ show (units us)]
+    emit "-- Class imports." =
+      ["installedImports = " ++ show [(unitIds u, package u, exposed u) | u <- us]]
     emit line = [line]
 
 main :: IO ()

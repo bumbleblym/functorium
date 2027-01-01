@@ -181,8 +181,17 @@ identity. A class head carries its compiler identity. Grouping the
 quoted classes by occurrence reveals which ones need a namespace.
 An export key, a link anchor and a base name serve distinct purposes.
 The catalogue identifies a dictionary by package, public module and
-occurrence, including in signature requirements. A local requirement
-has its own namespace. Source and proposal addresses stay stable.
+occurrence, including in signature requirements. The installed unit
+of a quoted import must expose that module, and GHC must resolve the
+import to the exact declaration. A second unit with the same package
+name cannot supply its exposure. No module spelling implies visibility.
+
+For predicates outside the catalogue every exposed export of the same
+GHC name is eligible. Prefer packages already supplying classes, then
+the defining package and module. Break ties by the fewest additional
+components beyond an existing import path in that package, then by
+length and lexical order. A local requirement has its own namespace.
+Source and proposal addresses stay stable.
 For display, the shortest module path wins, with an eponymous module
 preferred on ties. The nearest distinguishing component supplies a
 qualifier, abbreviated to six letters when unique. Associated families
@@ -217,8 +226,9 @@ exposed modules. Every exposed module participates in discovery,
 regardless of spelling. Discovery must be independent of import order.
 Completeness is relative to that environment.
 
-Only after discovery do we select portable addresses. Public heads
-identify constructors by exported names and preserve
+Instance heads and quoted values have an additional portability check
+on their exported spellings. It cannot exclude an import from class
+lookup. Public heads identify constructors by exported names and preserve
 argument order and variable sharing. A head without a public spelling
 remains compiler evidence. Every such exclusion has a reviewed reason.
 The public rows and exclusions together account for every declaration,

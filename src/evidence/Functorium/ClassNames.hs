@@ -1,8 +1,9 @@
+{-# OPTIONS_GHC -F -pgmF ./import-modules #-}
 {-# LANGUAGE TemplateHaskell #-}
 
 -- | Quote public class names together. GHC resolves each import and
 -- declaration. A re-export has a public home and a defining identity.
-module Functorium.ClassNames (declareClasses) where
+module Functorium.ClassNames (declareClasses, exposedClass) where
 
 import Control.Monad (forM, unless)
 import Data.Data (Data)
@@ -12,7 +13,21 @@ import Data.Text (Text, pack)
 import GHC.Generics (Generic)
 import Language.Haskell.TH
 import Language.Haskell.TH.Quote (QuasiQuoter(..))
-import Language.Haskell.TH.Syntax (Module(..), ModName(..), PkgName(..), dataToExpQ)
+import Language.Haskell.TH.Syntax (Module(..), ModName(..), PkgName(..), dataToExpQ, addDependentFile)
+
+-- Retain the unit boundary through lookup. A different installed unit of
+-- the same package may expose a module that this import cannot name.
+type Installed = ([String],String,[String])
+
+installedImports :: [Installed]
+-- Class imports.
+
+exposedClass :: [Installed] -> String -> String -> Maybe (String,String)
+exposedClass database unit modul =
+  case [(pkg,m) | (units,pkg,modules) <- database, unit `elem` units,
+                  m <- modules, m == modul] of
+    [home] -> Just home
+    _ -> Nothing
 
 -- Ordinary TH NameG quotes discard the import path. Preserve it during
 -- lookup so that the chosen source of e.g. Functor remains Data.Functor.
@@ -44,12 +59,15 @@ parts name = case break (== '.') name of
 
 declarations :: String -> Q [Dec]
 declarations quoted = do
+  mapM_ addDependentFile ["./import-modules","ImportModules.hs","functorium-evidence.cabal"]
   ModuleInfo imports <- reifyModule =<< thisModule
   resolved <- forM (words quoted) $ \qualified -> do
     cls <- lookupTypeName qualified >>= maybe (fail ("Unknown class " ++ qualified)) pure
     let source = take (length qualified - length (nameBase cls) - 1) qualified
     case [unit | Module (PkgName unit) (ModName home) <- imports, home == source] of
-      [unit] -> pure (unit,source,cls)
+      [unit] -> case exposedClass installedImports unit source of
+        Just (pkg,home) -> pure (pkg,home,cls)
+        Nothing -> fail ("Class import not exposed by " ++ unit ++ ": " ++ qualified)
       _ -> fail ("Expected one public module import for " ++ qualified)
   let groups = Map.map prefixes $ Map.fromListWith (++)
         [(nameBase n,[(source,nameBase n)]) | (_,source,n) <- resolved]
