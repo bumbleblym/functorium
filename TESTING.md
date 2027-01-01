@@ -130,9 +130,11 @@ its quoted span, the rendering and the printed law independently. Check
 that disagreements require an explanation. The reviewer's explanation
 itself remains a human judgement.
 
-Review the candidate against the branch point with main. To compare
-a clean checkout with another first-parent ancestor, supply its revision
-as a second argument.
+Review the candidate against the branch point with main. The default
+command requires a settled release. During [catalogue development](README.md#catalogue-publication)
+append `--draft` to preview a committed draft. For historical comparisons
+supply a first-parent ancestor as the second argument. Historical ranges
+can span releases and cannot stand in for the candidate check.
 
 ```sh
 nix develop .#web -c node review/compare.mjs result-review
@@ -148,17 +150,33 @@ and candidate texts and their range diff in `catalogue.diff`. A
 reverted change remain visible beside an empty range diff. If the
 review exceeds the Actions summary limit, read it in the artifact.
 
-The [candidate printer](review/compare.mjs) reads the pinned
-publications, verifies the decompressed hashes and first
-[migrates](review/migrate.mjs) earlier formats. Run the same migration
-for a stored format change and check it against the old reading.
-The [controls](review/controls.mjs) omit a field, renumber symbols,
-edit history, skip a revision and change a verdict.
+The [candidate printer](review/compare.mjs) verifies the downloaded release
+and starts from the published base. For every commit it asks Nix for
+`#publication` at the exact Git revision with lock updates forbidden.
+A [draft](README.md#catalogue-publication) supplies the expected hashes while
+the web uses the existing published pin. Verify the decompressed payload
+and semantic digest against the generated and committed pins. Only Nix
+decides whether a build can be reused. A matching pin alone cannot skip
+a revision. Identical store outputs share decoding. Identical verified
+bytes share projections. The stored record and judgements still depend
+on their own Git blobs.
+
+The [build controls](review/build-controls.mjs) exercise changed, stale,
+swapped and reverted editions through a small Git repository and real Nix
+outputs. The [component check](test/components.py) changes the expected
+draft and checks that only verification depends on it. The [release checks](test/release_range.py)
+reject a second publication, a changing predecessor and a draft submitted
+for release. Native x64 produces the review in the same Nix store as
+the compiled catalogue. The site job stays independent of GHC.
+
+[Migrate](review/migrate.mjs) earlier formats before comparing their facts.
+Run the same migration for a stored format change and check it against
+the old reading. The [controls](review/controls.mjs) omit a field,
+renumber symbols, edit history, skip a revision and change a verdict.
 
 Review each commit against its parent using its own Git trailers, stored
-files and pinned publication. Each change to the published interpretation
-belongs with its pin. The summary reports unnecessary declarations and
-the endpoint diff stays readable even when intermediate changes cancel.
+files and verified edition. The summary reports unnecessary declarations
+and the endpoint diff stays readable even when intermediate changes cancel.
 The default is a content change. Record and judgement lines can only
 be added. Review which passages and decisions were added and follow
 each changed interpretation line back to its grounds. For a change to

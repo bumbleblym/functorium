@@ -39,10 +39,15 @@ ones. Allocate a planet for each new milestone and a module for each
 new finding or change of kind or status. Review the resulting
 [Journey changes](README.md#journeys) together.
 
-For a catalogue change verify the predecessor, then include the reviewed
-output and matching pin as specified in [Publication](README.md#publication).
-Publish the reviewed catalogue and compare the download with the local
-payload before running a hosted candidate that uses it.
+Review each commit against its parent, including changes later reverted.
+For catalogue changes keep one predecessor for the iteration. Commit the
+draft hashes with each change and run the [per-commit review](TESTING.md#laws-and-observations).
+Let each locked Nix derivation decide reuse. Keep deliberate rebuilds.
+
+Follow [Catalogue publication](README.md#catalogue-publication) once for
+the settled catalogue. Only its final pin gets a tag and download. Verify
+the download against the local payload before submitting a candidate.
+If the catalogue is unchanged, retain the published pins and skip publication.
 
 Choose [Focused checks](TESTING.md#focused-checks) by the behaviour readers
 can observe. Identify these when planning and revise the selection after
