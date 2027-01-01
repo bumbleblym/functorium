@@ -2,11 +2,13 @@
 
 -- | One node per component. Coordinates belong to occurrences of a node,
 -- so a shared operation can have several cells, or none at all.
-module Functorium.Atlas (atlas, entryId, provisionBasis, sliceRows) where
+module Functorium.Atlas (atlas) where
 
-import Data.Aeson (Key, Value, object, toJSON, (.=))
+import Data.Aeson (Value, object, toJSON, (.=))
 import Data.List (nub, nubBy, sortOn)
 import Data.Foldable (toList)
+import Data.Maybe (listToMaybe)
+import qualified Functorium.Atlas.Types as A
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -26,13 +28,6 @@ import qualified Functorium.Shapes as S
 import Functorium.Ty (Binder (..), Kind (..), Ty (..), Head (..), Former (Fun), nameText, renderTy, splitUniversal)
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
-
--- These three fields of the open atlas payloads also govern which
--- entries are inferred and how public operations are ordered.
-entryId, provisionBasis, sliceRows :: Key
-entryId = "id"
-provisionBasis = "basis"
-sliceRows = "rows"
 
 component :: Ty -> Int
 component = (seedComponents catalogueIndex Map.!)
@@ -61,23 +56,20 @@ display = renderTy . snd . splitUniversal
 
 -- The method edge retains its original signature, including constraints.
 -- A derived witness is scoped to the exact construction that was checked.
-provisionEdges :: [Value]
+provisionEdges :: [A.Provision]
 provisionEdges =
-  [edge c "declared" (D.methodLabel (D.MethodDecl m t)) t (map renderTy args)
+  [edge c A.Declared (D.methodLabel (D.MethodDecl m t)) t (map renderTy args)
   | ((t,(c,m)),args) <- methodOwners] ++
-  [edge c "derived" m t [derivedOwner c m t]
+  [edge c A.Derived m t [derivedOwner c m t]
   | Provision c t (WitnessName m) <- derivedProvisions]
   where
-    edge :: M.ClassId -> Text -> Text -> Ty -> [Text] -> Value
+    edge :: M.ClassId -> A.Basis -> Text -> Ty -> [Text] -> A.Provision
     edge c basis name t args
       | length parameters /= length args = error ("wrong owner arity for " ++ Text.unpack name)
-      | otherwise = object $
-          ["class" .= c, "operation" .= key t, provisionBasis .= basis,
-           "display" .= renderTy named, "term" .= signatureTerm t,
-           "witness" .= name, "signature" .= display t,
-           "owner" .= Map.fromList (zip parameters args)] ++
-          ["effectDisplay" .= (renderTy x,renderTy result)
-          | Quant T.Universal [] [T.Class _ [x]] result <- [named]]
+      | otherwise = A.Provision c (key t) basis (renderTy named) (signatureTerm t) name
+          (display t) (Map.fromList (zip parameters args)) $
+          listToMaybe [(renderTy x,renderTy result) |
+            Quant T.Universal [] [T.Class _ [x]] result <- [named]]
       where
         params = D.parameters (D.declaration c)
         parameters = [nameText n | Binder n _ <- params]
@@ -101,10 +93,10 @@ spelling c t = Parallel.displaySignature (D.parameters (D.declaration c)) (owner
 data Priority = Direct | Conversion | Structural | BaseMapping | Coordinate
               | UnitLabel | Introductory | Other deriving (Eq,Ord)
 
-nodes :: Docs -> [Value]
+nodes :: Docs -> [A.Node]
 -- Component numbers depend on the ordering of the internal type constructors.
 -- Public operation addresses survive changes in that representation.
-nodes docs = [object [entryId .= k,"name" .= name,"signature" .= text,"term" .= signatureTerm ty]
+nodes docs = [A.Node k name text (signatureTerm ty)
              | (i,k) <- sortOn snd (Map.toList keys), let (_,name,ty,text) = names Map.! i]
   where
     names = Map.fromListWith min $
@@ -162,7 +154,7 @@ membersAt t = nub [Parallel.memberKey (D.classLabel c) (short c n)
 
 cell :: Operation -> Value
 cell op = object $
-  [ entryId .= E.operationId op
+  [ "id" .= E.operationId op
   , "operation" .= key (operationTy op), "unit" .= key (unitTy op)
   , "methods" .= membersAt (operationTy op), "unitMethods" .= membersAt (unitTy op)
   , "mirror" .= E.operationId (E.flipAxis E.OperationalChart E.Y op)
@@ -182,12 +174,10 @@ chart system = object ["coordinates" .= coordinates, "flips" .= flips]
       [object ["a" .= E.operationId a,"b" .= E.operationId b,"axis" .= fromEnum axis]
       | p <- E.edges system, let (a,b) = E.endpoints p, axis <- E.differences system p]
 
-slices :: Docs -> [Value]
-slices docs = object
-  [ entryId .= S.sliceId S.Cube, "name" .= fst (description S.Cube)
-  , "cells" .= map cell binaryOperations
-  , "charts" .= object ["operational" .= chart E.OperationalChart,"categorical" .= chart E.CategoricalChart]
-  ] : [table tab | tab <- universe, tab /= S.Cube]
+slices :: Docs -> [A.Slice [A.Row]]
+slices docs = A.Cube (S.sliceId S.Cube) (fst (description S.Cube)) (map cell binaryOperations)
+  (Map.fromList [("operational",chart E.OperationalChart),("categorical",chart E.CategoricalChart)])
+  : [table tab | tab <- universe, tab /= S.Cube]
   where
     description :: S.Slice -> (Text,Text)
     description S.Cube = ("Cube","")
@@ -197,18 +187,14 @@ slices docs = object
     description S.Fixed = ("Fixed functors","f a ↔ (k → a), [a], e")
     description S.Composition = ("Composition","f (f a) ↔ f a ↔ a")
     description S.Base = ("Base","Mapping actions")
-    boundary :: S.Slice -> Text
-    boundary S.Distributive = "A class constraint must apply to g. The exchange keeps the same element. A mapping argument may contract to identity. An extra index changes the shape."
-    boundary S.Fixed = "The index k and constant e are independent of a. The reader returns a and the list contains a directly. Keyed lists, NonEmpty and contravariant representations have different shapes."
-    boundary _ = ""
-    table tab = object $
-      [entryId .= s,"name" .= name,"shape" .= shape,
-       sliceRows .= [object ["operation" .= key (source r),"name" .= title r,
-                          "direction" .= direction r,"strong" .= strong docs r,
-                          "requires" .= requires (coordinate r),
-                          "display" .= printed r, "signature" .= display (coordinate r), "term" .= signatureTerm (coordinate r)]
-                 | r <- nubBy same (filter ((== s) . slice) rows)]] ++
-      ["boundary" .= boundary tab | boundary tab /= ""]
+    boundary :: S.Slice -> Maybe Text
+    boundary S.Distributive = Just "A class constraint must apply to g. The exchange keeps the same element. A mapping argument may contract to identity. An extra index changes the shape."
+    boundary S.Fixed = Just "The index k and constant e are independent of a. The reader returns a and the list contains a directly. Keyed lists, NonEmpty and contravariant representations have different shapes."
+    boundary _ = Nothing
+    table tab = A.Table s name shape (boundary tab)
+      [A.Row (key (source r)) (title r) (direction r) (strong docs r) (requires (coordinate r))
+        (printed r) (display (coordinate r)) (signatureTerm (coordinate r))
+      | r <- nubBy same (filter ((== s) . slice) rows)]
       where
         s = S.sliceId tab
         (name,shape) = description tab

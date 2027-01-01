@@ -184,17 +184,26 @@ check = do
   let atlas = C.Atlas [] M.empty [] [] [] "" [] (toJSON ([]::[Value])) (toJSON ([]::[Value]))
               Null [] (P.Report [] M.empty M.empty M.empty [] [] [])
       extra = object ["futureFact" .= True]
-      bad op = atlasFacts names atlas {C.atlasOperations = [op]}
       cls name = decodeAs (object ["$class" .= String ("class/p/M/" <> name)])
       superclass = C.Superclass (cls "Parent") (cls "Unzip") "constraint" [] [] True
       withEdge edge = atlasFingerprint atlas {C.atlasSuperclasses = [edge]}
-      hashed a' = [(["fingerprint"],atlasFingerprint a')]
+      decodeEntry field entries = fromJSON (put field (toJSON (entries :: [Value])) (toJSON (atlas :: C.Atlas))) :: Result C.Atlas
+      malformed field entry = case decodeEntry field [entry] of
+        Error _ -> True
+        Success _ -> False
+      fingerprint field entries = case decodeEntry field entries of
+        Error msg -> error msg
+        Success a' -> atlasFingerprint a'
+      term = object ["binders" .= ([]::[Value]),"context" .= ([]::[Value]),"body" .= object []]
+      node name = object ["id" .= String name,"name" .= String name,"signature" .= String "a","term" .= term]
+      provision origin = object ["basis" .= String origin,"class" .= (cls "Parent" :: C.ClassId),"operation" .= String "id",
+                            "display" .= String "a","signature" .= String "a","term" .= term,
+                            "witness" .= String "f","owner" .= object []]
+      table name = object ["id" .= String name,"name" .= String name,"shape" .= String "s","rows" .= ([]::[Value])]
+      retitle field v = put field (String "changed") v
   expect (withEdge superclass /= atlasFingerprint atlas &&
           withEdge superclass /= withEdge superclass {C.superclass = cls "Other"})
     "A prerequisite was dropped from the edition hash"
-  invalid "Missing field basis" (hashed atlas {C.atlasProvisions = [extra]})
-  invalid "Missing field rows" (hashed atlas {C.atlasSlices = [object ["id" .= String "fixed"]]})
-  invalid "Unclassified" (bad extra)
   let report = C.atlasParallel atlas
       trial = P.Trial ["m","n"] (P.TrialDomain "x" (Left 2) [] Nothing) law "Sample" 2 Nothing Nothing
       slot = P.Slot "role" "base" "Covariant" [] "m" ["m","n"] M.empty [law] [trial] []
@@ -207,7 +216,27 @@ check = do
   expect (case fromJSON (put "futureFact" Null (toJSON report)) :: Result P.Report of
             Error _ -> True
             Success _ -> False) "Unclassified parallel report field"
-  invalid "Unclassified" (atlasFacts names atlas {C.atlasSlices = [extra]})
+  expect (malformed "provisions" (without ["basis"] (provision "derived")) &&
+          malformed "provisions" (provision "unsupported"))
+    "Accepted an unclassified provision"
+  expect (malformed "operations" (put "futureFact" Null (node "a")) &&
+          malformed "operations" (without ["term"] (node "a")))
+    "Accepted an unclassified operation"
+  expect (malformed "slices" (without ["rows"] (table "fixed")) &&
+          malformed "slices" (put "cells" (toJSON ([]::[Value])) (table "closed")) &&
+          malformed "slices" (put "futureFact" Null (table "fixed")))
+    "Accepted an unclassified or incomplete slice"
+  let ops = fingerprint "operations"
+  expect (ops [node "z",node "a"] == ops [node "a",node "z"] &&
+          all (\field -> ops [node "a"] /= ops [retitle field (node "a")]) ["name","signature"])
+    "Operation ordering or material escaped the edition hash"
+  expect (fingerprint "provisions" [provision "declared"] == atlasFingerprint atlas &&
+          fingerprint "provisions" [provision "derived"] /= atlasFingerprint atlas)
+    "Lost the distinction between declared and derived provisions"
+  let tables = map table ["closed","fixed","future-inferred"]
+  expect (map (`opt` "rows") (many "slices" (fingerprint "slices" tables)) ==
+          [Just (toJSON ([]::[Value])),Nothing,Nothing])
+    "The edition hash must retain only seeded table rows"
   invalid "Unclassified" (atlasFacts names atlas {C.atlasInteractions = toJSON [extra]})
   let note = N.Note "n" ident "Question?" "Explanation" "Question" "Argument" [] [] N.Headline Nothing Nothing
       stop = E.Milestone "s" "Stop" "" [] [] Nothing Nothing (Just ["a"]) Nothing Nothing

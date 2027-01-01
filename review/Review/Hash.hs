@@ -3,7 +3,6 @@ module Review.Hash (digest, decodeCatalogue, semantic, atlasFingerprint, edition
 
 import qualified Crypto.Hash.SHA256 as SHA
 import Data.Aeson
-import qualified Data.Aeson.Key as K
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BL
 import Data.Char (isAscii, isAlphaNum)
@@ -13,7 +12,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as UTF8
 import Numeric (showHex)
 import Functorium.Model (Catalogue)
-import qualified Functorium.Atlas as A
+import qualified Functorium.Atlas.Types as A
 import qualified Functorium.Model as C
 import qualified Functorium.Shapes as S
 import Review.Print
@@ -42,24 +41,16 @@ semantic = digest . encode . C.catalogueJSON material atlasFingerprint
                 in "type " `T.isPrefixOf` t || (not (T.null name) && " = " `T.isPrefixOf` rest)
 
 -- Include every parent-child pair, independent of constraint syntax.
--- The remaining open payloads share field names with their constructors.
+-- GHC determines the rows of tables without authored seeds.
 atlasFingerprint :: C.Atlas -> Value
 atlasFingerprint a = toJSON a
   { C.atlasSuperclasses = [(parent,child) | C.Superclass parent child _ _ _ _ <- C.atlasSuperclasses a]
-  , C.atlasOperations = sortOn entry (C.atlasOperations a)
-  , C.atlasProvisions = filter derived (C.atlasProvisions a)
+  , C.atlasOperations = sortOn A.nodeId (C.atlasOperations a)
+  , C.atlasProvisions = filter ((== A.Derived) . A.provisionBasis) (C.atlasProvisions a)
   , C.atlasSlices = map slice (C.atlasSlices a) }
   where
-    entry x = get x (K.toText A.entryId)
-    derived p = case get p (K.toText A.provisionBasis) of
-      String "declared" -> False
-      String "derived" -> True
-      x -> error ("Unknown provision basis: " ++ show x)
-    slice s
-      | entry s `elem` map (String . S.sliceId) [S.Fixed,S.Distributive] =
-          get s rows `seq` without [rows] s
-      | otherwise = s
-    rows = K.toText A.sliceRows
+    slice s = fmap (\rows -> if seeded then Just rows else Nothing) s
+      where seeded = A.sliceId s `elem` [k | (k,_,_,_) <- S.seeds]
 
 edition :: BL.ByteString -> Either String Value
 edition bytes = do

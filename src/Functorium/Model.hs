@@ -14,11 +14,11 @@ module Functorium.Model
   , Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
   ) where
 
+import qualified Functorium.Atlas.Types as A
 import Functorium.Inputs (Inputs(..))
 import Functorium.Universe (localIds)
 import Control.Monad (unless, forM_)
 import Data.Aeson
-import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString.Lazy as BL
 import qualified Functorium.Findings as Research
 import qualified Functorium.Hierarchy as H
@@ -91,16 +91,16 @@ data Comparison = Comparison { left :: ConceptId, right :: ConceptId, text :: Te
   deriving (Eq, Show, Generic)
 
 -- | Keep the hierarchy typed for Haskell clients of the decoded catalogue.
-type Atlas = AtlasFor Superclass
+type Atlas = AtlasFor Superclass [A.Row]
 
-data AtlasFor edge = Atlas
+data AtlasFor edge rows = Atlas
   { atlasSuperclasses :: [edge]
   , atlasNamedHeads :: Map Text Value
   , atlasCounterexampleHeads :: [([Text],[Text])]
-  , atlasOperations :: [Value]
-  , atlasProvisions :: [Value]
+  , atlasOperations :: [A.Node]
+  , atlasProvisions :: [A.Provision]
   , atlasDerivedCoverage :: Text
-  , atlasSlices :: [Value]
+  , atlasSlices :: [A.Slice rows]
   , atlasPairs :: Value
   , atlasInteractions :: Value
   , atlasRoundTripCases :: Value
@@ -131,8 +131,8 @@ atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length (
     lowerFirst (x:xs) = toLower x : xs
     lowerFirst [] = []
 
-instance ToJSON edge => ToJSON (AtlasFor edge) where toJSON = genericToJSON atlasOptions
-instance FromJSON edge => FromJSON (AtlasFor edge) where parseJSON = genericParseJSON atlasOptions
+instance (ToJSON edge, ToJSON rows) => ToJSON (AtlasFor edge rows) where toJSON = genericToJSON atlasOptions
+instance (FromJSON edge, FromJSON rows) => FromJSON (AtlasFor edge rows) where parseJSON = genericParseJSON atlasOptions
 
 -- | A complete catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
@@ -327,16 +327,15 @@ hierarchy c = do
       label k = Map.findWithDefault (conceptKey (Class k)) k anchors
       parents = [(label (superclass e),label (subclass e),arguments e)
                 | e <- atlasSuperclasses index, classParent e]
-      entry = withObject "provision" $ \o -> (,,,) <$> ((,) <$> o .: "class" <*> o .: "witness")
-        <*> o .: "operation" <*> o .: "term" <*> o .: "basis"
+      methods = atlasProvisions index
+      method p = (A.provisionClass p,A.provisionWitness p)
       evidence = proposalEvidence c
   unless (Map.keysSet (H.parameters evidence) ==
           Set.fromList (Map.elems anchors)) (Left "Incomplete hierarchy")
-  methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
-  nodeIds <- either (Left . Text.pack) Right $
-    traverse (parseEither (withObject "operation" (.: "id"))) (atlasOperations index)
-  H.project (pairParametersOf (language c)) evidence (lawCases c) (lawRecord c) (catalogueTerms c) (Map.fromList [(k,v) | (k,v,_,_) <- methods])
-    (Map.fromList [(k,t) | (k,_,t,b) <- methods, b == ("declared" :: Text)]) nodeIds parents
+  H.project (pairParametersOf (language c)) evidence (lawCases c) (lawRecord c) (catalogueTerms c)
+    (Map.fromList [(method p,A.provisionOperation p) | p <- methods])
+    (Map.fromList [(method p,A.provisionTerm p) | p <- methods, A.provisionBasis p == A.Declared])
+    (map A.nodeId (atlasOperations index)) parents
 
 instance ToJSON Catalogue where
   toJSON = catalogueJSON complete toJSON

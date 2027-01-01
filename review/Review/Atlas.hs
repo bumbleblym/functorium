@@ -7,6 +7,7 @@ module Review.Atlas (atlasFacts, addresses, arcFacts) where
 import Data.Aeson
 import qualified Data.Map.Strict as M
 import qualified Data.Text as T
+import qualified Functorium.Atlas.Types as A
 import qualified Functorium.Model as C
 import qualified Functorium.Parallel as P
 import qualified Functorium.Hierarchy as H
@@ -50,13 +51,13 @@ atlasFacts ns raw@(C.Atlas supers _labels _headAliases operations provisions _co
   [(["superclass",key [unmark (toJSON sub),unmark (toJSON sup)]],
     without ["subclass","superclass","constraint"] (toJSON edge)) |
     edge@(C.Superclass sup sub _display _binders _arguments _parent) <- supers] ++
-  [(["operation",address (get op "id")],get op "term") |
-    op <- map (requireFields ["id","term","name","signature"] . unmark) operations] ++
-  [(["provision",key [get p "class",address (get p "operation"),get p "witness",get p "basis"]],
-    without ["class","operation","witness","basis","display","effectDisplay","signature"] p)
-    | p <- map unmark provisions] ++
+  [(["operation",address (String ident)],unmark (toJSON term)) |
+    A.Node ident _name _signature term <- operations] ++
+  [(["provision",key [unmark (toJSON cls),address (String op),String methodName,toJSON basis]],
+    unmark (object ["term" .= term,"owner" .= args])) |
+    A.Provision cls op basis _display term methodName _sig args _effect <- provisions] ++
   [(["flip",key [get p "a",get p "b"]],without ["id","a","b"] p) | p <- items (unmark pairs')] ++
-  concatMap (slice . unmark) slices ++
+  concatMap slice slices ++
   [(["interaction",key [get i "instance",get i "members"]],
     over "laws" (sorted . items) (without ["instance","members","assumptions","refs","title"] i)) |
     i <- map (requireFields ["instance","members","laws","keys","unit","binary","kinds",
@@ -71,18 +72,16 @@ atlasFacts ns raw@(C.Atlas supers _labels _headAliases operations provisions _co
     (address,method) = addresses ns raw
     owner = String . resolve ns . str
     P.Report _bags _subjects members slots _lengths mixed _effects = parallel
-    slice x =
-      let s = requireFields ["id","cells","rows","name","shape","boundary","charts"] x
-          entry k body = (["slice",key [get s "id",k]],body)
-          display = ["className","codomain","domain","methods","operationName","signature",
-                     "term","unitMethods","unitName","unitSignature","unitTerm","variance"]
-          cell = requireFields (["id","operation","direction","unit","unitFree","converse","mirror"] ++ display)
-          row = requireFields ["operation","direction","requires","strong","display","name","signature","term"]
-      in case (opt s "cells",opt s "rows") of
-        (Just cs,Nothing) -> [entry (get c "id") (without ("id":display) c) | c <- map cell (items cs)]
-        (Nothing,Just rs) -> [entry (address (get r "operation")) (over "operation" address
-                                  (without ["display","name","signature","term"] r)) | r <- map row (items rs)]
-        _ -> error "A slice needs either cells or rows"
+    slice (A.Cube ident _name cells _charts) =
+      [(["slice",key [String ident,get c "id"]],without ("id":display) c) | c <- map (cell . unmark) cells]
+      where
+        display = ["className","codomain","domain","methods","operationName","signature",
+                   "term","unitMethods","unitName","unitSignature","unitTerm","variance"]
+        cell = requireFields (["id","operation","direction","unit","unitFree","converse","mirror"] ++ display)
+    slice (A.Table ident _name _shape _boundary rows) =
+      [(["slice",key [String ident,op]],unmark (object ["operation" .= op,"direction" .= direction,
+                                                     "requires" .= requires,"strong" .= strong]))
+       | A.Row k _title direction strong requires _display _signature _term <- rows, let op = address (String k)]
     slot (k,s) = (["slot",String k],normalized) :
       [(["slot trial",key [String k,unmark (toJSON law),toJSON (map (method . String) methods),String carrier]],
          without ["law","methods"] (unmark (toJSON t))) |
