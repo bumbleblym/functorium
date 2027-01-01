@@ -308,13 +308,15 @@ const indexById=new Map(rows.map(row=>[row.id,row]))
 // compares the meaning with the previous title, including open questions
 // outside the current set of independent cards.
 function checkTitle(title){
-  if(title.includes('. '))return title.split('. ').forEach(checkTitle)
+  assert(!/[.!?]\s/.test(title),'multiple sentences in title: '+title)
   const predicate=/\b(?:can|cannot|must|is|are|has|have|needs?|does|forces?|depends|fails?|reconstruct|preserves?|requires?|counts?|locate|reduce|gives?|fixes|comes|implies|makes|recovers|exchanges|restores|admit|holds|reverses|belongs|share|loses|orders?|realises|reuses|forms|imply|turns|defines|enumerates|returns|samples|satisfies|absorbs|take|separate|throws|distributes|keeps|adds|exposes|state|contributes|changes|uses|acts|transposes|distinguishes|delegates|determines|suggests|obey)\b/
   assert(/^(?:Can|Do|Does|Is|Are|How|What|When|Where|Why|Should|Which) .+\?$/.test(title) ||
     predicate.test(title) && !title.endsWith('?'),'topic title: '+title)
 }
+assert.throws(()=>checkTitle('Alignment keeps both values. Does choice keep both?'),/title/)
+assert.throws(()=>checkTitle('Align keeps both. Choice keeps one.'),/title/)
 for(const n of findings.notes)checkTitle(n.headline)
-assert.match(byNote.get('const-day').headline,/^Keeping the first input is associative.*no left identity\. Do the resulting Day semigroups reduce to projection choices\?$/)
+assert.match(byNote.get('const-day').headline,/^Do the Day semigroups obtained by keeping the first input reduce to projection choices\?$/)
 assert.match(byNote.get('leech').headline,/Leech.*biased union.*commut.*changing the labels\?$/)
 assert.match(byNote.get('monadzip-assoc').headline,/^Should MonadZip require associativity of mzip\?$/)
 assert.match(byNote.get('crosswalk-composition').headline,/naturality and composition.*Crosswalk/)

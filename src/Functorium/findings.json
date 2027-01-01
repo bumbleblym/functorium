@@ -1213,7 +1213,7 @@
     "slug": "const-day",
     "subject": "class/base/Data.Semigroup/Semigroup",
     "category": "Parallel",
-    "headline": "Keeping the first input is associative but has no left identity. Do the resulting Day semigroups reduce to projection choices?",
+    "headline": "Do the Day semigroups obtained by keeping the first input reduce to projection choices?",
     "argument": "Keeping the first input is associative. It has no identity on the left, since a fixed left input always replaces the right input. It remains open whether the resulting Day semigroups reduce to projection choices.",
     "cites": [
       "note/these-day",
