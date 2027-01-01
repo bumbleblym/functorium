@@ -332,9 +332,15 @@ nix develop .#review -c node review/compare.mjs result-review
 
 Inspect `result-review/review.md` and `result-review/catalogue.diff`.
 Tag only the final pin on local main. Push the tag **before** advancing
-remote main. The publication job checks the change from `origin/main`
-to the tagged commit, rebuilds it and checks both hashes. Once remote
-main reaches the commit, that range is empty.
+remote main so main always pins an existing download. The publication
+job checks the range from `origin/main` to the tagged commit, rebuilds
+it and checks both hashes. Advancing main first would empty that range.
+
+If the candidate fails after publication, leave the immutable release
+and its tag in place. It stays marked as a non-latest release. Commit
+the fix on top of the tagged commit and submit the corrected candidate.
+The tagged commit remains the only commit in the range advancing the
+pin. The candidate must still reproduce that exact publication.
 
 ```sh
 digest=$(node -p "require('./published/export.json').sha256")

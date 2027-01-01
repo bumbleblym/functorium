@@ -56,8 +56,7 @@ def check_range(base, head, *, preview=False, publish=False):
         raise ValueError('Release must descend from main on the first-parent line')
     released, reference = published_at(base)
     current, previous = pin(head, WEB), pin(head, PREVIOUS)
-    # One taggable change to the publication pin. No intermediate builds,
-    # declarations or source records enter the comparison.
+    # Only the tagged commit advances the pin. Later fixes can retain it.
     advances = git('rev-list', '--first-parent', base+'..'+head, '--', WEB).splitlines()
     if len(advances) > 1:
         raise ValueError('Only one catalogue publication per iteration')
