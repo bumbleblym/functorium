@@ -6,7 +6,7 @@ module Functorium.Ty
   ( Name, mkName, singletonName, nameText
   , Variance, pattern Invariant, pattern Covariant, pattern Contravariant, pattern Phantom
   , subsumes, Kind (..), SubkindRule (..), subkindBy, subkind, Binder (..)
-  , Tensor (..), Former (..), formerKind, Head (..), Constructor (..), Role (..), rolesOf
+  , Tensor (..), Former (..), formerKind, Head (..), ClassId (..), classSpelling, Constructor (..), Role (..), rolesOf
   , Quantifier (..), FixedPoint (..), Constraint (..), Ty (..), quantifyTy
   , KindRule (..), KindError (..), inferKind, inferKindWith, kindOf
   , unit, tensor, fun, splitUniversal, renderTy, renderConstraint, renderContext
@@ -57,9 +57,26 @@ data Constructor = Constructor
   , constructorRoles :: [Role]
   } deriving (Data, Eq, Ord, Show)
 
+-- A closed dictionary is identified by its defining module, occurrence
+-- and unit. A public spelling may change without changing the dictionary.
+-- Standalone signatures may also bind purely local class names.
+data ClassId = DeclaredClass Text Text Text Name | LocalClass Name
+  deriving (Data,Show)
+
+classIdentity :: ClassId -> Either Name (Text,Text,Text)
+classIdentity (DeclaredClass home base unitId _) = Right (home,base,unitId)
+classIdentity (LocalClass n) = Left n
+
+instance Eq ClassId where a == b = classIdentity a == classIdentity b
+instance Ord ClassId where compare a b = compare (classIdentity a) (classIdentity b)
+
+classSpelling :: ClassId -> Name
+classSpelling (DeclaredClass _ _ _ n) = n
+classSpelling (LocalClass n) = n
+
 -- | A rigid dictionary index is scoped by its class, never a type
 -- constructor looked up by a made-up spelling.
-data Head = Var Name | Former Former | Con Constructor | ClassParameter Name Name
+data Head = Var Name | Former Former | Con Constructor | ClassParameter ClassId Name
   deriving (Data, Eq, Ord, Show)
 
 -- Unknown applications keep the existing assumption of iso transport.
@@ -82,7 +99,7 @@ instance Dual FixedPoint where
 
 -- | Class arguments are types in declaration order. Equalities may contain
 -- type applications on either side, including associated type families.
-data Constraint t = Class Name [t] | Equal t t deriving (Data, Eq, Ord, Show, Functor, Foldable, Traversable)
+data Constraint t = Class ClassId [t] | Equal t t deriving (Data, Eq, Ord, Show, Functor, Foldable, Traversable)
 
 -- | A fixed point binds one recursive variable of kind Type.
 -- Its interpretation requires a positive body (Pistone & Tranchini, §2).
@@ -116,8 +133,8 @@ data KindRule
 data KindError
   = DuplicateBinder Name
   | UnboundName Name
-  | ClassArity Name Int Int
-  | UnknownClass Name
+  | ClassArity ClassId Int Int
+  | UnknownClass ClassId
   | TooManyArguments Ty
   | KindMismatch Ty Kind Kind  -- ^ Ty, expected kind, actual kind.
   deriving (Data, Eq, Ord, Show)
@@ -134,7 +151,7 @@ inferKind = inferKindWith Nothing
 
 -- With a declaration environment require the right number and kinds
 -- of arguments. A standalone open signature may mention unknown classes.
-inferKindWith :: Maybe (Map.Map Name [Kind]) -> [Binder] -> Ty -> Either (KindRule, KindError) Kind
+inferKindWith :: Maybe (Map.Map ClassId [Kind]) -> [Binder] -> Ty -> Either (KindRule, KindError) Kind
 inferKindWith classes binders ty = do
   scope <- bindings binders
   infer scope ty
@@ -204,7 +221,7 @@ data TyPrec = TopPrec | FunPrec | AppPrec deriving (Data, Eq, Ord)
 renderHead :: Head -> Text
 renderHead (Var n) = nameText n
 renderHead (Con c) = constructorName c
-renderHead (ClassParameter owner x) = nameText owner <> "." <> nameText x
+renderHead (ClassParameter owner x) = nameText (classSpelling owner) <> "." <> nameText x
 renderHead (Former (Unit Product)) = "()"
 renderHead (Former (Unit Sum)) = "Void"
 renderHead (Former (Tensor Product)) = "(,)"
@@ -215,7 +232,7 @@ renderTy :: Ty -> Text
 renderTy = render TopPrec
 
 renderConstraint :: Constraint Ty -> Text
-renderConstraint (Class cls xs) = T.unwords (nameText cls : map (render AppPrec) xs)
+renderConstraint (Class cls xs) = T.unwords (nameText (classSpelling cls) : map (render AppPrec) xs)
 renderConstraint (Equal a b) = render FunPrec a <> " ~ " <> render FunPrec b
 
 renderContext :: [Text] -> Text

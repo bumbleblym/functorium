@@ -27,8 +27,13 @@ declaration = (byId Map.!)
 classLabel :: C.ClassId -> Text
 classLabel = C.conceptName . C.Class
 
-className :: C.ClassId -> Name
-className = classKey
+className :: C.ClassId -> ClassId
+className c = case lookup c sources of
+  Just n -> predicateId n label
+  Nothing -> LocalClass label
+  where
+    label = named (classLabel c)
+    sources = [(k,n) | (k,_,_,n) <- C.classSources] ++ [(k,n) | (n,k) <- externalClasses]
 
 named :: Text -> Name
 named text = maybe (error "empty predicate name") id (mkName text)
@@ -36,10 +41,10 @@ named text = maybe (error "empty predicate name") id (mkName text)
 externalClasses :: [(TH.Name,C.ClassId)]
 externalClasses = [(n,C.ExternalClass (nameText label)) | (n,label,_) <- predicateHomes reading]
 
-classKinds :: Map.Map Name [Kind]
+classKinds :: Map.Map ClassId [Kind]
 classKinds = Map.fromList $
   [(className (classId d),[kind | Binder _ kind <- parameters d]) | d <- declarations] ++
-  [(key,ks) | (n,label,ks) <- predicateHomes reading, key <- [named (Text.pack (show n)),label]]
+  [(predicateId n label,ks) | (n,label,ks) <- predicateHomes reading]
 
 -- Class variables and method variables are distinct scopes. Check each
 -- superclass at the full applied type, including any quantified arguments.
@@ -158,7 +163,7 @@ publicPredicate :: Constraint Ty -> Constraint Ty
 publicPredicate (Class cls ts) = Class public (map publicArgument ts)
   where
     public = Map.findWithDefault cls cls predicateNames
-    predicateNames = Map.fromList [(named (Text.pack (show n)),label) | (n,label,_) <- predicateHomes reading]
+    predicateNames = Map.fromList [(key,key) | (n,label,_) <- predicateHomes reading, let key = predicateId n label]
 publicPredicate eq = fmap publicArgument eq
 
 headLabel :: InstanceDecl -> [Text]

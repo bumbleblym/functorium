@@ -49,7 +49,7 @@ main = do
   unless (not (null (inferredKinds (declaration I.Category))) &&
           any (\(Associated n _ _) -> TH.nameBase n == "Rep") (associatedTypes (declaration I.Representable)))
     (fail "An inferred kind variable or associated type disappeared")
-  let conditional = Under [] [Dictionary I.Monoid []] (I.Functor,[T.App (T.Var (T.singletonName 'f')) []])
+  let conditional = Under [] [T.Class (className I.Monoid) []] (I.Functor,[T.App (T.Var (T.singletonName 'f')) []])
       assumed = functor { parents = [conditional] }
   unless (not (plainParent conditional) && not (null (premises conditional)) &&
           checkDeclaration assumed /= Right ())

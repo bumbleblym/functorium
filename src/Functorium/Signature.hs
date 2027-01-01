@@ -8,7 +8,6 @@ import Data.Aeson
 import Data.Text (Text)
 import qualified Data.Text as Text
 import qualified Functorium.Declarations as D
-import qualified Functorium.Identifiers as C
 import qualified Functorium.Ty as T
 import GHC.Generics (Generic)
 
@@ -17,7 +16,7 @@ data Signature = Signature { binders :: [(Text,Value)], context :: [Predicate], 
 instance ToJSON Signature
 instance FromJSON Signature
 
-data Predicate = Requires C.ClassId [Value] | Equals Value Value
+data Predicate = Requires Text [Value] | Equals Value Value
   deriving (Eq,Ord,Show,Generic)
 instance ToJSON Predicate
 instance FromJSON Predicate
@@ -26,13 +25,13 @@ instance FromJSON Predicate
 -- another parameter or with additional premises cannot fill this slot.
 effectOf :: Signature -> Signature -> Maybe Text
 effectOf (Signature _ [Requires _ xs] a) (Signature _ [Requires c ys] b)
-  | xs == ys && a == b = Just (D.classLabel c)
+  | xs == ys && a == b = Just c
 effectOf _ _ = Nothing
 
-identity :: T.Name -> C.ClassId
-identity n = case D.identifyCondition (D.publicPredicate (T.Class n [])) of
-  D.Dictionary c _ -> c
-  D.Equality{} -> error "Expected a class predicate"
+-- A signature references a class by its public anchor. The predicate
+-- itself has already been resolved against the compiler's declaration.
+anchor :: T.ClassId -> Text
+anchor = T.nameText . T.classSpelling
 
 -- Each constructor has its own tag, irrespective of how a printer
 -- abbreviates a type application, a fixed point or a nested binder.
@@ -47,7 +46,7 @@ binder (T.Binder n k) = (T.nameText n,kind k)
     kind (T.Arrow v a b) = toJSON (show v,kind a,kind b)
 
 predicate :: T.Constraint T.Ty -> Predicate
-predicate (T.Class c xs) = Requires (identity c) (map term xs)
+predicate (T.Class c xs) = Requires (anchor c) (map term xs)
 predicate (T.Equal a b) = Equals (term a) (term b)
 
 term :: T.Ty -> Value
@@ -55,7 +54,7 @@ term (T.App h xs) = object ["head" .= symbol h, "args" .= map term xs]
   where
     symbol (T.Var n) = object ["variable" .= T.nameText n]
     symbol (T.Former f) = object ["former" .= show f]
-    symbol (T.ClassParameter c n) = object ["class" .= identity c,"parameter" .= T.nameText n]
+    symbol (T.ClassParameter c n) = object ["class" .= anchor c,"parameter" .= T.nameText n]
     symbol (T.Con c) =
       let label = case D.publicArgument (T.App (T.Con c) []) of
             T.App (T.Con p) [] -> T.constructorName p

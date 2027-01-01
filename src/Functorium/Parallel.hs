@@ -120,7 +120,7 @@ claims = [p | e <- editorial r ++ concatMap readingEntries (lawReadings r),
 
 -- A traversal effect is a predicate on the method's own quantified
 -- constructor. Compare the underlying operations without that predicate.
-effect :: Ty -> Maybe (T.Name,T.Name,Ty)
+effect :: Ty -> Maybe (T.ClassId,T.Name,Ty)
 effect (Quant Universal bs [T.Class c [App (Var n) []]] t)
   | any (\b -> case b of Binder v (T.Arrow _ T.Type T.Type) -> v == n; _ -> False) bs =
       Just (c,n,Quant Universal bs [] t)
@@ -223,10 +223,12 @@ report key = object ["bags" .= map bag (M.toAscList groups),
     walks = [(target,c,e) | (target,c,ViaEffect e) <- fillers]
     templates = [(m,tag,v,t) | m <- native, Just (c,_) <- [original m],
                   (base,d,e) <- walks, c == d, D.classLabel c == base,
-                  Just (tag,v,t) <- [effect (snd (shape m))],T.nameText tag == e]
+                  Just (tag,v,t) <- [effect (snd (shape m))],T.nameText (T.classSpelling tag) == e]
+    classesByAnchor = M.fromList [(D.classLabel c,D.className c) | d <- D.declarations, let c = D.classId d]
     adapted = [m {owner = target, shape = (arity,Quant Universal bs [T.Class e [App (Var v) []]] t),
                   original = Nothing,source = Just p}
-              | (target,c,effectName) <- walks, Just e <- [T.mkName effectName],
+              | (target,c,effectName) <- walks, Just n <- [T.mkName effectName],
+                let e = M.findWithDefault (T.LocalClass n) effectName classesByAnchor,
                 (m,_,v,Quant _ bs _ t) <- templates, Just p@(d,_) <- [original m], c == d,
                 let arity = fst (shape m)]
     members = M.fromList [(identity m,m) | m <- adapted ++ filled ++ proposed ++ extra ++ native]
@@ -291,7 +293,7 @@ report key = object ["bags" .= map bag (M.toAscList groups),
     -- Require the very same constructor on the two sides.
     identities p = nub [i | Law _ [] (Conclusion lhs (Ref b@(Builtin i _)) []) <-
                            M.elems (M.findWithDefault M.empty p mentions), b `elem` toList lhs]
-    effects = [object ["family" .= identity m, "method" .= identity n, "effect" .= T.nameText tag,
+    effects = [object ["family" .= identity m, "method" .= identity n, "effect" .= T.nameText (T.classSpelling tag),
                     "missingIdentities" .= [i | i <- identities p,not (any ((==[i]) . D.headLabel) (D.instanceDecls d))],
                     "laws" .= M.keys (M.findWithDefault M.empty p mentions)]
               | (m,_,_,t) <- templates, Just p <- [original m], n <- native, n' <- [snd (shape n)],

@@ -10,7 +10,7 @@ import Data.Foldable (toList)
 import Data.Text (Text)
 import qualified Functorium.Declarations as D
 import Functorium.Identifiers (ClassId)
-import Functorium.Ty
+import Functorium.Ty hiding (ClassId)
 import qualified Language.Haskell.TH as H
 import Language.Haskell.TH.Syntax (dataToExpQ)
 

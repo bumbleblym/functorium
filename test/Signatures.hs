@@ -78,7 +78,7 @@ checkConstraints :: IO ()
 checkConstraints = do
   let a = v 'a'
       b = v 'b'
-      c = name 'C'
+      c = LocalClass (name 'C')
       cls args = Class c (map v args)
       qualified xs = Quant Universal (binders xs)
       t = qualified "ab" [cls "ab",Equal a b] (fun a b)
@@ -93,7 +93,7 @@ checkConstraints = do
     N.factorise t == N.factorise other && N.matches t other == Right True
   check "preserve argument order, predicate identity and nominal type arguments" $
     distinct (guardWith (cls "ab")) (guardWith (cls "ba")) &&
-    distinct (guardWith (cls "ab")) (guardWith (Class (name 'D') [a,b])) &&
+    distinct (guardWith (cls "ab")) (guardWith (Class (LocalClass (name 'D')) [a,b])) &&
     distinct (guardWith (Equal (tensor Product a b) a)) (guardWith (Equal (tensor Product b a) a)) &&
     distinct (guardWith (Equal a b)) (guardWith (Equal b a)) &&
     distinct (guardWith (Equal a a)) (allOf "ab" (fun a b))
@@ -183,7 +183,7 @@ checkComparison = do
 checkDeclarations :: IO ()
 checkDeclarations = do
   let isRightType = (== Right Type) . inferKindWith (Just D.classKinds) []
-      c = name 'C'
+      c = LocalClass (name 'C')
       x = name 'x'
       f = name 'f'
       apply t = App (Var f) [t]
@@ -200,8 +200,8 @@ checkDeclarations = do
     infer (test (Class c [])) == Left (KClass,ClassArity c 1 0) &&
     infer (test (cls (v 'f'))) == Left (KClass,KindMismatch (v 'f') Type (Arrow Invariant Type Type)) &&
     infer (test (cls (apply (v 'a')))) == Left (KTVar,UnboundName (name 'a')) &&
-    infer (test (Class x [])) == Left (KClass,UnknownClass x) &&
-    isRightType (test (Class (required "Eq") [apply (v 'x')]))
+    infer (test (Class (LocalClass x) [])) == Left (KClass,UnknownClass (LocalClass x)) &&
+    isRightType (test (Class (D.className eq) [apply (v 'x')]))
   check "partially applied class arguments preserve nominal equality" $
     let left = test (cls (tensor Product (v 'x') (unit Product)))
         right = test (cls (v 'x'))
@@ -211,7 +211,7 @@ checkDeclarations = do
     let bad = test (cls (apply (allOf "a" (v 'a'))))
     in N.checkSeed bad == Left (N.OutsideGrammar 1 bad N.ConstraintOperand) &&
        N.checkForm (N.factorise bad) == Left (N.OutsideForm (N.factorise bad) N.ConstraintOperand)
-  where required = maybe (error "empty name") id . mkName
+  where eq = maybe (error "unread Eq") id (lookup ''Eq D.externalClasses)
 
 checkConstructors :: IO ()
 checkConstructors = do

@@ -120,8 +120,8 @@ examples rule = case rule of
     body (quantifyTy q [bindA]) :|
       [Example ([bindF],quantifyTy q [bindA] (apply a),Type)
                ([bindF],quantifyTy q [bindA] f,KindMismatch f Type co)]
-  KClass -> Example ([],Quant Universal [bindA] [Class y [a]] a,Type)
-                    ([],Quant Universal [bindA] [Class y []] a,ClassArity y 1 0) :| []
+  KClass -> Example ([],Quant Universal [bindA] [Class (LocalClass y) [a]] a,Type)
+                    ([],Quant Universal [bindA] [Class (LocalClass y) []] a,ClassArity (LocalClass y) 1 0) :| []
   KEqual -> Example ([bindF],Quant Universal [bindA] [Equal a one] a,Type)
                     ([bindF],Quant Universal [bindA] [Equal a f] a,KindMismatch f Type co) :| []
   KFix fp -> body (Fix fp x) :| []
@@ -146,7 +146,7 @@ examples rule = case rule of
 
 checkRule :: KindRule -> IO ()
 checkRule rule = forM_ (examples rule) $ \(Example (bs,t,k) (cs,u,err)) -> do
-  let infer = inferKindWith (Just (Map.singleton (singletonName 'f') [Type]))
+  let infer = inferKindWith (Just (Map.singleton (LocalClass (singletonName 'f')) [Type]))
       actual = infer bs t
       rejected = infer cs u
   checkCase (show (rule,"admit",bs,t,k,actual)) (actual == Right k)

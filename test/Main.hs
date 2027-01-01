@@ -33,7 +33,7 @@ import Checked hiding (Witness)
 import qualified Functorium.Normal as Search
 import Timing (timed)
 import Functorium.Operations
-import Functorium.Ty hiding (Invariant, Contravariant, Class)
+import Functorium.Ty hiding (Invariant, Contravariant, Class, ClassId)
 import qualified Functorium.Ty as T
 import Functorium.Universe (universe,localIds)
 import qualified Functorium.Edges as E

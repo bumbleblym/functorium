@@ -8,11 +8,10 @@ module Functorium.Reification
 import Control.Comonad.Trans.Store (StoreT)
 import Data.Functor.Invariant (WrappedFunctor)
 import Control.Monad (forM, unless)
-import qualified Data.Text as Text
 import Functorium.Constructors (byGHC)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Identifiers as C
-import Functorium.Reify (binder, inClosure, validClosure, named, predicate, readType, split, reifyTy, variable, variables, names)
+import Functorium.Reify (binder, inClosure, validClosure, predicate, readType, split, reifyTy, variable, variables, names)
 import qualified Functorium.Ty as T
 import qualified Functorium.Variance as V
 import Language.Haskell.TH
@@ -88,7 +87,7 @@ qualifiedSignature cls owner ty = do
           _ -> pure ((n,T.Var x),[T.Binder x (directional n k)])
       let scope = map fst bindings
       ownerArgs <- either fail pure $ traverse (reifyTy byGHC False scope) args
-      let declared = T.Class (named (Text.unpack (D.classLabel cls))) ownerArgs
+      let declared = T.Class (D.className cls) ownerArgs
       extra <- either fail pure $ traverse (predicate (classes ++ D.externalClasses) byGHC scope) (filter (not . isOwner) cs)
       either fail pure $ T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> reifyTy byGHC True scope result
     _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)

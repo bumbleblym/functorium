@@ -4,8 +4,8 @@
 module Functorium.Inventory where
 
 import Data.Data (Data)
-import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import Data.Maybe (fromMaybe)
 import qualified Data.Text as Text
 import qualified Functorium.Identifiers as C
 import Functorium.Ty
@@ -43,24 +43,18 @@ data MethodDecl = MethodDecl TH.Name Ty deriving (Data,Eq,Show)
 -- must conclude with a class dictionary. A prerequisite can also
 -- conclude with equality, or simply assume a constraint variable.
 data Quantified a = Under [Binder] [Condition] a deriving (Data,Eq,Ord,Show)
-data Condition = Dictionary C.ClassId [Ty] | Equality Ty Ty deriving (Data,Eq,Ord,Show)
+type Condition = Constraint Ty
 type Super = Quantified (C.ClassId,[Ty])
 data Requirement = Needed (Quantified Condition) | Assumes Ty deriving (Data,Eq,Ord,Show)
 
 premises :: Quantified a -> [Constraint Ty]
-premises (Under _ ps _) = map lowerCondition ps
+premises (Under _ ps _) = ps
 
-lowerCondition :: Condition -> Constraint Ty
-lowerCondition (Dictionary c xs) = Class (classKey c) xs
-lowerCondition (Equality x y) = Equal x y
-
-classKey :: C.ClassId -> Name
-classKey = maybe (error "empty predicate name") id . mkName . C.conceptName . C.Class
-
-identifyCondition :: Constraint Ty -> Condition
-identifyCondition (Equal a b) = Equality a b
-identifyCondition (Class c args) = Dictionary (Map.findWithDefault (C.ExternalClass (nameText c)) c ids) args
-  where ids = Map.fromList [(classKey cls,cls) | (cls,_,_,_) <- C.classSources]
+-- Only reification introduces a compiler identity. There is no inverse
+-- lookup from the label used to show a predicate to a reader.
+predicateId :: TH.Name -> Name -> ClassId
+predicateId n = DeclaredClass (field TH.nameModule) (Text.pack (TH.nameBase n)) (field TH.namePackage)
+  where field get = Text.pack (fromMaybe (error ("Unresolved class " ++ show n)) (get n))
 
 -- The declaration-facing patterns keep binder-only projections small.
 -- Check 'plainParent' before following a superclass edge.
@@ -70,8 +64,7 @@ pattern Super bs cls args <- Under bs _ (cls,args)
 {-# COMPLETE Super #-}
 
 pattern Requires :: [Binder] -> [Constraint Ty] -> Constraint Ty -> Requirement
-pattern Requires bs cs goal <- Needed (Under bs (map lowerCondition -> cs) (lowerCondition -> goal))
-  where Requires bs cs goal = Needed (Under bs (map identifyCondition cs) (identifyCondition goal))
+pattern Requires bs cs goal = Needed (Under bs cs goal)
 {-# COMPLETE Requires, Assumes #-}
 
 -- Variables in an instance head bind the same occurrences in its context.

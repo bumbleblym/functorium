@@ -25,12 +25,17 @@ main = do
     (fail "Variance must preserve both directions exactly once")
   -- A dictionary index stays rigid through local quantification and a
   -- genuine constructor with the same printed spelling cannot capture it.
-  let owner = singletonName 'F'
+  let owner = DeclaredClass "Left" "F" "pkg" (singletonName 'F')
+      alias = DeclaredClass "Left" "F" "pkg" (singletonName 'G')
+      other = DeclaredClass "Right" "F" "pkg" (singletonName 'F')
       indexName = singletonName 'i'
       indexTy = App (ClassParameter owner indexName) []
       literal = App (Con (Constructor "F.i" Type [])) []
   unless (indexTy /= literal && renderTy indexTy == renderTy literal &&
-          indexTy /= App (ClassParameter (singletonName 'G') indexName) [] &&
+          indexTy /= App (ClassParameter other indexName) [] &&
+          indexTy == App (ClassParameter alias indexName) [] &&
+          Class owner [literal] /= Class other [literal] &&
+          Class owner [literal] == Class alias [literal] &&
           kindOf [] indexTy == Right Type &&
           isLeft (kindOf [] (App (ClassParameter owner indexName) [literal])))
     (fail "Class parameter conflated with a type constructor or another class")

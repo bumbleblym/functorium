@@ -10,7 +10,7 @@ import Data.Void (Void)
 import qualified Functorium.Constructors as C
 import qualified Functorium.Declarations as D
 import Functorium.Identifiers (ClassId)
-import Functorium.Ty
+import Functorium.Ty hiding (ClassId)
 import qualified Language.Haskell.TH as H
 
 variable :: H.TyVarBndr a -> H.Name

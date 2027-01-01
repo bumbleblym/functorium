@@ -92,7 +92,7 @@ predicate :: ClassNames -> Constructors -> Names -> Type -> Either String (T.Con
 predicate classes heads scope t = case unwind t of
   (EqualityT,[x,y]) -> equal x y
   (ConT c,[x,y]) | nameBase c == "~" -> equal x y
-  (ConT c,args) -> T.Class (classLabel c) <$> traverse raw args
+  (ConT c,args) -> T.Class (predicateId c (classLabel c)) <$> traverse raw args
   _ -> Left ("unsupported predicate " ++ pprint t)
   where
     raw = reifyTy heads False scope
@@ -225,7 +225,7 @@ readClass units classes (cls,pkg,source,n) = do
       case unwind body of
         (ConT p,xs) | Just parent <- lookup p classes ->
           either fail pure $ Under <$> bindings
-            <*> traverse (fmap identifyCondition . predicate classes heads inner) cs
+            <*> traverse (predicate classes heads inner) cs
             <*> ((,) parent <$> traverse (reifyTy heads False inner) xs)
         _ -> fail ("uncatalogued superclass " ++ pprint s)
     ms <- forM signatures $ \(m,t) -> do

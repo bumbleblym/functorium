@@ -36,7 +36,7 @@ notCompared = either Just (const Nothing) . aligned
 
 -- Exact assumptions (including equalities and opaque predicates) remain
 -- available. Only declared class dictionaries add superclasses.
-rules :: M.Map Name [(Name,[Int])]
+rules :: M.Map ClassId [(ClassId,[Int])]
 rules = M.fromList [(className c,[(className a,ix) | (a,ix) <- ancestorPositions c])
                    | d <- declarations, let c = classId d]
 
