@@ -2,7 +2,7 @@
 -- These generic interchange codecs run once per build. Avoid specialising Aeson.
 {-# OPTIONS_GHC -O0 #-}
 module Functorium.Law.Facts
-  ( Authored, Result(..), WordsAt(..), interpretRecord, Normal(..), Proposition(..), Row(..), Credit, CreditF(..), Selection(..), excerptReview, Attitude(..), Polarity(..)
+  ( Authored, Result(..), WordsAt(..), interpretRecord, Normal(..), Proposition(..), mapRoutes, Row(..), Credit, CreditF(..), Selection(..), excerptReview, Attitude(..), Polarity(..)
   , compile, intern, project, indexRecord, conflict, agreement, Agreement(..) ) where
 
 import Control.Monad (unless,forM_)
@@ -145,32 +145,42 @@ trialRoute _ w = w
 
 instance ToJSON Proposition where toJSON = genericToJSON opts
 instance FromJSON Proposition where
-  parseJSON v = do
-    p <- closedTag (genericParseJSON opts) v
-    pure $ case p of
-      Hierarchy x -> Hierarchy (routes x)
-      ModelAt key m -> ModelAt (claimRoute key) m
-      _ -> p
-    where
-      routes (Introduce n description) = Introduce (classRoute n) description
-      routes (OperationSlot n description) = OperationSlot (classRoute n) description
-      routes (ParentsOf n ns) = ParentsOf (classRoute n) (map classRoute ns)
-      routes (Conjunction n ns) = Conjunction (classRoute n) (map classRoute ns)
-      routes (Retire n ns) = Retire (classRoute n) (map classRoute ns)
-      routes (RequireParent a b) = RequireParent (classRoute a) (classRoute b)
-      routes (Withdraw a b) = Withdraw (classRoute a) (classRoute b)
-      routes (Restate a b) = Restate (classRoute a) (classRoute b)
-      routes (Adjoints a b) = Adjoints (classRoute a) (classRoute b)
-      routes (FillSlot n c b) = FillSlot (classRoute n) c (case b of
-        ViaEffect e -> ViaEffect (classRoute e)
-        ViaZip z -> ViaZip (classRoute z)
-        ViaMethod{} -> b)
-      routes (ProvidesSlot n c m) = ProvidesSlot (classRoute n) c m
-      routes (PairFamily a b c d) = PairFamily (classRoute a) (classRoute b) (classRoute c) (classRoute d)
-      routes (WorksAs a b c d) = WorksAs a b (classRoute c) (classRoute d)
-      routes (MapsLaw k a b) = MapsLaw (claimRoute k) a b
-      routes (DerivesOperation n a) = DerivesOperation (classRoute n) a
-      routes (UsesWitness k a b) = UsesWitness (claimRoute k) a b
+  parseJSON v = mapRoutes classRoute claimRoute id <$> closedTag (genericParseJSON opts) v
+
+-- The decoder and the edition review traverse exactly the same addresses
+-- in opposite directions. Descriptions, model names and law names are data.
+mapRoutes :: (Text -> Text) -> (Text -> Text) -> (ClassId -> ClassId) -> Proposition -> Proposition
+mapRoutes vertex address cls p = case p of
+  Hierarchy x -> Hierarchy (routes x)
+  ModelAt key m -> ModelAt (address key) m
+  LawAt r e precision -> LawAt (ref r) e precision
+  MethodType c m -> MethodType (cls c) m
+  InstanceAt c h -> InstanceAt (cls c) h
+  where
+    ref (LawRef owner name) = LawRef (case owner of
+      ClassOwner c -> ClassOwner (cls c)
+      PresentationOwner f -> PresentationOwner f
+      SetOwner k -> SetOwner k) name
+    routes (Introduce n description) = Introduce (vertex n) description
+    routes (OperationSlot n description) = OperationSlot (vertex n) description
+    routes (ParentsOf n ns) = ParentsOf (vertex n) (map vertex ns)
+    routes (Conjunction n ns) = Conjunction (vertex n) (map vertex ns)
+    routes (Retire n ns) = Retire (vertex n) (map vertex ns)
+    routes (RequireParent a b) = RequireParent (vertex a) (vertex b)
+    routes (Withdraw a b) = Withdraw (vertex a) (vertex b)
+    routes (Restate a b) = Restate (vertex a) (vertex b)
+    routes (Adjoints a b) = Adjoints (vertex a) (vertex b)
+    routes (FillSlot n c b) = FillSlot (vertex n) (cls c) (case b of
+        ViaEffect e -> ViaEffect (vertex e)
+        ViaZip z -> ViaZip (vertex z)
+        ViaMethod owner method -> ViaMethod (cls owner) method)
+    routes (ProvidesSlot n c m) = ProvidesSlot (vertex n) (cls c) m
+    routes (PairFamily a b c d) = PairFamily (vertex a) (vertex b) (vertex c) (vertex d)
+    routes (WorksAs a b c d) = WorksAs a b (vertex c) (vertex d)
+    routes (MapsLaw k a b) = MapsLaw (address k) (ref a) (ref b)
+    routes (DerivesOperation n a) = DerivesOperation (vertex n) a
+    routes (UsesWitness k a b) = UsesWitness (address k) a b
+
 instance ToJSON a => ToJSON (CreditF a) where toJSON = genericToJSON opts
 instance FromJSON a => FromJSON (CreditF a) where parseJSON = presentFields $ genericParseJSON opts
 instance ToJSON WordsAt where toJSON = genericToJSON opts

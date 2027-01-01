@@ -5,7 +5,7 @@ import Control.Monad ((>=>))
 import Data.Aeson (eitherDecode, encode)
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text.IO as Text
-import Review.Hash (semantic, edition, decodeCatalogue)
+import Review.Hash (semantic, edition, archiveWire, decodeCatalogue)
 import Review.Policy (assess)
 import Review.Interpretation (project)
 import qualified Review.Controls as Controls
@@ -20,7 +20,8 @@ main = do
       output a = BL.putStr (encode a)
   case args of
     ["project"] -> do
-      (rev,catalogue) <- request Right
+      (rev,archive) <- request Right
+      catalogue <- either die pure (archiveWire archive)
       editionInput <- History.editionAt rev
       either die output (project editionInput catalogue)
     ["assess"] -> request (\(before,after,declarations) -> assess before after declarations) >>= Text.putStrLn

@@ -122,9 +122,11 @@ are a source and its later archival. Revisions coexist. Interpretation
 facts identify law symbols, carriers, verdicts, edges and findings
 independently of presentation, traversal order and symbol numbering.
 Ordering within a term or an argument list carries meaning. Each
-edition must survive printing and reading back. Extending a type
-requires accounting for its new fields in the projection. Neither the
-rendering nor the diff becomes another authored layer.
+edition must survive printing and reading back. The guard decodes the
+publication and catalogue with the exporter’s types. Where it splits a
+record, it matches the whole constructor. An added field therefore needs
+a place in the projection or an explicit decision to leave it out.
+The lossless export layer retains the entire value.
 
 ### Views
 

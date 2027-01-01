@@ -11,8 +11,7 @@ function git(...args) {
 }
 
 function project({revision},bytes) {
-  const catalogue = JSON.parse(bytes)['catalogue.json']
-  const inputs = [JSON.stringify(revision),catalogue]
+  const inputs = [JSON.stringify(revision),bytes]
   return JSON.parse(guard('project','['+inputs.join(',')+']'))
 }
 

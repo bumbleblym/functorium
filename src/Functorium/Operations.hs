@@ -12,8 +12,8 @@ module Functorium.Operations
   , binaryOperations, polarity, variance, direction, signature, operationFields
   ) where
 
-import Data.Aeson (ToJSON (..), object, (.=))
-import Data.Aeson.Types (Pair)
+import Data.Aeson (ToJSON (..))
+import qualified Functorium.Atlas.Types as A
 import Data.Char (toLower)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -143,27 +143,22 @@ renderSignature = renderTy . snd . splitUniversal
 signature :: Operation -> Text
 signature = renderSignature . operationTy
 
+side :: Side -> A.Side
+side (Side o t) = A.Side (T.pack (show o)) (T.pack (show t))
+
 instance ToJSON Side where
-  toJSON (Side o t) = object ["orientation" .= show o, "tensor" .= show t]
+  toJSON = toJSON . side
 
 -- | Fields determined by the coordinates alone.
-operationFields :: Operation -> [Pair]
-operationFields op =
-  [ "domain" .= domain op
-  , "codomain" .= codomain op
-  , "variance" .= show (variance op)
-  , "direction" .= show (direction op)
-  , "className" .= className op
-  , "operationName" .= operationName op
-  , "term" .= signatureTerm (operationTy op)
-  , "signature" .= signature op
-  , "unitName" .= unitName op
-  , "unitTerm" .= signatureTerm (unitTy op)
-  , "unitSignature" .= renderSignature (unitTy op)
-  , "unitFree" .= case snd (splitUniversal (unitTy op)) of
+operationFields :: Operation -> A.Details
+operationFields op = A.Details (side (domain op)) (side (codomain op))
+  (T.pack (show (variance op))) (T.pack (show (direction op)))
+  (className op) (operationName op) (signatureTerm (operationTy op)) (signature op)
+  (unitName op) (signatureTerm (unitTy op)) (renderSignature (unitTy op)) free
+  where
+    free = case snd (splitUniversal (unitTy op)) of
       App (Former Fun) [x,y] -> x == unit Sum || y == unit Product
       _ -> False
-  ]
 
 instance ToJSON Operation where
-  toJSON = object . operationFields
+  toJSON = toJSON . operationFields

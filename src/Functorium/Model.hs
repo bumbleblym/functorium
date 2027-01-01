@@ -6,9 +6,9 @@
 
 -- | Domain vocabulary and version 13 of the JSON interchange format.
 module Functorium.Model
-  ( Catalogue (..), checkBuild, checkedExport, headComparisons, lawAssessment, hierarchy
+  ( Archive (..), Catalogue (..), checkBuild, checkedExport, headComparisons, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName, conceptKey, packageName
-  , publication, catalogueJSON, Atlas, AtlasFor (..), Superclass (..), contextReport
+  , publication, catalogueJSON, Atlas, AtlasFor (..), Superclass (..), contextReport, lawBook, verdicts, Verdict
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
   , module Functorium.Law
   , Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
@@ -36,7 +36,7 @@ import qualified Functorium.Contexts as Contexts
 import qualified Functorium.InstanceAudit as Audit
 import Functorium.Identifiers
 import Functorium.Law
-import Functorium.LawExchange (Language, genericHeads, pairParametersOf, setContext, localLanguage, encodeBook, readBook)
+import Functorium.LawExchange (Exchange, Language, genericHeads, pairParametersOf, setContext, localLanguage, encodeBook, readBook)
 import qualified Functorium.Laws as Book
 import qualified Functorium.Parallel as Parallel
 import GHC.Generics (Generic)
@@ -101,8 +101,8 @@ data AtlasFor edge rows = Atlas
   , atlasProvisions :: [A.Provision]
   , atlasDerivedCoverage :: Text
   , atlasSlices :: [A.Slice rows]
-  , atlasPairs :: Value
-  , atlasInteractions :: Value
+  , atlasPairs :: [A.Flip]
+  , atlasInteractions :: [A.Interaction]
   , atlasRoundTripCases :: Value
   , atlasContextGaps :: [Value]
   , atlasParallel :: Parallel.Report
@@ -133,6 +133,23 @@ atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length (
 
 instance (ToJSON edge, ToJSON rows) => ToJSON (AtlasFor edge rows) where toJSON = genericToJSON atlasOptions
 instance (FromJSON edge, FromJSON rows) => FromJSON (AtlasFor edge rows) where parseJSON = genericParseJSON atlasOptions
+
+-- | The four files shipped together by the publisher. The digest covers
+-- the original bytes, including the exact spelling of each file.
+data Archive = Archive
+  { archiveCatalogue :: Text, archiveOperations :: Text
+  , archiveGuide :: Text, archiveComparisons :: Text }
+  deriving (Eq, Show, Generic)
+
+archiveOptions :: Options
+archiveOptions = defaultOptions { rejectUnknownFields = True, fieldLabelModifier = filename }
+  where
+    filename field = case drop (length ("archive" :: String)) field of
+      h:t -> toLower h : t ++ ".json"
+      [] -> error "Missing archive field name"
+
+instance ToJSON Archive where toJSON = genericToJSON archiveOptions
+instance FromJSON Archive where parseJSON = genericParseJSON archiveOptions
 
 -- | A complete catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
@@ -309,8 +326,10 @@ catalogueTerms = termIndex . Map.toList . lawGroups
 
 -- A compact UI projection outside the normalised law index. No
 -- consumer needs to reconstruct an instance head from display text.
-projection :: Language -> Map LawRef Decision -> Value
-projection lang ds = toJSON
+type Verdict = (LawRef,ScopeRule,[[Text]],Level,[([Text],Level,Finding)])
+
+verdicts :: Language -> Map LawRef Decision -> [Verdict]
+verdicts lang ds =
   [(r,obligation d,violations d,defaultLevel d,[(h,l,grade r h f) | (h,(l,f)) <- Map.toAscList (carrierLevels d)])
   | (r,d) <- Map.toAscList ds]
   where
@@ -337,6 +356,9 @@ hierarchy c = do
     (Map.fromList [(method p,A.provisionTerm p) | p <- methods, A.provisionBasis p == A.Declared])
     (map A.nodeId (atlasOperations index)) parents
 
+lawBook :: Catalogue -> Exchange
+lawBook c = encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) (lawGroups c)
+
 instance ToJSON Catalogue where
   toJSON = catalogueJSON complete toJSON
 
@@ -346,8 +368,8 @@ catalogueJSON :: ClassMaterial -> (Atlas -> Value) -> Catalogue -> Value
 catalogueJSON material renderAtlas c = object
     [ "nixpkgs" .= nixpkgs c, "packages" .= packages c
     , "hierarchy" .= object ["evidence" .= proposalEvidence c, "projection" .= either (const Null) toJSON (hierarchy c)]
-    , "lawAssessment" .= either (const Null) (projection (language c)) (lawAssessment c)
-    , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) (lawGroups c)
+    , "lawAssessment" .= either (const Null) (toJSON . verdicts (language c)) (lawAssessment c)
+    , "lawBook" .= lawBook c
     , "concepts" .= Map.fromList (map (uncurry (teaching material)) (Map.toList (concepts c))), "relationships" .= relationships c
     , "comparisons" .= comparisons c, "findings" .= findings c, "atlas" .= renderAtlas (atlas c) ]
 
@@ -417,7 +439,7 @@ instance FromJSON Catalogue where
                            maybe False (any ((==lawName r) . name)) (Map.lookup (lawOwner r) groups)
     unless (all probed (Map.toList checked)) (fail "Invalid observation coverage")
     status <- o .: "lawAssessment"
-    unless (status == projection lang assessed) (fail "Inconsistent law projection")
+    unless (status == toJSON (verdicts lang assessed)) (fail "Inconsistent law projection")
     h <- o .: "hierarchy"
     evidence <- h .: "evidence"
     c <- Catalogue rev versions lang sources sets record cases checked items edges <$> (o .: "comparisons" >>= traverse comparison) <*> pure evidence <*> o .: "findings" <*> o .: "atlas"
@@ -425,14 +447,10 @@ instance FromJSON Catalogue where
       (fail "Missing superclass endpoint")
     let checkLink inst ref = unless (known ref inst && maybe False (any ((==lawName ref) . name))
                                      (Map.lookup (lawOwner ref) groups)) (fail "Unknown law or carrier in interaction")
-    interactions <- parseJSON (atlasInteractions (atlas c))
-    forM_ (interactions :: [Object]) $ \i -> do
-      inst <- i .: "instance"
-      obligations <- i .: "laws"
-      let links field = do
-            pair <- i .:? field
-            maybe (pure []) (\trip -> traverse (trip .:) ["section","retraction"]) pair
-      refs <- (obligations ++) . concat <$> traverse links ["binary","unit"]
+    forM_ (atlasInteractions (atlas c)) $ \i -> do
+      let inst = A.interactionInstance i
+          links pair = [ref | A.RoundTrips s r <- toList pair, ref <- [s,r]]
+          refs = A.interactionLaws i ++ links (A.interactionBinary i) ++ links (A.interactionUnit i)
       unless (refs == nub refs) (fail "Duplicate law in interaction")
       mapM_ (checkLink inst) refs
     expected <- either (fail . Text.unpack) pure (hierarchy c)

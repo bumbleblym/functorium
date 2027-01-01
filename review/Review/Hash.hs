@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module Review.Hash (digest, decodeCatalogue, semantic, atlasFingerprint, edition) where
+module Review.Hash (digest, archiveWire, decodeCatalogue, semantic, atlasFingerprint, edition) where
 
 import qualified Crypto.Hash.SHA256 as SHA
 import Data.Aeson
@@ -15,7 +15,6 @@ import Functorium.Model (Catalogue)
 import qualified Functorium.Atlas.Types as A
 import qualified Functorium.Model as C
 import qualified Functorium.Shapes as S
-import Review.Print
 
 digest :: BL.ByteString -> Text
 digest = T.pack . concatMap (drop 1 . flip showHex "" . (+ (256::Int)) . fromIntegral)
@@ -52,9 +51,12 @@ atlasFingerprint a = toJSON a
     slice s = fmap (\rows -> if seeded then Just rows else Nothing) s
       where seeded = A.sliceId s `elem` [k | (k,_,_,_) <- S.seeds]
 
+archiveWire :: C.Archive -> Either String Value
+archiveWire (C.Archive catalogue _operations _guide _comparisons) =
+  eitherDecodeStrict' (UTF8.encodeUtf8 catalogue)
+
 edition :: BL.ByteString -> Either String Value
 edition bytes = do
-  files <- eitherDecode bytes
-  catalogue <- eitherDecodeStrict' (UTF8.encodeUtf8 (str (get files "catalogue.json")))
+  catalogue <- eitherDecode bytes >>= archiveWire
   key <- semantic <$> decodeCatalogue catalogue
   pure (object ["sha256" .= digest bytes,"semantic" .= key])

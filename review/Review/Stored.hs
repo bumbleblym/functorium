@@ -1,11 +1,14 @@
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 -- | Compare stable facts, including unread targets, empty slots,
 -- archival and superseded decisions. A visit is distinct from a slot.
-module Review.Stored (stored, publishedRecord, recordFacts, restore, unordered, revisions) where
+module Review.Stored (stored, publishedRecord, recordFacts, restore, unordered, revisions, readRevision) where
 
 import Control.Monad (unless)
 import Data.Aeson hiding (pairs,decode)
+import Data.Aeson.Types (parseEither)
+import Data.Text (Text)
+import GHC.Generics (Generic)
 import Data.Foldable (toList)
 import Data.List (sort)
 import qualified Data.Map.Strict as M
@@ -97,21 +100,39 @@ unordered = over "readings" readings' . over "archive" readings' . over "unread"
         . over "additional" (ordered . values (\v -> let (k,docs,ms) = decodeAs v :: (Value,Value,Value)
                                                        in toJSON (k,ordered docs,pairs ms)))
 
+-- A review row carries the passage in its key. Reattach it before
+-- running the same judgement decoder used on the stored ledger.
+data Entry a = Entry { batch :: (Text,Text,Text), decision :: a } deriving Generic
+instance ToJSON a => ToJSON (Entry a)
+instance FromJSON a => FromJSON (Entry a) where
+  parseJSON = genericParseJSON defaultOptions { rejectUnknownFields = True }
+
+type Decision = Judgement (F.Proposition,F.CreditF F.Selection)
+
+unpackEntry :: Value -> Value -> Either String (Entry Value)
+unpackEntry key row = do
+  Entry group body <- parseEither parseJSON row
+  case body of
+    Object _ | opt body "passage" == Nothing -> Right (Entry group (put "passage" key body))
+    _ -> Left "Malformed judgement decision"
+
+readRevision :: Value -> Value -> Either String Decision
+readRevision key row = unpackEntry key row >>= parseEither parseJSON . decision
+
 revisions :: Ledger -> [Fact]
 revisions batches = concat
-  [ let batch = toJSON (by,day,why)
-    in (["batch",batch],without ["judgements"] (toJSON b)) :
+  [ let group = (by,day,why)
+    in (["batch",toJSON group],without ["judgements"] (toJSON b)) :
        [(["judgement",String p,toJSON (maybe 1 (+1) prev)],
-          object ["batch" .= batch,"decision" .= without ["passage"] (toJSON d)])
+          public (Entry group (without ["passage"] (toJSON d))))
         | d@(Judgement (Address p) prev _ _) <- toList ds]
   | b@(Batch by day why ds) <- batches]
 
-restoreLedger :: [Fact] -> Value
-restoreLedger rows = toJSON
-  [put "judgements" (toJSON (M.findWithDefault [] k grouped)) batch | (["batch",k],batch) <- rows]
-  where
-    grouped = M.fromListWith (++) [(get body "batch",[put "passage" p (get body "decision")])
-                                  | (["judgement",p,_],body) <- rows]
+restoreLedger :: [Fact] -> Either String Value
+restoreLedger rows = do
+  receipts <- sequence [unpackEntry p body | (["judgement",p,_],body) <- rows]
+  let grouped = M.fromListWith (++) [(toJSON (batch entry),[decision entry]) | entry <- receipts]
+  pure (toJSON [put "judgements" (toJSON (M.findWithDefault [] k grouped)) meta | (["batch",k],meta) <- rows])
 
 publishedRecord :: Source -> Ledger -> F.Normal -> Either String Record
 publishedRecord raw ledger (F.Normal sources _ _) = reviewed raw ledger
@@ -134,7 +155,9 @@ stored (RecordFiles source ledger raw rows) names facts = do
   lines' <- checked (map preserve (recordFacts record))
   decoded <- parseRows lines'
   unless (unordered (restore decoded) == unordered input) (Left "Reading lost data in print")
-  decisions <- checked [(k,qualify names (unmark x)) | (k,x) <- revisions ledger]
-  recovered <- restoreLedger <$> parseRows decisions
+  let qualifyDecision d = d {statements = fmap (qualifyStatement names) (statements d)}
+      resolved = [b {judgements = fmap qualifyDecision (judgements b)} | b <- ledger]
+  decisions <- checked (revisions resolved)
+  recovered <- parseRows decisions >>= restoreLedger
   unless (normal rows == normal recovered) (Left "Judgement lost data in print")
   pure $ M.fromList [("record",lines'),("judgements",decisions)]

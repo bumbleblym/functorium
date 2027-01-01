@@ -27,6 +27,7 @@ import Functorium hiding (catalogue, Operational, Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), provisions)
 import qualified Functorium.Atlas as Atlas
+import qualified Functorium.Atlas.Types as AT
 import qualified Functorium.Model as M
 import qualified Functorium.Findings as Research
 import qualified Functorium.Research as R
@@ -791,6 +792,26 @@ checkCatalogue inputs catalogue = do
             Error _ -> True
             Success _ -> False
         _ -> False
+      rejectsRename :: (JSON.ToJSON a, JSON.FromJSON a, Eq a) => JSON.Key -> a -> Bool
+      rejectsRename key original = case toJSON original of
+        JSON.Object fields | Just v <- KeyMap.lookup key fields ->
+          let changed = JSON.Object (KeyMap.insert "renamed" v (KeyMap.delete key fields))
+          in fromJSON (toJSON original) == Success original &&
+             case fromJSON changed `asTypeOf` Success original of
+               Error _ -> True
+               Success _ -> False
+        _ -> False
+      each key xs = not (null xs) && all (rejectsRename key) xs
+  check "the atlas decoder rejects renamed cell, pair, interaction and member fields" $
+    let index = atlas catalogue
+        cells = concat [cs | AT.Cube _ _ cs _ <- atlasSlices index]
+        members = Map.elems (P.reportMembers (atlasParallel index))
+    in each "unitFree" cells && each "converse" cells && each "categorical" (atlasPairs index) &&
+       each "implementations" (atlasInteractions index) && each "name" members
+  check "the projection decoder rejects a renamed field even when the old value was optional" $
+    let Research.Publication review _ _ notes _ _ = findings catalogue
+        relations = Map.elems (R.relations review)
+    in each "subject" notes && each "laws" [r | r <- relations, Just _ <- [R.laws r]]
   check "unclassified fields in a parallel report or its research evidence cannot reach review" $
     strict (atlasParallel (atlas catalogue)) && strict (findings catalogue)
   check "a new field in the journey or a review relation must be declared" $
@@ -842,16 +863,19 @@ checkCatalogue inputs catalogue = do
   check "the exported separators come from the GHC reading" $
     isLeft (checkBuild inputs catalogue { atlas = (atlas catalogue) { atlasContextGaps = [] } })
   check "an interaction references a book law on the named carrier" $
-    let orphan = JSON.object ["instance" JSON..= (["base:Data.List.List"] :: [Text.Text]),
-          "laws" JSON..= [LawRef (ClassOwner Alt) "not in the book"]]
-        altered = (atlas catalogue) { atlasInteractions = toJSON [orphan] }
-    in broken catalogue { atlas = altered }
+    case atlasInteractions (atlas catalogue) of
+      i:rest ->
+        let orphan = i { AT.interactionLaws = [LawRef (ClassOwner Alt) "not in the book"] }
+            altered = (atlas catalogue) { atlasInteractions = orphan:rest }
+        in case fromJSON (toJSON catalogue { atlas = altered }) :: Result Catalogue of
+             Error msg -> "Unknown law or carrier" `Text.isInfixOf` Text.pack msg
+             _ -> False
+      _ -> False
   check "a round trip cannot double as a second obligation in the same interaction" $
-    case fromJSON (atlasInteractions (atlas catalogue)) :: Result [JSON.Object] of
-      Success (i:rest) | Just (JSON.Object pair) <- KeyMap.lookup "binary" i,
-                         Just side <- KeyMap.lookup "section" pair ->
-        let changed = KeyMap.insert "laws" (toJSON [side]) i
-            altered = (atlas catalogue) { atlasInteractions = toJSON (changed:rest) }
+    case atlasInteractions (atlas catalogue) of
+      i:rest | Just (AT.RoundTrips side _) <- AT.interactionBinary i ->
+        let changed = i { AT.interactionLaws = [side] }
+            altered = (atlas catalogue) { atlasInteractions = changed:rest }
         in case fromJSON (toJSON catalogue { atlas = altered }) :: Result Catalogue of
              Error msg -> "Duplicate law in interaction" `Text.isInfixOf` Text.pack msg
              _ -> False

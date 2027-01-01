@@ -194,10 +194,15 @@ The guard reads both revisions through the exporter’s decoders. The
 [edition hash](review/Review/Hash.hs) uses the catalogue encoder and
 includes every superclass pair. It sorts operations by identity, keeps
 derived provisions and takes table rows from slices with authored seeds.
-The atlas checks cover inferred rows independently. The guard derives [findings](review/Review/Findings.hs)
-from typed propositions, observations and selectors independently of
-the web reader. A report confined to one head cannot supply the source
-for another head’s verdict.
+The atlas checks cover inferred rows independently. The guard derives
+[findings](review/Review/Findings.hs) from typed propositions, observations
+and selectors independently of the web reader. A report confined to one
+head cannot supply the source for another head’s verdict.
+
+The controls rename a field in a valid publication, judgement, law owner,
+shape report, cube cell, axis comparison, interaction and parallel method.
+Each original must decode and each altered record must fail. The revision
+check also rejects a renamed receipt on an otherwise valid successor.
 
 Hosted x64 always compares the locked build with the pinned publication,
 checks the content and semantic hashes and produces the review. The

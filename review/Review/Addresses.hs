@@ -9,18 +9,27 @@ import qualified Data.Aeson.KeyMap as KM
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
-import Review.Print
+import qualified Functorium.Model as C
+import qualified Functorium.Law.Record as R
+import qualified Functorium.Law.Facts as F
+import Review.Print (values)
 
 type Names = M.Map Text Text
 
--- Class references in the interchange are tagged. Even literal strings
--- shaped like public names remain text in the review.
+-- At the print boundary erase class tags, including tagged dictionary
+-- keys. Only the exporter's class decoder decides what a reference is.
+public :: ToJSON a => a -> Value
+public = unmark . toJSON
+
+classKey :: C.ClassId -> Text
+classKey = C.conceptKey . C.Class
+
 unmark :: Value -> Value
-unmark (Object o) = case KM.lookup "$class" o of
-  Just s@(String _) | KM.size o == 1 -> s
-  Just _ -> error "Invalid class reference"
-  Nothing ->
-    let key k | Just name <- T.stripPrefix "$class/" (K.toText k) = K.fromText ("class/" <> name)
+unmark v@(Object o) = case fromJSON v of
+  Success c -> String (classKey c)
+  Error _ ->
+    let key k | Just name <- T.stripPrefix "$" (K.toText k)
+              , Success c <- fromJSON (String name) = K.fromText (classKey c)
               | otherwise = k
         out = KM.fromList [(key k,unmark x) | (k,x) <- KM.toList o]
     in if KM.size out == KM.size o then Object out else error "Duplicate class key"
@@ -64,61 +73,53 @@ witness old new original
     position x | "class/" `T.isPrefixOf` x = x
                | otherwise = "ClassOwner " <> T.filter (/='.') x
 
--- Restore public keys after the typed reader has resolved references
--- into the edition’s local class and trial names.
-qualify :: Names -> Value -> Value
-qualify names = go
+-- Use the same traversal as the exporter. Only the direction of the
+-- dictionary changes. Law names, descriptions and quoted text are opaque.
+qualify :: Names -> F.Proposition -> F.Proposition
+qualify ns = F.mapRoutes (named ns) (claim ns) (qualifiedClass ns)
+
+qualifiedClass :: Names -> C.ClassId -> C.ClassId
+qualifiedClass ns = C.ExternalClass . resolve ns . classKey
+
+qualifyStatement :: Names -> R.Statement (F.Proposition,F.CreditF a)
+                 -> R.Statement (F.Proposition,F.CreditF a)
+qualifyStatement ns statement = case statement of
+  R.Assertion (p,c) ->
+    R.Assertion (qualify ns p,c {F.witness = change p <$> F.witness c})
+  R.Reference t why -> R.Reference (target t) why
+  R.Coverage item -> R.Coverage (case item of
+    C.Explains cls -> C.Explains (qualifiedClass ns cls)
+    C.Summary cls -> C.Summary (qualifiedClass ns cls)
+    C.StatedType cls m -> C.StatedType (qualifiedClass ns cls) m
+    C.StatedInstance cls h -> C.StatedInstance (qualifiedClass ns cls) h
+    C.Omitted{} -> item
+    C.Outside{} -> item
+    C.Judges{} -> item
+    C.Proposes{} -> invalid
+    C.Written{} -> invalid
+    C.Original{} -> invalid
+    C.Refers{} -> invalid
+    C.Models{} -> invalid
+    C.ExpectationFor{} -> invalid)
   where
-    name = String . named names . str
-    required = String . resolve names . str
-    address = String . claim names . str
-    go raw@(Object _) =
-      let base = over "class" required (values go raw)
-          args f = over "contents" f base
-          first f = args (toJSON . mapFirst f . items)
-          tag = maybe "" str (opt base "kind")
-      in case tag of
-        "assertion" -> args $ \xs -> case (many "contents" raw,items xs) of
-          ([prior,_],[p,credit]) ->
-            let owner q = case many "contents" q of
-                  r:_ -> opt (get r "lawOwner") "class"
-                  [] -> Nothing
-                change w | "model/" `T.isPrefixOf` str w = address w
-                         | get p "kind" == String "lawAt",Just a <- owner prior,Just b <- owner p =
-                              String (witness (str a) (str b) (str w))
-                         | otherwise = w
-            in toJSON [p,over "witness" change credit]
-          _ -> error "Malformed assertion"
-        t | t `elem` ["explains","summary","classTarget"] -> args required
-          | t `elem` ["statedType","statedInstance","methodType","instanceAt","viaMethod"] -> first required
-          | t `elem` ["fillSlot","providesSlot"] -> args (toJSON . mapTwo name required . items)
-          | t `elem` ["restate","withdraw","requireParent","adjoints","pairFamily"] -> args (values name)
-          | t `elem` ["parentsOf","retire","conjunction"] -> args (toJSON . mapTwo name (values name) . items)
-          | t `elem` ["viaEffect","viaZip"] -> args name
-          | t `elem` ["introduce","operationSlot","derivesOperation"] -> first name
-          | t `elem` ["modelAt","mapsLaw","usesWitness"] -> first address
-        "worksAs" -> args $ \xs -> let (a,b) = splitAt 2 (items xs) in toJSON (a ++ map name b)
-        _ -> base
-    go v = values go v
-    mapTwo f g (a:b:xs) = f a:g b:xs
-    mapTwo _ _ _ = error "Missing judgement arguments"
+    invalid = error "A coverage note cannot assert a proposition"
+    change _ w | "model/" `T.isPrefixOf` w = claim ns w
+    change (F.LawAt (C.LawRef (C.ClassOwner c) _) _ _) w =
+      witness (classKey c) (resolve ns (classKey c)) w
+    change _ w = w
+    target t = case t of
+      C.ClassTarget cls -> C.ClassTarget (qualifiedClass ns cls)
+      C.Within parent loc -> C.Within (target parent) loc
+      C.ModuleTarget{} -> t
+      C.DocumentTarget{} -> t
 
-mapFirst :: (a -> a) -> [a] -> [a]
-mapFirst f (x:xs) = f x:xs
-mapFirst _ [] = error "Missing judgement argument"
-
-introductions :: [Value] -> Names
-introductions ps = M.fromList
-  [(n,"class/functorium/Functorium.Hierarchy/" <> n) |
-    p <- ps,get p "kind" == String "hierarchy",let h = get p "contents",
-    get h "kind" == String "introduce",String n:_ <- [many "contents" h],not ("class/" `T.isPrefixOf` n)]
-
-dictionary :: Value -> Names
-dictionary wire
+dictionary :: C.Catalogue -> F.Normal -> Names
+dictionary catalogue normal
   | M.size labels /= length names = error "Ambiguous stored class"
   | not (M.disjoint labels aliases) = error "Ambiguous hierarchy name"
   | otherwise = labels <> aliases
   where
-    names = [(str (get c "anchor"),k) | (k,c) <- index "concepts" wire,get c "kind" == String "class"]
+    names = [(anchor,C.conceptKey k) | (k,C.Typeclass _ _ _ anchor _ _) <- M.toList (C.concepts catalogue)]
     labels = M.fromList names
-    aliases = introductions (map (\p -> get p "proposition") (many "propositions" (get (get wire "lawBook") "facts")))
+    aliases = M.fromList [(n,"class/functorium/Functorium.Hierarchy/" <> n) |
+      F.Row (F.Hierarchy (C.Introduce n _)) _ _ _ <- F.propositions normal,not ("class/" `T.isPrefixOf` n)]

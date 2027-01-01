@@ -4,6 +4,7 @@
 module Functorium.Parallel (report, displaySignature, displayTerm, measurements, memberKey, pairing, links, slots,
   Report(..), Slot(..), Mixed(..), Agreement(..), Tests.Trial(..), Tests.TrialDomain(..)) where
 
+import qualified Functorium.Atlas.Types as A
 import Functorium.Signature (signatureTerm)
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
@@ -166,7 +167,7 @@ composition = go []
 -- These are the records that cross the publication boundary. Both the
 -- producer and the reviewer use the actual trial from the evaluated book.
 data Report = Report
-  { reportBags :: [Value], reportSubjects :: M.Map Text Int, reportMembers :: M.Map Text Value
+  { reportBags :: [Value], reportSubjects :: M.Map Text Int, reportMembers :: M.Map Text A.Member
   , reportSlots :: M.Map Text Slot, reportLengths :: [Int], reportMixed :: [Mixed], reportEffects :: [Value]
   } deriving (Generic,Eq,Show)
 data Slot = Slot
@@ -262,14 +263,12 @@ report record key = Report (map bag (M.toAscList groups)) universes (M.map descr
       Nothing -> source m
     count m = supplier m >>= (`M.lookup` measurements) >>= S.classify
     symbol k = case k of S.Times -> "×"; S.Plus -> "+"; S.Minimum -> "min"; S.Maximum -> "max" :: Text
-    owners = M.fromList [(D.classLabel c,toJSON c) | d <- D.declarations, let c = D.classId d]
-    describe m = object $ ["class" .= M.findWithDefault (toJSON (owner m)) (owner m) owners, "name" .= method m, "operation" .= operation m,
-      "composition" .= composition (snd (shape m)),
-      "basis" .= (case (original m,source m) of
-           (Just _,_) -> "declared"; (_,Just _) -> "slot"; _ -> "derived" :: Text)] ++
-      ["source" .= label k | Just k <- [source m]] ++
-      ["count" .= symbol k | Just k <- [count m]] ++
-      ["observed" .= values | Just k <- [supplier m], Just values <- [M.lookup k measurements]]
+    owners = M.fromList [(D.classLabel c,A.Declaring c) | d <- D.declarations, let c = D.classId d]
+    describe m = A.Member (M.findWithDefault (A.Proposed (owner m)) (owner m) owners)
+      (method m) (operation m) (composition (snd (shape m)))
+      (case (original m,source m) of
+           (Just _,_) -> "declared"; (_,Just _) -> "slot"; _ -> "derived")
+      (label <$> source m) (symbol <$> count m) (supplier m >>= (`M.lookup` measurements))
     -- Normalised bags bind owner parameters first, in dictionary order.
     -- Derived provisions retain their witness's original binder order.
     memberDisplay t m = case supplier m of

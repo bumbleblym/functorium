@@ -51,16 +51,10 @@ checked = printWith render
 sorted :: [Value] -> Value
 sorted = toJSON . sortOn json
 
--- Some exporter fields are opaque JSON (for example interaction metadata).
--- Keep them whole or classify every member before splitting an object.
+-- The lossless layer prints all object keys, including empty containers.
 fields :: Value -> [(Text,Value)]
 fields (Object o) = [(K.toText k,v) | (k,v) <- KM.toList o]
 fields v = error ("Expected object, got " ++ take 96 (show v))
-
-requireFields :: [Text] -> Value -> Value
-requireFields names v = case [k | (k,_) <- fields v,k `notElem` names] of
-  [] -> v
-  extra -> error ("Unclassified fields " ++ show extra)
 
 get :: Value -> Text -> Value
 get (Object o) k | Just v <- KM.lookup (K.fromText k) o = v
@@ -86,14 +80,8 @@ decodeAs v = case fromJSON v of
   Success a -> a
   Error e -> error e
 
-str :: Value -> Text
-str = decodeAs
-
 items :: Value -> [Value]
 items = decodeAs
-
-index :: Text -> Value -> [(Text,Value)]
-index k o = fields (get o k)
 
 many :: Text -> Value -> [Value]
 many k o = items (get o k)

@@ -8,6 +8,8 @@ import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
+import Functorium.Law.Record (Judgement(..))
+import Review.Stored (readRevision)
 import Review.Print
 
 assess :: Layers -> Layers -> [Text] -> Either String Text
@@ -28,9 +30,12 @@ assess before after trailers = do
                    Just line -> Left (T.unpack ("Removed or edited " <> k <> " fact " <> T.takeWhile (/='\t') line))
   mapM_ retain ["record","judgements"]
   rows <- parseRows (layer after "judgements")
-  let revisions = M.fromListWith (++)
-        [(key,[(n,maybe 0 decodeAs (opt (get decision "decision") "supersedes") :: Int)])
-        | ([String "judgement",key,n],decision) <- rows]
+  let revision (["judgement",key,n],body) = do
+        Judgement _ previous _ _ <- readRevision key body
+        pure [(key,[(n,maybe 0 id previous)])]
+      revision (["batch",_],_) = Right []
+      revision _ = Left "Malformed judgement row"
+  revisions <- M.fromListWith (++) . concat <$> traverse revision rows
   mapM_ (\(key,ns) -> do
     unless (all (\(n,replaces) -> n == toJSON (replaces+1)) ns) (Left "Wrong judgement revision")
     let known = S.fromList (map fst ns)

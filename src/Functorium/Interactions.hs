@@ -5,10 +5,12 @@
 -- | Evidence about chosen structures is independent of either coordinate graph.
 module Functorium.Interactions
   ( Kind (..), RoundTrips (..), Interaction (..)
-  , interactions, roundTripCases, interactionJSON
+  , interactions, roundTripCases, publishInteraction
   ) where
 
-import Data.Aeson (Value, ToJSON (..), object, (.=))
+import qualified Data.Text as T
+import Functorium.Atlas.Types (RoundTrips(..))
+import qualified Functorium.Atlas.Types as A
 import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
@@ -24,10 +26,6 @@ import Functorium.Ty (Ty, Tensor (..))
 
 data Kind = Compatibility | Distributivity | Annihilation | Section | Retraction
           | Isomorphism | LaxOplax | Specification deriving (Eq,Show)
--- | With f lax and g oplax. Either equation can hold independently.
-data RoundTrips = RoundTrips { section :: LawRef, retraction :: LawRef }
-  deriving (Eq,Show)
-
 -- | An arbitrary nonempty group can share evidence. Neither binary nor
 -- nullary structure is mandatory for law-only specifications.
 data Interaction = Interaction
@@ -36,20 +34,13 @@ data Interaction = Interaction
   , binaryTrips :: Maybe RoundTrips, unitTrips :: Maybe RoundTrips, citations :: [Reference]
   } deriving (Eq,Show)
 
-instance ToJSON RoundTrips where
-  toJSON (RoundTrips s r) = object ["section" .= s,"retraction" .= r]
-
-interactionJSON :: (Ty -> Text) -> Interaction -> Value
-interactionJSON key i = object
-    [ "title" .= subject i,"instance" .= carrier i
-    , "members" .= fmap operationId (participants i)
-    , "keys" .= Map.fromList
-        [(operationId op,object ["operation" .= key (operationTy op),"unit" .= key (unitTy op)])
-        | op <- toList (participants i)]
-    , "kinds" .= map show (kinds i),"assumptions" .= assumptions i
-    , "laws" .= obligations i,"implementations" .= implementations i
-    , "binary" .= binaryTrips i,"unit" .= unitTrips i
-    , "refs" .= map referenceId (citations i) ]
+publishInteraction :: (Ty -> Text) -> Interaction -> A.Interaction
+publishInteraction key i = A.Interaction (subject i) (carrier i)
+  (fmap operationId (participants i))
+  (Map.fromList [(operationId op,A.Keys (key (operationTy op)) (key (unitTy op)))
+                 | op <- toList (participants i)])
+  (map (T.pack . show) (kinds i)) (assumptions i) (obligations i) (implementations i)
+  (binaryTrips i) (unitTrips i) (map referenceId (citations i))
 
 roundTripCases :: [(Bool,Bool,Text)]
 roundTripCases =

@@ -152,14 +152,11 @@ membersAt t = nub [Parallel.memberKey (D.classLabel c) (short c n)
         [m] -> m
         _ -> error ("Missing derived member " ++ Text.unpack n)
 
-cell :: Operation -> Value
-cell op = object $
-  [ "id" .= E.operationId op
-  , "operation" .= key (operationTy op), "unit" .= key (unitTy op)
-  , "methods" .= membersAt (operationTy op), "unitMethods" .= membersAt (unitTy op)
-  , "mirror" .= E.operationId (E.flipAxis E.OperationalChart E.Y op)
-  , "converse" .= E.operationId (E.flipAxis E.OperationalChart E.Z op)
-  ] ++ operationFields op
+cell :: Operation -> A.Cell
+cell op = A.Cell (A.Links (E.operationId op) (key (operationTy op)) (key (unitTy op))
+                    (membersAt (operationTy op)) (membersAt (unitTy op))
+                    (E.operationId (E.flipAxis E.OperationalChart E.Y op))
+                    (E.operationId (E.flipAxis E.OperationalChart E.Z op))) (operationFields op)
 
 chart :: E.Chart -> Value
 chart system = object ["coordinates" .= coordinates, "flips" .= flips]
@@ -232,8 +229,8 @@ atlas record cases links concepts = M.Atlas
   , M.atlasProvisions = provisionEdges
   , M.atlasDerivedCoverage = "Curated lower bound. Other constructions may exist."
   , M.atlasSlices = slices docs
-  , M.atlasPairs = toJSON E.comparisons
-  , M.atlasInteractions = toJSON (map (I.interactionJSON key) I.interactions)
+  , M.atlasPairs = E.comparisons
+  , M.atlasInteractions = map (I.publishInteraction key) I.interactions
   , M.atlasRoundTripCases = toJSON I.roundTripCases
   , M.atlasContextGaps = M.contextReport cases superclassEdges links
   , M.atlasParallel = Parallel.report record key

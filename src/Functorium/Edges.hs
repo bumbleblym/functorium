@@ -8,7 +8,8 @@ module Functorium.Edges
   , flipAxis, differences, reversed, pairs, edges, comparisons
   ) where
 
-import Data.Aeson (ToJSON (..), Value, object, (.=))
+import Data.Aeson (ToJSON (..))
+import qualified Functorium.Atlas.Types as A
 import Data.List (tails)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -83,12 +84,13 @@ edges chart =
   [p | op <- binaryOperations, axis <- universe
      , Just p@(Pair first _) <- [pair op (flipAxis chart axis op)], first == op]
 
-instance ToJSON Pair where
-  toJSON p@(Pair a b) = object
-    [ "id" .= pairId p, "a" .= operationId a, "b" .= operationId b
-    , "operational" .= map fromEnum (differences OperationalChart p)
-    , "categorical" .= map fromEnum (differences CategoricalChart p)
-    , "reversed" .= reversed p ]
+comparison :: Pair -> A.Flip
+comparison p@(Pair a b) = A.Flip (pairId p) (operationId a) (operationId b)
+  (map fromEnum (differences OperationalChart p))
+  (map fromEnum (differences CategoricalChart p)) (reversed p)
 
-comparisons :: Value
-comparisons = toJSON pairs
+instance ToJSON Pair where
+  toJSON = toJSON . comparison
+
+comparisons :: [A.Flip]
+comparisons = map comparison pairs

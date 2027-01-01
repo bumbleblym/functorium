@@ -21,8 +21,7 @@ import qualified Functorium.Parallel as P
 import System.IO.Error (tryIOError)
 import qualified Functorium.Research as E
 import Review.Addresses
-import Review.Atlas
-import Review.Findings (carrierFacts, backings, slotClaims)
+import Review.Findings (Finding(..), carrierFacts, backings, slotClaims)
 import Review.Hash
 import Review.Interpretation
 import qualified Functorium.Law.Source as Source
@@ -32,7 +31,8 @@ import Review.Stored
 
 rejected :: String -> Either String a -> IO ()
 rejected why (Left msg) | why `isInfixOf` msg = pure ()
-rejected why _ = fail ("Review did not reject " ++ why)
+rejected why (Left other) = fail ("Expected rejection mentioning " ++ why ++ ", got " ++ other)
+rejected why (Right _) = fail ("Review did not reject " ++ why)
 
 invalid :: String -> [Fact] -> IO ()
 invalid why xs = do
@@ -44,6 +44,12 @@ invalid why xs = do
 check :: IO ()
 check = do
   let expect ok msg = unless ok (fail msg)
+      rename key row = put "renamed" (get row key) (without [key] row)
+      failsRename :: (FromJSON a, ToJSON a, Eq a) => T.Text -> a -> Bool
+      failsRename key row = fromJSON (toJSON row) == Success row &&
+        case fromJSON (rename key (toJSON row)) `asTypeOf` Success row of
+          Error _ -> True
+          Success _ -> False
       facts = [(["law","id"],object ["claim" .= True,"scope" .= String "all"])]
       broken xs = render [(k,without ["scope"] v) | (k,v) <- xs]
       encoded = render facts
@@ -146,6 +152,12 @@ check = do
       revision = M.insert "judgements" (render (adjust 1))
       wrong (["judgement",key,Number 2],v) = (["judgement",key,Number 3],v)
       wrong fact = fact
+  let editDecision f (key@["judgement",_,_],v) = (key,f v)
+      editDecision _ row = row
+      badDecision f = assess before (amend (ledger ++ map (editDecision f) (drop (length ledger) (adjust 1)))) []
+  rejected "renamed" (badDecision (rename "decision"))
+  rejected "renamed" (badDecision (over "decision" (rename "supersedes")))
+  rejected "renamed" (badDecision (over "decision" (rename "recorded")))
   rejected "Wrong judgement revision" (assess before (amend (map wrong (adjust 1))) [])
   rejected "Truncated review" (assess before (M.adjust (<> "truncated") "judgements" before) [])
   rejected "Refactor changed catalogue facts" (assess before (reading before) ["refactor"])
@@ -172,9 +184,17 @@ check = do
   expect (change "search/M.Zip/Law/M.Zip" == "search/" <> ident <> "/Law/M.Zip") "Misidentified search"
   expect (change "positions/ClassOwner MZip/Law/x" == "positions/" <> ident <> "/Law/x") "Misidentified position"
   expect (change "search/Other/Law/M.Zip" == "search/Other/Law/M.Zip") "Changed data"
-  let claimAt x = object ["class" .= String x,"lawName" .= String alias]
-  expect (qualify names (claimAt alias) == claimAt ident) "Changed law name"
-  invalid "Unknown stored class" [(["class"],qualify names (claimAt "unknown"))]
+  let claimAt x = F.LawAt (C.LawRef (C.ClassOwner (C.ExternalClass x)) alias) C.Every C.Strictly
+  expect (public (qualify names (claimAt alias)) == public (claimAt ident)) "Changed law name"
+  invalid "Unknown stored class" [(["class"],public (qualify names (claimAt "unknown")))]
+  let fill x = F.Hierarchy (C.FillSlot x (C.ExternalClass ident) (C.ViaEffect x))
+  expect (public (qualify names (fill "Band")) == public (fill label)) "Slot binding lost a class"
+  let classRef = C.LawRef (C.ClassOwner (C.ExternalClass ident)) alias
+      region = L.Region "Maybe" (Left 2) 4
+      example = L.Report classRef ["Maybe"] region 3 2 Nothing Nothing
+  expect (failsRename "class" (C.ClassOwner (C.ExternalClass ident)) &&
+          failsRename "lawOwner" classRef && failsRename "carrier" region && failsRename "domain" example)
+    "Renamed class, law or shape field was accepted"
   let symbol name = C.Builtin name (C.Global "M" (Just 0))
       block i = let ref = C.Symbol i
                 in X.Block (C.SetOwner C.ApplyTransformation)
@@ -192,11 +212,10 @@ check = do
       traces = backings graph (F.Normal [reading]
         [F.Row (F.LawAt law (C.Heads [["x"]]) C.Strictly) [(fst reference,statement)] [] Nothing] [])
       carrier h = carrierFacts traces [(law,C.AllInstances,[],C.ByType,[([h],C.ByType,C.Falsified)])]
-  expect (carrier "x" == Right [object ["id" .= (law,["x" :: T.Text]),"sourceRefs" .= [reference],
-                 "level" .= String "ByType","status" .= String "Falsified"]])
+  expect (carrier "x" == Right [(OnCarrier law ["x"] C.ByType C.Falsified,[reference])])
      "Lost a carrier finding, verdict or judgement revision"
   rejected "No judgement" (carrier "y")
-  let atlas = C.Atlas [] M.empty [] [] [] "" [] (toJSON ([]::[Value])) (toJSON ([]::[Value]))
+  let atlas = C.Atlas [] M.empty [] [] [] "" [] [] []
               Null [] (P.Report [] M.empty M.empty M.empty [] [] [])
       extra = object ["futureFact" .= True]
       cls name = decodeAs (object ["$class" .= String ("class/p/M/" <> name)])
@@ -252,7 +271,7 @@ check = do
   expect (map (`opt` "rows") (many "slices" (fingerprint "slices" tables)) ==
           [Just (toJSON ([]::[Value])),Nothing,Nothing])
     "The edition hash must retain only seeded table rows"
-  invalid "Unclassified" (atlasFacts names atlas {C.atlasInteractions = toJSON [extra]})
+  expect (malformed "interactions" extra) "Unclassified interaction"
   let note = N.Note "n" ident "Question?" "Explanation" "Question" "Argument" [] [] N.Headline Nothing Nothing
       stop = E.Milestone "s" "Stop" "" [] [] Nothing Nothing (Just ["a"]) Nothing Nothing
       book n s = editorial [n] (E.Journey [s] M.empty)
@@ -268,8 +287,13 @@ check = do
   expect (initial /= book note stop{E.milestoneExtensions=Just [E.Extension "rev" "Later"]}) "Lost extension"
   let emptyAtlas = object [k .= ([] :: [Value]) | k <- ["superclasses","operations","provisions","slices"]]
       partial = object ["concepts" .= object [],"atlas" .= emptyAtlas]
-      bytes = encode (object ["catalogue.json" .= json partial])
+      package = C.Archive (json partial) "[]" "{}" "[]"
+      bytes = encode package
   rejected "Invalid catalogue" (edition bytes)
+  expect (all (\field -> failsRename field package)
+          ["catalogue.json","operations.json","guide.json","comparisons.json"])
+    "Renamed publication file was accepted"
+  rejected "renamed" (edition (encode (rename "guide.json" (toJSON package))))
   expect (digest "abc" == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") "Wrong publication digest"
   where
     headKey (h:_,_) = h

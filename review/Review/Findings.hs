@@ -2,11 +2,9 @@
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 -- | Derive the findings of this edition from its typed propositions,
 -- verdicts and research selectors. The web reader has no part in review.
-module Review.Findings (Verdict, findingFacts, carrierFacts, backings, slotClaims) where
+module Review.Findings (Finding(..), Backed, findingFacts, carrierFacts, backings, slotClaims) where
 
 import Control.Monad (unless)
-import Data.Aeson
-import Data.Aeson.Types (Pair)
 import Data.Foldable (toList)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, isJust, maybeToList)
@@ -20,10 +18,14 @@ import qualified Functorium.LawExchange as X
 import qualified Functorium.Laws as L
 import qualified Functorium.Model as C
 import qualified Functorium.Research as R
-import Review.Addresses (unmark)
 import qualified Functorium.Parallel as P
 
-type Verdict = (C.LawRef,C.ScopeRule,[[Text]],C.Level,[([Text],C.Level,C.Finding)])
+data Finding
+  = OnCarrier C.LawRef [Text] C.Level C.Finding
+  | OnModel Text [Text] C.Level C.Finding C.Expectation
+  | Research Text Text Text [Text] Text
+  deriving (Eq, Show)
+type Backed = (Finding,[Ref])
 type Ref = (Text,Int)
 
 -- A source about one head cannot back a judgement at another.
@@ -136,14 +138,14 @@ errata normal =
     erratum C.Erratum{} = True
     erratum _ = False
 
-row :: Value -> S.Set Ref -> [Pair] -> Either String Value
-row k origins fields'
-  | S.null origins = Left ("No judgement for " ++ show k)
-  | otherwise = Right (object (["id" .= k,"sourceRefs" .= S.toList origins] ++ fields'))
+row :: Finding -> S.Set Ref -> Either String Backed
+row finding origins
+  | S.null origins = Left ("No judgement for " ++ show finding)
+  | otherwise = Right (finding,S.toList origins)
 
-carrierFacts :: Traces -> [Verdict] -> Either String [Value]
+carrierFacts :: Traces -> [C.Verdict] -> Either String [Backed]
 carrierFacts traces verdicts = sequence
-  [row (unmark (toJSON (law,h))) (carrierRefs traces law h) ["level" .= level,"status" .= status]
+  [row (OnCarrier law h level status) (carrierRefs traces law h)
    | (law,_,_,_,hs) <- verdicts,(h,level,status) <- hs]
 
 -- Resolve each trial against the evaluated methods at that carrier, keeping
@@ -159,14 +161,14 @@ slotClaims report = selectTrial
     key (R.Paired h n a b) = (h,n,[a,b])
     selectTrial t = maybe (Left ("Missing trial for " ++ show t)) Right (M.lookup (key t) results)
 
-findingFacts :: C.Catalogue -> X.Exchange -> H.Projection -> [Verdict] -> Either String Value
+findingFacts :: C.Catalogue -> X.Exchange -> H.Projection -> [C.Verdict] -> Either String [Backed]
 findingFacts catalogue book graph verdicts = do
   let missing = [k | k <- M.keys (H.assessments graph), M.notMember (Proposal k) traces]
   unless (null missing) (Left ("Missing proposal source: " ++ show missing))
   carriers <- carrierFacts traces verdicts
   models <- sequence
-    [row (toJSON (k,h)) (S.union (refs traces [Proposal k]) (M.findWithDefault S.empty (k,h) actual))
-      ["level" .= level,"status" .= status,"role" .= role]
+    [row (OnModel k h level status role)
+         (S.union (refs traces [Proposal k]) (M.findWithDefault S.empty (k,h) actual))
      | (k,(_,_,_,hs)) <- M.toList (H.assessments graph),(h,level,status,role) <- hs]
   research <- sequence $ map note notes ++
     [finding key "Class" k [key] "Checked" (sources [key]) |
@@ -174,15 +176,14 @@ findingFacts catalogue book graph verdicts = do
     [finding key "Law" (owner r) [key] "Checked" (sources [key]) |
      r <- S.toList failed, let key=lawId r,S.notMember key checkedLaws] ++
     [finding k "LawErratum" (owner law) [lawId law] "Argued" (S.singleton ref) | (k,law,ref) <- errata normal]
-  pure (object ["carriers" .= carriers,"models" .= models,"research" .= research])
+  pure (carriers ++ models ++ research)
   where
     normal = X.facts book
     traces = backings graph normal
     rows = snd (active normal)
     actual = modelRefs traces rows
     sources keys = refs traces (map Claim keys ++ map Proposal keys)
-    finding k kind subject claims status origins = row (String k) origins
-      ["kind" .= String kind,"subject" .= subject,"claims" .= claims,"status" .= String status]
+    finding k kind subject claims status = row (Research k kind subject claims status)
     relations = R.relations review
     select n f = M.lookup (N.slug n) relations >>= f
     list n f = fromMaybe [] (select n f)
