@@ -1,7 +1,7 @@
 {-# LANGUAGE DeriveGeneric, OverloadedStrings, TemplateHaskell #-}
 -- | Project research notes, never upstream quotations. A note can cite
 -- an existing proposition, a method, another note or a checked experiment.
-module Functorium.Findings (research, audit, certificates, verifies, infer, Claim(..), Rule(..), Proof(..), Choice(..)) where
+module Functorium.Findings (research, audit, certificates, verifies, infer, Claim(..), Rule(..), Proof(..), Choice(..), Note(..), Place(..)) where
 
 import Control.Monad (guard, unless, forM_)
 import Data.Aeson
@@ -17,6 +17,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
 import Language.Haskell.TH.Syntax (addDependentFile, runIO, lift)
+import qualified Functorium.Research as R
 import qualified Functorium.Experiments as E
 
 -- Associative words with a distinguished unit e. Assumptions are
@@ -27,7 +28,7 @@ instance FromJSON Rule
 instance ToJSON Rule
 data Claim = Claim { variables :: String, hypotheses :: [Rule], left :: String, right :: String }
   deriving (Generic,Eq,Show,Ord)
-instance FromJSON Claim
+instance FromJSON Claim where parseJSON = genericParseJSON defaultOptions {rejectUnknownFields = True}
 instance ToJSON Claim
 
 data Choice = Position Char | Prefer Choice Choice deriving Show
@@ -121,13 +122,15 @@ data Place = Headline | Child Text | ContextAt Text | Erratum | Excluded Text
 instance FromJSON Place where
   parseJSON = withObject "placement" $ \o -> do
     k <- o .: "kind"
-    case (k::Text) of
+    at <- case (k::Text) of
       "headline" -> pure Headline
       "child" -> Child <$> o .: "parent"
       "context" -> ContextAt <$> o .: "parent"
       "erratum" -> pure Erratum
       "excluded" -> Excluded <$> o .: "reason"
       _ -> fail "Unplaced note"
+    unless (Object o == toJSON at) (fail "Unexpected placement field")
+    pure at
 instance ToJSON Place where
   toJSON x = case x of
     Headline -> at "headline" []
@@ -141,7 +144,7 @@ data Note = Note { slug :: Text, subject :: Text, headline :: Text, argument :: 
                    category :: Text, basis :: Text, cites :: [Text], evidence :: [Text],
                    place :: Place, statements :: Maybe [Claim], example :: Maybe Text }
   deriving (Generic)
-instance FromJSON Note
+instance FromJSON Note where parseJSON = genericParseJSON defaultOptions {rejectUnknownFields = True}
 instance ToJSON Note
 
 notes :: [Note]
@@ -175,11 +178,13 @@ derivations = M.fromList [(slug r,concatMap display ps) | r <- notes,
   Just cs <- [statements r], Just ps <- [M.lookup (slug r) certificates], verifies cs ps]
 
 review :: Value
-review = local (either error id (eitherDecodeStrict' $(do
-  let file = "src/Functorium/review.json"
-  addDependentFile file
-  lift =<< runIO (BS.readFile file))))
+review = local (toJSON reviewed)
   where
+    reviewed :: R.Review
+    reviewed = either error id (eitherDecodeStrict' $(do
+      let file = "src/Functorium/review.json"
+      addDependentFile file
+      lift =<< runIO (BS.readFile file)))
     local (String t) = String (link t)
     local (Array xs) = Array (fmap local xs)
     local (Object o) = Object $ KM.fromList
@@ -193,7 +198,7 @@ review = local (either error id (eitherDecodeStrict' $(do
       ["method",_,_,_,_,_] -> T.drop (T.length "method/") (citation t)
       _ -> t
 
-journey :: Value
+journey :: R.Journey
 journey = either error id (eitherDecodeStrict' $(do
   let file = "src/Functorium/journey.json"
   addDependentFile file
@@ -215,10 +220,8 @@ audit comparisons subjects claims value = do
   unless (E.validate E.trials) (Left "Invalid research experiment")
   forM_ (M.keys certificates) $ \k -> unless (M.member k derivations)
     (Left ("Invalid derivation for " <> k))
-  stops <- either (Left . T.pack) Right $ parseEither
-    (withObject "road" $ \o -> o .: "milestones" >>= mapM (withObject "stop" $ \m ->
-      (,) <$> m .: "id" <*> m .: "requires")) journey
-  let valid _ [] = True
+  let stops = [(R.milestoneId m,R.milestoneRequires m) | m <- R.milestones journey]
+      valid _ [] = True
       valid seen ((k,needs):xs) = not (T.null k) && k `notElem` seen &&
         all (`elem` seen) (needs :: [Text]) && needs == nub needs && valid (k:seen) xs
   unless (not (null stops) && valid [] stops) (Left "Invalid milestone dependency")

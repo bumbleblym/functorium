@@ -28,6 +28,7 @@ import Functorium.Evidence (Provision (..), provisions)
 import qualified Functorium.Atlas as Atlas
 import qualified Functorium.Model as M
 import qualified Functorium.Findings as Research
+import qualified Functorium.Research as R
 import qualified Functorium.Hierarchy as H
 import Checked hiding (Witness)
 import qualified Functorium.Normal as Search
@@ -779,6 +780,22 @@ checkCatalogue = do
     in Research.infer (Research.Cancel "x" step) == Nothing &&
        Research.infer (Research.Cancel "y" step) == Nothing &&
        Research.infer (Research.Then step step) == Nothing
+  let strict :: (JSON.ToJSON a, JSON.FromJSON a, Eq a) => a -> Bool
+      strict row = case toJSON row of
+        JSON.Object fields -> fromJSON (toJSON row) == Success row &&
+          case fromJSON (JSON.Object (KeyMap.insert "unseen" JSON.Null fields)) `asTypeOf` Success row of
+            Error _ -> True
+            Success _ -> False
+        _ -> False
+  check "a new field in the journey or a review relation must be declared" $
+    case findings catalogue of
+      JSON.Object fields
+        | Just road <- KeyMap.lookup "journey" fields, Success j <- fromJSON road
+        , Just review <- KeyMap.lookup "review" fields, Success r <- fromJSON review ->
+          strict j && strict r && not (null (R.milestones j)) && not (Map.null (R.relations r)) &&
+          all strict (R.milestones j) && all strict (R.corners j) &&
+          all strict (R.relations r) && all strict (R.counterexamples r)
+      _ -> False
   check "a finding must cite an existing claim" $
     let bad (JSON.Object o) = JSON.Object (KeyMap.insert "cites" (toJSON ["class/Absent"::Text.Text]) o)
         bad v = v

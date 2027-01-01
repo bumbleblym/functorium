@@ -43,6 +43,7 @@ library
     Functorium.Interactions
     Functorium.Catalogue
     Functorium.Findings
+    Functorium.Research
     Functorium.Hierarchy
     Functorium.InstanceAudit
   reexported-modules:
