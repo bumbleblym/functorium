@@ -5,9 +5,11 @@ import os
 import platform
 import re
 import subprocess
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from browser_reuse import published
-from promote import actions, candidate, complete, require_steps
+from promote import candidate, complete, require_steps
 
 
 MAX_ARCHIVE = 256 * 1024 * 1024
@@ -44,11 +46,24 @@ class Unreachable(Exception):
     """GitHub could not supply a response to an archive request."""
 
 
+def actions(repo, path, *, timeout):
+    req = Request(f"https://api.github.com/repos/{repo}/actions/{path}")
+    # The ZIP redirects to a signed URL. Never send the API token there.
+    req.add_unredirected_header("Authorization", "Bearer " + os.environ["GH_TOKEN"])
+    return urlopen(req, timeout=timeout)
+
+
 def request(repo, path, *, timeout):
     try:
-        return actions(repo, path, timeout=timeout)
-    except (subprocess.TimeoutExpired, subprocess.CalledProcessError, OSError) as exc:
+        response = actions(repo, path, timeout=timeout)
+    except HTTPError:
+        # HTTPError is a URLError too. A status is a response.
+        raise
+    except (URLError, TimeoutError, ConnectionError) as exc:
         raise Unreachable(type(exc).__name__) from exc
+    # A body that is malformed or interrupted also fails verification.
+    with response:
+        return response.read()
 
 
 def fetch(system):

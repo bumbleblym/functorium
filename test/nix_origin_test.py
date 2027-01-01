@@ -1,6 +1,6 @@
 """Exercise the trust boundary with a local Git history and an offline Actions service."""
 from contextlib import chdir, redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 from copy import deepcopy
 from hashlib import sha256
 import json
@@ -10,6 +10,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler
 
 import nix_origin
 import nix_outputs
@@ -20,6 +22,17 @@ from promote import BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, REVIEW_STEPS
 def git(*args):
     return subprocess.check_output(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.org",
                                     *args], text=True).strip()
+
+
+class Transport(TestCase):
+    def test_token_stays_on_api_request(self):
+        with patch.dict(os.environ, GH_TOKEN="test"), patch.object(nix_origin, "urlopen") as open_url:
+            nix_origin.actions("owner/project", "artifacts/42/zip", timeout=60)
+            request = open_url.call_args.args[0]
+            self.assertEqual(request.get_header("Authorization"), "Bearer test")
+            redirected = HTTPRedirectHandler().redirect_request(
+                request, None, 302, "Found", {}, "https://storage.example/artifact.zip")
+            self.assertFalse(redirected.has_header("Authorization"))
 
 
 class Origin(TestCase):
@@ -76,7 +89,7 @@ class Origin(TestCase):
         self.assertEqual(repo, "owner/project")
         self.assertGreater(timeout, 0)
         result = self.responses[path]
-        return result if isinstance(result, bytes) else json.dumps(result).encode()
+        return BytesIO(result if isinstance(result, bytes) else json.dumps(result).encode())
 
     def test_origin(self):
         self.assertEqual(nix_origin.candidate_revision(), self.head)
@@ -89,10 +102,21 @@ class Origin(TestCase):
         self.assertIsNone(nix_origin.fetch(self.system))
         self.assertNotIn("artifacts/42/zip", [c.args[1] for c in self.api.call_args_list])
 
+    def test_refusal_is_not_an_outage(self):
+        for status in (401, 403, 404, 429, 503):
+            with self.subTest(status=status), patch.object(nix_origin, "actions",
+                    side_effect=HTTPError("url", status, "refused", {}, None)), \
+                    self.assertRaises(HTTPError):
+                nix_outputs.main("restore")
+
+    def test_incomplete_answer_is_fatal(self):
+        with patch.object(self.api.return_value, "read", side_effect=TimeoutError()), \
+                patch.object(self.api, "side_effect", None), self.assertRaises(TimeoutError):
+            nix_outputs.main("restore")
+
     def test_unreachable(self):
         for request in self.responses:
-            for failure in (subprocess.TimeoutExpired("gh", 10), subprocess.CalledProcessError(1, "gh"),
-                            TimeoutError(), ConnectionError()):
+            for failure in (URLError("no route"), TimeoutError(), ConnectionError()):
                 def offline(repo, path, *, timeout):
                     if path == request:
                         raise failure
