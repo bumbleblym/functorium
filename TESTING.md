@@ -10,7 +10,7 @@ ties those results to the bytes served by Pages. See
 
 ## Independent checks
 
-In [Testing](#testing) · Next [Integration tests](#integration-tests)
+[Testing](#testing) › Independent checks
 
 A useful check names the decision, its basis and the assumptions it
 cannot test. Specify an admitted input and its exact result independently
@@ -30,7 +30,7 @@ general claim open.
 
 ## Integration tests
 
-In [Testing](#testing) · Previous [Independent checks](#independent-checks) · Next [Component checks](#component-checks)
+[Testing](#testing) › Integration tests
 
 An integration test observes a combination whose behaviour the separate
 contracts leave open. Shared state or resources, timing, order and the
@@ -43,7 +43,7 @@ selection. An assertion on the address alone would miss that failure.
 
 ## Component checks
 
-In [Testing](#testing) · Previous [Integration tests](#integration-tests) · Next [Browser checks](#browser-checks)
+[Testing](#testing) › Component checks
 
 Each boundary has an independent source of expectations. Compare
 [Types and reductions](#types-and-reductions) with the theory,
@@ -53,7 +53,7 @@ trials, and [Published views](#published-views) with their inputs.
 
 ### Types and reductions
 
-In [Component checks](#component-checks) · Next [Declarations and provisions](#declarations-and-provisions)
+[Testing](#testing) › [Component checks](#component-checks) › Types and reductions
 
 Check the inferred kind in the scope of the occurrence. Vary a binder,
 variance or constraint independently. A fresh name must preserve meaning
@@ -82,7 +82,7 @@ charts. The [law helpers](test/Laws.hs) separate these questions.
 
 ### Declarations and provisions
 
-In [Component checks](#component-checks) · Previous [Types and reductions](#types-and-reductions) · Next [Laws and observations](#laws-and-observations)
+[Testing](#testing) › [Component checks](#component-checks) › Declarations and provisions
 
 Compare the reading with GHC in both source orders. Check the same
 export after an ordinary build, a clean build and a rebuild in which
@@ -113,7 +113,7 @@ fixed while testing the other.
 
 ### Laws and observations
 
-In [Component checks](#component-checks) · Previous [Declarations and provisions](#declarations-and-provisions) · Next [Published views](#published-views)
+[Testing](#testing) › [Component checks](#component-checks) › Laws and observations
 
 [Verify the changes](LAW.md#verify-the-changes) covers the source review.
 The [record history check](test/record_history.py) migrates the original
@@ -172,7 +172,7 @@ declared instance breaking its law.
 
 ### Published views
 
-In [Component checks](#component-checks) · Previous [Laws and observations](#laws-and-observations)
+[Testing](#testing) › [Component checks](#component-checks) › Published views
 
 The producer checks that its output decodes. A round trip alone misses
 a fact omitted in both directions. Compare the projection with its
@@ -188,15 +188,16 @@ first. For a release comparison, removing a rename should expose the
 old and new identities separately. For a hierarchy, an extra path
 through a diamond tests whether a direct edge is redundant.
 
-Derive the document tree from heading depths. Follow each index and
-the links to parents and neighbours. Resolve destinations in the
-actual files. Compare the built Polaris tree with
+Derive the document tree from heading depths. Check each parent’s index
+of children. Each section’s breadcrumb links every ancestor from the
+document root in order and ends with the section’s title. Resolve
+destinations in the actual files. Compare the built Polaris tree with
 [Philosophy](PHILOSOPHY.md) so that a lost section, a changed quotation
 or a stale link can be found before a browser visit.
 
 ## Browser checks
 
-In [Testing](#testing) · Previous [Component checks](#component-checks) · Next [Release workflow](#release-workflow)
+[Testing](#testing) › Browser checks
 
 [Interaction and paint](#interaction-and-paint) checks what readers can
 see and operate. [Browser performance budgets](#browser-performance-budgets)
@@ -205,7 +206,7 @@ the whole run, including failures after the last case.
 
 ### Interaction and paint
 
-In [Browser checks](#browser-checks) · Next [Browser performance budgets](#browser-performance-budgets)
+[Testing](#testing) › [Browser checks](#browser-checks) › Interaction and paint
 
 Use a fresh context for independent groups and keep dependent gestures
 together. A route should survive selection, navigation and reload.
@@ -245,7 +246,7 @@ and focus restoration. Include keyboard, touch and reduced motion.
 
 ### Browser performance budgets
 
-In [Browser checks](#browser-checks) · Previous [Interaction and paint](#interaction-and-paint) · Next [Completion](#completion)
+[Testing](#testing) › [Browser checks](#browser-checks) › Browser performance budgets
 
 The [timing policy](test/timing.py) distinguishes a missed deadline
 from a cadence warning. [Release gates](#release-gates) determine which
@@ -282,7 +283,7 @@ all real delays.
 
 ### Completion
 
-In [Browser checks](#browser-checks) · Previous [Browser performance budgets](#browser-performance-budgets)
+[Testing](#testing) › [Browser checks](#browser-checks) › Completion
 
 The [supervisor](test/browsers.py) checks timing probes separately from
 the functional worker pool. Timing gets an isolated start. A budget
@@ -299,7 +300,7 @@ points to a failure outside the completed work.
 
 ## Release workflow
 
-In [Testing](#testing) · Previous [Browser checks](#browser-checks)
+[Testing](#testing) › Release workflow
 
 [Focused checks](#focused-checks) and the [Hosted probe](#hosted-probe)
 inform development.
@@ -310,7 +311,7 @@ keeps the cost of verification distinct from the work of the page.
 
 ### Focused checks
 
-In [Release workflow](#release-workflow) · Next [Hosted probe](#hosted-probe)
+[Testing](#testing) › [Release workflow](#release-workflow) › Focused checks
 
 Select by what could break across views. A copy edit can move a control,
 and a bandwidth fix can change when a page becomes usable. Combine the
@@ -344,7 +345,7 @@ and let the [release gates](#release-gates) decide eligibility.
 
 ### Hosted probe
 
-In [Release workflow](#release-workflow) · Previous [Focused checks](#focused-checks) · Next [Local Linux workflow](#local-linux-workflow)
+[Testing](#testing) › [Release workflow](#release-workflow) › Hosted probe
 
 The [WebKit probe](.github/workflows/probe.yml) checks a clean development
 revision with the locked web build and release browser. It checks cold
@@ -353,7 +354,7 @@ functional matrix nor deployment and produces no promotable archive.
 
 ### Local Linux workflow
 
-In [Release workflow](#release-workflow) · Previous [Hosted probe](#hosted-probe) · Next [Release gates](#release-gates)
+[Testing](#testing) › [Release workflow](#release-workflow) › Local Linux workflow
 
 For a release, capture the reviewed commit once. Run the
 [Linux supervisor](test/linux.py) in a clean, detached Git worktree
@@ -387,7 +388,7 @@ documentation or tests can prevent installation when they overlap.
 
 ### Release gates
 
-In [Release workflow](#release-workflow) · Previous [Local Linux workflow](#local-linux-workflow) · Next [Promotion](#promotion)
+[Testing](#testing) › [Release workflow](#release-workflow) › Release gates
 
 **Everywhere**, require functional correctness, complete coverage and
 traces, cold isolation, visible motion, pixel checks, every controlled
@@ -412,7 +413,7 @@ and every scheduled browser must pass. macOS runs independently of Pages.
 
 ### Promotion
 
-In [Release workflow](#release-workflow) · Previous [Release gates](#release-gates) · Next [Interpreting timings](#interpreting-timings)
+[Testing](#testing) › [Release workflow](#release-workflow) › Promotion
 
 The [CI workflow](.github/workflows/ci.yml) and
 [promotion checks](test/promote.py) inspect the actual jobs and steps.
@@ -432,7 +433,7 @@ the tested site. See [Publication](README.md#publication).
 
 ### Interpreting timings
 
-In [Release workflow](#release-workflow) · Previous [Promotion](#promotion)
+[Testing](#testing) › [Release workflow](#release-workflow) › Interpreting timings
 
 Use required runs. Measure elapsed time through deployment on the
 critical path and total runner time by summing whole job durations.

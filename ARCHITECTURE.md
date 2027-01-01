@@ -12,7 +12,7 @@ can use independently of the compiler.
 
 ## Pipeline
 
-In [Architecture](#architecture) · Next [Core](#core)
+[Architecture](#architecture) › Pipeline
 
 [Sources](#sources) supply the [Record](#record). [Judgements](#judgements)
 attach to its entries. [Interpretation](#interpretation) takes both to
@@ -24,7 +24,7 @@ revise the object at that address.
 
 ### Sources
 
-In [Pipeline](#pipeline) · Next [Record](#record)
+[Architecture](#architecture) › [Pipeline](#pipeline) › Sources
 
 One locked package set supplies the declarations and package
 sources for a release. An external work has its own edition pin. These
@@ -33,7 +33,7 @@ the same words.
 
 ### Record
 
-In [Pipeline](#pipeline) · Previous [Sources](#sources) · Next [Judgements](#judgements)
+[Architecture](#architecture) › [Pipeline](#pipeline) › Record
 
 The [record](src/laws/readings.json) preserves what was read. Each
 passage belongs to a pinned edition, a location and a subject. A module
@@ -59,7 +59,7 @@ check can rewrite the evidence or the release.
 
 ### Judgements
 
-In [Pipeline](#pipeline) · Previous [Record](#record) · Next [Interpretation](#interpretation)
+[Architecture](#architecture) › [Pipeline](#pipeline) › Judgements
 
 The [judgement log](src/laws/judgements.json) preserves what a reader
 understood. Each judgement names one passage by address and contains
@@ -98,7 +98,7 @@ that have no Frontier card. Inserting an earlier passage cannot redirect them.
 
 ### Interpretation
 
-In [Pipeline](#pipeline) · Previous [Judgements](#judgements) · Next [Views](#views)
+[Architecture](#architecture) › [Pipeline](#pipeline) › Interpretation
 
 Interpretation is a pure function of the record and judgements. Its
 results are never written back into either input. For example, a new
@@ -116,7 +116,7 @@ nor the diff becomes another authored layer.
 
 ### Views
 
-In [Pipeline](#pipeline) · Previous [Interpretation](#interpretation)
+[Architecture](#architecture) › [Pipeline](#pipeline) › Views
 
 A view selects and arranges results by identity. A published
 projection saves readers work. It has no authority to amend the record.
@@ -126,7 +126,7 @@ uses the claims and their sources across editions.
 
 ## Core
 
-In [Architecture](#architecture) · Previous [Pipeline](#pipeline) · Next [Evidence](#evidence)
+[Architecture](#architecture) › Core
 
 Core accepts explicit signatures and bindings without requiring a compiler
 session or a particular package universe. [Types and actions](#types-and-actions)
@@ -135,7 +135,7 @@ same types to check equations.
 
 ### Types and actions
 
-In [Core](#core) · Next [Terms](#terms)
+[Architecture](#architecture) › [Core](#core) › Types and actions
 
 A closed signature must be well scoped and have kind `Type`. A higher
 kind records the actions available on each argument. A constructor can
@@ -154,7 +154,7 @@ The scope of a negative result is bounded by
 
 ### Terms
 
-In [Core](#core) · Previous [Types and actions](#types-and-actions)
+[Architecture](#architecture) › [Core](#core) › Terms
 
 A law term refers to values by identity. Given their signatures, the
 checker respects lexical scope, instantiates polymorphic uses independently
@@ -164,7 +164,7 @@ additional checks that require GHC.
 
 ## Evidence
 
-In [Architecture](#architecture) · Previous [Core](#core) · Next [Laws](#laws)
+[Architecture](#architecture) › Evidence
 
 [Declarations](#declarations) give the [Instance inventory](#instance-inventory)
 and the [Signature index](#signature-index) a common vocabulary.
@@ -173,7 +173,7 @@ can supply beyond its declared methods.
 
 ### Declarations
 
-In [Evidence](#evidence) · Next [Instance inventory](#instance-inventory)
+[Architecture](#architecture) › [Evidence](#evidence) › Declarations
 
 GHC determines which class a method belongs to, the scope of its
 parameters and the prerequisites of the dictionary. Re-exports preserve
@@ -207,7 +207,7 @@ whole last parameter only when generally available without conditions.
 
 ### Instance inventory
 
-In [Evidence](#evidence) · Previous [Declarations](#declarations) · Next [Signature index](#signature-index)
+[Architecture](#architecture) › [Evidence](#evidence) › Instance inventory
 
 Discovery includes the exposed modules of the selected packages and
 their dependency closure, identified by structured unit and module
@@ -232,7 +232,7 @@ entailment suggests a separator. Confirming one takes a concrete model.
 
 ### Signature index
 
-In [Evidence](#evidence) · Previous [Instance inventory](#instance-inventory) · Next [Derived provisions](#derived-provisions)
+[Architecture](#architecture) › [Evidence](#evidence) › Signature index
 
 The catalogue and evidence checks share one reduction graph over method
 signatures and the closed types sought by the atlas. The index preserves
@@ -242,7 +242,7 @@ types. Two implementations in the component can disagree.
 
 ### Derived provisions
 
-In [Evidence](#evidence) · Previous [Signature index](#signature-index)
+[Architecture](#architecture) › [Evidence](#evidence) › Derived provisions
 
 A derived provision is a checked construction at an exact closed type.
 The witness's class constraint identifies its owner, and binder position
@@ -265,7 +265,7 @@ The reasoning assumes [Totality and parametricity](REFERENCES.md#totality-and-pa
 
 ## Laws
 
-In [Architecture](#architecture) · Previous [Evidence](#evidence) · Next [Catalogue](#catalogue)
+[Architecture](#architecture) › Laws
 
 [The book](#the-book) supplies the terms. [The reading](#the-reading)
 records who says what about them. [Observations](#observations) let the
@@ -274,7 +274,7 @@ catalogue compare those statements with evaluated cases. For authors,
 
 ### The book
 
-In [Laws](#laws) · Next [The reading](#the-reading)
+[Architecture](#architecture) › [Laws](#laws) › The book
 
 An owner and a local name identify one law across all of its citations.
 The owner supplies the context in which methods are used. A presentation
@@ -289,7 +289,7 @@ a separate question.
 
 ### The reading
 
-In [Laws](#laws) · Previous [The book](#the-book) · Next [Observations](#observations)
+[Architecture](#architecture) › [Laws](#laws) › The reading
 
 Authors group judgements by review. The exchange groups assertions by
 proposition. The address of each assertion's passage connects the two.
@@ -305,7 +305,7 @@ independently of that interpretation.
 
 ### Observations
 
-In [Laws](#laws) · Previous [The reading](#the-reading)
+[Architecture](#architecture) › [Laws](#laws) › Observations
 
 An observation links a witness, the inputs it records and their outcomes
 to a claim on a particular carrier. A report can cite that evidence by
@@ -320,7 +320,7 @@ hypotheses. No carrier's success settles another's case.
 
 ## Catalogue
 
-In [Architecture](#architecture) · Previous [Laws](#laws) · Next [Publication](#publication)
+[Architecture](#architecture) › Catalogue
 
 [Operations](#operations) relate signatures up to the admitted reductions.
 [Parallel slots](#parallel-slots) ask where a particular operation can be
@@ -330,7 +330,7 @@ link conclusions to the claims that justify them.
 
 ### Operations
 
-In [Catalogue](#catalogue) · Next [Parallel slots](#parallel-slots)
+[Architecture](#architecture) › [Catalogue](#catalogue) › Operations
 
 Each component has one operation. A chart gives coordinates to
 occurrences of that operation, so it can have several cells or none.
@@ -345,7 +345,7 @@ pair leaves their agreement unknown.
 
 ### Parallel slots
 
-In [Catalogue](#catalogue) · Previous [Operations](#operations) · Next [Proposed prerequisites](#proposed-prerequisites)
+[Architecture](#architecture) › [Catalogue](#catalogue) › Parallel slots
 
 A slot groups methods by normalised operation type, respecting owner
 parameters, local scope and predicates. A common component can contain
@@ -361,7 +361,7 @@ prerequisite already provides an operation of that type.
 
 ### Proposed prerequisites
 
-In [Catalogue](#catalogue) · Previous [Parallel slots](#parallel-slots) · Next [Findings](#findings)
+[Architecture](#architecture) › [Catalogue](#catalogue) › Proposed prerequisites
 
 The proposed hierarchy reads the declarations and active claims. It has
 no influence on instance discovery, method resolution or reduction.
@@ -380,7 +380,7 @@ Model results stay separate from the level of the general claim.
 
 ### Findings
 
-In [Catalogue](#catalogue) · Previous [Proposed prerequisites](#proposed-prerequisites)
+[Architecture](#architecture) › [Catalogue](#catalogue) › Findings
 
 Research notes cite existing claims and experiments by identity.
 A derivation must yield the stated conclusion under its stated
@@ -390,7 +390,7 @@ have distinct roles in the assessment.
 
 ## Publication
 
-In [Architecture](#architecture) · Previous [Catalogue](#catalogue) · Next [Web reader](#web-reader)
+[Architecture](#architecture) › Publication
 
 [Release comparison](#release-comparison) relates two editions.
 [Export](#export) closes the current edition over the information
@@ -398,7 +398,7 @@ its readers need.
 
 ### Release comparison
 
-In [Publication](#publication) · Next [Export](#export)
+[Architecture](#architecture) › [Publication](#publication) › Release comparison
 
 The predecessor is the last distinct publication on the release line.
 Its tag, revision and content identify the comparison input. The
@@ -414,7 +414,7 @@ claim. A contrast cannot establish that continuity.
 
 ### Export
 
-In [Publication](#publication) · Previous [Release comparison](#release-comparison)
+[Architecture](#architecture) › [Publication](#publication) › Export
 
 The producer must be able to read back what it writes. References in
 the exchange resolve within the edition, independently of the exporting
@@ -430,7 +430,7 @@ describes how verification ties the deliverable to its inputs.
 
 ## Web reader
 
-In [Architecture](#architecture) · Previous [Publication](#publication)
+[Architecture](#architecture) › Web reader
 
 The reader and its catalogue ship together. The site may partition the
 catalogue for loading provided the parts recover the complete data.

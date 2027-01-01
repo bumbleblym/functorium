@@ -16,7 +16,7 @@ It starts with a source and ends with a claim whose limits are explicit.
 
 ## The contract
 
-In [Reviewing the law book](#reviewing-the-law-book) · Next [Run a completeness pass](#run-a-completeness-pass)
+[Reviewing the law book](#reviewing-the-law-book) › The contract
 
 The [book](src/laws/Functorium/Law/Book.hs) gives a law one owner and
 one typed statement. The [reading](src/laws/readings.json) gives each
@@ -32,7 +32,7 @@ for how they reach the catalogue.
 
 ## Run a completeness pass
 
-In [Reviewing the law book](#reviewing-the-law-book) · Previous [The contract](#the-contract) · Next [Verify a source](#verify-a-source)
+[Reviewing the law book](#reviewing-the-law-book) › Run a completeness pass
 
 Set the boundary from the release under review. For an upgrade, keep the
 previous reading available. Start with the declaring modules of the
@@ -60,7 +60,7 @@ document needs a referring passage.
 
 ## Verify a source
 
-In [Reviewing the law book](#reviewing-the-law-book) · Previous [Run a completeness pass](#run-a-completeness-pass) · Next [Review each assertion](#review-each-assertion)
+[Reviewing the law book](#reviewing-the-law-book) › Verify a source
 
 Read the source at the release’s package version. Follow a re-export to
 the package and module that contain the comment. Record the first line
@@ -96,7 +96,7 @@ the package source manifest as inputs. Neither command edits the index.
 
 ## Review each assertion
 
-In [Reviewing the law book](#reviewing-the-law-book) · Previous [Verify a source](#verify-a-source) · Next [Check the term](#check-the-term)
+[Reviewing the law book](#reviewing-the-law-book) › Review each assertion
 
 Read the surrounding sentences before assigning force to an equation.
 Does the source require it, recommend it, or simply report it? A popular
@@ -143,7 +143,7 @@ without a law has no printed equation.
 
 ## Check the term
 
-In [Reviewing the law book](#reviewing-the-law-book) · Previous [Review each assertion](#review-each-assertion) · Next [Record the verdict](#record-the-verdict)
+[Reviewing the law book](#reviewing-the-law-book) › Check the term
 
 Choose the owner whose assumptions and operations the equation uses.
 A presentation inherits a law where it shares the implementation. Check
@@ -160,7 +160,7 @@ Equality, strictness and termination need their own arguments.
 
 ## Record the verdict
 
-In [Reviewing the law book](#reviewing-the-law-book) · Previous [Check the term](#check-the-term) · Next [Correcting an observation](#correcting-an-observation)
+[Reviewing the law book](#reviewing-the-law-book) › Record the verdict
 
 State exactly where the claim applies. Distinguish a universal obligation
 from an existence claim or a claim about specific public instance heads.
@@ -186,7 +186,7 @@ both to the same observation.
 
 ### Scope of evidence
 
-In [Record the verdict](#record-the-verdict) · Next [Limits of observation](#limits-of-observation)
+[Reviewing the law book](#reviewing-the-law-book) › [Record the verdict](#record-the-verdict) › Scope of evidence
 
 A single difference can refute a universal equation. A passing sample
 covers only the observations made. For an exhaustive result, specify
@@ -198,7 +198,7 @@ provides no support.
 
 ### Limits of observation
 
-In [Record the verdict](#record-the-verdict) · Previous [Scope of evidence](#scope-of-evidence)
+[Reviewing the law book](#reviewing-the-law-book) › [Record the verdict](#record-the-verdict) › Limits of observation
 
 Compare the number of positions, the shape and where each value came
 from. Distinct labels reveal a permutation even when the payloads happen
@@ -215,7 +215,7 @@ the first difference at every tested head. An unobserved case remains unknown.
 
 ## Correcting an observation
 
-In [Reviewing the law book](#reviewing-the-law-book) · Previous [Record the verdict](#record-the-verdict) · Next [Verify the changes](#verify-the-changes)
+[Reviewing the law book](#reviewing-the-law-book) › Correcting an observation
 
 Keep the published local reading intact. Append the full correction on
 a later day and set `supersedes` to the full passage address of the
@@ -231,7 +231,7 @@ statement independently of the package set used to rerun a trial.
 
 ## Verify the changes
 
-In [Reviewing the law book](#reviewing-the-law-book) · Previous [Correcting an observation](#correcting-an-observation)
+[Reviewing the law book](#reviewing-the-law-book) › Verify the changes
 
 Use [Commands](README.md#commands) for a focused review. Recheck all
 links from the edited passage and all other quotations of the affected

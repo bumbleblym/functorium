@@ -8,7 +8,29 @@ const page=readFileSync('dist/polaris.html','utf8')
 
 // The author chooses the branches. Siblings can have different depths
 // and unrelated contents, with no repeated list of points.
-const example='# Whole\n\nA question.\n\n## Part\n\nSomething local.\n\n### Detail\n\nOne case.\n\n## Another\n\nA leaf.'
+const example=`# Whole
+
+A question.
+
+## Part
+
+Something local.
+
+[Whole](#whole) › Part
+
+### Detail
+
+A closer look.
+
+[Whole](#whole) › [Part](#part) › Detail
+
+One case.
+
+## Another
+
+A leaf.
+
+[Whole](#whole) › Another`
 const sample=polaris(example)
 assert.throws(()=>polaris('# Whole\n\n### Detail'),/Skipped heading depth/)
 assert.throws(()=>polaris('# Whole\n\n# Second'),/one root/)
@@ -22,9 +44,14 @@ function checkArticle(markdown,html) {
   const body=html.slice(html.indexOf('<section '),html.lastIndexOf('</section>')+10)
   const blocks=markdown.trim().split(/\n\s*\n/).map(p=>p.replace(/\s+/g,' '))
   let owner
+  const path=[],trails=[]
   const expected=blocks.map(block=>{
     if(block.startsWith('#')){
-      owner=block.replace(/^#+ /,'').toLowerCase().replaceAll(' ','-')
+      const title=block.replace(/^#+ /,'')
+      path.length=block.indexOf(' ')-1
+      path.push(title)
+      if(path.length>1)trails.push(path.join(' › '))
+      owner=title.toLowerCase().replaceAll(' ','-')
       return block
     }
     return [owner,block.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replaceAll('**','').replaceAll('`','')]
@@ -49,8 +76,10 @@ function checkArticle(markdown,html) {
   }
   assert.equal(stack.length,0)
   assert.deepEqual(actual,expected)
-  assert.doesNotMatch(body,/<\/h[2-4]>\s*<p class="(?:neighbours|index)">/,
+  assert.doesNotMatch(body,/<\/h[2-4]>\s*<p class="(?:breadcrumb|index)">/,
     'Each section needs a summary before navigation')
+  assert.deepEqual([...body.matchAll(/<p class="breadcrumb">(.*?)<\/p>/gs)].map(m=>visible(m[1])),
+    trails,'Show the path from the root to each section')
   for(const [,id] of html.matchAll(/href="#([^"]+)"/g))assert(ids.has(id),id)
   const base='https://github.com/bumbleblym/functorium/blob/main/'
   assert.deepEqual([...body.matchAll(/href="([^"]+)"/g)].map(([,url])=>url),
@@ -62,9 +91,10 @@ const misplaced=sample.replace('<p>One case.</p>\n</section>','</section>\n<p>On
 assert.throws(()=>checkArticle(example,misplaced),assert.AssertionError)
 checkArticle(source,page)
 // A faithful rendering can still open a branch with navigation alone.
-const bare='# Whole\n\nA question.\n\n## Part\n\nIn [Whole](#whole)\n\nDetail.'
+const bare='# Whole\n\nA question.\n\n## Part\n\n[Whole](#whole) › Part\n\nDetail.'
 assert.throws(()=>checkArticle(bare,polaris(bare)),/summary before navigation/)
 for(const broken of [
+  page.replace('class="breadcrumb"','class="index"'),
   page.replace('<pre>', '<p>').replace('</pre>', '</p>'),
   page.replace(/<section ([^>]+)>/, '<section $1><p>Extra material</p>'),
   page.replace(/<h3 .*?<\/h3>/,''),

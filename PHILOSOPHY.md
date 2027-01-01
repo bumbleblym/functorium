@@ -14,7 +14,7 @@ our question.
 
 The parts’ combined answers match what we observe in the whole.
 
-In [Structure](#structure) · Next [The procedure](#the-procedure)
+[Structure](#structure) › Understanding
 
 `observe (a ∘ b) = observe a ⊗ observe b`
 
@@ -39,7 +39,7 @@ homomorphism, a map that preserves composition.
 
 We open only the branches we need and combine their answers.
 
-In [Structure](#structure) · Previous [Understanding](#understanding) · Next [Components](#components)
+[Structure](#structure) › The procedure
 
 `understand = fold . map understand . unfold`
 
@@ -58,7 +58,7 @@ the program linking it and an agent correcting the link.
 
 A component’s contract connects how it works to why it exists.
 
-In [Structure](#structure) · Previous [The procedure](#the-procedure) · Next [What keeps the fold sound](#what-keeps-the-fold-sound)
+[Structure](#structure) › Components
 
 `implementation → contract → intent`
 
@@ -94,7 +94,7 @@ of the same term.
 
 A change can stay local if it preserves the contract others rely on.
 
-In [Structure](#structure) · Previous [Components](#components)
+[Structure](#structure) › What keeps the fold sound
 
 **Index.** Containment forms a tree. Each part has a stable address.
 Inserting a new first section changes which section is third. A link

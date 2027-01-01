@@ -36,7 +36,7 @@ def link(title):
 def tree(path, text):
     """Derive the family from heading depth alone, then check the signposts."""
     stack, anchors = [], set()
-    children, bodies = {}, {}
+    ancestors, bodies = {}, {}
     for line in text.splitlines():
         if not line.strip():
             continue
@@ -50,32 +50,27 @@ def tree(path, text):
                 raise ValueError(f"{path}: wrong heading depth for {title}")
             anchors.add(slug(title))
             del stack[depth - 1:]
-            if stack:
-                children[stack[-1]].append(title)
+            ancestors[title] = stack.copy()
             stack.append(title)
-            children[title], bodies[title] = [], []
+            bodies[title] = []
         elif stack:
             bodies[stack[-1]].append(line)
         else:
             raise ValueError(f"{path}: content before root heading")
     if not anchors:
         raise ValueError(f"{path}: missing root heading")
-    for parent, siblings in children.items():
-        index = " ".join(bodies[parent])
-        for i, child in enumerate(siblings):
-            if link(child) not in index:
-                raise ValueError(f"{path}: {parent} must link to {link(child)}")
-            parts = ["In " + link(parent)]
-            if i:
-                parts.append("Previous " + link(siblings[i - 1]))
-            if i + 1 < len(siblings):
-                parts.append("Next " + link(siblings[i + 1]))
-            expected = " · ".join(parts)
-            opening = bodies[child][:2]
-            if opening and not opening[0].startswith("In ["):
-                opening = opening[1:]  # One opening line may summarise the branch.
-            if not opening or opening[0] != expected:
-                raise ValueError(f"{path}: {child} should start with {expected} or a summary followed by it")
+    for title, parents in ancestors.items():
+        if not parents:
+            continue
+        parent = parents[-1]
+        if link(title) not in " ".join(bodies[parent]):
+            raise ValueError(f"{path}: {parent} must link to {link(title)}")
+        expected = " › ".join([*map(link, parents), title])
+        opening = bodies[title][:2]
+        if opening and " › " not in opening[0] and not opening[0].startswith("In ["):
+            opening = opening[1:]  # One opening line may summarise the branch.
+        if not opening or opening[0] != expected:
+            raise ValueError(f"{path}: {title} should start with {expected} or a summary followed by it")
     if path == Path("README.md"):
         # Readers can land directly on either half of the release commands.
         for section in ("Linux checks", "Pages publication"):
@@ -111,19 +106,22 @@ def controls():
         chapter: """# Guide
 [One](#one) and [Two](#two). [Book](../book.md#book)
 ## One
-In [Guide](#guide) · Next [Two](#two)
+[Guide](#guide) › One
+[Detail](#detail)
 `[sample](missing)`
 ```sh
 # Duplicate
 # Duplicate
 [sample](missing)
 ```
+### Detail
+[Guide](#guide) › [One](#one) › Detail
 ## Two
-In [Guide](#guide) · Previous [One](#one)
+[Guide](#guide) › Two
 """,
     }
     check(book, book)
-    # An article can lead with its point before naming the neighbours.
+    # An article can lead with its point before showing the path.
     lead = "## One\n\nA one-line summary.\n\n"
     article = {**book, chapter: book[chapter].replace("## One\n", lead)}
     check(article, article)
@@ -131,11 +129,14 @@ In [Guide](#guide) · Previous [One](#one)
         ("## Two", "## ONE", "duplicate heading"),
         ("## One", "### One", "wrong heading depth"),
         ("## One\n", "## One\nSummary.\nBuried beneath detail.\n", "should start"),
-        ("## One\n", "## One\nIn [Two](#two)\n", "should start"),
+        ("## One\n", "## One\n[Guide](#guide) › Two\n", "should start"),
         ("[One](#one)", "`[One](#one)`", "must link"),
-        ("In [Guide](#guide)", "In [Two](#two)", "should start"),
-        ("Next [Two](#two)", "Next [One](#one)", "should start"),
-        ("Previous [One](#one)", "Previous [Two](#two)", "should start"),
+        ("[Guide](#guide) › One", "In [Guide](#guide) · Next [Two](#two)", "should start"),
+        ("[Guide](#guide) › Two", "[Guide](#guide) › One", "should start"),
+        ("[Guide](#guide) › [One]", "[One]", "should start"),
+        ("[One](#one) › Detail", "[Two](#two) › Detail", "should start"),
+        ("[One](#one) › Detail", "[One](#two) › Detail", "should start"),
+        ("[Detail](#detail)", "Detail", "must link"),
         ("../book.md#book", "../missing.md", "missing file"),
         ("../book.md#book", "../book.md#one", "missing section"),
     ]:

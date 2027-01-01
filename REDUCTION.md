@@ -25,7 +25,7 @@ the implementation.
 
 ## Assumptions
 
-In [Signature reduction](#signature-reduction) · Next [Scope depth](#scope-depth)
+[Signature reduction](#signature-reduction) › Assumptions
 
 The reducer checks shapes, scope and variance. Its conclusions depend
 on additional promises about the interpretation of those types.
@@ -43,7 +43,7 @@ particular instance obeys its laws.
 
 ## Scope depth
 
-In [Signature reduction](#signature-reduction) · Previous [Assumptions](#assumptions) · Next [Qualified types](#qualified-types)
+[Signature reduction](#signature-reduction) › Scope depth
 
 A bound occurrence refers to a position in scope, counting from zero at
 the nearest binder. In `∀f a. f a`, `a` is at position zero and `f` at
@@ -65,7 +65,7 @@ result. A single existential witness stays shared by all product factors.
 
 ## Qualified types
 
-In [Signature reduction](#signature-reduction) · Previous [Scope depth](#scope-depth) · Next [Binder translations](#binder-translations)
+[Signature reduction](#signature-reduction) › Qualified types
 
 A predicate qualifies an operation. Treating it as an ordinary input
 would allow reduction to rearrange the evidence. See
@@ -101,7 +101,7 @@ evaluation discharges a residual predicate.
 
 ## Binder translations
 
-In [Signature reduction](#signature-reduction) · Previous [Qualified types](#qualified-types) · Next [Single step theory](#single-step-theory)
+[Signature reduction](#signature-reduction) › Binder translations
 
 An explicit existential or recursive fixed point admits reduction in its
 body. A vacuous binder drops out even if only a later step erases its
@@ -136,7 +136,7 @@ unfolding in reverse without generating infinitely many layers.
 
 ## Single step theory
 
-In [Signature reduction](#signature-reduction) · Previous [Binder translations](#binder-translations) · Next [Structural theory](#structural-theory)
+[Signature reduction](#signature-reduction) › Single step theory
 
 The directed Yoneda step follows CSL Definition 14 and Figure 5 in
 [The Yoneda reduction of polymorphic types](REFERENCES.md#the-yoneda-reduction-of-polymorphic-types).
@@ -181,7 +181,7 @@ See [Roles](REFERENCES.md#roles).
 
 ### Folding and unfolding lists
 
-In [Single step theory](#single-step-theory)
+[Signature reduction](#signature-reduction) › [Single step theory](#single-step-theory) › Folding and unfolding lists
 
 Fix the constructor `t` and element type `a`. Both examples use
 `L r = 1 + a × r`. Only the accumulator or seed `b` is eliminated.
@@ -207,7 +207,7 @@ alone does not supply one. Lazy Haskell lists can represent both behaviours.
 
 ## Structural theory
 
-In [Signature reduction](#signature-reduction) · Previous [Single step theory](#single-step-theory) · Next [Functorium rules](#functorium-rules)
+[Signature reduction](#signature-reduction) › Structural theory
 
 Product factors and summands keep their multiplicities under exchange.
 All the equations here give reversible maps under [Assumptions](#assumptions). The axiom
@@ -235,7 +235,7 @@ points.
 
 ## Functorium rules
 
-In [Signature reduction](#signature-reduction) · Previous [Structural theory](#structural-theory) · Next [Termination of the copying rules](#termination-of-the-copying-rules)
+[Signature reduction](#signature-reduction) › Functorium rules
 
 Two further steps compose the preceding isomorphisms.
 
@@ -278,7 +278,7 @@ same step. A mere renaming supplies no new edge.
 
 ## Termination of the copying rules
 
-In [Signature reduction](#signature-reduction) · Previous [Functorium rules](#functorium-rules) · Next [Progress](#progress)
+[Signature reduction](#signature-reduction) › Termination of the copying rules
 
 **Claim.** On catalogue signatures, every sequence of Yoneda substitutions,
 distributions and splits is finite, in any order and in any context.
@@ -298,7 +298,7 @@ uses no bound from that proposition.
 
 ### Catalogue signatures
 
-In [Termination of the copying rules](#termination-of-the-copying-rules) · Next [A weight on the source type](#a-weight-on-the-source-type)
+[Signature reduction](#signature-reduction) › [Termination of the copying rules](#termination-of-the-copying-rules) › Catalogue signatures
 
 A single outer block of universals can split across a product. The
 invariant needed here is weaker. **Every path from the root to a universal
@@ -341,7 +341,7 @@ would give two before the step and three afterwards.
 
 ### A weight on the source type
 
-In [Termination of the copying rules](#termination-of-the-copying-rules) · Previous [Catalogue signatures](#catalogue-signatures) · Next [Distribution and splitting](#distribution-and-splitting)
+[Signature reduction](#signature-reduction) › [Termination of the copying rules](#termination-of-the-copying-rules) › A weight on the source type
 
 Read flattened sums and products as binary trees in any order.
 Apply the arrow formula even when a split is deferred. Write $a=W(A)$, $b=W(B)$ and $c=W(C)$.
@@ -379,7 +379,7 @@ in every surrounding context.
 
 ### Distribution and splitting
 
-In [Termination of the copying rules](#termination-of-the-copying-rules) · Previous [A weight on the source type](#a-weight-on-the-source-type) · Next [Yoneda substitution](#yoneda-substitution)
+[Signature reduction](#signature-reduction) › [Termination of the copying rules](#termination-of-the-copying-rules) › Distribution and splitting
 
 Orient the equations from [Structural theory](#structural-theory) in
 the direction of strict decrease.
@@ -405,7 +405,7 @@ cannot arise in this grammar. Thus rebuilding cannot undo a decrease.
 
 ### Yoneda substitution
 
-In [Termination of the copying rules](#termination-of-the-copying-rules) · Previous [Distribution and splitting](#distribution-and-splitting)
+[Signature reduction](#signature-reduction) › [Termination of the copying rules](#termination-of-the-copying-rules) › Yoneda substitution
 
 Exchange adjacent universals to put the selected binder innermost.
 Write its redex as `∀x. E`. First suppose `E` contains no universal.
@@ -459,7 +459,7 @@ guarantee for arbitrary types.
 
 ## Progress
 
-In [Signature reduction](#signature-reduction) · Previous [Termination of the copying rules](#termination-of-the-copying-rules) · Next [Search and matching](#search-and-matching)
+[Signature reduction](#signature-reduction) › Progress
 
 Some equations identify two forms before search. Every edge between
 distinct forms must strictly decrease a lexicographic measure of the
@@ -500,7 +500,7 @@ catalogue roots.
 
 ## Search and matching
 
-In [Signature reduction](#signature-reduction) · Previous [Progress](#progress) · Next [Coverage gaps](#coverage-gaps)
+[Signature reduction](#signature-reduction) › Search and matching
 
 A reduction path witnesses an isomorphism, so matching can traverse
 an edge either way. Preserve all labelled alternatives and isolated
@@ -523,7 +523,7 @@ component identifier has meaning only within its catalogue.
 
 ### Consequences for operations
 
-In [Search and matching](#search-and-matching)
+[Signature reduction](#signature-reduction) › [Search and matching](#search-and-matching) › Consequences for operations
 
 A component can join several methods, several cells or both. A method
 alone still supplies an operation. A cell alone can remain an open
@@ -539,7 +539,7 @@ existing components.
 
 ## Coverage gaps
 
-In [Signature reduction](#signature-reduction) · Previous [Search and matching](#search-and-matching)
+[Signature reduction](#signature-reduction) › Coverage gaps
 
 The results in
 [Remarks on isomorphisms in typed lambda calculi with empty and sum types](REFERENCES.md#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
@@ -567,7 +567,7 @@ completeness of signature matching.
 
 ### Rank two arguments in the catalogue
 
-In [Coverage gaps](#coverage-gaps)
+[Signature reduction](#signature-reduction) › [Coverage gaps](#coverage-gaps) › Rank two arguments in the catalogue
 
 Retain the full declared method, including nested constraints. For
 catalogue search a universally quantified arrow argument is opaque.

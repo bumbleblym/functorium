@@ -117,7 +117,7 @@ def check_polaris_print(page):
 
     page.emulate_media(media="print")
     try:
-        assert page.locator("main section :is(h2,h3,h4,p,pre):not(.neighbours,.index)").evaluate_all(
+        assert page.locator("main section :is(h2,h3,h4,p,pre):not(.breadcrumb,.index)").evaluate_all(
             "blocks => blocks.length && blocks.every(b => b.getClientRects().length)")
         for size in ("A4", "Letter"):
             count = sheets(size)
@@ -158,6 +158,8 @@ def check_accessibility(browser, url):
                 page.locator("#structure > .index a").last.click()
                 assert page.evaluate("location.hash && document.querySelector(':target').getBoundingClientRect().top < 40")
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                page.locator(":target > .breadcrumb a").first.click()
+                assert page.locator(":target > .index").is_visible()
                 page.locator('a[href="./#frontier=mondrian"]').click()
                 page.locator('.mondrian .begin').wait_for()
                 page.goto(urljoin(url, "licences.html"))

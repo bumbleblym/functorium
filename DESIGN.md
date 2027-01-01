@@ -8,7 +8,7 @@ keeps every conclusion within the limits of its support.
 
 ## Reading
 
-In [Design](#design) · Next [Interaction](#interaction)
+[Design](#design) › Reading
 
 Lead with the mathematical subject. Give it one name and one visual
 identity across views. Keep navigation quieter than the subject. A
@@ -32,7 +32,7 @@ without guessing from its appearance.
 
 ## Interaction
 
-In [Design](#design) · Previous [Reading](#reading) · Next [View rules](#view-rules)
+[Design](#design) › Interaction
 
 Give readers control over [Selection](#selection) and predictable
 [Feedback](#feedback). Let [Preferences](#preferences) change how
@@ -40,7 +40,7 @@ someone explores a view while preserving what they are studying.
 
 ### Selection
 
-In [Interaction](#interaction) · Next [Feedback](#feedback)
+[Design](#design) › [Interaction](#interaction) › Selection
 
 A reader can follow a class across views and change cells without
 losing its highlights. Mark the current cell independently. Explicitly
@@ -54,7 +54,7 @@ subject and to the control that opened a detail.
 
 ### Feedback
 
-In [Interaction](#interaction) · Previous [Selection](#selection) · Next [Preferences](#preferences)
+[Design](#design) › [Interaction](#interaction) › Feedback
 
 A control should say what it does and reveal what it affects. Make
 small marks easy to hit. Keep choices stable when their captions change.
@@ -71,7 +71,7 @@ complete way to explore.
 
 ### Preferences
 
-In [Interaction](#interaction) · Previous [Feedback](#feedback)
+[Design](#design) › [Interaction](#interaction) › Preferences
 
 Offer choices for distinct ways of reading or operating a view. Group
 them by their effect. Distinguish visibility from emphasis and name a
@@ -85,7 +85,7 @@ without losing its setting.
 
 ## View rules
 
-In [Design](#design) · Previous [Interaction](#interaction) · Next [Evidence in context](#evidence-in-context)
+[Design](#design) › View rules
 
 [Atlas](#atlas) starts from operations, [Orion](#orion) from classes,
 [Gemini](#gemini) from a pair and [Frontier](#frontier) from a finding.
@@ -104,7 +104,7 @@ the inputs. Share these conventions wherever the same subject appears.
 
 ### Atlas
 
-In [View rules](#view-rules) · Next [Orion](#orion)
+[Design](#design) › [View rules](#view-rules) › Atlas
 
 Give each chart an explicit identity. Offer projection choices only
 where they apply. Keep the coordinate system consistent between a
@@ -119,7 +119,7 @@ space is limited.
 
 ### Orion
 
-In [View rules](#view-rules) · Previous [Atlas](#atlas) · Next [Gemini](#gemini)
+[Design](#design) › [View rules](#view-rules) › Orion
 
 Start with the hierarchy unless the reader asks for a subject. Offer
 a readable neighbourhood and a route to the whole. Keep connections
@@ -140,7 +140,7 @@ each distinct promise.
 
 ### Gemini
 
-In [View rules](#view-rules) · Previous [Orion](#orion) · Next [Frontier](#frontier)
+[Design](#design) › [View rules](#view-rules) › Gemini
 
 Make the direction of each comparison explicit. Show what changes and
 keep the common ground available. Follow an interaction to the very
@@ -149,7 +149,7 @@ direction of a round trip inspectable in its own right.
 
 ### Frontier
 
-In [View rules](#view-rules) · Previous [Gemini](#gemini) · Next [Articles](#articles)
+[Design](#design) › [View rules](#view-rules) › Frontier
 
 Lead with a finding. Group consequences and separating cases under it.
 Give each finding a short account of both the contribution and what
@@ -179,7 +179,7 @@ them to the subject without requiring a second choice.
 
 ### Articles
 
-In [View rules](#view-rules) · Previous [Frontier](#frontier)
+[Design](#design) › [View rules](#view-rules) › Articles
 
 Give sustained reading its own place apart from switching views.
 A heading should let readers locate the present argument, see its
@@ -188,14 +188,14 @@ to its subject.
 
 ## Evidence in context
 
-In [Design](#design) · Previous [View rules](#view-rules)
+[Design](#design) › Evidence in context
 
 [Claims](#claims) need an attributable source, [Cases](#cases) need a
 scope and [Changes](#changes) need a comparison point.
 
 ### Claims
 
-In [Evidence in context](#evidence-in-context) · Next [Cases](#cases)
+[Design](#design) › [Evidence in context](#evidence-in-context) › Claims
 
 Keep the author's words distinct from the book's equation. Put the
 reason for a difference beside the claim. Link to the passage at its
@@ -210,7 +210,7 @@ of the operations.
 
 ### Cases
 
-In [Evidence in context](#evidence-in-context) · Previous [Claims](#claims) · Next [Changes](#changes)
+[Design](#design) › [Evidence in context](#evidence-in-context) › Cases
 
 Show where a law holds and where it fails, carrier by carrier. For a
 counterexample show the inputs and conflicting outputs. Label a passing
@@ -230,7 +230,7 @@ the operation and the obstruction beside the declarations.
 
 ### Changes
 
-In [Evidence in context](#evidence-in-context) · Previous [Cases](#cases)
+[Design](#design) › [Evidence in context](#evidence-in-context) › Changes
 
 Show additions and losses of direct arrows. Distinguish a prerequisite
 now inherited by another path from a withdrawn requirement.

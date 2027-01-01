@@ -39,7 +39,7 @@ function structure(source) {
 function section({id,title,depth,body,children}) {
   const paragraphs=body.map(p=>{
     if (/^`[^`]+`$/.test(p)) return '<pre>'+inline(p)+'</pre>'
-    const role=p.startsWith('In [')?'neighbours':p.startsWith('[')?'index':''
+    const role=p.startsWith('[') ? (p.includes(' › ')?'breadcrumb':'index') : ''
     return '<p'+(role?' class="'+role+'"':'')+'>'+inline(p)+'</p>'
   })
   return `<section id="${id}" aria-labelledby="heading-${id}">

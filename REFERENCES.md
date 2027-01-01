@@ -19,7 +19,7 @@ its passage. The design sources give precedents for the exploration tools.
 
 ## Observation and composition
 
-In [References](#references) · Next [Generative effects](#generative-effects)
+[References](#references) › Observation and composition
 
 These precedents ask what a representation preserves and what we can
 learn about a part from the settings in which it appears.
@@ -49,7 +49,7 @@ the word to that context.
 
 ## Generative effects
 
-In [References](#references) · Previous [Observation and composition](#observation-and-composition) · Next [Recursion and navigation](#recursion-and-navigation)
+[References](#references) › Generative effects
 
 Brendan Fong and David I. Spivak (2018),
 [Seven Sketches in Compositionality: An Invitation to Applied Category Theory](https://arxiv.org/abs/1803.05316v3),
@@ -64,7 +64,7 @@ is the generative effect behind the decomposition principle in
 
 ## Recursion and navigation
 
-In [References](#references) · Previous [Generative effects](#generative-effects) · Next [Type structure and binding](#type-structure-and-binding)
+[References](#references) › Recursion and navigation
 
 A hylomorphism describes how to build and consume a tree. A zipper
 describes how to keep a place in it.
@@ -81,7 +81,7 @@ records its surroundings. Moving up reconstructs the parent.
 
 ## Type structure and binding
 
-In [References](#references) · Previous [Recursion and navigation](#recursion-and-navigation) · Next [Totality and parametricity](#totality-and-parametricity)
+[References](#references) › Type structure and binding
 
 These works distinguish a type’s structure from the names chosen for its
 binders. The distinction matters as soon as a substitution crosses a scope.
@@ -94,7 +94,7 @@ binders. The distinction matters as soon as a substitution crosses a scope.
 
 ### Function types
 
-In [Type structure and binding](#type-structure-and-binding) · Next [Universal types](#universal-types)
+[References](#references) › [Type structure and binding](#type-structure-and-binding) › Function types
 
 Alonzo Church (1940),
 [A formulation of the simple theory of types](https://doi.org/10.2307/2266170).
@@ -104,7 +104,7 @@ itself be a function type.
 
 ### Universal types
 
-In [Type structure and binding](#type-structure-and-binding) · Previous [Function types](#function-types) · Next [Polymorphic application](#polymorphic-application)
+[References](#references) › [Type structure and binding](#type-structure-and-binding) › Universal types
 
 Jean-Yves Girard (1986),
 [The system F of variable types, fifteen years later](https://doi.org/10.1016/0304-3975(86)90044-7).
@@ -114,7 +114,7 @@ identity function has type `∀a. a → a`.
 
 ### Polymorphic application
 
-In [Type structure and binding](#type-structure-and-binding) · Previous [Universal types](#universal-types) · Next [Renaming](#renaming)
+[References](#references) › [Type structure and binding](#type-structure-and-binding) › Polymorphic application
 
 John C. Reynolds (1974),
 [Towards a theory of type structure](https://doi.org/10.1007/3-540-06859-7_148).
@@ -124,7 +124,7 @@ resulting identity takes a function and returns it unchanged.
 
 ### Renaming
 
-In [Type structure and binding](#type-structure-and-binding) · Previous [Polymorphic application](#polymorphic-application) · Next [Bound occurrences](#bound-occurrences)
+[References](#references) › [Type structure and binding](#type-structure-and-binding) › Renaming
 
 H. P. Barendregt (1984),
 [The Lambda Calculus: Its Syntax and Semantics](https://shop.elsevier.com/books/the-lambda-calculus/barendregt/978-0-444-87508-2).
@@ -134,7 +134,7 @@ would capture the free `b`.
 
 ### Bound occurrences
 
-In [Type structure and binding](#type-structure-and-binding) · Previous [Renaming](#renaming)
+[References](#references) › [Type structure and binding](#type-structure-and-binding) › Bound occurrences
 
 N. G. de Bruijn (1972),
 [Lambda calculus notation with nameless dummies](https://lawrencecpaulson.github.io/papers/deBruijn-nameless-dummies.pdf).
@@ -144,7 +144,7 @@ defines substitution under a binder. See [Scope depth](REDUCTION.md#scope-depth)
 
 ## Totality and parametricity
 
-In [References](#references) · Previous [Type structure and binding](#type-structure-and-binding) · Next [Type isomorphisms](#type-isomorphisms)
+[References](#references) › Totality and parametricity
 
 These sources describe when an equation transfers to a Haskell program
 and how a partial argument can invalidate that transfer.
@@ -156,7 +156,7 @@ and how a partial argument can invalidate that transfer.
 
 ### Total maps
 
-In [Totality and parametricity](#totality-and-parametricity) · Next [Relational parametricity](#relational-parametricity)
+[References](#references) › [Totality and parametricity](#totality-and-parametricity) › Total maps
 
 Nils Anders Danielsson, John Hughes, Patrik Jansson & Jeremy Gibbons (2006),
 [Fast and Loose Reasoning is Morally Correct](https://www.cs.ox.ac.uk/jeremy.gibbons/publications/fast%2Bloose.pdf).
@@ -169,7 +169,7 @@ laws to a particular Haskell program still requires a totality argument.
 
 ### Relational parametricity
 
-In [Totality and parametricity](#totality-and-parametricity) · Previous [Total maps](#total-maps) · Next [Naturality](#naturality)
+[References](#references) › [Totality and parametricity](#totality-and-parametricity) › Relational parametricity
 
 John C. Reynolds (1983),
 [Types, Abstraction and Parametric Polymorphism](https://people.mpi-sws.org/~dreyer/ats/papers/reynolds.pdf).
@@ -179,7 +179,7 @@ instances at every pair of types and every relation between them.
 
 ### Naturality
 
-In [Totality and parametricity](#totality-and-parametricity) · Previous [Relational parametricity](#relational-parametricity) · Next [Strictness](#strictness)
+[References](#references) › [Totality and parametricity](#totality-and-parametricity) › Naturality
 
 Philip Wadler (1989),
 [Theorems for free!](https://doi.org/10.1145/99370.99404).
@@ -192,7 +192,7 @@ that a polymorphic function must respect. This limits which dictionaries a witne
 
 ### Strictness
 
-In [Totality and parametricity](#totality-and-parametricity) · Previous [Naturality](#naturality)
+[References](#references) › [Totality and parametricity](#totality-and-parametricity) › Strictness
 
 Patricia Johann & Janis Voigtländer (2004),
 [Free Theorems in the Presence of seq](https://janis-voigtlaender.eu/JV04.html).
@@ -209,7 +209,7 @@ forces `k False` when that branch diverges. Evaluation at `id` alone loses that 
 
 ## Type isomorphisms
 
-In [References](#references) · Previous [Totality and parametricity](#totality-and-parametricity) · Next [Kinds and variance](#kinds-and-variance)
+[References](#references) › Type isomorphisms
 
 These papers connect library search to reversible maps. The edition
 notes identify the exact hypotheses behind each family of maps.
@@ -222,7 +222,7 @@ notes identify the exact hypotheses behind each family of maps.
 
 ### Search keys
 
-In [Type isomorphisms](#type-isomorphisms) · Next [Provable isomorphisms of types](#provable-isomorphisms-of-types)
+[References](#references) › [Type isomorphisms](#type-isomorphisms) › Search keys
 
 Mikael Rittri (1991),
 [Using types as search keys in function libraries](https://doi.org/10.1017/S095679680000006X).
@@ -232,7 +232,7 @@ key.
 
 ### Provable isomorphisms of types
 
-In [Type isomorphisms](#type-isomorphisms) · Previous [Search keys](#search-keys) · Next [Polymorphic isomorphisms](#polymorphic-isomorphisms)
+[References](#references) › [Type isomorphisms](#type-isomorphisms) › Provable isomorphisms of types
 
 Kim B. Bruce, Roberto Di Cosmo & Giuseppe Longo (June 1992),
 [Provable isomorphisms of types](https://doi.org/10.1017/S0960129500001444).
@@ -246,7 +246,7 @@ in CSL Figure 10 (extended Figure 4b).
 
 ### Polymorphic isomorphisms
 
-In [Type isomorphisms](#type-isomorphisms) · Previous [Provable isomorphisms of types](#provable-isomorphisms-of-types) · Next [Remarks on isomorphisms in typed lambda calculi with empty and sum types](#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
+[References](#references) › [Type isomorphisms](#type-isomorphisms) › Polymorphic isomorphisms
 
 Roberto Di Cosmo (1995),
 [Isomorphisms of Types: from λ-calculus to information retrieval and language design](https://doi.org/10.1007/978-1-4612-2572-0).
@@ -257,7 +257,7 @@ isomorphic.
 
 ### Remarks on isomorphisms in typed lambda calculi with empty and sum types
 
-In [Type isomorphisms](#type-isomorphisms) · Previous [Polymorphic isomorphisms](#polymorphic-isomorphisms) · Next [The Yoneda reduction of polymorphic types](#the-yoneda-reduction-of-polymorphic-types)
+[References](#references) › [Type isomorphisms](#type-isomorphisms) › Remarks on isomorphisms in typed lambda calculi with empty and sum types
 
 Marcelo Fiore, Roberto Di Cosmo & Vincent Balat (2006),
 [Remarks on isomorphisms in typed lambda calculi with empty and sum types](https://doi.org/10.1016/j.apal.2005.09.001).
@@ -286,7 +286,7 @@ to arbitrary types. See [Coverage gaps](REDUCTION.md#coverage-gaps).
 
 ### The Yoneda reduction of polymorphic types
 
-In [Type isomorphisms](#type-isomorphisms) · Previous [Remarks on isomorphisms in typed lambda calculi with empty and sum types](#remarks-on-isomorphisms-in-typed-lambda-calculi-with-empty-and-sum-types)
+[References](#references) › [Type isomorphisms](#type-isomorphisms) › The Yoneda reduction of polymorphic types
 
 Paolo Pistone & Luca Tranchini (2021),
 [The Yoneda Reduction of Polymorphic Types](https://doi.org/10.4230/LIPIcs.CSL.2021.35).
@@ -314,7 +314,7 @@ for convergent uniform reductions with the same skeleton.
 
 ## Kinds and variance
 
-In [References](#references) · Previous [Type isomorphisms](#type-isomorphisms) · Next [Qualified signatures](#qualified-signatures)
+[References](#references) › Kinds and variance
 
 These sources distinguish the shape of a constructor, the directions in
 which it admits maps and the equalities that allow coercion.
@@ -326,7 +326,7 @@ which it admits maps and the equalities that allow coercion.
 
 ### Constructor classes
 
-In [Kinds and variance](#kinds-and-variance) · Next [Polarized Higher Order Subtyping](#polarized-higher-order-subtyping)
+[References](#references) › [Kinds and variance](#kinds-and-variance) › Constructor classes
 
 Mark P. Jones (1995),
 [A system of constructor classes: overloading and implicit higher-order polymorphism](https://doi.org/10.1017/S0956796800001210).
@@ -336,7 +336,7 @@ has kind `*`.
 
 ### Polarized Higher Order Subtyping
 
-In [Kinds and variance](#kinds-and-variance) · Previous [Constructor classes](#constructor-classes) · Next [Directional actions](#directional-actions)
+[References](#references) › [Kinds and variance](#kinds-and-variance) › Polarized Higher Order Subtyping
 
 Martin Steffen ([1998](https://martinsteffen.github.io/publications/), PhD thesis),
 [Polarized Higher-Order Subtyping](https://martinsteffen.github.io/assets/download/theses/diss/diss.pdf#page=60).
@@ -349,7 +349,7 @@ Martin Steffen ([1998](https://martinsteffen.github.io/publications/), PhD thesi
 
 ### Directional actions
 
-In [Kinds and variance](#kinds-and-variance) · Previous [Polarized Higher Order Subtyping](#polarized-higher-order-subtyping) · Next [Roles](#roles)
+[References](#references) › [Kinds and variance](#kinds-and-variance) › Directional actions
 
 Andreas Abel (2006),
 [Polarized Subtyping for Sized Types](https://doi.org/10.1007/11753728_39).
@@ -359,7 +359,7 @@ for an array that also allows writes.
 
 ### Roles
 
-In [Kinds and variance](#kinds-and-variance) · Previous [Directional actions](#directional-actions)
+[References](#references) › [Kinds and variance](#kinds-and-variance) › Roles
 
 GHC User’s Guide (9.10.3),
 [Roles](https://downloads.haskell.org/ghc/9.10.3/docs/users_guide/exts/roles.html).
@@ -370,7 +370,7 @@ the direction of a mapping.
 
 ## Qualified signatures
 
-In [References](#references) · Previous [Kinds and variance](#kinds-and-variance) · Next [Checking witnesses](#checking-witnesses)
+[References](#references) › Qualified signatures
 
 These papers separate an operation’s type from its assumptions and the
 evidence used to discharge them.
@@ -383,7 +383,7 @@ evidence used to discharge them.
 
 ### Class dictionaries
 
-In [Qualified signatures](#qualified-signatures) · Next [Predicates and entailment](#predicates-and-entailment)
+[References](#references) › [Qualified signatures](#qualified-signatures) › Class dictionaries
 
 Philip Wadler & Stephen Blott (1989),
 [How to make ad-hoc polymorphism less ad hoc](https://users.csc.calpoly.edu/~akeen/courses/csc530/references/wadler.pdf).
@@ -396,7 +396,7 @@ the evidence as part of the operation.
 
 ### Predicates and entailment
 
-In [Qualified signatures](#qualified-signatures) · Previous [Class dictionaries](#class-dictionaries) · Next [Multiparameter classes](#multiparameter-classes)
+[References](#references) › [Qualified signatures](#qualified-signatures) › Predicates and entailment
 
 Mark P. Jones (1992), Oxford technical report PRG-106,
 [Qualified Types: Theory and Practice](https://www.cs.ox.ac.uk/files/3432/PRG106.pdf).
@@ -407,7 +407,7 @@ A variable occurring only in a predicate is still in scope. See [Qualified types
 
 ### Multiparameter classes
 
-In [Qualified signatures](#qualified-signatures) · Previous [Predicates and entailment](#predicates-and-entailment) · Next [Associated data](#associated-data)
+[References](#references) › [Qualified signatures](#qualified-signatures) › Multiparameter classes
 
 Simon Peyton Jones, Mark Jones & Erik Meijer (1997),
 [Type classes: an exploration of the design space](https://www.haskell.org/haskell-symposium/1997/hw1997.pdf#page=5).
@@ -420,7 +420,7 @@ Yoneda reduction of `irepeat`.
 
 ### Associated data
 
-In [Qualified signatures](#qualified-signatures) · Previous [Multiparameter classes](#multiparameter-classes) · Next [Open type functions](#open-type-functions)
+[References](#references) › [Qualified signatures](#qualified-signatures) › Associated data
 
 Manuel M. T. Chakravarty, Gabriele Keller, Simon Peyton Jones & Simon Marlow (2005),
 [Associated Types with Class](https://www.microsoft.com/en-us/research/publication/associated-types-with-class/).
@@ -433,7 +433,7 @@ involving associated type synonyms such as `Rep`, see
 
 ### Open type functions
 
-In [Qualified signatures](#qualified-signatures) · Previous [Associated data](#associated-data)
+[References](#references) › [Qualified signatures](#qualified-signatures) › Open type functions
 
 Tom Schrijvers, Simon Peyton Jones, Manuel Chakravarty & Martin Sulzmann (2008),
 [Type Checking with Open Type Functions](https://www.microsoft.com/en-us/research/wp-content/uploads/2008/01/icfp2008.pdf).
@@ -445,7 +445,7 @@ need not be nominally equal.
 
 ## Checking witnesses
 
-In [References](#references) · Previous [Qualified signatures](#qualified-signatures) · Next [Design sources](#design-sources)
+[References](#references) › Checking witnesses
 
 Tim Sheard and Simon Peyton Jones (2002),
 [Template meta-programming for Haskell](https://doi.org/10.1145/581690.581691).
@@ -461,7 +461,7 @@ as UTF-8. The pin covers those bytes independently of the surrounding page.
 
 ## Design sources
 
-In [References](#references) · Previous [Checking witnesses](#checking-witnesses) · Next [Personal notes](#personal-notes)
+[References](#references) › Design sources
 
 These precedents inform [Interaction](DESIGN.md#interaction) and
 [View rules](DESIGN.md#view-rules).
@@ -472,7 +472,7 @@ These precedents inform [Interaction](DESIGN.md#interaction) and
 
 ### Switch feedback
 
-In [Design sources](#design-sources) · Next [Orientation](#orientation)
+[References](#references) › [Design sources](#design-sources) › Switch feedback
 
 Studio Nine (2026),
 [Toggle Switch Design, Built Layer by Layer](https://studionine.agency/insights/the-switch).
@@ -482,7 +482,7 @@ from commitment on release. Dragging away cancels the pending change.
 
 ### Orientation
 
-In [Design sources](#design-sources) · Previous [Switch feedback](#switch-feedback) · Next [Class diagrams](#class-diagrams)
+[References](#references) › [Design sources](#design-sources) › Orientation
 
 Blender Manual,
 [3D Viewport navigation](https://docs.blender.org/manual/en/latest/editors/3dview/navigate/introduction.html).
@@ -492,7 +492,7 @@ reader align the view with an axis in the same frame of reference.
 
 ### Class diagrams
 
-In [Design sources](#design-sources) · Previous [Orientation](#orientation)
+[References](#references) › [Design sources](#design-sources) › Class diagrams
 
 Brent Yorgey,
 [The Typeclassopedia](https://caiorss.github.io/Functional-Programming/papers/Typeclassopedia.pdf#page=3).
@@ -502,7 +502,7 @@ Its labelled nodes and branching paths are the precedent for Orion.
 
 ## Personal notes
 
-In [References](#references) · Previous [Design sources](#design-sources)
+[References](#references) › Personal notes
 
 The project’s designer supplied dates from personal notes kept across
 devices and notebooks. Each date is an upper bound on when an idea was

@@ -15,8 +15,8 @@ html,body.polarisPage{height:auto;overflow:visible}
 .polarisPage strong{color:var(--text)}
 .polarisPage main a{color:var(--accent);text-decoration:underline;text-underline-offset:.18em}
 .polarisPage main a:hover{color:var(--text)}
-.polarisPage .neighbours,.polarisPage .index{font-size:.875em;line-height:2;color:var(--muted)}
-.polarisPage :is(.neighbours,.index) a{display:inline-block}
+.polarisPage .breadcrumb,.polarisPage .index{font-size:.875em;line-height:2;color:var(--muted)}
+.polarisPage :is(.breadcrumb,.index) a{display:inline-block}
 .polarisPage .index{border-left:2px solid var(--accent);padding-left:1em}
 .polarisPage main>a{display:inline-block;margin-top:2em}
 .polarisPage :is(h2,h3)+p{color:var(--text);font-weight:500}
@@ -24,7 +24,7 @@ html,body.polarisPage{height:auto;overflow:visible}
 @page{margin:11mm 13mm}
 @media print{
  .polarisPage{--text:black;--mid:black;--accent:#3e3280;--border:#bbb;padding:0;background:white}
- .polarisPage header,.polarisPage .subtitle,.polarisPage .neighbours,.polarisPage .index,.polarisPage main>a{display:none}
+ .polarisPage header,.polarisPage .subtitle,.polarisPage .breadcrumb,.polarisPage .index,.polarisPage main>a{display:none}
  .polarisPage main{max-width:none;font:10pt/1.12 'Liberation Serif','Times New Roman',serif}
  .polarisPage h1{float:right;margin:0;font-size:1.35em}
  .polarisPage h2,.polarisPage h3{font:600 1.2em/1.2 system-ui,sans-serif}

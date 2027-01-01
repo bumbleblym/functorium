@@ -6,7 +6,7 @@
 
 ## Plan the work
 
-In [Working on Functorium](#working-on-functorium) · Next [Check the change](#check-the-change)
+[Working on Functorium](#working-on-functorium) › Plan the work
 
 Inspect remote main and read [Structure](PHILOSOPHY.md#structure) first.
 Identify the contract each change affects. Preserve existing decisions
@@ -26,7 +26,7 @@ where the time went when a release takes longer.
 
 ## Check the change
 
-In [Working on Functorium](#working-on-functorium) · Previous [Plan the work](#plan-the-work) · Next [Deliver the release](#deliver-the-release)
+[Working on Functorium](#working-on-functorium) › Check the change
 
 Use the pinned tools in [Commands](README.md#commands). Include a regression
 control with each change. Demonstrate the intended failure, then check the
@@ -59,7 +59,7 @@ Reserve a full local browser matrix for problems that require it.
 
 ## Deliver the release
 
-In [Working on Functorium](#working-on-functorium) · Previous [Check the change](#check-the-change)
+[Working on Functorium](#working-on-functorium) › Deliver the release
 
 Freeze one clean integrated commit after focused checks and review.
 Follow the [Release workflow](TESTING.md#release-workflow). Start full

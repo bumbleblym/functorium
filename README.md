@@ -9,7 +9,7 @@ terms of use.
 
 ## Explore
 
-In [Functorium](#functorium) · Next [Project documents](#project-documents)
+[Functorium](#functorium) › Explore
 
 Start with an operation in **Atlas**. Use the chart picker to try
 [Composition](https://bumbleblym.github.io/functorium/#slice=composition)
@@ -32,7 +32,7 @@ standalone article from [Philosophy](PHILOSOPHY.md).
 
 ## Project documents
 
-In [Functorium](#functorium) · Previous [Explore](#explore) · Next [Commands](#commands)
+[Functorium](#functorium) › Project documents
 
 Start with [Philosophy](PHILOSOPHY.md) for the principles,
 [Architecture](ARCHITECTURE.md) for component contracts and
@@ -48,7 +48,7 @@ and [Cabal package](functorium.cabal) are the entry points for the code.
 
 ## Commands
 
-In [Functorium](#functorium) · Previous [Project documents](#project-documents) · Next [Licence](#licence)
+[Functorium](#functorium) › Commands
 
 [Run locally](#run-locally) with Nix. From a checkout, use
 [Development](#development) for a component, [Law review](#law-review)
@@ -58,7 +58,7 @@ the path from a working tree to Pages.
 
 ### Run locally
 
-In [Commands](#commands) · Next [Development](#development)
+[Functorium](#functorium) › [Commands](#commands) › Run locally
 
 On Apple Silicon or Linux x64 or ARM64 with Nix flakes enabled, run
 
@@ -71,7 +71,7 @@ from the repository root to serve a checkout.
 
 ### Development
 
-In [Commands](#commands) · Previous [Run locally](#run-locally) · Next [Law review](#law-review)
+[Functorium](#functorium) › [Commands](#commands) › Development
 
 Use `nix flake show` to discover the available packages, checks and
 shells. Build a component with `nix build .#NAME`. For example, on
@@ -99,7 +99,7 @@ The default `nix develop` shell includes both toolchains.
 
 ### Law review
 
-In [Commands](#commands) · Previous [Development](#development) · Next [Journeys](#journeys)
+[Functorium](#functorium) › [Commands](#commands) › Law review
 
 Before a review, inspect the package versions and enter the locked
 development environment. The comparison queries current nixpkgs and
@@ -147,7 +147,7 @@ edition in the site.
 
 ### Journeys
 
-In [Commands](#commands) · Previous [Law review](#law-review) · Next [Verification](#verification)
+[Functorium](#functorium) › [Commands](#commands) › Journeys
 
 [The journey](src/Functorium/journey.json) follows the
 [Frontier design](DESIGN.md#frontier). Give each reached milestone a
@@ -186,7 +186,7 @@ git diff -- src/Functorium/journey.json web/planets.json web/modules.json test/r
 
 ### Verification
 
-In [Commands](#commands) · Previous [Journeys](#journeys) · Next [Publication](#publication)
+[Functorium](#functorium) › [Commands](#commands) › Verification
 
 [Browser checks](#browser-checks) exercise the site.
 [Linux checks](#linux-checks) run the local release workflow.
@@ -195,7 +195,7 @@ See [AGENTS](AGENTS.md#check-the-change) for which checks to run and
 
 #### Browser checks
 
-In [Verification](#verification) · Next [Linux checks](#linux-checks)
+[Functorium](#functorium) › [Commands](#commands) › [Verification](#verification) › Browser checks
 
 Build the site with `nix develop .#web -c npm run build`. For Playwright,
 use Python 3.11 or newer in a separate environment with the native
@@ -244,7 +244,7 @@ exec python3 -B test/browsers.py ../browser-logs --chrome google-chrome
 
 #### Linux checks
 
-In [Verification](#verification) · Previous [Browser checks](#browser-checks)
+[Functorium](#functorium) › [Commands](#commands) › [Verification](#verification) › Linux checks
 
 For individual builds use `nix build` for the packaged site and
 `nix flake check` for the current system's flake checks. To check one
@@ -277,14 +277,14 @@ linux_pid=$!
 
 ### Publication
 
-In [Commands](#commands) · Previous [Verification](#verification)
+[Functorium](#functorium) › [Commands](#commands) › Publication
 
 [Catalogue publication](#catalogue-publication) creates a pinned download.
 [Pages publication](#pages-publication) builds the site from it.
 
 #### Catalogue publication
 
-In [Publication](#publication) · Next [Pages publication](#pages-publication)
+[Functorium](#functorium) › [Commands](#commands) › [Publication](#publication) › Catalogue publication
 
 Use a checkout with complete history and tags, GitHub CLI access,
 Node and Nix. Keep the same shell for the commands in this section. Before changing the current pin, verify the public release
@@ -324,7 +324,7 @@ cmp "$payload" "$download/export.json"
 
 #### Pages publication
 
-In [Publication](#publication) · Previous [Catalogue publication](#catalogue-publication)
+[Functorium](#functorium) › [Commands](#commands) › [Publication](#publication) › Pages publication
 
 The [hosted WebKit probe](.github/workflows/probe.yml) runs on a temporary
 branch named after the development commit.
@@ -368,6 +368,6 @@ test "$(curl -fsSL https://bumbleblym.github.io/functorium/revision.txt)" = "$re
 
 ## Licence
 
-In [Functorium](#functorium) · Previous [Commands](#commands)
+[Functorium](#functorium) › Licence
 
 [MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
