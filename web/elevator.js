@@ -259,10 +259,9 @@ function journeyCamera(width,height,rail,home,walk){
     // road counter-zooms about the ship's starting position.
     const lift=walk?pad*unit*(1-zoom)*flight*(1-flight):.2*height*zoom*flight
     const offset=target-zoom*launchY*(1-flight)-lift
-    // Start the surface fade when the lens settles. Round its tail
-    // to transparent below half a step of 8-bit alpha. This gives
-    // visibility the same end hold on the scroll and launch clocks,
-    // even if WebKit lands a fractional pixel short after a resize.
+    // Start the surface fade when the lens settles. Below half an
+    // 8-bit alpha step the surface stays hidden on both clocks, even
+    // at a fractional landing after a resize.
     const surface=1-reveal(t,limit)
     return {ascent,flight,zoom,pan,offset,
       title:1-smoothStep(Math.min(1,t/fadeEnd)),
@@ -278,10 +277,8 @@ function journeyCamera(width,height,rail,home,walk){
   return {unit,ground,foot,launchY,at,project}
 }
 
-// WebKit pays for the length of an effect even on its straight
-// stretches. Retain bends and the exact ends of holds. Bound the
-// interpolation error in screen space on each independent channel.
-// Fades use one part in 512. Distances use a fifth of a CSS pixel.
+// Retain bends and the exact ends of holds. Bound interpolation
+// error at each sample to 0.2 CSS pixels or 0.002 opacity.
 function keyframes(samples,prop,value,coordinates){
   const values=samples.map(value)
   const paths=coordinates?coordinates.map(f=>samples.map(f)):
@@ -380,8 +377,8 @@ export function showFrontier(root,{mode,finding}){
   const single=row?.pages.includes(mode)
   const climb=mode==='mondrian', walk=mode==='bifrost'
   const travel=climb||walk
-  // Mobile WebKit can clip fixed descendants of the journey's scroller.
-  // Give just the globe a viewport layer behind the journey controls.
+  // The globe fills the viewport behind the controls, outside the
+  // journey’s scrolling and clipping region.
   const frame=document.querySelector('.planetFrame')
   frame.innerHTML=travel&&!single?'<div class="planetCamera"></div>':''
   const globe=frame.firstElementChild
@@ -626,8 +623,8 @@ export function showFrontier(root,{mode,finding}){
         if(previous<sky)root.scrollTop=previous*h/sky
         else if(!old)root.scrollTop=maximum-h*launch
         else {
-          // WebKit truncates scrollTop. Don't magnify that rounding
-          // error each time the keyboard resizes a short landing.
+          // Preserve a landing within one scroll pixel of its anchor
+          // through repeated keyboard resizes.
           const offset=altitude-old.at
           const fraction=offset<=1?0:offset/old.height
           root.scrollTop=maximum-stages[leg].at-fraction*stages[leg].height
@@ -718,9 +715,8 @@ export function showFrontier(root,{mode,finding}){
       [exhaust,'--thrust',p=>Math.min(1,p.flight*12)])
     else fixed.push([cable,'opacity',p=>1-p.ascent*.58])
 
-    // A fractional landing can be one scroll pixel short. Finish the
-    // scroll timeline where the direct camera reaches the first stop.
-    // Otherwise a nearly finished native effect masks its settled style.
+    // Finish the scroll timeline at the camera’s first stop, allowing
+    // one scroll pixel of rounding at a fractional landing.
     const scrollSpan=()=>h-1
     // Use the same projected geometry with the document clock on
     // departure and the last screen of the scroll timeline on return.
@@ -790,8 +786,7 @@ export function showFrontier(root,{mode,finding}){
       }
       scene.push([firstLanding,'transform',p=>shiftY(p.altitude),[p=>p.altitude]])
       const timing={duration:duration(h,h),fill:'both'}
-      // One clock drives the CSS for both corners. Giving each part its
-      // own compositor effect drops a frame when the dock becomes visible.
+      // Both corners appear together under one dock effect.
       scene.push([dock,'--dock-reveal',p=>p.controls])
       script=scene.map(([el,...track])=>new KeyframeEffect(el,keyframes(forward,...track),timing))
     }
@@ -801,10 +796,9 @@ export function showFrontier(root,{mode,finding}){
       // at the same altitude on the way back as on the climb.
       const gap=h*1.25
       for(const {index,at} of stages){
-        // Even paused animations cost WebKit layers. Prepare a level
-        // one sky ahead, then keep its paused pose for the return.
-        // A direct jump can skip several whole levels. Mount only
-        // the landing and its neighbours, also on the return trip.
+        // Prepare the landing and the levels within one sky of it.
+        // Keep their poses for the return and skip intervening levels
+        // on a direct jump.
         if(scenes[index].hidden){
           if(index!==i && Math.abs(at-focus)>h)continue
           scenes[index].hidden=false
@@ -836,10 +830,9 @@ export function showFrontier(root,{mode,finding}){
         const readable=pose.reading>0
         if(firstLanding&&showingLanding!==readable){
           showingLanding=readable
-          // During scripted flight the landing is a translated preview.
-          // Changing its hit region just as the text starts fading in can
-          // repeat the previous image in Chromium. Enable targets when
-          // stop() commits the scroll, including on interruption.
+          // The translated preview stays out of hit testing until
+          // stop() commits the scroll, even on interruption. During
+          // manual travel the targets follow the reading’s visibility.
           if(departing===undefined)firstLanding.style.pointerEvents=readable?'':'none'
           if(!walk)panel.classList.toggle('flying',readable)
         }
@@ -954,8 +947,7 @@ export function showFrontier(root,{mode,finding}){
       }
       if(!wheel)panel.classList.remove('moving')
     }
-    // Changing the wheel listener rebuilds WebKit's hit regions for
-    // every card. Delegate once and restrict interrupts to this reader.
+    // Delegate once. Only input inside this reader interrupts travel.
     const interrupt=e=>{
       if((departure||animation!==undefined)&&e.target instanceof Node&&root.contains(e.target))stop()
     }
