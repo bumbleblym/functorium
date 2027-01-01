@@ -847,6 +847,22 @@ function reviewed(records){
     assert.equal(reading(r,byId),(r.novel?novel:upstream)[r.id],'Changed finding text '+r.id)
 }
 reviewed(rows)
+// Each evidence selector must make a visible difference to the reading.
+// A selector that has lost its target should not survive as unused data.
+for(const [id,relation] of Object.entries(relations)){
+  for(const field of ['model','axes','positions','modelsFor']){
+    if(!Object.hasOwn(relation,field))continue
+    const original=relation[field]
+    try{
+      delete relation[field]
+      const changed=renderInventory()
+      assert.throws(()=>reviewed(changed),/Missing (novel|upstream) finding|Changed finding text/,
+        'Unused '+field+' at '+id)
+    }finally{
+      relation[field]=original
+    }
+  }
+}
 // Lose one placement at the source. Re-run the actual producer and
 // check all three independent obligations against its output.
 {
