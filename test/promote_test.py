@@ -79,7 +79,7 @@ def guard(workflow):
     start = component.index('      - &restore')
     stop = component.index('      - name: Verify ${{ matrix.component }} checks')
     assert '          GH_TOKEN: ${{ github.token }}' in component[start:stop]
-    assert '        name: Save native Nix outputs' in component
+    assert '        name: Save native build outputs only' in component
     assert '        id: stage' in component
     assert any(line.startswith('          name: ${{ steps.stage.outputs.artifact ') for line in component)
     assert any(line.startswith('          path: ${{ runner.temp }}/') and "'nix-outputs'" in line for line in component)
@@ -141,6 +141,9 @@ def exercise_native():
                 assert step.returncode == 0, step
                 expected = f'-B test/nix_outputs.py {mode}\n' if component == 'native' else ''
                 assert step.stdout == expected, step
+                # An authentication or staging failure must reach the job.
+                failure = run(script, component, 17)
+                assert failure.returncode == (17 if component == 'native' else 0), failure
             failed = run(verify, component, 17)
             assert failed.stdout == f'-B test/linux.py --component {component}\n', failed
             assert failed.returncode == 17, failed
@@ -231,7 +234,7 @@ reject_change('      - *stage', '      - *save')
 reject_change('      - *save', '')
 reject_change('COMPONENT: ${{ matrix.component }}', 'COMPONENT: site')
 reject_change('steps.stage.outputs.artifact', 'github.ref')
-reject_change('name: Save native Nix outputs', 'name: Save unverified files')
+reject_change('name: Save native build outputs only', 'name: Save unverified files')
 reject_change('        run: *verify-component', '        if: false\n        run: *verify-component')
 for condition in ('!cancelled() && needs.web.result', 'always()'):
     line, = [line for line in workflow.splitlines(True) if condition in line]
