@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import platform
 import tempfile
+from threading import Event
 import subprocess
 from unittest import TestCase
 from unittest.mock import patch
@@ -116,7 +117,6 @@ def native(path, arch, failures, component="native"):
     if component == "native":
         if arch == "X64":
             expected.append("catalogue-review")
-            assert list(calls).index("catalogue-review") > max(list(calls).index(name) for name in names)
             for name, row in checks.items():
                 if row["lane"] != "independent":
                     continue
@@ -125,6 +125,8 @@ def native(path, arch, failures, component="native"):
         expected += ["haskell", "combined", "flake", "wrapper-controls", "promotion-controls",
                      "browser-input-controls", "haddock-controls", "dependency-controls", "versions-controls", "predecessor",
                      "documents", "reservations", "receipts"]
+        expected.append("pinned-editions")
+        assert calls["pinned-editions"] == ("nix", "run", "--no-update-lock-file", ".#sources.fetch")
     assert not any("--external" in command for command in calls.values())
     prefix = ("nix", "build", "--no-update-lock-file")
     for name in names:
@@ -133,13 +135,46 @@ def native(path, arch, failures, component="native"):
         if arch == "ARM64" and name not in failures:
             rebuild = name + "-rebuild"
             expected.append(rebuild)
-            assert list(calls).index(name) < list(calls).index(rebuild)
             package = checks[name]["rebuild"]
+            start = name
+            if name in ("laws", "catalogue"):
+                start = name + "-install"
+                expected.append(start)
+                assert calls[start] == (*prefix, "--no-link", "-L", ".#" + package)
+            assert list(calls).index(start) < list(calls).index(rebuild)
             assert calls[rebuild] == (*prefix, "--rebuild", "--no-link", "-L", ".#" + package)
             if name == "catalogue":
-                expected.append("tests-rebuild")
+                expected.extend(["tests-install", "tests-rebuild"])
+                assert calls["tests-install"] == (*prefix, "--no-link", "-L", ".#tests")
                 assert calls["tests-rebuild"] == (*prefix, "--rebuild", "--no-link", "-L", ".#tests")
     assert set(calls) == set(expected), calls
+
+
+
+def overlap(path):
+    # Hold a synthetic download and runtime check open until the
+    # independent comparisons start. No assertion about host speed.
+    run = Run(path)
+    ready, compiling, tests = Event(), Event(), Event()
+
+    def task(name, *command):
+        if name == "pinned-editions":
+            assert compiling.wait(5), "rebuild waited on the edition download"
+            ready.set()
+        if name == "core-rebuild":
+            compiling.set()
+        if name in ("laws", "catalogue", "haskell", "receipts", "combined"):
+            assert ready.is_set(), "started a pinned consumer before fetching editions"
+        if name == "catalogue":
+            assert tests.wait(5), "rebuild waited on the entire catalogue check"
+        if name == "tests-rebuild":
+            tests.set()
+        run.records[name] = dict(status=0)
+        return True
+
+    run.task = task
+    verify(run, "ARM64", "native", checks)
+    assert ready.is_set() and tests.is_set()
 
 
 def check_local_plan(path):
@@ -181,6 +216,7 @@ def check_local_plan(path):
         for name in ("site-rebuild", "wrapper-revision", "wrapper-compare"):
             assert counts[name] == 2, name
         assert not any("--external" in command for _, command in actual)
+        assert counts["pinned-editions"] == 1
         assert counts["tests-rebuild"] == 1
         assert counts["site_controls"] == 1
         assert counts["catalogue-review"] == 1
@@ -215,9 +251,11 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     check(root)
     check_isolation(root)
     check_local_plan(root)
+    overlap(root)
     native(root, "X64", {})
     native(root, "X64", {"catalogue-review": 1})
     native(root, "X64", {"sources": 1})
+    native(root, "X64", {"pinned-editions": 2})
     native(root, "ARM64", {})
     checks["extra"] = extra
     native(root, "ARM64", {"extra-rebuild": 1})

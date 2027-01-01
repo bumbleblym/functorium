@@ -77,6 +77,7 @@ def inventory(system):
       lane = c.lane or "native";
       rebuild = c.rebuild or name;
       alsoRebuild = c.alsoRebuild or [];
+      separate = c ? rebuild;
       requires = c.requires or [];
     }) checks"""
     return json.loads(subprocess.check_output(
@@ -113,26 +114,41 @@ def verify(run, arch, component, checks=None):
         link = [] if name == site else ["--no-link"]
         return nix(name, "build", "-L", *link, target)
 
-    def libraries(names):
-        # Forward builds use the preceding check's installed outputs. A
-        # --rebuild compares a fresh build with those outputs without replacing
-        # them. Bound the comparisons to one at a time alongside the next build.
+    def compare_package(label, target, installed):
+        # A check may run tests against a separate installed package.
+        # Request that derivation directly, without waiting for runtime tests.
+        if installed or nix(label + "-install", "build", "--no-link", "-L", ".#" + target):
+            nix(label + "-rebuild", "build", "--rebuild", "--no-link", "-L", ".#" + target)
+
+    def libraries(names, editions=None):
+        # Keep one deliberate rebuild in flight alongside forward progress.
+        # The compiler and evidence can start before the pinned texts arrive.
         with ThreadPoolExecutor(1) as pool:
             comparisons = []
             for name in names:
+                row = checks[name]
+                target = native_targets[name]
+                separate = row.get("separate", False)
+                if separate:
+                    if arch == "ARM64":
+                        comparisons.append(pool.submit(compare_package, name, target, False))
+                        for other in row["alsoRebuild"]:
+                            comparisons.append(pool.submit(compare_package, other, other, False))
+                    if editions:
+                        editions.result()
                 passed = build(name)
-                if passed and arch == "ARM64":
-                    targets = [(name, native_targets[name])] + [(k, k) for k in checks[name].get("alsoRebuild", [])]
-                    for label, target in targets:
-                        comparisons.append(pool.submit(nix, label + "-rebuild", "build",
-                                                       "--rebuild", "--no-link", "-L", ".#" + target))
-            # Resolve each revision in the same store as the native checks.
-            # Locally the full schedule runs here alongside the comparisons.
-            if component is None or (component == "native" and arch == "X64"):
-                output = Path(os.environ.get("RUNNER_TEMP", run.directory)) / "catalogue-review"
-                nix("catalogue-review", "develop", ".#review", "-c", "node", "review/compare.mjs", str(output))
+                if passed and arch == "ARM64" and not separate:
+                    comparisons.append(pool.submit(compare_package, name, target, True))
             for job in comparisons:
                 job.result()
+
+    def readings(editions):
+        editions.result()
+        if component is None or arch == "X64":
+            independent()
+            output = Path(os.environ.get("RUNNER_TEMP", run.directory)) / "catalogue-review"
+            nix("catalogue-review", "develop", ".#review", "-c", "node", "review/compare.mjs", str(output))
+        nix("receipts", "run", ".#history")
 
     def web(recheck=False):
         if not build(site):
@@ -155,20 +171,23 @@ def verify(run, arch, component, checks=None):
                  'test "$(cat result/share/functorium/revision.txt)" = "$(git rev-parse HEAD)"')
         run.task("wrapper-compare", "diff", "-qr", "--exclude=revision.txt", "dist", "result/share/functorium")
 
-    def integration():
+    def integration(editions=None):
         run.task("wrapper-controls", "python3", "-B", "test/linux_test.py")
         run.task("promotion-controls", "python3", "-B", "test/promote_test.py")
         run.task("browser-input-controls", "python3", "-B", "-m", "unittest", "discover",
                  "-s", "test", "-p", "browser_*_test.py")
         run.task("haddock-controls", "python3", "-B", "test/haddock.py")
         run.task("dependency-controls", "python3", "-B", "test/components.py")
-        nix("versions-controls", "develop", ".#sources", "-c", "functorium-sources", "--version-controls")
         run.task("predecessor", "python3", "-B", "test/release_range.py")
         run.task("reservations", "python3", "-B", "test/reservations.py")
         run.task("documents", "python3", "-B", "test/documents.py")
-        nix("receipts", "run", ".#history")
         # The component checks already build every check target.
         run.task("flake", "nix", "flake", "check", "--no-build", "--no-update-lock-file", "-L")
+        if editions:
+            editions.result()
+        else:
+            nix("receipts", "run", ".#history")
+        nix("versions-controls", "develop", ".#sources", "-c", "functorium-sources", "--version-controls")
         nix("haskell", "develop", ".#haskell", "-c", "cabal", "test", "all", "--test-show-details=direct")
         nix("combined", "develop", "-c", "bash", "-euc",
             '"$FUNCTORIUM_SOURCES" --inventory\npython3 -B test/public_homes.py\nPATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct\nnpm test')
@@ -196,16 +215,15 @@ def verify(run, arch, component, checks=None):
     else:
         # Cabal has a separate build tree but shares Nix's toolchain. When
         # running the whole workflow locally, serialize both writers to dist.
-        with ThreadPoolExecutor(1) as pool:
-            native = pool.submit(libraries, native_targets)
+        with ThreadPoolExecutor(3) as pool:
+            editions = pool.submit(nix, "pinned-editions", "run", ".#sources.fetch")
+            native = pool.submit(libraries, native_targets, editions)
+            review = pool.submit(readings, editions)
             if component is None:
                 web()
-            # The lexer shares the compiler already installed on x64.
-            # Also exercise this lane in the full local ARM simulation.
-            if component is None or arch == "X64":
-                independent()
-            integration()
+            integration(editions)
             native.result()
+            review.result()
     run.task("wrapper-lock", "git", "diff", "--exit-code", "--", "flake.lock")
     run.task("wrapper-clean", "bash", "-ec", 'state=$(git status --porcelain); echo "$state"; test -z "$state"')
 

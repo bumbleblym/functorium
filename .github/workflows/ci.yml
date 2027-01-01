@@ -69,13 +69,10 @@ jobs:
         env:
           COMPONENT: ${{ matrix.component }}
         run: &verify-component |
-          if [[ "$COMPONENT" == native ]]; then
-            nix run --no-update-lock-file .#sources.fetch
-          fi
           exec python3 -B test/linux.py --component "$COMPONENT"
 
-  # Review the full range in the native X64 store. Only the job that
-  # produces the diff uploads it, even when a commit failed review.
+  # Compare the locked producer with the release in the native x64 store.
+  # Preserve the diff even if the release policy rejects the change.
   review:
     needs: promotion
     if: *verify

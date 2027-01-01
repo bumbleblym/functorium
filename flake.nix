@@ -452,7 +452,7 @@
           } ''
             bash ${./nix/catalogue-check.sh} ${packages.laws}
             touch "$out"
-          '') // { inherit (packages.laws) requires; };
+          '') // { rebuild = "laws"; inherit (packages.laws) requires; };
           sources = packages.sources // { lane = "independent"; };
           web = packages.web // { lane = "site"; };
           catalogue = (pkgs.runCommand "functorium-catalogue-check" {
