@@ -46,12 +46,12 @@ import qualified Data.Functor.Alt
 import qualified Data.Functor.Apply
 import qualified Data.Functor.Bind
 import qualified Data.Functor.Contravariant
-import qualified Data.Functor.Contravariant.Adjunction
+import qualified Data.Functor.Contravariant.Adjunction as Contra
 import qualified "semigroupoids" Data.Functor.Contravariant.Conclude
 import qualified "semigroupoids" Data.Functor.Contravariant.Decide
 import qualified "semigroupoids" Data.Functor.Contravariant.Divise
 import qualified Data.Functor.Contravariant.Divisible
-import qualified Data.Functor.Contravariant.Rep
+import qualified Data.Functor.Contravariant.Rep as Contra
 import qualified Data.Functor.Extend
 import qualified Data.Functor.Invariant
 import qualified Data.Functor.Invariant.Inplicative
@@ -59,7 +59,7 @@ import qualified Data.Functor.Invariant.Internative
 import qualified Data.Functor.Plus
 import qualified Data.Functor.Rep
 import qualified Data.Functor.WithIndex
-import qualified Data.Key
+import qualified Data.Key as Key
 import qualified Data.Monoid
 import qualified Data.Profunctor
 import qualified Data.Profunctor.Product
@@ -145,16 +145,16 @@ data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Pr
   Data.Align.Align
   Data.Align.Unalign
   Data.Crosswalk.Crosswalk
-  Data.Key.Keyed
-  Data.Key.Zip
-  Data.Key.ZipWithKey
-  Data.Key.Lookup
-  Data.Key.Indexable
-  Data.Key.Adjustable
-  Data.Key.FoldableWithKey
-  Data.Key.FoldableWithKey1
-  Data.Key.TraversableWithKey
-  Data.Key.TraversableWithKey1
+  Key.Keyed
+  Key.Zip
+  Key.ZipWithKey
+  Key.Lookup
+  Key.Indexable
+  Key.Adjustable
+  Key.FoldableWithKey
+  Key.FoldableWithKey1
+  Key.TraversableWithKey
+  Key.TraversableWithKey1
   Data.Functor.WithIndex.FunctorWithIndex
   Data.Foldable.WithIndex.FoldableWithIndex
   Data.Traversable.WithIndex.TraversableWithIndex
@@ -168,8 +168,8 @@ data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Pr
   Data.Distributive.Distributive
   Data.Functor.Rep.Representable
   Data.Functor.Adjunction.Adjunction
-  Data.Functor.Contravariant.Rep.Representable
-  Data.Functor.Contravariant.Adjunction.Adjunction
+  Contra.Representable
+  Contra.Adjunction
   Control.Comonad.ComonadApply
   Control.Comonad.Env.Class.ComonadEnv
   Control.Comonad.Store.Class.ComonadStore

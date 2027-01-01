@@ -7,20 +7,13 @@ module Functorium.ClassNames (declareClasses) where
 import Control.Monad (forM, unless)
 import Data.Char (isDigit)
 import Data.Data (Data)
-import qualified Data.Functor.Contravariant.Adjunction as Contra
-import qualified Data.Functor.Contravariant.Rep as Contra
-import qualified Data.Key as Key
 import Data.List (nub)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text, pack)
 import GHC.Generics (Generic)
 import Language.Haskell.TH
 import Language.Haskell.TH.Quote (QuasiQuoter(..))
 import Language.Haskell.TH.Syntax (Module(..), ModName(..), PkgName(..), dataToExpQ)
-
--- Only homonyms need a namespace. Derive the Haskell and public
--- identifiers from the same alias, keyed by resolved identity.
-namespaces :: [(Name,String)]
-namespaces = [(''Key.Zip,"Key"),(''Contra.Representable,"Contra"),(''Contra.Adjunction,"Contra")]
 
 -- Ordinary TH NameG quotes discard the import path. Preserve it during
 -- lookup so that the chosen source of e.g. Functor remains Data.Functor.
@@ -31,16 +24,29 @@ declareClasses = QuasiQuoter rejected rejected rejected declarations
 declarations :: String -> Q [Dec]
 declarations quoted = do
   ModuleInfo imports <- reifyModule =<< thisModule
-  rows <- forM (words quoted) $ \qualified -> do
+  resolved <- forM (words quoted) $ \qualified -> do
     cls <- lookupTypeName qualified >>= maybe (fail ("Unknown class " ++ qualified)) pure
-    let modul = take (length qualified - length (nameBase cls) - 1) qualified
-        namespace = lookup cls namespaces
-        identifier = mkName (maybe "" id namespace ++ nameBase cls)
-        label = maybe "" (++ ".") namespace ++ nameBase cls
-    case [packageName unit | Module (PkgName unit) (ModName m) <- imports, m == modul] of
-      [pkg] -> pure (identifier,label,pkg,modul,cls)
+    let qualifier = take (length qualified - length (nameBase cls) - 1) qualified
+        units m = [unit | Module (PkgName unit) (ModName home) <- imports, home == m]
+        -- A short import alias can stand for the declaring module.
+        -- A public re-export names its import module explicitly.
+        source = case (units qualifier,nameModule cls) of
+          ([],Just home) -> home
+          _ -> qualifier
+    case units source of
+      [unit] -> pure (qualifier,packageName unit,source,cls)
       _ -> fail ("Expected one import for " ++ qualified)
-  let ids = [c | (c,_,_,_,_) <- rows]
+  let counts = Map.fromListWith (+) [(nameBase n,1::Int) | (_,_,_,n) <- resolved]
+      -- Qualify only a colliding occurrence. An ordinary qualified
+      -- import supplies the bare name, an alias supplies its namespace.
+      identify (qualifier,pkg,source,cls) =
+        let base = nameBase cls
+            prefix | counts Map.! base > 1 && qualifier /= source = qualifier
+                   | otherwise = ""
+            label = if null prefix then base else prefix ++ "." ++ base
+        in (mkName (prefix ++ base),label,pkg,source,cls)
+      rows = map identify resolved
+      ids = [c | (c,_,_,_,_) <- rows]
       names = [n | (_,_,_,_,n) <- rows]
       ty = mkName "ClassId"
       table = mkName "classSources"
@@ -48,7 +54,6 @@ declarations quoted = do
       external = mkName "ExternalClass"
   unless (nub names == names) (fail "duplicate GHC class in reading")
   unless (nub ids == ids) (fail "ambiguous public class identifier")
-  unless (all ((`elem` names) . fst) namespaces) (fail "unknown homonym")
   decl <- dataD (pure []) ty [] Nothing (map (`normalC` []) ids ++
     [normalC external [bangType (bang noSourceUnpackedness noSourceStrictness) [t|Text|]]])
     [derivClause Nothing (map conT [''Data,''Eq,''Show,''Generic])]

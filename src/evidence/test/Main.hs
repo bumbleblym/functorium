@@ -12,7 +12,8 @@ import Data.Functor.Identity (Identity(..))
 import Data.Functor.Compose (Compose(..))
 import Data.Functor.Const (Const (..))
 import qualified Functorium.Constructions as C
-import Data.List (transpose)
+import Data.List (nub, transpose)
+import qualified Data.Text as Text
 import Functorium.Declarations
 import Functorium.ProposalEvidence
 import qualified Functorium.Slots as S
@@ -26,10 +27,14 @@ main = do
   -- A homonym has one route for each declaration, and an import can
   -- intentionally name a re-export instead of its defining module.
   let functor = declaration I.Functor
-      zipLabels = [classLabel (classId d) | d <- declarations, TH.nameBase (classNameGHC d) == "Zip"]
+      grouped = Map.fromListWith (++)
+        [(Text.pack (TH.nameBase (classNameGHC d)), [classLabel (classId d)]) | d <- declarations]
+      separate base labels = length labels == length (nub labels) && base `elem` labels &&
+        all (\x -> x == base || ("." <> base) `Text.isSuffixOf` x) labels
   unless (classPackage functor == I.Base && classModule functor == "Data.Functor" &&
           classNameGHC functor == ''Functor &&
-          length zipLabels == 2 && "Key.Zip" `elem` zipLabels && "Zip" `elem` zipLabels)
+          and (Map.elems (Map.mapWithKey separate grouped)) &&
+          all (\(n,xs) -> not (separate n (n:xs))) (Map.toList grouped))
     (fail "Lost the public source of a class or merged homonyms")
   let kindAt n = lookup n externalClasses >>= (\c -> Map.lookup (className c) classKinds)
   unless (kindAt ''Eq == Just [T.Type] && kindAt ''Ord == Just [T.Type] &&
