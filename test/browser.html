@@ -169,7 +169,7 @@
     if (width === 1440) {
       const { concepts } = await (await fetch('./catalogue.json')).json()
       // Finish on a known provider regardless of export order.
-      for (const id of [...Object.keys(concepts), 'Applicative']) {
+      for (const id of [...Object.values(concepts).map(c => c.anchor), 'Applicative']) {
         keys('/')
         $('#q').value = id
         $('#q').dispatchEvent(new Event('input'))

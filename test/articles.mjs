@@ -51,6 +51,7 @@ function checkSearch(d,html) {
 for(const d of Object.values(entries)) {
   const html=page(d.id)
   heading(d.id,html)
+  if(d.inferred?.length) assert(html.includes('forall '+d.inferred.map(k=>'{'+k+'}').join(' ')+'.'),d.id+' lost kind binders')
   readingCounts(d,html)
   checkSearch(d,html)
   if(d.laws.length && d.lawSource) resultFirst(html)

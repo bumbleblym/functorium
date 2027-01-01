@@ -277,7 +277,14 @@ for (const [id, entry] of Object.entries(entries)) {
   method('ComonadApply','<@>').term=method('Functor','fmap').term
   assert.throws(()=>projectCatalogue(changed),/slot method/)
 }
-for(const [id,c] of Object.entries(raw.concepts)) if(c.kind==='class'){
+{
+  const changed=structuredClone(wire)
+  changed.concepts=Object.fromEntries(Object.values(changed.concepts).map((row,i)=>['opaque-'+i,row]))
+  assert.deepEqual(readWire(changed).concepts,catalogue.concepts,'article links should follow anchors')
+}
+for(const [symbol,c] of Object.entries(raw.concepts)) if(c.kind==='class'){
+  const id=c.anchor
+  assert(!symbol.includes('.'),symbol)
   assert(c.occurrence && !c.occurrence.includes('.'),id)
   assert(entries[id].url.endsWith('#t:'+c.occurrence),id)
 }

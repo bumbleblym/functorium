@@ -470,7 +470,9 @@ function crumb(d){
 }
 function defText(d){
  const notes=[d.alt,d.detail,d.paper&&d.mod].filter(Boolean)
- return codeBlock(d.def, 'definition')+notes.map(note=>annotation(d.id,note)).join('')
+ const scope=d.inferred?.length
+   ? '<p class="note">Inferred kind scope <code>forall '+d.inferred.map(k=>'{'+esc(k)+'}').join(' ')+'.</code></p>' : ''
+ return scope+codeBlock(d.def, 'definition')+notes.map(note=>annotation(d.id,note)).join('')
 }
 // A presentation can share a graph slot with a class, but it has no
 // declaration or instances of its own. Keep that distinction in Gemini.

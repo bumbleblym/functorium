@@ -191,6 +191,7 @@ for (const [id, c] of Object.entries(concepts)) {
     parents: parents.get(id),
     description: c.description,
     def: c.definition,
+    inferred: c.inferredBinders,
     alt: c.alternative,
     lawSource: catalogue.lawSources?.[id],
     version: packages[c.package],

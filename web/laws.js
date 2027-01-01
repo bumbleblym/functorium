@@ -18,7 +18,7 @@ export function projectViews(data) {
 
   const classes = new Map(data.relationships.filter(e => e.kind === 'equivalence')
     .map(e => [e.presentationId,e.classId]).concat(contexts))
-  const concepts = Object.fromEntries(Object.entries(data.concepts).map(([id,c]) => [id,{...c}]))
+  const concepts = Object.fromEntries(Object.values(data.concepts).map(c => [c.anchor,{...c}]))
   const lawSources = {}, lawCredits = {}, lawSets = []
   const unread = new Map(data.lawBook.pending)
   const docs = new Map(works.map(d => [d.documentId,d]))

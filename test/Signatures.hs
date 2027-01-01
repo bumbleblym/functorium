@@ -191,6 +191,11 @@ checkDeclarations = do
       binder = Binder f (Arrow Invariant Type Type)
       test pred' = Quant Universal [binder, Binder x Type] [pred'] (v 'x')
       infer = inferKindWith (Just (Map.singleton c [Type])) []
+  check "each article retains the GHC occurrence and inferred kind scope" $
+    any (not . null . D.inferredKinds) D.declarations &&
+    and [C.occurrence entry == Text.pack (TH.nameBase (D.classNameGHC d)) &&
+         C.inferredBinders entry == [nameText n | Binder n _ <- D.inferredKinds d]
+        | d <- D.declarations, let entry = C.concepts C.catalogue Map.! C.Class (D.classId d)]
   check "quantified and applied constraints stop ancestor traversal" $
     null (D.ancestors C.Bifunctor) && C.Functor `notElem` D.ancestors C.Bitraversable &&
     not (D.plainParent (D.Super [] C.Functor [apply (v 'x')])) &&

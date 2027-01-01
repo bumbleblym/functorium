@@ -6781,7 +6781,9 @@ def run(engine, url, groups, sizes):
     # lazily, never sharing a page, observer or storage between groups.
     @cache
     def publication():
-        return json.loads(Path("dist/catalogue.json").read_bytes())
+        data = json.loads(Path("dist/catalogue.json").read_bytes())
+        data["concepts"] = {c["anchor"]: c for c in data["concepts"].values()}
+        return data
 
     start = monotonic()
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
