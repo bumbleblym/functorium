@@ -16,14 +16,24 @@ export function assess(before, after, trailers) {
 }
 
 export function checkRange(base, commits, edition) {
-  const first = edition(base)
-  let before = first, parent = base
   const steps = [], errors = []
+  function inspect(rev) {
+    try { return {facts:edition(rev)} }
+    catch (error) {
+      const message=error.message.replace(/\s+/g,' ').slice(0,600)
+      errors.push(rev+' '+message)
+      return {failure:'**Unbuilt** '+message}
+    }
+  }
+  const first = inspect(base)
+  let before = first.facts, parent = base
   for (const {rev,trailers} of commits) {
-    const after = edition(rev)
+    const {facts:after,failure} = inspect(rev)
     let verdict
     try {
-      verdict = assess(before,after,trailers)
+      verdict = !after || !before ?
+        (trailers || 'content')+' '+(failure ?? 'Parent unbuilt') :
+        assess(before,after,trailers)
     } catch (error) {
       verdict = (trailers || 'content')+' **Rejected** '+error.message
       errors.push(rev+' '+error.message)
@@ -32,5 +42,5 @@ export function checkRange(base, commits, edition) {
     parent = rev
     before = after
   }
-  return {base,head:parent,before:first,after:before,steps,errors}
+  return {base,head:parent,before:first.facts,baseFailure:first.failure,after:before,steps,errors}
 }

@@ -2,7 +2,7 @@
 // Keep the web release fixed even while a reviewed edition comes and goes.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync, gunzipSync } from 'node:zlib'
@@ -74,3 +74,27 @@ try {
   process.chdir(home)
   rmSync(repo,{recursive:true,force:true})
 }
+
+// A broken revision must leave the following reviews in the artifact,
+// with neither side of the gap labelled as an empty commit diff.
+import { checkRange } from './commits.mjs'
+import { writeReview } from './report.mjs'
+const output=mkdtempSync(join(tmpdir(),'broken-edition-'))
+try {
+  for (const missing of ['base','b','d']) {
+    const seen=[]
+    const result=checkRange('base',['a','b','c','d'].map(rev=>({rev,trailers:'refactor'})),rev=>{
+      seen.push(rev)
+      if (rev===missing) throw Error('deliberate build failure')
+      return {record:'',judgements:'',interpretation:rev+'\n',content:''}
+    })
+    assert.deepEqual(seen,['base','a','b','c','d'])
+    assert(result.errors.some(e=>e.startsWith(missing+' ') && e.includes('deliberate build failure')))
+    writeReview(output,result)
+    const report=readFileSync(join(output,'review.md'),'utf8')
+    assert.match(report,/Unbuilt.*deliberate build failure/)
+    assert(!report.includes('commit diff is empty'))
+    assert(report.includes(missing==='d' ? '--- b/interpretation' : '--- c/interpretation'))
+    assert.equal(readFileSync(join(output,'catalogue.diff'),'utf8').includes('+++ candidate/interpretation'),missing==='b')
+  }
+} finally { rmSync(output,{recursive:true,force:true}) }

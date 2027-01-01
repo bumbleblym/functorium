@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // Compare the next edition on stdin with its parent on disk. The labels
@@ -22,22 +22,26 @@ export function writeReview(output,range) {
   for (const side of ['base','candidate']) mkdirSync(join(output,side),{recursive:true})
   const title = ['## Catalogue review','', 'Comparing `'+base+'` with `'+head+'`.','',
     'The **catalogue-review** artifact contains every commit diff in `review.md`, both readings and the range diff in `catalogue.diff`.','']
+  if (range.baseFailure) title.push('Base '+range.baseFailure,'')
   const totals = ['### Range','']
   const patches = steps.map(()=>'')
   let patch = ''
-  for (const layer of Object.keys(before)) {
+  const layers = new Set([before,...steps.map(s=>s.after)].flatMap(row=>Object.keys(row ?? {})))
+  for (const layer of layers) {
     const a=join(output,'base',layer+'.txt'), b=join(output,'candidate',layer+'.txt')
-    writeFileSync(a,before[layer])
-    // Keep only the latest image per layer. An unchanged commit needs
-    // neither a new file nor a diff process, even in a long refactor.
-    let parent = a
+    const tmp=join(output,layer+'.parent')
+    // Never bridge a gap. Only adjacent built commits have a diff.
     for (const [i,step] of steps.entries()) {
-      if (step.before[layer]===step.after[layer]) continue
-      patches[i] += unified(layer,parent,step)
-      writeFileSync(b,step.after[layer])
-      parent = b
+      if (!step.before || !step.after || step.before[layer]===step.after[layer]) continue
+      writeFileSync(tmp,step.before[layer])
+      patches[i] += unified(layer,tmp,step)
+      rmSync(tmp)
     }
-    if (parent===a) writeFileSync(b,after[layer])
+    for (const [path,data] of [[a,before],[b,after]]) {
+      if (data) writeFileSync(path,data[layer])
+      else rmSync(path,{force:true})
+    }
+    if (!before || !after) continue
     const text = unified(layer,a,range,b)
     patch += text
     const added = text.match(/^\+\[/gm)?.length ?? 0
@@ -45,13 +49,15 @@ export function writeReview(output,range) {
     totals.push('- '+layer+' (+'+added+', −'+removed+')')
   }
   writeFileSync(join(output,'catalogue.diff'),patch)
-  if (patch) totals.push('', 'Review each changed interpretation against the new passages and judgements or the declared computation change.')
+  if (!before || !after) totals.push('The range diff is unavailable.')
+  else if (patch) totals.push('', 'Review each changed interpretation against the new passages and judgements or the declared computation change.')
   else totals.push('','The range diff is empty.')
 
   const commits = steps.map(({rev,verdict},i) => {
     const width = Array.from(patches[i].matchAll(/`+/g)).reduce((n,[ticks])=>Math.max(n,ticks.length+1),3)
     const fence = '`'.repeat(width)
-    const diff = patches[i] ? fence+'diff\n'+patches[i]+fence : 'The commit diff is empty.'
+    const diff = !steps[i].before || !steps[i].after ? 'The commit diff is unavailable.' :
+      patches[i] ? fence+'diff\n'+patches[i]+fence : 'The commit diff is empty.'
     return '### `'+rev+'` '+verdict+'\n\n'+diff+'\n'
   })
   const report = [...title,...commits,...totals].join('\n')+'\n'
