@@ -99,8 +99,7 @@ predicate classes heads scope t = case unwind t of
 predicateLabel :: ClassNames -> Name -> T.Name
 predicateLabel classes c = case lookup c classes of
       Just cls -> named (Text.unpack (C.conceptName (C.Class cls)))
-      Nothing -> named (if nameBase c `elem` ["Eq","Ord","Num","Integral","Coercible"]
-                         then nameBase c else show c)
+      Nothing -> named (show c)
 
 reifyTy :: Constructors -> Bool -> Names -> Type -> Either String T.Ty
 reifyTy heads _ scope t@ForallT{} = readType [(n,c) | (c,_,_,n) <- C.classSources] heads scope t
@@ -173,7 +172,7 @@ qualified :: Name -> (Maybe String,String,Maybe String)
 qualified n = (nameModule n,nameBase n,namePackage n)
 
 type Source = (C.ClassId,C.Package,String,Name)
-type Reader = Constructors -> Q ClassDecl
+type Reader = ClassNames -> Constructors -> Q ClassDecl
 
 -- A hidden module can bring additional non-orphan instances into the
 -- interface cache. Check global names throughout the head and context,
@@ -212,8 +211,11 @@ readClass units classes (cls,pkg,source,n) = do
               concat [concatMap predicateNames (h:ctx) | InstanceD _ ctx h _ <- inst]
       predicates t = let (_,cs,body) = split t in concatMap predicates cs ++
         [m | (ConT m,_) <- [unwind body], m `notElem` map fst classes, nameBase m /= "~"]
-      constraints = [m | InstanceD _ ctx _ _ <- inst, m <- concatMap predicates ctx]
-  pure (roots,constraints,\heads -> do
+      methodPredicates (ForallT _ ctx t) = concatMap predicates ctx ++ methodPredicates t
+      methodPredicates t = concatMap methodPredicates (snd (unwind t))
+      constraints = concatMap (methodPredicates . snd) signatures ++
+        [m | InstanceD _ ctx _ _ <- inst, m <- concatMap predicates ctx]
+  pure (roots,constraints,\visible heads -> do
     ps <- forM (sortOn (map qualified . mentions . bodyOf) supers) $ \s -> do
       let (locals,cs,body) = split s
       unless (null cs) (fail ("unsupported superclass " ++ pprint s))
@@ -224,7 +226,7 @@ readClass units classes (cls,pkg,source,n) = do
         _ -> fail ("uncatalogued superclass " ++ pprint s)
     ms <- forM signatures $ \(m,t) -> do
       let (locals,cs,body) = split t
-      MethodDecl m <$> either fail pure (readType classes heads scope (ForallT locals cs body))
+      MethodDecl m <$> either fail pure (readType (classes ++ visible) heads scope (ForallT locals cs body))
     is <- forM inst $ \d -> case d of
       InstanceD _ ctx h _ | (ConT c,xs) <- unwind h, c == n -> do
         let bound = names [] (concatMap variables (h:ctx))
@@ -296,15 +298,19 @@ collect :: Set.Set String -> [Source] -> Q ([(Name,T.Constructor,Origin)],[Class
 collect units sources = do
   let classes = [(n,c) | (c,_,_,n) <- sources]
   (roots,contexts,readers) <- unzip3 <$> traverse (readClass units classes) sources
+  let others = sortOn qualified (Set.toList (Set.fromList (concat contexts)))
+  visible <- forM others $ \n -> do
+    found <- lookupTypeName (nameBase n)
+    pure (n,C.ExternalClass (Text.pack (if found == Just n then nameBase n else show n)))
   let ns = sortOn qualified (Set.toList (Set.fromList (concat roots)))
       -- Only directional instances contribute to abstract variance. Read
       -- those against the skeleton, then elaborate every class with solved kinds.
       directional = [r | ((_,c),r) <- zip classes readers, c `elem` map fst directionalClasses]
-      elaborate rs cs = let env = Map.fromList (zip ns cs) in traverse ($ env) rs
+      elaborate rs cs = let env = Map.fromList (zip ns cs) in traverse (\readDecl -> readDecl visible env) rs
   heads <- labels ns
   rows <- inferConstructors heads (elaborate directional)
   ds <- elaborate readers [c | (_,c,_) <- rows]
-  pure (rows,sortOn (qualified . classNameGHC) ds,sortOn qualified (Set.toList (Set.fromList (concat contexts))))
+  pure (rows,sortOn (qualified . classNameGHC) ds,others)
 
 readCatalogue :: [Export] -> [String] -> [Source] -> Q Exp
 readCatalogue modules ids sources = do
@@ -324,8 +330,17 @@ readCatalogue modules ids sources = do
   keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> Text.pack (p ++ ":" ++ m ++ "." ++ nameBase n)) <$> publicHome modules n
   predicates <- forM contexts $ \n -> do
     m <- require n
-    let label = predicateLabel [] n
-    pure (label,if Text.any (=='.') (T.nameText label) then named (m ++ "." ++ nameBase n) else label)
+    found <- lookupTypeName (nameBase n)
+    -- Read the predicate kind from its GHC identity. Inferred kind
+    -- variables are scoped separately from its visible arguments.
+    ty <- reifyType n
+    let arguments (AppT (AppT ArrowT k) rest) = (:) <$> kind k <*> arguments rest
+        arguments (ForallT _ _ t) = arguments t
+        arguments ConstraintT = pure []
+        arguments t = fail ("Unexpected constraint kind " ++ pprint t ++ " for " ++ show n)
+        label = if found == Just n then nameBase n else m ++ "." ++ nameBase n
+    ks <- arguments ty
+    pure (n,named label,ks)
   values <- forM quotedNames $ \(_,n) -> do
     m <- valueHome modules n
     pure (n,Text.pack m)

@@ -25,7 +25,7 @@ classes = [(D.classNameGHC d,D.classId d) | d <- D.declarations]
 -- | The declaration side of the reading. No list or Maybe expansion,
 -- owner specialisation or reduction takes place here.
 fromTH :: Type -> Either String T.Ty
-fromTH = readType classes byGHC []
+fromTH = readType (classes ++ D.externalClasses) byGHC []
 
 -- Quoted instance arguments share the very same scope and constructor
 -- identities as the heads collected from GHC.
@@ -89,7 +89,7 @@ qualifiedSignature cls owner ty = do
       let scope = map fst bindings
       ownerArgs <- either fail pure $ traverse (reifyTy byGHC False scope) args
       let declared = T.Class (named (Text.unpack (D.classLabel cls))) ownerArgs
-      extra <- either fail pure $ traverse (predicate classes byGHC scope) (filter (not . isOwner) cs)
+      extra <- either fail pure $ traverse (predicate (classes ++ D.externalClasses) byGHC scope) (filter (not . isOwner) cs)
       either fail pure $ T.Quant T.Universal (concatMap snd bindings) (declared:extra) <$> reifyTy byGHC True scope result
     _ -> fail ("expected a single " ++ show owner ++ " constraint, got " ++ pprint ty)
 
