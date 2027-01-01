@@ -277,7 +277,7 @@
         } ''
           bash ${./nix/catalogue-check.sh} ${tests}
           bash ${./test/runtime.sh} ${functorium}/bin/functorium-catalogue
-          FUNCTORIUM_IDENTITIES=${./web/identities.js} node ${./test/history.mjs} ${previousArchive} ${catalogue}/catalogue.json
+          node ${./test/history.mjs} ${previousArchive} ${catalogue}/catalogue.json
           ln -s ${catalogue} "$out"
         '';
         sources = import ./nix/sources.nix {
@@ -302,8 +302,10 @@
           license = pkgs.lib.licenses.mit;
         };
         history = pkgs.writeShellScriptBin "review-history" ''
+          set -eu
+          FUNCTORIUM_BASE=$(${pkgs.python3}/bin/python3 -B test/release_range.py --base)
+          export FUNCTORIUM_BASE
           export FUNCTORIUM_CATALOGUE=${catalogue}/catalogue.json
-          export FUNCTORIUM_LOCATE=${sources.locate}
           exec ${review}/bin/functorium-review history
         '';
         publication = pkgs.runCommand "functorium-publication" {
@@ -461,7 +463,7 @@
                 throw Error("The current publication cannot be its own predecessor")'
             node -e 'require("node:assert/strict").equal(require("${packages.testedCatalogue}/catalogue.json").nixpkgs,
               "${nixpkgs.rev}")'
-            node ${./test/previous.mjs} ${./review/class-keys.mjs} ${packages.previousArchive} \
+            node ${./test/previous.mjs} ${packages.previousArchive} \
               ${packages.previous} ${packages.testedCatalogue}/catalogue.json
             ${packages.review}/bin/functorium-review semantic < ${packages.testedCatalogue}/catalogue.json > "$out"
             node -p 'require("${expected}").semantic' | diff -u "$out" -

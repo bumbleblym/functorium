@@ -64,8 +64,8 @@ witness old new original
     position x | "class/" `T.isPrefixOf` x = x
                | otherwise = "ClassOwner " <> T.filter (/='.') x
 
--- These argument positions are the frozen vocabulary of the old
--- judgement format, before references were keyed in the authored file.
+-- Restore public keys after the typed reader has resolved references
+-- into the edition’s local class and trial names.
 qualify :: Names -> Value -> Value
 qualify names = go
   where
@@ -112,12 +112,6 @@ introductions ps = M.fromList
   [(n,"class/functorium/Functorium.Hierarchy/" <> n) |
     p <- ps,get p "kind" == String "hierarchy",let h = get p "contents",
     get h "kind" == String "introduce",String n:_ <- [many "contents" h],not ("class/" `T.isPrefixOf` n)]
-
-qualifiedLedger :: Names -> Value -> Value
-qualifiedLedger declared ledger = qualify (declared <> introduced) ledger
-  where
-    introduced = introductions [p | b <- items ledger,j <- many "judgements" b,s <- many "statements" j,
-                       get s "kind" == String "assertion",p:_ <- [many "contents" s]]
 
 dictionary :: Value -> Names
 dictionary wire

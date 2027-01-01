@@ -11,7 +11,7 @@ executable functorium-review
   main-is: Main.hs
   other-modules:
     Review.Addresses, Review.Atlas, Review.Controls, Review.Hash, Review.History,
-    Review.Interpretation, Review.Legacy, Review.Policy, Review.Print, Review.Stored
+    Review.Interpretation, Review.Policy, Review.Print, Review.Stored
   build-depends:
     base, aeson, bytestring, containers, cryptohash-sha256, functorium,
     functorium-laws, process, text, time

@@ -6,11 +6,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from release_range import DRAFT, PREVIOUS, WEB, check_range, git, promoted_base
+from release_range import PREVIOUS, WEB, check_range, git
 
 
 def controls():
-    # A draft or a second pin in the range used to pass the tagged workflow.
+    # A tag must advance exactly one publication at its own commit.
     workflow = Path('.github/workflows/publish.yml').read_text().splitlines()
     assert '        run: python3 -B test/release_range.py --publish' in workflow
     cwd = Path.cwd()
@@ -27,67 +27,59 @@ def histories():
     git('config', 'user.name', 'Fixture')
     git('config', 'user.email', 'fixture@example.org')
     Path('published').mkdir()
-    Path('review').mkdir()
 
-    def commit(parent, web, previous, draft=None):
-        for path, pin in [(WEB, web), (PREVIOUS, previous), (DRAFT, draft)]:
-            if pin is None:
-                Path(path).unlink(missing_ok=True)
-            else:
-                Path(path).write_text(json.dumps(pin))
+    def commit(parent, web, previous):
+        for path, data in [(WEB, web), (PREVIOUS, previous)]:
+            Path(path).write_text(json.dumps(data))
         git('add', '-A')
         parents = ['-p', parent] if parent else []
         return git('commit-tree', git('write-tree'), *parents, '-m', 'fixture')
 
-    a, b, c = (dict(sha256=k*64, semantic=k*64) for k in 'abc')
-    old = dict(tag='0'*64, sha256='0'*64)
-    root = commit(None, a, old)
-    tag = 'refs/tags/catalogue-' + a['sha256']
-    git('update-ref', tag, root)
-    prior = dict(tag=a['sha256'], sha256=a['sha256'],
-                 refHash=sha256((git('show-ref', tag).replace(' ', '\t')+'\n').encode()).hexdigest())
-    base = commit(root, a, old)
-    first = commit(base, a, prior, b)
-    second = commit(first, a, prior, c)
-    release = commit(second, c, prior)
-    check_range(base, second, draft=True)
-    check_range(base, release, publish=True)
-    check_range(base, commit(release, c, prior))  # Post-publication changes outside pins.
-    check_range(base, commit(first, a, old))      # A reverted draft needs no publication.
+    def publish(rev, web):
+        digest = web['sha256']
+        tag = 'refs/tags/catalogue-' + digest
+        git('update-ref', tag, rev)
+        line = git('show-ref', tag).replace(' ', '\t') + '\n'
+        return dict(tag=digest, sha256=digest, refHash=sha256(line.encode()).hexdigest())
 
-    # Closing a draft restores both pins. A later draft still belongs to
-    # this iteration, and must resume the original comparison.
-    revert = commit(first, a, old)
-    fresh = commit(revert, a, prior, c)
-    settled = commit(fresh, c, prior)
-    check_range(base, settled, publish=True)
-    assert promoted_base(settled) == base
-    assert promoted_base(revert) == base
+    a, b, c = (dict(sha256=k*64, semantic=k*64) for k in 'abc')
+    root = commit(None, a, {})
+    old = publish(root, a)
+    published = commit(root, b, old)
+    prior = publish(published, b)
+    base = commit(published, b, old)
+    Path('flake.nix').write_text('intermediate commit cannot be built')
+    work = commit(base, b, {})
+    Path('flake.nix').unlink()
+    preview = commit(work, b, prior)
+    release = commit(preview, c, prior)
+    later = commit(release, c, prior)
+    assert check_range(base, preview, preview=True) == published
+    assert check_range(base, release, publish=True) == published
+    assert check_range(base, later) == published
+    assert check_range(base, commit(work, b, old)) == published
     rejects = TestCase().assertRaisesRegex
     with rejects(ValueError, 'Tag the commit'):
-        check_range(release, release, publish=True)
+        check_range(base, later, publish=True)
+    with rejects(ValueError, 'Tag the commit'):
+        check_range(base, base, publish=True)
     with rejects(ValueError, 'without a catalogue'):
-        check_range(base, commit(base, a, prior))
-    with rejects(ValueError, 'changed the predecessor'):
-        check_range(base, commit(revert, a, dict(prior, refHash='1'*64), c), draft=True)
-    with rejects(ValueError, 'Unpublished draft'):
-        check_range(base, second, publish=True)
-    with rejects(ValueError, 'advanced with a draft'):
-        check_range(base, commit(first, c, prior, b))
-    with rejects(ValueError, 'changed the predecessor'):
-        wrong = commit(first, a, dict(prior, refHash='0'*64), c)
-        check_range(base, commit(wrong, c, prior))
-    with rejects(ValueError, 'expected a new catalogue'):
-        check_range(base, commit(base, c, old), publish=True)
-    with rejects(ValueError, 'release pins changed again'):
-        check_range(base, commit(release, b, prior), publish=True)
-    with rejects(ValueError, 'release pins changed again'):
-        check_range(base, commit(release, a, old))
-    with rejects(ValueError, 'Previous tag'):
-        check_range(base, commit(base, b, dict(prior, refHash='0'*64)), publish=True)
-    with rejects(ValueError, 'Tag the commit'):
-        check_range(base, commit(release, c, prior), publish=True)
-    with rejects(ValueError, 'Tag the commit'):
-        check_range(base, commit(base, a, old), publish=True)
+        check_range(base, preview)
+    with rejects(ValueError, 'must advance'):
+        check_range(base, commit(work, dict(b, semantic='0'*64), prior))
+    for bad in (old, dict(prior, refHash='1'*64), dict(prior, tag=c['sha256']), dict(prior, sha256=c['sha256'])):
+        with rejects(ValueError, 'immediately preceding'):
+            check_range(base, commit(work, c, bad))
+    with rejects(ValueError, 'Only one'):
+        check_range(base, commit(release, b, old))
     with rejects(ValueError, 'first-parent'):
-        check_range(first, commit(base, b, prior), publish=True)
+        check_range(work, commit(base, c, prior))
+    # A new checkout after promotion must resolve exactly the same predecessor.
+    publish(release, c)
+    assert check_range(later, later) == release
+    # Moving a tag to a later commit with identical catalogue bytes must fail.
+    publish(base, b)
+    with rejects(ValueError, 'Publication tag'):
+        check_range(base, release)
+    with rejects(ValueError, 'Publication tag'):
+        check_range(later, later)

@@ -6,11 +6,13 @@ module Review.Controls (check) where
 import Control.Exception (ErrorCall,displayException,evaluate,try)
 import Control.Monad (unless)
 import Data.Aeson
+import qualified Data.ByteString.Lazy as BL
 import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import qualified Functorium.Findings as N
+import qualified Functorium.Law.Facts as F
 import qualified Functorium.Law.Record as R
 import qualified Functorium.LawExchange as X
 import qualified Functorium.Model as C
@@ -50,9 +52,9 @@ check = do
   expect (exportRows changed /= exportRows (payload [True,False]) &&
           exportRows changed /= exportRows (without ["empty"] changed))
     "Export lost ordering or an empty field"
-  rejected "Refactor" (do a <- exported changed
-                          b <- exported (payload [False,False])
-                          assess a b "refactor")
+  a <- either fail pure (exported changed)
+  b <- either fail pure (exported (payload [False,False]))
+  expect (assess a b == Right "export changed") "Missed an export-only change"
   let k = R.Address (T.replicate 64 "a")
       p = R.Window k "A\nquotation\twith \"escapes\"" (Just (C.Site 3 Nothing))
       d = C.DocumentReading (C.Document "id" (C.Citation "Title" [] Nothing "url")
@@ -60,6 +62,9 @@ check = do
       pending = C.ModuleReading C.Base "1" (C.ModuleDocs "M" [] [] [] [] [] [("unread",Nothing),("empty",Just [])])
       record = R.Record [d,pending] [] []
       rows = recordFacts record
+  let unlocated = object ["readings" .= [fmap (const (object ["quotationText" .= String "missing"])) d],
+                          "archive" .= ([] :: [Value]),"unread" .= ([] :: [Value])]
+  rejected "published position" (publishedRecord (BL.toStrict (encode unlocated)) [] (F.Normal [] [] []))
   expect (unordered (restore rows) == unordered (restore (reverse rows))) "Source order changed the review"
   expect (restore rows /= restore (filter ((/= "visited") . headKey) rows)) "Lost a visit"
   expect (restore rows /= restore (filter ((/= "passage") . headKey) rows)) "Lost a passage"
@@ -70,15 +75,12 @@ check = do
       before = M.fromList [("record",render rows),("judgements",render ledger),("interpretation",encoded)]
       changed = M.insert "interpretation" "" before
       amend ds = M.insert "judgements" (render ds) changed
-  expect (assess before before "refactor" == Right "refactor") "Identical catalogue changed"
-  expect (assess before changed "interpretation" == Right "interpretation, interpretation changed") "Declared interpretation rejected"
-  expect (assess before (amend (adjust 1)) "" == Right "content, new source or judgement, interpretation changed") "Revision rejected"
-  rejected "without new sources" (assess before changed "")
-  rejected "Refactor" (assess before (amend (adjust 1)) "refactor")
-  rejected "Removed or edited record" (assess before (M.insert "record" "" before) "interpretation")
-  rejected "edited judgements" (assess before (amend (revisions [batch Nothing "rewritten"])) "")
-  rejected "Conflicting" (assess before before "interpretation\nrefactor")
-  rejected "Missing judgement predecessor" (assess before (amend (adjust 2)) "")
+  expect (assess before before == Right "unchanged") "Identical catalogue changed"
+  expect (assess before changed == Right "interpretation changed") "Lost interpretation change"
+  expect (assess before (amend (adjust 1)) == Right "new source or judgement, interpretation changed") "Revision rejected"
+  rejected "Removed or edited record" (assess before (M.insert "record" "" before))
+  rejected "edited judgements" (assess before (amend (revisions [batch Nothing "rewritten"])))
+  rejected "Missing judgement predecessor" (assess before (amend (adjust 2)))
   let ident = "class/p/M/Zip"
       alias = "M.Zip"
       label = "class/functorium/Functorium.Hierarchy/Band"
@@ -91,7 +93,6 @@ check = do
   expect (change "search/Other/Law/M.Zip" == "search/Other/Law/M.Zip") "Changed data"
   let claimAt x = object ["class" .= String x,"lawName" .= String alias]
   expect (qualify names (claimAt alias) == claimAt ident) "Changed law name"
-  rejected "Irreversible" (canonicalLedger names (toJSON [claimAt alias,claimAt ident]))
   invalid "Unknown stored class" [(["class"],qualify names (claimAt "unknown"))]
   let symbol name = C.Builtin name (C.Global "M" (Just 0))
       block i = let ref = C.Symbol i
@@ -119,7 +120,6 @@ check = do
   let emptyAtlas = object [k .= ([] :: [Value]) | k <- ["superclasses","operations","provisions","slices"]]
       partial = object ["concepts" .= object [],"atlas" .= emptyAtlas]
       bytes = encode (object ["catalogue.json" .= json partial])
-  either fail (const (pure ())) (archive bytes)
   rejected "Invalid catalogue" (edition bytes)
   expect (digest "abc" == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") "Wrong publication digest"
   where

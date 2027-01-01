@@ -2,11 +2,11 @@
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 -- | Compare stable facts, including unread targets, empty slots,
 -- archival and superseded decisions. A visit is distinct from a slot.
-module Review.Stored (stored, recordFacts, restore, unordered, revisions, canonicalLedger) where
+module Review.Stored (stored, publishedRecord, recordFacts, restore, unordered, revisions) where
 
 import Control.Monad (unless)
-import Data.Aeson.Types (parseEither)
 import Data.Aeson hiding (pairs,decode)
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BL
 import Data.Foldable (toList)
 import Data.List (sort)
@@ -116,27 +116,17 @@ restoreLedger rows = toJSON
     grouped = M.fromListWith (++) [(get body "batch",[put "passage" p (get body "decision")])
                                   | (["judgement",p,_],body) <- rows]
 
-canonicalLedger :: Names -> Value -> Either String Value
-canonicalLedger names old = do
-  let canonical = qualify names old
-  unless (old == canonical || qualify (M.fromList [(v,k) | (k,v) <- M.toList names]) canonical == old)
-    (Left "Irreversible class migration")
-  pure canonical
+-- The pinned source check already located each quotation. Reconstruct
+-- the full address from those positions and require a matching judgement.
+publishedRecord :: BS.ByteString -> Ledger -> F.Normal -> Either String Record
+publishedRecord raw ledger (F.Normal sources _ _) = reviewed raw ledger
+  [(text,at,key) | source <- sources,WordsAt (key,_) text (Just at) _ _ <- toList source]
 
 stored :: Value -> Value -> Names -> F.Normal -> Either String Layers
-stored raw rows names (F.Normal sources _ _) = do
-  let old = values (without ["inheritedFrom"]) rows
-      normal = sorted . map (over "judgements" (sorted . items)) . items
-      decode :: FromJSON a => Value -> Either String a
-      decode = eitherDecode . encode
-      positions = [(text,at,key) | source <- sources,WordsAt (key,_) text (Just at) _ _ <- toList source]
-  canonical <- canonicalLedger names old
-  ledger <- decode canonical
-  record <- if any (maybe False (const True) . flip opt "address") (passages raw)
-    then do
-      (rs,archived,waiting,_) <- parseEither parseSource raw
-      pure (Record rs archived waiting)
-    else reviewed (BL.toStrict (encode raw)) ledger positions
+stored raw rows names facts = do
+  let normal = sorted . map (over "judgements" (sorted . items)) . items
+  ledger <- eitherDecode (encode rows)
+  record <- publishedRecord (BL.toStrict (encode raw)) ledger facts
   -- The publication derives a URL from a Git or release pin. Preserve
   -- whether the original citation actually contained that field.
   let authored = M.fromList [((get d "documentId",get d "pin"),get d "citation") |
@@ -152,15 +142,5 @@ stored raw rows names (F.Normal sources _ _) = do
   unless (unordered (restore decoded) == unordered input) (Left "Reading lost data in print")
   decisions <- checked [(k,qualify names (unmark x)) | (k,x) <- revisions ledger]
   recovered <- restoreLedger <$> parseRows decisions
-  unless (normal canonical == normal recovered) (Left "Judgement lost data in print")
-  material <- checked $
-    [(["address",key],maybe (object []) (\s -> object ["firstLine" .= get s "firstLine"]) (opt p "site"))
-     | p <- passages raw,Just key <- [opt p "address"]] ++
-    [(["batch",toJSON i],object ["inheritedFrom" .= origin]) |
-      (i,b) <- zip [0::Int ..] (items rows),Just origin <- [opt b "inheritedFrom"]]
-  pure $ M.fromList [("record",lines'),("judgements",decisions),("materialised",material)]
-  where
-    passages p | Just _ <- opt p "quotationText" = [p]
-    passages (Object o) = concatMap passages o
-    passages (Array xs) = concatMap passages xs
-    passages _ = []
+  unless (normal rows == normal recovered) (Left "Judgement lost data in print")
+  pure $ M.fromList [("record",lines'),("judgements",decisions)]

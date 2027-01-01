@@ -43,19 +43,9 @@ for (const {proposition:p} of lawBook.facts.propositions) {
   }
 }
 const introduced = {}
-// Local entries are numbered in order. Only the total number of
-// passages in preceding external readings matters for their indices.
-function count(value) {
-  if (!value || typeof value!=='object') return 0
-  if (Object.hasOwn(value,'quotationTextAt')) return 1
-  return Object.values(value).reduce((sum,x)=>sum+count(x),0)
-}
-const readings = lawBook.facts.readings
-const position = readings.findIndex(r=>r.functorium)
-const own = readings[position].functorium
-// The previous edition can predate address-based attribution.
-const localStart = count(readings.slice(0,position))
-const stamped = new Map(own.map(({entry,date},i)=>[entry.sourceRef?.[0] ?? localStart+i,date]))
+const own = lawBook.facts.readings.find(r=>r.functorium).functorium
+const stamped = new Map(own.map(({entry,date})=>[entry.sourceRef[0],date]))
+assert.equal(stamped.size,own.length,'Duplicate observation address')
 for (const {proposition:p,attributions} of lawBook.facts.propositions) {
   if (p.kind==='hierarchy' && p.contents.kind==='introduce') {
     assert.equal(attributions.length,1)

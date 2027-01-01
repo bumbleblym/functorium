@@ -1,5 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
-module Review.Hash (digest, decodeCatalogue, semantic, edition, archive) where
+module Review.Hash (digest, decodeCatalogue, semantic, edition) where
 
 import qualified Crypto.Hash.SHA256 as SHA
 import Data.Aeson
@@ -29,7 +29,6 @@ decodeCatalogue wire = case fromJSON wire of
 semantic :: Catalogue -> Text
 semantic = fingerprint . toJSON
 
--- The pinned semantic digest spans even the predecessor's older encoding.
 -- Retain complete payloads except for compiler-dependent class syntax,
 -- instance variables, inferred rows and version-specific prerequisites.
 fingerprint :: Value -> Text
@@ -55,16 +54,8 @@ fingerprint = digest . encode . over "concepts" (values concept) . over "atlas" 
             | otherwise = s
 
 edition :: BL.ByteString -> Either String Value
-edition = hashes (fmap semantic . decodeCatalogue)
-
--- Verify an immutable archive before migrating its wire encoding to
--- today's Catalogue. Only the current type can mint a new publication.
-archive :: BL.ByteString -> Either String Value
-archive = hashes (Right . fingerprint)
-
-hashes :: (Value -> Either String Text) -> BL.ByteString -> Either String Value
-hashes meaning bytes = do
+edition bytes = do
   files <- eitherDecode bytes
   catalogue <- eitherDecodeStrict' (UTF8.encodeUtf8 (str (get files "catalogue.json")))
-  key <- meaning catalogue
+  key <- semantic <$> decodeCatalogue catalogue
   pure (object ["sha256" .= digest bytes,"semantic" .= key])
