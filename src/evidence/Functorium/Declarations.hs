@@ -2,7 +2,7 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , headKey, headVariables, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, externalClasses, checkDeclaration, classLabel, className, plainParent, ancestorPositions, ancestors, parameterKind ) where
+  , publicConstructors, constructorKey, headKey, headVariables, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, externalClasses, checkDeclaration, classLabel, className, plainParent, ancestorPositions, ancestors, parameterKind ) where
 
 import Data.List (elemIndex, nub)
 import Data.Functor.Const (Const(..))
@@ -123,8 +123,12 @@ sourceVersions = [(C.packageName p,v) | (p,v) <- packageVersions]
 -- No portable key exists when even one argument uses a private type.
 -- GHC's tuple and promoted list syntax are rigid literals, without
 -- a named constructor to look up. Solo is a named type, unlike ().
-publicNames :: Map.Map Constructor Text
-publicNames = Map.fromList [(c,k) | ((_,c,_),Just k) <- zip (constructorRows reading) (constructorKeys reading)]
+publicConstructors :: Map.Map Constructor (Text,Text,Text)
+publicConstructors = Map.fromList [(c,k) |
+  ((_,c,_),Just k) <- zip (constructorRows reading) (constructorKeys reading)]
+
+constructorKey :: (Text,Text,Text) -> Text
+constructorKey (p,m,n) = p <> ":" <> m <> "." <> n
 
 headKey :: InstanceDecl -> Maybe [Text]
 headKey = headNames qualify
@@ -135,7 +139,7 @@ headKey = headNames qualify
       , name == "'[]" || name == "'(:)" ||
         maybe False (Text.all (==',')) (Text.stripPrefix "(" syntax >>= Text.stripSuffix ")") = Just h
       | otherwise = do
-          key <- Map.lookup c publicNames
+          key <- constructorKey <$> Map.lookup c publicConstructors
           pure (Con c { constructorName = key })
     qualify h = Just h
 
@@ -154,8 +158,8 @@ unexported = nub . getConst . headNames (Const . missing)
 publicArgument :: Ty -> Ty
 publicArgument (App h xs) = App display (map publicArgument xs)
   where
-    display | Con c <- h, "." `Text.isInfixOf` constructorName c, Just k <- Map.lookup c publicNames =
-                Con c { constructorName = Text.drop 1 (snd (Text.breakOn ":" k)) }
+    display | Con c <- h, "." `Text.isInfixOf` constructorName c, Just (_,m,n) <- Map.lookup c publicConstructors =
+                Con c { constructorName = m <> "." <> n }
             | otherwise = h
 publicArgument t = t
 

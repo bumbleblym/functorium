@@ -100,7 +100,10 @@ export function sourceViews(data) {
       else if (local && original) items.push(tagged('original',[owner,...original]))
       else if (local && witness) items.push(tagged('supports',[witness,owner,positive?'Agrees':'Differs']))
       else if (!local && review) {
-        const names = hs.map(([h])=>{const [n,...args]=h.split(' ');return [n,args]})
+        const names = hs.map(([h])=>{
+          const type = data.atlas.namedHeads[h]
+          return type ? [type.key,type.arguments,type.base] : [h,[],h]
+        })
         const wording = witness ? tagged('denial',[witness])
           : attitude==='States' ? tagged(positive?'stated':'reported',names)
           : precision==='ModuloLaziness' ? tagged('upToLaziness',names)

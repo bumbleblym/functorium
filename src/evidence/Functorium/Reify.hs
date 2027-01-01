@@ -347,7 +347,7 @@ readCatalogue modules packages quoted = do
     [(classId x,length (instanceDecls x),length (instanceDecls y))
     | (x,y) <- zip classes reversed, x /= y]
   let require n = publicHome homes modules n >>= maybe (fail ("No public export for " ++ show n)) (pure . snd)
-  keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> Text.pack (p ++ ":" ++ m ++ "." ++ nameBase n)) <$> publicHome homes modules n
+  keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> (Text.pack p,Text.pack m,Text.pack (nameBase n))) <$> publicHome homes modules n
   predicates <- forM contexts $ \n -> do
     m <- require n
     bare <- barePredicate homes n

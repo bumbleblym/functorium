@@ -6,6 +6,8 @@ module Functorium.Atlas (atlas) where
 
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.List (nub, nubBy)
+import Data.Foldable (toList)
+import qualified Functorium.Laws as Book
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -204,9 +206,24 @@ slices docs = object
         (name,shape) = description tab
     same x y = component (source x) == component (source y)
 
+-- A documented carrier can lack an instance in this build. Keep the
+-- cited key even in that case and use the producer's occurrence when known.
+namedHeads :: Map.Map Text Value
+namedHeads = Map.fromList
+  [ (k,object ["key" .= n,"base" .= Map.findWithDefault n n bases,"arguments" .= args])
+  | r <- M.recordReadings Book.bookRecord, p <- toList r
+  , M.Written _ w _ <- toList (M.assertions p), h@(M.NamedHead n args) <- mentioned w, [k] <- [M.namedKey h] ]
+  where
+    bases = Map.fromList [(D.constructorKey c,n) | c@(_,_,n) <- Map.elems D.publicConstructors]
+    mentioned (M.Only hs) = toList hs
+    mentioned (M.FailsAt hs) = toList hs
+    mentioned (M.UpToLaziness hs) = toList hs
+    mentioned _ = []
+
 atlas :: [M.Relationship] -> Map.Map M.ConceptId M.Concept -> M.Atlas
 atlas links concepts = M.Atlas
   { M.atlasSuperclasses = superclassEdges
+  , M.atlasNamedHeads = namedHeads
   , M.atlasOperations = nodes docs
   , M.atlasProvisions = provisionEdges
   , M.atlasDerivedCoverage = "Curated lower bound. Other constructions may exist."

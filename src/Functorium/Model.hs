@@ -91,6 +91,7 @@ data Comparison = Comparison { left :: ConceptId, right :: ConceptId, text :: Te
 -- | Keep the hierarchy typed for Haskell clients of the decoded catalogue.
 data Atlas = Atlas
   { atlasSuperclasses :: [Superclass]
+  , atlasNamedHeads :: Map Text Value
   , atlasOperations :: [Value]
   , atlasProvisions :: [Value]
   , atlasDerivedCoverage :: Text

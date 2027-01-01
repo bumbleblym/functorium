@@ -6,7 +6,7 @@ module Functorium.Signature (Signature, signatureTerm, effectOf) where
 
 import Data.Aeson
 import Data.Text (Text)
-import qualified Data.Text as Text
+import qualified Data.Map.Strict as Map
 import qualified Functorium.Declarations as D
 import qualified Functorium.Ty as T
 import GHC.Generics (Generic)
@@ -55,12 +55,9 @@ term (T.App h xs) = object ["head" .= symbol h, "args" .= map term xs]
     symbol (T.Var n) = object ["variable" .= T.nameText n]
     symbol (T.Former f) = object ["former" .= show f]
     symbol (T.ClassParameter c n) = object ["class" .= anchor c,"parameter" .= T.nameText n]
-    symbol (T.Con c) =
-      let label = case D.publicArgument (T.App (T.Con c) []) of
-            T.App (T.Con p) [] -> T.constructorName p
-            _ -> T.constructorName c
-          (prefix,name) = Text.breakOnEnd "." label
-      in object (["constructor" .= name] ++ ["module" .= Text.dropEnd 1 prefix | not (Text.null prefix)])
+    symbol (T.Con c) = case Map.lookup c D.publicConstructors of
+      Just (package,home,base) -> object ["constructor" .= base,"module" .= home,"package" .= package]
+      Nothing -> object ["constructor" .= T.constructorName c]
 term (T.Quant q bs cs t) = object ["quantifier" .= show q,"binders" .= map binder bs,
                                     "context" .= map predicate cs,"body" .= term t]
 term (T.Fix k n t) = object ["fixedPoint" .= show k, "variable" .= T.nameText n, "body" .= term t]

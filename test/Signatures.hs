@@ -12,7 +12,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Functorium as C
-import Functorium.Constructors (known, origin, directionalWitnesses)
+import Functorium.Constructors (known, origin, directionalWitnesses, byGHC)
 import Functorium.ClassEntry (Note (..), classEntry, classEntryWith, attachDescriptions, resolveIdentifier, resolveLaw, Reference (..), method, fnId, (.:.))
 import Functorium.Law (LawF (Law), Conclusion (..), Term (..), Premise (..))
 import Data.List.NonEmpty (NonEmpty (..))
@@ -215,6 +215,10 @@ checkDeclarations = do
 
 checkConstructors :: IO ()
 checkConstructors = do
+  check "public constructor occurrences come from GHC, independent of the display label" $
+    let rows = [(c,n,occ) | (n,c) <- Map.toList byGHC, Just (_,_,occ) <- [Map.lookup c D.publicConstructors]]
+    in any (\(c,_,occ) -> constructorName c /= occ) rows &&
+       all (\(_,n,occ) -> Text.pack (TH.nameBase n) == occ) rows
   let get label = maybe (error ("missing constructor " ++ show label)) id (known label)
       unary variance = Arrow variance Type Type
       binary l r = Arrow l Type (unary r)

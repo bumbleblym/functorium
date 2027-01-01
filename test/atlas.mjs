@@ -258,6 +258,16 @@ for (const [id, entry] of Object.entries(entries)) {
 }
 
 // Changing the printed layout cannot change which slots are applicable.
+// Carrier labels come from the declaration's occurrence, even if the
+// documentary key contains punctuation or has no dictionary today.
+{
+  const changed = structuredClone(wire)
+  for (const t of Object.values(changed.atlas.namedHeads)) t.base = 'CarrierAlias'
+  const test = readWire(changed)
+  const labels = Object.values(test.lawSources).flatMap(s =>
+    Object.values(s.status).flatMap(info=>info.named ?? []))
+  assert(labels.length && labels.every(label=>label.startsWith('CarrierAlias')))
+}
 // Changing the term while keeping the same display must affect matching.
 {
   const changed = structuredClone(raw)

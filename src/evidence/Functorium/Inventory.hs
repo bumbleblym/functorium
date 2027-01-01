@@ -13,7 +13,7 @@ import qualified Language.Haskell.TH as TH
 
 data Reading = Reading
   { constructorRows :: [(TH.Name,Constructor,Origin)]
-  , constructorKeys :: [Maybe Text]
+  , constructorKeys :: [Maybe (Text,Text,Text)]
   , predicateHomes :: [(TH.Name,Name,[Kind])]
   , valueModules :: [(TH.Name,Text)]
   , classRows :: [ClassDecl]

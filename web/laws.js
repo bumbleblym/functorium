@@ -167,7 +167,7 @@ export function projectViews(data) {
       const original = ours.get(k)
       const named = statements.flatMap(({wording:w}) => w.kind === 'only' ? w.contents : [])
       const verdict = descriptions[assessment.get(k).scope]
-      const labels = named.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' '))
+      const labels = named.map(([,args,base]) => [base,...args].join(' '))
       const info = status[name] = {...original,verdict,...(labels.length ? {named:[...new Set(labels)]} : {})}
       info.reports = (reportsByLaw.get(k) ?? [])
         .map(({head,status})=>({instance:instanceName(id,head,true),status}))
