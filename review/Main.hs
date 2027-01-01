@@ -20,7 +20,7 @@ main = do
       output a = BL.putStr (encode a)
   case args of
     ["project"] -> request (\(source,ledger,catalogue,findings) -> project source ledger catalogue findings) >>= output
-    ["assess"] -> request (uncurry assess) >>= Text.putStrLn
+    ["assess"] -> request (\(before,after,declarations) -> assess before after declarations) >>= Text.putStrLn
     ["hash"] -> BL.getContents >>= either die output . edition
     ["semantic"] -> request (fmap semantic . decodeCatalogue) >>= Text.putStrLn
     ["controls"] -> Controls.check

@@ -54,7 +54,8 @@ check = do
     "Export lost ordering or an empty field"
   a <- either fail pure (exported changed)
   b <- either fail pure (exported (payload [False,False]))
-  expect (assess a b == Right "export changed") "Missed an export-only change"
+  rejected "Refactor changed exported fields" (assess a b ["refactor"])
+  expect (assess a b [] == Right "export changed") "Missed an export-only change"
   let k = R.Address (T.replicate 64 "a")
       p = R.Window k "A\nquotation\twith \"escapes\"" (Just (C.Site 3 Nothing))
       d = C.DocumentReading (C.Document "id" (C.Citation "Title" [] Nothing "url")
@@ -75,12 +76,28 @@ check = do
       before = M.fromList [("record",render rows),("judgements",render ledger),("interpretation",encoded)]
       changed = M.insert "interpretation" "" before
       amend ds = M.insert "judgements" (render ds) changed
-  expect (assess before before == Right "unchanged") "Identical catalogue changed"
-  expect (assess before changed == Right "interpretation changed") "Lost interpretation change"
-  expect (assess before (amend (adjust 1)) == Right "new source or judgement, interpretation changed") "Revision rejected"
-  rejected "Removed or edited record" (assess before (M.insert "record" "" before))
-  rejected "edited judgements" (assess before (amend (revisions [batch Nothing "rewritten"])))
-  rejected "Missing judgement predecessor" (assess before (amend (adjust 2)))
+  expect (assess before before [] == Right "unchanged") "Identical catalogue changed"
+  let content = M.insert "content" encoded before
+      declared xs = assess before changed xs
+  rejected "Conflicting" (declared ["interpretation","content"])
+  rejected "Unknown" (declared ["interpretaton"])
+  rejected "Unknown" (declared [""])
+  rejected "Refactor changed catalogue facts" (declared ["refactor"])
+  rejected "Refactor changed catalogue facts" (assess before content ["refactor"])
+  rejected "Refactor changed catalogue facts" (assess before (amend (adjust 1)) ["refactor"])
+  rejected "without new" (declared [])
+  rejected "without new" (declared ["content"])
+  rejected "without new" (assess before (M.insert "content" encoded changed) [])
+  expect (declared ["interpretation","interpretation"] ==
+          Right "interpretation changed, declared interpretation") "Lost interpretation change"
+  expect (assess before before ["content"] == Right "unchanged, unused declaration content" &&
+          assess before content ["interpretation"] ==
+          Right "editorial content changed, unused declaration interpretation") "Unused declaration hidden"
+  expect (assess before before ["refactor"] == Right "unchanged, declared refactor") "Refactor rejected"
+  expect (assess before (amend (adjust 1)) [] == Right "new source or judgement, interpretation changed") "Revision rejected"
+  rejected "Removed or edited record" (assess before (M.insert "record" "" before) [])
+  rejected "edited judgements" (assess before (amend (revisions [batch Nothing "rewritten"])) [])
+  rejected "Missing judgement predecessor" (assess before (amend (adjust 2)) [])
   let ident = "class/p/M/Zip"
       alias = "M.Zip"
       label = "class/functorium/Functorium.Hierarchy/Band"

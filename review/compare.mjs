@@ -24,13 +24,13 @@ function compare(output, options) {
   if (options.length && !preview) throw Error('Usage: compare.mjs DIRECTORY [--preview]')
   assert.equal(git('status','--porcelain','--untracked-files=no'),'','Commit tracked inputs before comparing')
   const head = git('rev-parse','HEAD').trim()
-  const base = execFileSync('python3',['-B','test/release_range.py','--base',...options],{encoding:'utf8'}).trim()
+  const {base,declarations} = JSON.parse(execFileSync('python3',['-B','test/release_range.py','--range',...options]))
   guard('controls','')
   const [prior,bytes] = editions(base,preview)
   const read = rev => ['readings','judgements'].map(file=>git('show',rev+':src/laws/'+file+'.json'))
   const [before,after] = projections(project,read(base),read(head),prior,bytes)
   let verdict, failure
-  try { verdict = guard('assess',JSON.stringify([before,after])) }
+  try { verdict = guard('assess',JSON.stringify([before,after,declarations])) }
   catch (error) { failure = error; verdict = '**Rejected** '+error.message }
   assert.equal(git('rev-parse','HEAD').trim(),head,'Revision changed during comparison')
   const summary = writeReview(output,{base,head,before,after,verdict})

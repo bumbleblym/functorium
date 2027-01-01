@@ -29,6 +29,14 @@ def pin(revision, path):
     return json.loads(git('show', revision + ':' + path))
 
 
+def declarations(start, head):
+    # The edition can predate a series of already released changes.
+    # Only trailers on commits entering main now govern this comparison.
+    fields = git('log', '--first-parent', '--reverse', '--format=%(trailers:key=Catalogue-Change,unfold)',
+                 start+'..'+head)
+    return [line.partition(':')[2].strip() for line in fields.splitlines() if line.strip()]
+
+
 def published_at(base):
     revision = git('log', '-1', '--first-parent', '--format=%H', base, '--', WEB)
     if not revision:
@@ -75,14 +83,19 @@ def check_range(base, head, *, preview=False, publish=False):
 
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--base', action='store_true')
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument('--base', action='store_true')
+    output.add_argument('--range', action='store_true')
     options = parser.add_mutually_exclusive_group()
     options.add_argument('--publish', action='store_true')
     options.add_argument('--preview', action='store_true')
     args = parser.parse_args()
-    if not args.base:
+    if not (args.base or args.range):
         import release_range_test
         release_range_test.controls()
     start = 'origin/main' if args.publish else starting_point()
     base = check_range(start, 'HEAD', preview=args.preview, publish=args.publish)
-    print(base if args.base else 'Verified release comparison from ' + base)
+    if args.range:
+        print(json.dumps(dict(base=base, declarations=declarations(start, 'HEAD'))))
+    else:
+        print(base if args.base else 'Verified release comparison from ' + base)

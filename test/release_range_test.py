@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from release_range import PREVIOUS, WEB, check_range, git
+from release_range import PREVIOUS, WEB, check_range, declarations, git
 
 
 def controls():
@@ -28,12 +28,12 @@ def histories():
     git('config', 'user.email', 'fixture@example.org')
     Path('published').mkdir()
 
-    def commit(parent, web, previous):
+    def commit(parent, web, previous, message="fixture"):
         for path, data in [(WEB, web), (PREVIOUS, previous)]:
             Path(path).write_text(json.dumps(data))
         git('add', '-A')
         parents = ['-p', parent] if parent else []
-        return git('commit-tree', git('write-tree'), *parents, '-m', 'fixture')
+        return git('commit-tree', git('write-tree'), *parents, '-m', message)
 
     def publish(rev, web):
         digest = web['sha256']
@@ -47,7 +47,16 @@ def histories():
     old = publish(root, a)
     published = commit(root, b, old)
     prior = publish(published, b)
-    base = commit(published, b, old)
+    base = commit(published, b, old, 'Old\n\nCatalogue-Change: refactor')
+    intent = commit(base, b, old, 'Declare\n\nCatalogue-Change: interpretation')
+    repeated = commit(intent, b, old, 'Again\n\nCatalogue-Change: interpretation')
+    conflicting = commit(repeated, b, old, 'And\n\nCatalogue-Change: content')
+    # No declaration from a previous release. Keep every actual trailer,
+    # including conflicts and a declaration before the last commit.
+    assert declarations(base, commit(intent, b, old)) == ['interpretation']
+    assert declarations(base, conflicting) == ['interpretation', 'interpretation', 'content']
+    assert declarations(base, commit(base, b, old, 'Catalogue-Change: content')) == []
+    assert declarations(base, commit(base, b, old, 'Invalid\n\nCatalogue-Change: ')) == ['']
     Path('flake.nix').write_text('intermediate commit cannot be built')
     work = commit(base, b, {})
     Path('flake.nix').unlink()

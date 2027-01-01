@@ -142,10 +142,23 @@ For changed inputs, review one diff from the published edition at the
 branch point with main to the integrated candidate. Use the report from
 [Catalogue publication](README.md#catalogue-publication) or CI’s
 **catalogue-review** artifact. Read `review.md` and `catalogue.diff`
-together. Trace changed interpretations to new passages and judgements.
-Explain a change to the computation in the commit that makes it.
-Review finding titles, arguments and journey fields as editorial content.
-A change there cannot explain a change in interpretation.
+together. The guard checks the whole range against one `Catalogue-Change`
+trailer value. It reads the first-parent commits entering main, even
+when the last catalogue publication predates them. Repetitions agree.
+Unknown or conflicting declarations fail. No intermediate builds enter
+the comparison.
+
+* `Catalogue-Change: refactor` requires identical catalogue facts and
+  exported fields, including ordering, display data and empty containers.
+* `Catalogue-Change: content` identifies readings, judgements or editorial
+  changes. Finding titles, arguments and journey fields are editorial.
+* A change in interpretation requires a new reading or judgement, or
+  `Catalogue-Change: interpretation` with the computation explained in
+  the commit. Editorial changes alone cannot explain it.
+
+The guard applies the interpretation rule even without a declaration.
+The report flags an unused declaration. No declaration permits deleting
+a published fact from the reading or rewriting a judgement.
 
 The [candidate printer](review/Review/Print.hs) must preserve every
 fact, its identity and the order of its arguments. Reading the text
