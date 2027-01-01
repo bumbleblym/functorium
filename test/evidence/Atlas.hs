@@ -113,6 +113,11 @@ checkAtlas witnesses = do
       let cls = D.classId d
       unless (owner == D.classNameGHC d && m == n) (fail ("wrong declaration for " ++ show m))
       Quant q bs (Class _ args : cs) body <- qualifiedSignature cls owner ty
+      -- A constructor with the old printed name cannot stand in for an index.
+      unless (length args == length (D.parameters d) &&
+              and [arg == App (ClassParameter (D.className cls) parameter) []
+                  | (Binder parameter Type,arg) <- zip (D.parameters d) args])
+        (fail ("Lost rigid class parameter for " ++ show m))
       pure ((cls,n),Quant q bs cs body,args)
   expect "GHC method projections" [(m,t) | (m,t,_) <- methods]
     [(m,t) | (t,m) <- indexedMethods catalogueIndex]
