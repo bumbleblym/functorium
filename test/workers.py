@@ -120,6 +120,7 @@ def check_budget_phases():
                                   'playwright.sync_api': SimpleNamespace(sync_playwright=None)}):
         import render
     check_focus(render)
+    check_watchdogs(render)
 
     import browser
     with tempfile.TemporaryDirectory() as tmp:
@@ -193,6 +194,30 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
                 cause = diagnose(engine, 1, log)
                 assert ('budget failed' in cause) == bool(budget or load), cause
                 assert ('worker' in cause) == worker_error, cause
+
+
+def check_watchdogs(render):
+    # A single aggregate deadline killed an active worker. Simulate
+    # separate gestures without starting a browser or a real timer.
+    group = 'frontier_controls'
+    armed, visited = [], []
+    page = SimpleNamespace(emulate_media=lambda **opts: None, close=lambda: None)
+
+    def probe(action):
+        def visit(context, url):
+            assert len(armed) == len(visited) + 1
+            visited.append(action)
+        visit.__name__ = action.__name__
+        return visit
+
+    actions = render.GROUPS[group]
+    with patch.object(render, 'frontier_page', return_value=page), \
+         patch.dict(render.GROUPS, {group: tuple(map(probe, actions))}), \
+         patch('browser.faulthandler.dump_traceback_later', lambda delay, exit: armed.append((delay, exit))), \
+         redirect_stdout(StringIO()):
+        render.run_group(SimpleNamespace(browser_type='webkit', version='fixture'), '', 'webkit', group, [], None)
+    assert tuple(visited) == actions and len(visited) > 1
+    assert armed == [(120, True)] * len(actions)
 
 
 def check_focus(render):

@@ -6311,18 +6311,6 @@ def findings_journey(browser, url, w, h):
         page.close()
 
 
-def check_frontier_controls(browser, url):
-    page = frontier_page(browser)
-    try:
-        page.emulate_media(color_scheme="dark")
-        check_corners(page,url)
-        check_mobile_globe(page,url)
-        check_flight_search(page,url)
-        check_wheel_header(page,url)
-    finally:
-        page.close()
-
-
 def check_level_title(section):
     # A station used to float near the top of the screen independently
     # of its label. Keep them together and clear of the highest cab.
@@ -6716,7 +6704,7 @@ def check_nested_wires(page):
 # run can balance whole groups without changing this order for callers.
 GROUPS = {
     "counts": (check_counts,),
-    "frontier_controls": (check_frontier_controls,),
+    "frontier_controls": (check_corners, check_mobile_globe, check_flight_search, check_wheel_header),
     "frontier_phone": (check_frontier_phone,),
     "frontier_desktop": (check_frontier_desktop,),
 
@@ -6802,7 +6790,15 @@ def run_group(browser, url, engine, group, sizes, publication):
                 run_all(sizes, coordinate)
                 continue
             with timed(label, command):
-                if len(signature(check).parameters) == 2:
+                if group == 'frontier_controls':
+                    # Each of these checks loads a fresh document. Share the
+                    # clock and context, but scope the hang watchdog to each
+                    # behaviour just as for other groups of page checks.
+                    if page is None:
+                        page = frontier_page(browser)
+                        page.emulate_media(color_scheme="dark")
+                    check(page, url)
+                elif len(signature(check).parameters) == 2:
                     check(browser, url)
                 else:
                     if page is None:
