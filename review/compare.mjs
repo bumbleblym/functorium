@@ -7,7 +7,7 @@ import { sha256 } from '../publication.mjs'
 import { findingFacts } from '../web/facts.js'
 import { projectCatalogue } from '../web/laws.js'
 import { stored } from './stored.mjs'
-import { interpretation } from './interpretation.mjs'
+import { editorial, interpretation } from './interpretation.mjs'
 import { mapClassIds } from '../web/identities.js'
 import { migrate } from './migrate.mjs'
 import { checkRange } from './commits.mjs'
@@ -55,17 +55,17 @@ function editions(head) {
         '--no-link','--print-out-paths',ref+'#previousArchive'),hash),current) : current
       const findings = findingFacts(projectCatalogue(structuredClone(wire)))
       const data = mapClassIds(wire, key=>key)
-      releases.set(hash,{wire:data,interpretation:interpretation(data,findings)})
+      releases.set(hash,{wire:data,interpretation:interpretation(data,findings),content:editorial(data.findings)})
     }
     return releases.get(hash)
   }
   return rev => {
     const paths = ['src/laws/readings.json','src/laws/judgements.json']
     const blobs = git('rev-parse',...paths.map(path=>rev+':'+path))
-    const {wire,interpretation} = release(rev)
+    const {wire,interpretation,content} = release(rev)
     const key = blobs+'\n'+pin(rev)
     if (!layers.has(key)) layers.set(key,stored(...paths.map(path=>read(rev,path)),wire))
-    return {...layers.get(key),interpretation}
+    return {...layers.get(key),interpretation,content}
   }
 }
 

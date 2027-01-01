@@ -77,3 +77,18 @@ try {
 } finally {
   rmSync(output,{recursive:true})
 }
+
+// Editorial content is mutable. It never licenses edits to the law record
+// or unexplained changes in the interpretation.
+const edited = {...base,content:'new title\n'}
+assert.match(review([edited,'refactor']).errors[0],/Refactor/)
+assert.match(review([edited,'content']).steps[0].verdict,/editorial content changed/)
+assert.match(review([{...edited,...changed},'content']).errors[0],/without new sources/)
+
+import { editorial } from './interpretation.mjs'
+const note = {slug:'n',headline:'Question?',argument:'Explanation'}
+const edition = (notes,stop)=>editorial({notes,journey:{milestones:[{id:'stop',...stop}]}})
+const initial = edition([note],{files:['a']})
+assert.notEqual(initial,edition([note],{}))
+assert.notEqual(initial,edition([{...note,headline:'Why?'}],{files:['a']}))
+assert.notEqual(initial,edition([note],{files:['a'],extensions:[{revision:'def'}]}))

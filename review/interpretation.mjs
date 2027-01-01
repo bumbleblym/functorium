@@ -185,3 +185,21 @@ export function interpretation(data, findings) {
   for (const [name,rows] of Map.groupBy(records,([[tag]])=>tag)) fact('count',name,rows.length)
   return checked(records)
 }
+
+// Keep the copy and journey alongside the claims they present. A cut to
+// an individual field should not obscure a retained milestone or argument.
+export function editorial({notes, journey}) {
+  const rows = []
+  const fields = (key, value) => {
+    for (const [name,item] of Object.entries(value)) rows.push([[...key,name],item])
+  }
+  for (const {slug,headline,argument} of notes) fields(['note',slug],{headline,argument})
+  const {milestones,...rest} = journey
+  fields(['journey'],rest)
+  rows.push([['order'],milestones.map(m=>m.id)])
+  for (const {id,extensions=[],...stop} of milestones) {
+    fields(['milestone',id],stop)
+    for (const [index,later] of extensions.entries()) fields(['later',id,index],later)
+  }
+  return checked(rows)
+}

@@ -30,7 +30,7 @@ export function enforce(before, after, kind) {
   for (const [key,ns] of revisions)
     for (const n of ns) assert(n===1 || ns.has(n-1), 'Missing judgement predecessor '+key)
   const changed = before.interpretation !== after.interpretation
-  if (kind==='refactor' && (changed || additions)) throw Error('Refactor changed catalogue facts')
+  if (kind==='refactor' && (changed || additions || before.content !== after.content)) throw Error('Refactor changed catalogue facts')
   if (changed && !additions && kind!=='interpretation')
     throw Error('Interpretation changed without new sources or judgements. Explain the change and declare Catalogue-Change: interpretation.')
 }

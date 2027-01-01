@@ -5,10 +5,11 @@ import { enforce, policy } from './policy.mjs'
 export function assess(before, after, trailers) {
   const intent = policy(trailers)
   const added = before.record !== after.record || before.judgements !== after.judgements
+  const editorial = before.content !== after.content
   const changed = before.interpretation !== after.interpretation
   const unused = intent === 'interpretation' && (!changed || added) ||
-    intent === 'content' && trailers.trim() && !added
-  const result = [intent, added && 'new source or judgement', changed && 'interpretation changed',
+    intent === 'content' && trailers.trim() && !added && !editorial
+  const result = [intent, editorial && 'editorial content changed', added && 'new source or judgement', changed && 'interpretation changed',
     unused && 'unused declaration'].filter(Boolean).join(', ')
   enforce(before,after,intent)
   return result
