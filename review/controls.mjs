@@ -46,3 +46,12 @@ const drop = rows => render(rows.map(([k,{scope,...partial}])=>[k,partial]))
 assert.throws(()=>checked(parse(before.interpretation),drop),/did not preserve/)
 assert.throws(()=>parse(before.record+before.record),/duplicate fact/)
 assert.equal(checked([[['item'],{b:1,a:2}]]),checked([[['item'],{a:2,b:1}]]))
+
+// Adding a symbol cannot renumber any existing law, including patterns.
+import { laws } from './interpretation.mjs'
+const sym = {name:'C',kind:'builtin'}
+const book = (symbols,n) => ({symbols,blocks:[{owner:{set:'Example'},definitions:[
+  {name:'same',premises:[{kind:'match',contents:[n,[]]}],terms:[{kind:'ref',contents:n}]}]}]})
+const one = laws(book([[sym]],0))
+assert.deepStrictEqual(laws(book([[{name:'A'}],[sym]],1)),one)
+assert.notDeepStrictEqual(laws(book([[{...sym,name:'B'}]],0)),one)
