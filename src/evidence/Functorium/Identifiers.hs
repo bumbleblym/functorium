@@ -2,7 +2,7 @@
 -- their code generation small and share the public-name lookups.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE DeriveDataTypeable #-}
-{-# LANGUAGE DeriveGeneric, PackageImports, TemplateHaskell #-}
+{-# LANGUAGE DeriveGeneric, PackageImports, QuasiQuotes #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Shared identities for the catalogue and its operation witnesses.
@@ -84,97 +84,97 @@ data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Pr
   deriving (Data, Eq, Show)
 
 -- | Each resolved class contributes one constructor and one source row.
-$(declareClasses ''Package
-  [ ('Base, "Data.Functor", ''Data.Functor.Functor)
-  , ('Semigroupoids, "Data.Functor.Apply", ''Data.Functor.Apply.Apply)
-  , ('Base, "Control.Applicative", ''Control.Applicative.Applicative)
-  , ('Semigroupoids, "Data.Functor.Alt", ''Data.Functor.Alt.Alt)
-  , ('Semigroupoids, "Data.Functor.Plus", ''Data.Functor.Plus.Plus)
-  , ('Semigroupoids, "Data.Functor.Bind", ''Data.Functor.Bind.Bind)
-  , ('Base, "Control.Monad", ''Control.Monad.Monad)
-  , ('Base, "Control.Applicative", ''Control.Applicative.Alternative)
-  , ('Base, "Control.Monad", ''Control.Monad.MonadPlus)
-  , ('Base, "Control.Monad.Fail", ''Control.Monad.Fail.MonadFail)
-  , ('Base, "Control.Monad.Fix", ''Control.Monad.Fix.MonadFix)
-  , ('Base, "Control.Monad.Zip", ''Control.Monad.Zip.MonadZip)
-  , ('Base, "Data.Semigroup", ''Data.Semigroup.Semigroup)
-  , ('Base, "Data.Monoid", ''Data.Monoid.Monoid)
-  , ('Base, "Data.Foldable", ''Data.Foldable.Foldable)
-  , ('Base, "Data.Foldable1", ''Data.Foldable1.Foldable1)
-  , ('Base, "Data.Traversable", ''Data.Traversable.Traversable)
-  , ('Semigroupoids, "Data.Semigroup.Traversable", ''Data.Semigroup.Traversable.Traversable1)
-  , ('Base, "Data.Bifunctor", ''Data.Bifunctor.Bifunctor)
-  , ('Base, "Data.Bifoldable", ''Data.Bifoldable.Bifoldable)
-  , ('Base, "Data.Bitraversable", ''Data.Bitraversable.Bitraversable)
-  , ('Semigroupoids, "Data.Functor.Extend", ''Data.Functor.Extend.Extend)
-  , ('ComonadPackage, "Control.Comonad", ''Control.Comonad.Comonad)
-  , ('Semigroupoids, "Data.Semigroupoid", ''Data.Semigroupoid.Semigroupoid)
-  , ('Base, "Control.Category", ''Control.Category.Category)
-  , ('Base, "Control.Arrow", ''Control.Arrow.Arrow)
-  , ('Base, "Control.Arrow", ''Control.Arrow.ArrowChoice)
-  , ('Base, "Control.Arrow", ''Control.Arrow.ArrowApply)
-  , ('Base, "Control.Arrow", ''Control.Arrow.ArrowLoop)
-  , ('Base, "Control.Arrow", ''Control.Arrow.ArrowZero)
-  , ('Base, "Control.Arrow", ''Control.Arrow.ArrowPlus)
-  , ('Base, "Data.Functor.Contravariant", ''Data.Functor.Contravariant.Contravariant)
-  , ('Semigroupoids, "Data.Functor.Contravariant.Divise", ''Data.Functor.Contravariant.Divise.Divise)
-  , ('ContravariantPackage, "Data.Functor.Contravariant.Divisible", ''Data.Functor.Contravariant.Divisible.Divisible)
-  , ('Semigroupoids, "Data.Functor.Contravariant.Decide", ''Data.Functor.Contravariant.Decide.Decide)
-  , ('Semigroupoids, "Data.Functor.Contravariant.Conclude", ''Data.Functor.Contravariant.Conclude.Conclude)
-  , ('ContravariantPackage, "Data.Functor.Contravariant.Divisible", ''Data.Functor.Contravariant.Divisible.Decidable)
-  , ('Profunctors, "Data.Profunctor", ''Data.Profunctor.Profunctor)
-  , ('ProductProfunctors, "Data.Profunctor.Product", ''Data.Profunctor.Product.SumProfunctor)
-  , ('ProductProfunctors, "Data.Profunctor.Product", ''Data.Profunctor.Product.ProductProfunctor)
-  , ('Profunctors, "Data.Profunctor.Mapping", ''Data.Profunctor.Mapping.Mapping)
-  , ('Profunctors, "Data.Profunctor.Traversing", ''Data.Profunctor.Traversing.Traversing)
-  , ('Profunctors, "Data.Profunctor.Closed", ''Data.Profunctor.Closed.Closed)
-  , ('Profunctors, "Data.Profunctor.Choice", ''Data.Profunctor.Choice.Cochoice)
-  , ('Profunctors, "Data.Profunctor.Choice", ''Data.Profunctor.Choice.Choice)
-  , ('Profunctors, "Data.Profunctor.Strong", ''Data.Profunctor.Strong.Costrong)
-  , ('Profunctors, "Data.Profunctor.Strong", ''Data.Profunctor.Strong.Strong)
-  , ('InvariantPackage, "Data.Functor.Invariant", ''Data.Functor.Invariant.Invariant)
-  , ('FunctorCombinators, "Data.Functor.Invariant.Inplicative", ''Data.Functor.Invariant.Inplicative.Inply)
-  , ('FunctorCombinators, "Data.Functor.Invariant.Inplicative", ''Data.Functor.Invariant.Inplicative.Inplicative)
-  , ('FunctorCombinators, "Data.Functor.Invariant.Internative", ''Data.Functor.Invariant.Internative.Inalt)
-  , ('FunctorCombinators, "Data.Functor.Invariant.Internative", ''Data.Functor.Invariant.Internative.Inplus)
-  , ('FunctorCombinators, "Data.Functor.Invariant.Internative", ''Data.Functor.Invariant.Internative.Internative)
-  , ('SemialignPackage, "Data.Zip", ''Data.Zip.Unzip)
-  , ('SemialignPackage, "Data.Zip", ''Data.Zip.Zip)
-  , ('SemialignPackage, "Data.Zip", ''Data.Zip.Repeat)
-  , ('SemialignPackage, "Data.Align", ''Data.Align.Semialign)
-  , ('SemialignPackage, "Data.Align", ''Data.Align.Align)
-  , ('SemialignPackage, "Data.Align", ''Data.Align.Unalign)
-  , ('SemialignPackage, "Data.Crosswalk", ''Data.Crosswalk.Crosswalk)
-  , ('Keys, "Data.Key", ''Data.Key.Keyed)
-  , ('Keys, "Data.Key", ''Data.Key.Zip)
-  , ('Keys, "Data.Key", ''Data.Key.ZipWithKey)
-  , ('Keys, "Data.Key", ''Data.Key.Lookup)
-  , ('Keys, "Data.Key", ''Data.Key.Indexable)
-  , ('Keys, "Data.Key", ''Data.Key.Adjustable)
-  , ('Keys, "Data.Key", ''Data.Key.FoldableWithKey)
-  , ('Keys, "Data.Key", ''Data.Key.FoldableWithKey1)
-  , ('Keys, "Data.Key", ''Data.Key.TraversableWithKey)
-  , ('Keys, "Data.Key", ''Data.Key.TraversableWithKey1)
-  , ('IndexedTraversable, "Data.Functor.WithIndex", ''Data.Functor.WithIndex.FunctorWithIndex)
-  , ('IndexedTraversable, "Data.Foldable.WithIndex", ''Data.Foldable.WithIndex.FoldableWithIndex)
-  , ('IndexedTraversable, "Data.Traversable.WithIndex", ''Data.Traversable.WithIndex.TraversableWithIndex)
-  , ('SemialignPackage, "Data.Semialign.Indexed", ''Data.Semialign.Indexed.SemialignWithIndex)
-  , ('SemialignPackage, "Data.Semialign.Indexed", ''Data.Semialign.Indexed.ZipWithIndex)
-  , ('SemialignPackage, "Data.Semialign.Indexed", ''Data.Semialign.Indexed.RepeatWithIndex)
-  , ('WitherablePackage, "Witherable", ''Witherable.Filterable)
-  , ('WitherablePackage, "Witherable", ''Witherable.Witherable)
-  , ('WitherablePackage, "Witherable", ''Witherable.FilterableWithIndex)
-  , ('WitherablePackage, "Witherable", ''Witherable.WitherableWithIndex)
-  , ('DistributivePackage, "Data.Distributive", ''Data.Distributive.Distributive)
-  , ('Adjunctions, "Data.Functor.Rep", ''Data.Functor.Rep.Representable)
-  , ('Adjunctions, "Data.Functor.Adjunction", ''Data.Functor.Adjunction.Adjunction)
-  , ('Adjunctions, "Data.Functor.Contravariant.Rep", ''Data.Functor.Contravariant.Rep.Representable)
-  , ('Adjunctions, "Data.Functor.Contravariant.Adjunction", ''Data.Functor.Contravariant.Adjunction.Adjunction)
-  , ('ComonadPackage, "Control.Comonad", ''Control.Comonad.ComonadApply)
-  , ('ComonadPackage, "Control.Comonad.Env.Class", ''Control.Comonad.Env.Class.ComonadEnv)
-  , ('ComonadPackage, "Control.Comonad.Store.Class", ''Control.Comonad.Store.Class.ComonadStore)
-  , ('ComonadPackage, "Control.Comonad.Traced.Class", ''Control.Comonad.Traced.Class.ComonadTraced)
-  ])
+[declareClasses|
+  Data.Functor.Functor
+  Data.Functor.Apply.Apply
+  Control.Applicative.Applicative
+  Data.Functor.Alt.Alt
+  Data.Functor.Plus.Plus
+  Data.Functor.Bind.Bind
+  Control.Monad.Monad
+  Control.Applicative.Alternative
+  Control.Monad.MonadPlus
+  Control.Monad.Fail.MonadFail
+  Control.Monad.Fix.MonadFix
+  Control.Monad.Zip.MonadZip
+  Data.Semigroup.Semigroup
+  Data.Monoid.Monoid
+  Data.Foldable.Foldable
+  Data.Foldable1.Foldable1
+  Data.Traversable.Traversable
+  Data.Semigroup.Traversable.Traversable1
+  Data.Bifunctor.Bifunctor
+  Data.Bifoldable.Bifoldable
+  Data.Bitraversable.Bitraversable
+  Data.Functor.Extend.Extend
+  Control.Comonad.Comonad
+  Data.Semigroupoid.Semigroupoid
+  Control.Category.Category
+  Control.Arrow.Arrow
+  Control.Arrow.ArrowChoice
+  Control.Arrow.ArrowApply
+  Control.Arrow.ArrowLoop
+  Control.Arrow.ArrowZero
+  Control.Arrow.ArrowPlus
+  Data.Functor.Contravariant.Contravariant
+  Data.Functor.Contravariant.Divise.Divise
+  Data.Functor.Contravariant.Divisible.Divisible
+  Data.Functor.Contravariant.Decide.Decide
+  Data.Functor.Contravariant.Conclude.Conclude
+  Data.Functor.Contravariant.Divisible.Decidable
+  Data.Profunctor.Profunctor
+  Data.Profunctor.Product.SumProfunctor
+  Data.Profunctor.Product.ProductProfunctor
+  Data.Profunctor.Mapping.Mapping
+  Data.Profunctor.Traversing.Traversing
+  Data.Profunctor.Closed.Closed
+  Data.Profunctor.Choice.Cochoice
+  Data.Profunctor.Choice.Choice
+  Data.Profunctor.Strong.Costrong
+  Data.Profunctor.Strong.Strong
+  Data.Functor.Invariant.Invariant
+  Data.Functor.Invariant.Inplicative.Inply
+  Data.Functor.Invariant.Inplicative.Inplicative
+  Data.Functor.Invariant.Internative.Inalt
+  Data.Functor.Invariant.Internative.Inplus
+  Data.Functor.Invariant.Internative.Internative
+  Data.Zip.Unzip
+  Data.Zip.Zip
+  Data.Zip.Repeat
+  Data.Align.Semialign
+  Data.Align.Align
+  Data.Align.Unalign
+  Data.Crosswalk.Crosswalk
+  Data.Key.Keyed
+  Data.Key.Zip
+  Data.Key.ZipWithKey
+  Data.Key.Lookup
+  Data.Key.Indexable
+  Data.Key.Adjustable
+  Data.Key.FoldableWithKey
+  Data.Key.FoldableWithKey1
+  Data.Key.TraversableWithKey
+  Data.Key.TraversableWithKey1
+  Data.Functor.WithIndex.FunctorWithIndex
+  Data.Foldable.WithIndex.FoldableWithIndex
+  Data.Traversable.WithIndex.TraversableWithIndex
+  Data.Semialign.Indexed.SemialignWithIndex
+  Data.Semialign.Indexed.ZipWithIndex
+  Data.Semialign.Indexed.RepeatWithIndex
+  Witherable.Filterable
+  Witherable.Witherable
+  Witherable.FilterableWithIndex
+  Witherable.WitherableWithIndex
+  Data.Distributive.Distributive
+  Data.Functor.Rep.Representable
+  Data.Functor.Adjunction.Adjunction
+  Data.Functor.Contravariant.Rep.Representable
+  Data.Functor.Contravariant.Adjunction.Adjunction
+  Control.Comonad.ComonadApply
+  Control.Comonad.Env.Class.ComonadEnv
+  Control.Comonad.Store.Class.ComonadStore
+  Control.Comonad.Traced.Class.ComonadTraced
+|]
 
 -- | Names of the six equivalent mathematical presentations.
 data PresentationId = Semigroupal | Monoidal | SumPairing | SumUnit | Join | UnitAndJoin | ExternalForm Text
@@ -186,13 +186,7 @@ data ConceptId = Class ClassId | Form PresentationId
 
 -- | A stable URL and JSON key, including the original punctuation.
 conceptName :: ConceptId -> Text
--- Qualify only collisions. These spellings are shared by values, map keys
--- and routes. The module still links to the original unqualified class.
-conceptName (Class KeyZip) = "Key.Zip"
-conceptName (Class ContraRepresentable) = "Contra.Representable"
-conceptName (Class ContraAdjunction) = "Contra.Adjunction"
-conceptName (Class (ExternalClass t)) = t
-conceptName (Class c) = T.pack (show c)
+conceptName (Class c) = classIdentifier c
 conceptName (Form SumPairing) = "Sum pairing"
 conceptName (Form SumUnit) = "Sum unit"
 conceptName (Form UnitAndJoin) = "Unit & join"
@@ -253,6 +247,11 @@ packageName Adjunctions = "adjunctions"
 packageName WitherablePackage = "witherable"
 packageName DistributivePackage = "distributive"
 packageName IndexedTraversable = "indexed-traversable"
+
+knownPackage :: Text -> Package
+knownPackage name = case [p | p <- localIds, packageName p == name] of
+  [p] -> p
+  _ -> error ("Unknown class source package " ++ T.unpack name)
 
 instance ToJSON Package where toJSON = String . packageName
 instance FromJSON Package where parseJSON = withText "package" (parseName packageName ExternalPackage)
