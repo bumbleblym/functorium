@@ -13,6 +13,22 @@
         ghc = pkgs.haskellPackages.ghc.version;
         text = builtins.readFile file;
       };
+      # Sort the two scratch databases after nixpkgs has registered all
+      # dependencies. Leave the compiler and user package databases alone.
+      packageOrder = pkgs:
+        let
+          order = pkgs.runCommand "order-package-db" {
+            nativeBuildInputs = [ pkgs.haskellPackages.ghc ];
+          } ''
+            ghc -package ghc-boot -package Cabal -outputdir . ${./nix/PackageDb.hs} -o "$out"
+          '';
+        in ''
+          ${order} "$setupPackageConfDir/package.cache" "$packageConfDir/package.cache"
+        '';
+      haskellPackage = pkgs: args:
+        (pkgs.haskellPackages.mkDerivation args).overrideAttrs {
+          postSetupCompilerEnvironment = packageOrder pkgs;
+        };
       # The suites are compiled against Cabal's installed dependencies.
       # Their execution depends on the edition, independently of compilation.
       installSuites = file: ''
@@ -32,7 +48,7 @@
             else pkgs.haskellPackages.${name};
           resolve = group: map lookup (pkgs.lib.remove pname (deps.${group} or []));
         in
-        (pkgs.haskellPackages.mkDerivation {
+        (haskellPackage pkgs {
         inherit pname src;
         version = "0.1.0.0";
         # Linux supplies shared libraries already. Link the temporary Cabal
@@ -196,6 +212,14 @@
           (fs.fileFilter (f: f.hasExt "json") ./src/Functorium)
           (fs.fileFilter (f: f.hasExt "json") ./src/laws)
         ]); } ''ln -s "$src" "$out"'';
+        registration = pkgs.runCommand "functorium-registration" {
+          nativeBuildInputs = [ pkgs.haskellPackages.ghc ];
+          inherit (pkgs.haskellPackages) assoc tagged;
+          postSetupCompilerEnvironment = packageOrder pkgs;
+        } ''
+          source ${./test/package-order.sh}
+          touch "$out"
+        '';
         core = library pkgs {
           pname = "functorium-core";
           src = source ./src/core ./src/core;
@@ -231,7 +255,7 @@
         tests = let
           file = ./test/functorium-tests.cabal;
           deps = dependencies pkgs file;
-        in (pkgs.haskellPackages.mkDerivation {
+        in (haskellPackage pkgs {
           pname = "functorium-tests";
           version = "0.1.0.0";
           src = source ./test (fs.unions [ file (fs.fileFilter (f: f.hasExt "hs") ./test) ]);
@@ -290,7 +314,7 @@
         review = let
           file = ./review/functorium-review.cabal;
           deps = dependencies pkgs file;
-        in pkgs.haskellPackages.mkDerivation {
+        in haskellPackage pkgs {
           pname = "functorium-review";
           version = "0.1.0.0";
           src = source ./review (fs.unions [ file ./review/Main.hs ./review/Review ]);
@@ -444,7 +468,7 @@
           packages = self.packages.${pkgs.stdenv.hostPlatform.system};
           expected = ./published/export.json;
         in {
-          inherit (packages) core evidence;
+          inherit (packages) core evidence registration;
           laws = (pkgs.runCommand "functorium-laws-check" {
             LC_ALL = "C.UTF-8";
             FUNCTORIUM_DATA = packages.lawData;

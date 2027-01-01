@@ -49,7 +49,16 @@ def check_derivations(drvs, edges):
     graph = {names[key]: {names[k] for k in d["inputs"]["drvs"] if k in names}
              for key, d in drvs.items()}
     verify(graph, edges)
+    # A dependent's derivation changes with its inputs even if its own
+    # package database missed the hook exercised by the registration check.
+    hook = "postSetupCompilerEnvironment"
+    order, = (d["env"][hook] for k, d in drvs.items() if names[k] == "registration")
+    assert order.strip()
     for key, d in drvs.items():
+        if setup := d["env"].get("setupCompilerEnvironmentPhase"):
+            assert d["env"].get(hook) == order, names[key]
+            _, recache, after = setup.rpartition("recache")
+            assert recache and f"runHook {hook}" in after, names[key]
         if names[key] in {"web", "sources"}:
             assert not any("-ghc-" in k for k in d["inputs"]["drvs"]), names[key]
 
@@ -106,6 +115,8 @@ def input_controls(system, edges):
         checked = {"testedCatalogue", "catalogue-check"}
         produced = {"catalogue", "publication"} | checked
         expect("README.md", set())
+        expect("nix/PackageDb.hs", set(edges) - {"web"})
+        expect("test/package-order.sh", {"registration"})
         expect("test/Checked.hs", {"tests"} | checked)
         expect("test/runtime.sh", checked)
         expect("src/laws/readings.json", {"laws-check", "sources"} | produced)

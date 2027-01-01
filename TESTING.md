@@ -435,6 +435,21 @@ Build and verify the revision-stamped site separately. The
 the [store controls](test/nix_outputs_test.py) exercise signed outputs
 and damaged archives in disposable Nix stores.
 
+Two runners can enumerate the same package files in different orders.
+The pinned GHC lacks the upstream fixes that sort
+[units before linking](https://gitlab.haskell.org/ghc/ghc/-/issues/26838)
+and [usages in interface files](https://gitlab.haskell.org/ghc/ghc/-/issues/26877).
+The [workaround](nix/PackageDb.hs) sorts registrations by full unit ID in
+both private databases, one for Cabal’s Setup and one for the target.
+It keeps the compiler and package manager views in the same order.
+
+The [registration check](test/package-order.sh) runs two clean builds
+with the same registrations in opposite orders (`nix build .#registration`).
+Verify that the orders differ before sorting. Require byte-identical
+interfaces and linked binaries. Once the pinned GHC includes both fixes,
+remove the workaround only if this comparison passes without it on
+both Linux architectures. Keep the reversed-registration check.
+
 ### Release gates
 
 [Testing](#testing) › [Release workflow](#release-workflow) › Release gates
