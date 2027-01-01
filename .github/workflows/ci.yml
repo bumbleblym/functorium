@@ -130,6 +130,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Fetch this run's Pages archive and prepare the browser
         env:
           GH_TOKEN: ${{ github.token }}
@@ -155,15 +156,24 @@ jobs:
           mkdir dist
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C dist
           test "$(cat dist/revision.txt)" = "$GITHUB_SHA"
-      - name: Verify rendering and interactions
+      - name: Verify browser coverage for these inputs
+        id: coverage
         env:
+          GH_TOKEN: ${{ github.token }}
           ENGINE: ${{ matrix.engine }}
         run: |
           python=python3
           if [[ "$ENGINE" != chrome ]]; then
             python="$RUNNER_TEMP/browsers/bin/python"
           fi
-          exec "$python" -B test/browsers.py --hosted "$ENGINE"
+          exec "$python" -B test/browser_reuse.py "$ENGINE"
+      - name: Record browser result
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.coverage.outputs.artifact }}
+          path: ${{ runner.temp }}/browser-result.json
+          if-no-files-found: error
+          retention-days: 30
 
   verification:
     name: Require complete verification

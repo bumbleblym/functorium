@@ -343,8 +343,8 @@ For instance, a longer label in the shared catalogue needs both `text`
 and `assets`. An import change to fix that load adds `startup`. Choose
 the affected engine and add groups for any other affected behaviour.
 For a producer change also select the relevant [component checks](#component-checks).
-These selections only shorten feedback during development. The hosted
-browser matrix always tests the complete candidate.
+These selections only shorten feedback during development. Every hosted
+browser job must establish full coverage under the [release gates](#release-gates).
 
 The [focused runner](test/focus.py) repeats local diagnostics at the end,
 even when another check fails. Inspect the original samples before pushing.
@@ -414,8 +414,34 @@ clear a failure.
 **On GitHub Actions**, also enforce load and action deadlines, page CPU
 limits and the severe stall limit on every live sample, including press
 feedback. These measurements are diagnostic locally. The full browser
-suite is authoritative on Actions. It runs against the candidate's
-Pages archive.
+suite is authoritative on Actions. Each browser job fetches the new
+Pages archive and checks the exact bytes of `revision.txt` against the
+candidate commit. A wrong stamp fails the job.
+
+A first-attempt candidate push can [reuse a hosted result](test/browser_reuse.py)
+independently for each engine. Compare the [site and harness](test/browser_inputs.py)
+and the [installed runtime](test/browser_runtime.py) after setup. The key covers
+
+- every site path and file except the root revision marker
+- the workflows and browser inputs, including fixtures, dependency locks,
+  harnesses and controls under `.github/` and `test/` apart from Haskell tests
+- the engine, hosted image, architecture, kernel, installed package versions,
+  browser payloads, Python, isolated wheels and rendering settings.
+
+Keep browser inputs within these boundaries. Extend the key before adding
+a dependency elsewhere. The result identifies a software environment.
+Processor model and scheduling can still vary between hosted machines.
+
+Only a fresh full pass can supply a reusable result. Check its immutable
+artifact against the Actions digest and the exact expected contents.
+Verify the original checkout's test inputs, successful first-attempt
+candidate and deployment from main at that ancestor. A hit links directly
+to the original run and cannot extend its 30-day retention. Any changed
+input, missing evidence or inconclusive lookup runs the full suite.
+Pull requests, manual runs and main's fallback also run it in full.
+[Controls](test/browser_reuse_test.py) exercise both paths, including
+failed harnesses, skipped publication and a validly hashed second-hand
+result.
 
 Promotion requires successful full local Linux verification and the
 complete hosted gate on the same revision. Match the candidate ID in
@@ -431,7 +457,7 @@ The [CI workflow](.github/workflows/ci.yml) and
 [promotion checks](test/promote.py) inspect the actual jobs and steps.
 A successful matrix summary can hide a missing browser. Require exactly
 one complete successful job per engine on the first attempt, with
-checkout, archive preparation and verification in order. The
+checkout, archive preparation, verification and result recording in order. The
 [controls](test/promote_test.py) remove work, permit failures or
 substitute incomplete harnesses while retaining an apparent success.
 

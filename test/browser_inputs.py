@@ -31,12 +31,22 @@ def _digest(files):
     return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
 
 
-def site_digest(root: Path, revision: str) -> str:
+def check_revision(root: Path, revision: str) -> Path:
     marker = root / "revision.txt"
-    files = dict(_tree(root))
-    if (not re.fullmatch("[0-9a-f]{40}", revision) or files.get(marker) not in ("file", "exec")
+    try:
+        info = marker.lstat()
+    except FileNotFoundError as exc:
+        raise ValueError("Missing Pages revision") from exc
+    if (not re.fullmatch("[0-9a-f]{40}", revision)
+            or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
             or marker.read_bytes() != (revision + "\n").encode()):
         raise ValueError(f"Expected {revision} in {marker}")
+    return marker
+
+
+def site_digest(root: Path, revision: str) -> str:
+    marker = check_revision(root, revision)
+    files = dict(_tree(root))
     return _digest((path.relative_to(root).as_posix(), mode, b"" if mode == "dir" else path.read_bytes())
                    for path, mode in files.items() if path != marker)
 

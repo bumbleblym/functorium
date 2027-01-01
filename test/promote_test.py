@@ -51,8 +51,15 @@ def guard(workflow):
     assert '        engine: ${{ fromJSON(needs.web.outputs.engines) }}' in browser
     assert browser.count('          ENGINE: ${{ matrix.engine }}') == 2
     unconditional(browser, BROWSER_STEPS)
-    render = browser.index('      - name: ' + BROWSER_STEPS[-1])
-    script = browser[browser.index('        run: |', render)+1:]
+    render = browser.index('      - name: ' + BROWSER_STEPS[-2])
+    upload = browser.index('      - name: ' + BROWSER_STEPS[-1])
+    script = browser[browser.index('        run: |', render)+1:upload]
+    assert script[-1].strip() == 'exec "$python" -B test/browser_reuse.py "$ENGINE"'
+    assert '          fetch-depth: 0' in browser[:render]
+    assert '          GH_TOKEN: ${{ github.token }}' in browser[render:upload]
+    assert '          name: ${{ steps.coverage.outputs.artifact }}' in browser[upload:]
+    assert '          path: ${{ runner.temp }}/browser-result.json' in browser[upload:]
+    assert '          if-no-files-found: error' in browser[upload:]
     gate = job('verification')
     assert '    name: ' + GATE in gate
     assert '    if: ${{ always() }}' in gate
@@ -80,7 +87,10 @@ def exercise_hosted():
         python.symlink_to(sys.executable)
         test = root / 'test'
         test.mkdir()
-        (test / 'browsers.py').symlink_to(Path('test/browsers.py').resolve())
+        (test / 'browser_reuse.py').symlink_to(Path('test/browser_reuse.py').resolve())
+        (root / 'dist').mkdir()
+        stamp = root / 'dist/revision.txt'
+        stamp.write_text(sha + '\n')
         for script in ('render.py', 'browser.py'):
             (test / script).write_text("""
 import os, sys
@@ -91,7 +101,7 @@ workers = int(args.pop(args.index('--workers') + 1))
 args.remove('--workers')
 expected = ['test/browser.py', 'google-chrome'] if engine == 'chrome' else ['test/render.py', engine]
 assert args == expected and workers > 0, sys.argv
-assert os.environ['GITHUB_ACTIONS'] == 'true'
+assert os.environ['GITHUB_ACTIONS'] == 'true' and 'GH_TOKEN' not in os.environ
 fault = os.environ['FAULT']
 print('Budget started', engine)
 if fault != 'budget':
@@ -108,7 +118,10 @@ sys.exit(17 if fault == 'late' else 0)
 """)
 
         def exercise(engine, fault):
-            env = dict(os.environ, ENGINE=engine, RUNNER_TEMP=tmp, GITHUB_ACTIONS='true', FAULT=fault)
+            env = dict(os.environ, ENGINE=engine, RUNNER_TEMP=tmp, GITHUB_ACTIONS='true', FAULT=fault,
+                       GH_TOKEN='private', GITHUB_SHA=sha, GITHUB_EVENT_NAME='pull_request', GITHUB_RUN_ID='99',
+                       GITHUB_RUN_ATTEMPT='1', GITHUB_REPOSITORY=repo,
+                       GITHUB_OUTPUT=str(root / 'out'), GITHUB_STEP_SUMMARY=str(root / 'summary'))
             return subprocess.run(['bash', '-ec', browser_step], cwd=root, env=env,
                                   capture_output=True, text=True)
 
@@ -119,6 +132,9 @@ sys.exit(17 if fault == 'late' else 0)
                                      ('unfinished', 1, 'unfinished'), ('late', 17, 'after harness completion')]:
             failed = exercise('chrome', fault)
             assert failed.returncode == status and cause in failed.stderr, failed
+        stamp.write_text(sha + '\n\n')  # command substitution trims both newlines
+        wrong = exercise('chrome', '')
+        assert wrong.returncode and 'Harness finished' not in wrong.stdout, wrong
 
 
 exercise_hosted()
@@ -140,6 +156,9 @@ key, names = subprocess.check_output(['python3','-B','test/browsers.py','--engin
 assert key == "engines" and sorted(json.loads(names)) == sorted(ENGINES)
 reject_change('engine: ${{ fromJSON(needs.web.outputs.engines) }}', 'engine: [chrome]')
 reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
+reject_change('test/browser_reuse.py "$ENGINE"', 'test/browser_reuse.py chrome')
+reject_change('steps.coverage.outputs.artifact', 'matrix.engine')
+reject_change('if-no-files-found: error', 'if-no-files-found: warn')
 for key in ('browser', 'verification'):
     reject_change('  ' + key + ':\n', '  ' + key + ':\n    continue-on-error: true\n')
 for name in set(BROWSER_STEPS + GATE_STEPS):

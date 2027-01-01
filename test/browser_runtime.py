@@ -70,14 +70,9 @@ def registry(engine):
     # auxiliary binaries. Do not run install, validation or a browser version probe.
     import playwright
     node = Path(playwright.__file__).parent / "driver/node"
-    script = """
-const {join, dirname} = require('node:path')
-const {registry} = require(join(dirname(process.execPath), 'package/lib/coreBundle.js')).registry
-const selected = registry.resolveBrowsers([process.argv[1]], {shell: 'only'})
-console.log(JSON.stringify(selected.map(x =>
-  [x.browserName, x.browserVersion, x.directory, x.executablePath()])))
-"""
-    return json.loads(subprocess.check_output([node, "-e", script, engine], timeout=15))
+    return json.loads(subprocess.check_output(
+        [node, "test/prepare-browser.cjs", engine, "--manifest"], timeout=15))
+
 
 
 def installations(engine, native):

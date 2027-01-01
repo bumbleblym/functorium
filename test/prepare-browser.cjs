@@ -4,7 +4,12 @@
 const { join, dirname } = require('node:path')
 const { registry } = require(join(dirname(process.execPath), 'package/lib/coreBundle.js')).registry
 const executables = registry.resolveBrowsers([process.argv[2]], { shell: 'only' })
-registry.install(executables).catch(error => {
-  console.error(error)
-  process.exitCode = 1
-})
+if (process.argv[3] === '--manifest') {
+  console.log(JSON.stringify(executables.map(x =>
+    [x.browserName, x.browserVersion, x.directory, x.executablePath()])))
+} else {
+  registry.install(executables).catch(error => {
+    console.error(error)
+    process.exitCode = 1
+  })
+}

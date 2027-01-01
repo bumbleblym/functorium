@@ -12,16 +12,20 @@ import zipfile
 from browsers import ENGINES
 
 
-def candidate(run, repo, sha):
+def successful_push(run, repo, sha, branch):
     return (run['head_repository']['full_name'] == repo and run['head_sha'] == sha
-            and run['head_branch'] == 'candidate/' + sha and run['event'] == 'push'
+            and run['head_branch'] == branch and run['event'] == 'push'
             and run['path'] == '.github/workflows/ci.yml' and run['run_attempt'] == 1
             and run['status'] == 'completed' and run['conclusion'] == 'success')
 
 
+def candidate(run, repo, sha):
+    return successful_push(run, repo, sha, 'candidate/' + sha)
+
+
 CHECKOUT = 'Check out the tested revision'
 BROWSER_STEPS = (CHECKOUT, "Fetch this run's Pages archive and prepare the browser",
-                 'Verify rendering and interactions')
+                 'Verify browser coverage for these inputs', 'Record browser result')
 REVIEW_STEPS = ('Verify site checks', 'Publish catalogue review')
 GATE = 'Require complete verification'
 GATE_STEPS = (CHECKOUT, 'Require native, site and browser coverage or verified promotion')
@@ -108,9 +112,9 @@ def archive(artifact, data, sha):
     return payload
 
 
-def actions(repo, path):
+def actions(repo, path, *, timeout=None):
     return subprocess.check_output(['gh', 'api', f'repos/{repo}/actions/{path}'],
-                                   stderr=subprocess.DEVNULL)
+                                   stderr=subprocess.DEVNULL, timeout=timeout)
 
 
 def jobs_for(repo, run_id):
