@@ -123,6 +123,29 @@ check = do
   rejected "Removed or edited record" (assess before (M.insert "record" "" before) [])
   rejected "edited judgements" (assess before (amend (revisions [batch Nothing "rewritten"])) [])
   rejected "Missing judgement predecessor" (assess before (amend (adjust 2)) [])
+  -- Change one layer at a time. An interpretation change in the same
+  -- fixture must not mask missing record or judgement guards.
+  let extra = (["target","new"],Bool True)
+      reading = M.insert "record" (render (extra:rows))
+      revision = M.insert "judgements" (render (adjust 1))
+      wrong (["judgement",key,Number 2],v) = (["judgement",key,Number 3],v)
+      wrong fact = fact
+  rejected "Wrong judgement revision" (assess before (amend (map wrong (adjust 1))) [])
+  rejected "Truncated review" (assess before (M.adjust (<> "truncated") "judgements" before) [])
+  rejected "Refactor changed catalogue facts" (assess before (reading before) ["refactor"])
+  rejected "Refactor changed catalogue facts" (assess before (revision before) ["refactor"])
+  rejected "Removed or edited record" (assess before (M.delete "record" before) ["content"])
+  rejected "edited judgements" (assess before (M.delete "judgements" before) ["interpretation"])
+  expect (assess before (reading changed) [] == Right "new source or judgement, interpretation changed" &&
+          assess before (reading changed) ["content"] ==
+            Right "new source or judgement, interpretation changed, declared content" &&
+          assess before (revision changed) ["interpretation"] ==
+            Right "new source or judgement, interpretation changed, unused declaration interpretation")
+    "Lost the evidence for an interpretation change"
+  expect (assess before content ["content"] == Right "editorial content changed, declared content" &&
+          assess before (revision before) ["content"] == Right "new source or judgement, declared content" &&
+          assess a b ["content"] == Right "export changed, unused declaration content")
+    "Misclassified the content declaration"
   let ident = "class/p/M/Zip"
       alias = "M.Zip"
       label = "class/functorium/Functorium.Hierarchy/Band"

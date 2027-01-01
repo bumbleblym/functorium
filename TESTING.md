@@ -163,6 +163,18 @@ The guard applies the interpretation rule even without a declaration.
 The report flags an unused declaration. No declaration permits deleting
 a published fact from the reading or rewriting a judgement.
 
+The [policy controls](review/Review/Controls.hs) exercise each branch
+of `assess` with independent changes.
+
+| Rule | Control |
+|---|---|
+| One declaration | Accept a repeated value. Reject blank, unknown and conflicting values. |
+| Preserve the record and ledger | Delete a layer or rewrite a decision, even under a declaration. |
+| Require a revision chain | Truncate a row, misnumber the successor or omit its predecessor. Accept the next revision. |
+| Keep refactors exact | Change just one of the five layers at a time, including an export-only change. |
+| Explain an interpretation change | Reject it alone, with editorial changes or with only a content declaration. Accept a new reading, a new judgement or an explicit interpretation declaration. |
+| Report intent | Check the verdict for no change, used and unused declarations, including an interpretation already explained by a judgement. |
+
 The [candidate printer](review/Review/Print.hs) must preserve every
 fact, its identity and the order of its arguments. Reading the text
 back must recover the same facts exactly once. The export layer also
