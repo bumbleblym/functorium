@@ -7,6 +7,9 @@ from subprocess import check_output
 from urllib.parse import unquote, urlsplit
 
 
+RELEASE_COMMAND = "\x00candidate command"
+
+
 def prose(path, source):
     """Keep link labels containing code, but ignore links and headings inside it."""
     lines = []
@@ -15,6 +18,8 @@ def prose(path, source):
         if fence:
             if fence.fullmatch(line):
                 fence = None
+            elif re.search(r"(?:--candidate\b|refs/heads/candidate/)", line):
+                lines.append(RELEASE_COMMAND)
         elif start := re.match(r"^ {0,3}(`{3,}|~{3,})", line):
             token = start[1]
             fence = re.compile(rf" {{0,3}}{token[0]}{{{len(token)},}}\s*")
@@ -73,8 +78,8 @@ def tree(path, text):
             raise ValueError(f"{path}: {title} should start with {expected} or a summary followed by it")
     if path == Path("README.md"):
         # Readers can land directly on either half of the release commands.
-        for section in ("Linux checks", "Pages publication"):
-            if "](AGENTS.md#deliver-the-release)" not in " ".join(bodies.get(section, [])):
+        for section, body in bodies.items():
+            if RELEASE_COMMAND in body and "](AGENTS.md#deliver-the-release)" not in " ".join(body):
                 raise ValueError(f"{path}: {section} must link to the release rules in AGENTS.md")
     return anchors
 
@@ -100,6 +105,21 @@ def check(sources, tracked):
 
 
 def controls():
+    # Detect the commands even under a new section name. Another section
+    # with a valid link cannot cover a reader landing directly here.
+    for command in ("test/linux.py --candidate rev", "git push origin rev:refs/heads/candidate/rev"):
+        page = Path("README.md")
+        source = ("# Commands\n[Guide](#guide)\n## Guide\n[Commands](#commands) › Guide\n"
+                  "[Rules](AGENTS.md#deliver-the-release)\n```sh\n" + command + "\n```\n")
+        tree(page, prose(page, source))
+        try:
+            tree(page, prose(page, source.replace("[Rules](AGENTS.md#deliver-the-release)", "Rules")))
+        except ValueError as error:
+            if "link to the release rules" not in str(error):
+                raise
+        else:
+            raise AssertionError("Missing release link next to " + command)
+
     chapter = Path("guide/start.md")
     book = {
         Path("book.md"): "# Book\n[Start](guide/start.md#one)\n",
