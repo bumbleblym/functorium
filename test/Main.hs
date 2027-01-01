@@ -531,7 +531,7 @@ main = do
 
 exampleEdition :: Dated (Text.Text, Int)
 exampleEdition = case ourStatements (lawRecord catalogue) of
-  s:_ -> observed s
+  s:_ -> ("new-test-observation",1) <$ observed s
   [] -> error "Missing dated editorial reading"
 
 checkHierarchy :: IO ()
@@ -541,7 +541,7 @@ checkHierarchy = do
       own = ourStatements record
       extra q a = own ++ [EditorialStatement q (Proposes a :| []) exampleEdition]
       reject xs = isLeft (hierarchy catalogue { lawRecord = record { ourStatements = xs } })
-      -- Never shift the indices addressed by later corrections.
+      -- Replacing a claim preserves the address used by later corrections.
       replacing a d = [p { conclusions = fmap (\x -> if x == Proposes a then d else x) (conclusions p) } | p <- own]
       key = "edge/Strong/Arrow"
       old = H.previous ev
