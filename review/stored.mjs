@@ -1,6 +1,7 @@
 // Both sides use this codec. Check the inverse against the authored trees,
 // including unvisited slots, empty readings, batch receipts and older editions.
 import assert from 'node:assert/strict'
+import {classDictionary, qualifyJudgements} from './references.mjs'
 import { json, checked, parse } from './text.mjs'
 
 const ordered = xs => xs.map(json).sort().map(s => JSON.parse(s))
@@ -108,7 +109,8 @@ function unorderedRecord(data) {
   return copy
 }
 
-export function stored(record, ledger) {
+export function stored(record, ledger, wire) {
+  if (wire) ledger = qualifyJudgements(ledger, classDictionary(wire))
   const readings = checked(recordFacts(record))
   assert.deepStrictEqual(unorderedRecord(restoreRecord(parse(readings))), unorderedRecord(record),
     'Reading lost data in print')

@@ -55,3 +55,15 @@ const book = (symbols,n) => ({symbols,blocks:[{owner:{set:'Example'},definitions
 const one = laws(book([[sym]],0))
 assert.deepStrictEqual(laws(book([[{name:'A'}],[sym]],1)),one)
 assert.notDeepStrictEqual(laws(book([[{...sym,name:'B'}]],0)),one)
+
+// An older dictionary used display labels. Only the typed reference moves.
+// Keep an identical spelling in the law name and signed trial identifier.
+const label='Key.Zip', id='class/keys/Data.Key/Zip'
+const labelEdition = cls => [{passage:'abc',statements:[{kind:'assertion',contents:[
+  {kind:'lawAt',contents:[{lawOwner:{class:cls},lawName:label}]},
+  {witness:'search/Key.Zip/Key.Zip/sample'}]}]}]
+const prior = [{...ledger[0],judgements:labelEdition(label)}]
+const migrated = [{...ledger[0],judgements:labelEdition(id)}]
+const dictionary = {concepts:{[id]:{kind:'class',anchor:label}}}
+assert.deepEqual(stored(source,prior,dictionary),stored(source,migrated,dictionary))
+assert.throws(()=>stored(source,prior,{concepts:{}}),/Unknown stored class/)
