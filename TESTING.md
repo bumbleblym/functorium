@@ -133,23 +133,19 @@ Vary the passage, its quoted span, the rendering and the printed law
 independently. Check that disagreements require an explanation. The
 reviewer's explanation itself remains a human judgement.
 
-Review the integrated candidate against the published edition at the
-branch point with main. Use the original pinned publication bytes and
-the candidate's locked build. Require its content and semantic digests
-to match the release pin. [Catalogue publication](README.md#catalogue-publication)
-includes an optional preview for work before the pin advances.
+Skip the local comparison and editorial review when the catalogue inputs
+are unchanged. These include the locked producer and its dependencies,
+readings, judgements, journey data, publication pins and the projections
+used for review. An unchanged pin alone says nothing about the producer.
 
-```sh
-nix develop .#review -c node review/compare.mjs result-review
-cat result-review/review.md
-cat result-review/catalogue.diff
-```
-
-CI publishes **catalogue-review**. Read the report and the final diff
+For changed inputs, review one diff from the published edition at the
+branch point with main to the integrated candidate. Use the report from
+[Catalogue publication](README.md#catalogue-publication) or CI’s
+**catalogue-review** artifact. Read `review.md` and `catalogue.diff`
 together. Trace changed interpretations to new passages and judgements.
-When the computation changes, explain it in the commit. Review finding
-titles, arguments and journey fields as editorial content. A change
-there cannot explain a change in interpretation.
+Explain a change to the computation in the commit that makes it.
+Review finding titles, arguments and journey fields as editorial content.
+A change there cannot explain a change in interpretation.
 
 The [candidate printer](review/Review/Print.hs) must preserve every
 fact, its identity and the order of its arguments. Reading the text
@@ -158,12 +154,10 @@ preserves empty containers, array order and display data outside the
 semantic comparison. The [projection controls](review/Review/Controls.hs)
 exercise the printer and the append-only rules independently.
 
-The [release checks](test/release_range.py) protect the publication
-boundary. A changed predecessor requires a new publication. A matching
-pin alone cannot establish that the candidate built successfully or
-reproduced the pinned output. Native x64 produces the review in the
-same Nix store as the compiled catalogue. The site job stays independent
-of GHC.
+Hosted x64 always compares the locked build with the pinned publication,
+checks the content and semantic hashes and produces the review. The
+[release checks](test/release_range.py) require a new publication for a
+changed predecessor. The site job stays independent of GHC.
 
 [Check the term](LAW.md#check-the-term) specifies what the types establish.
 Isolate a type error from a stale rendering. Exercise an ill-typed
@@ -312,49 +306,39 @@ points to a failure outside the completed work.
 
 [Testing](#testing) › Release workflow
 
-[Focused checks](#focused-checks) and the [Hosted probe](#hosted-probe)
-inform development.
-For a settled candidate, the [Local Linux workflow](#local-linux-workflow)
-and hosted CI run concurrently. [Native Nix outputs](#native-nix-outputs)
-can carry over between releases. [Release gates](#release-gates)
-determine eligibility for [Promotion](#promotion).
-[Interpreting timings](#interpreting-timings) separates the cost of
-verification from the work of the page.
+Use [Focused checks](#focused-checks) during development. The
+[Hosted probe](#hosted-probe) and [Local Linux workflow](#local-linux-workflow)
+help isolate specific problems. Hosted CI runs the full release checks
+and can reuse [Native Nix outputs](#native-nix-outputs) on identical inputs.
+[Release gates](#release-gates) determine eligibility for [Promotion](#promotion).
+See [Interpreting timings](#interpreting-timings) for performance investigations.
 
 ### Focused checks
 
 [Testing](#testing) › [Release workflow](#release-workflow) › Focused checks
 
-Select by what could break across views. A copy edit can move a control,
-and a bandwidth fix can change when a page becomes usable. Combine the
-applicable rows in the [browser command](README.md#browser-checks). It
-runs the count walk once and keeps all matching viewport and interaction
-cases within each selected group.
+Choose the smallest check that can expose the defect, including an
+[integration test](#integration-tests) where the risk crosses a boundary.
+For a producer change, select the relevant [component checks](#component-checks).
+Keep a passing result while its inputs and the behaviour it covers stay
+the same. Rerun affected checks after a fix.
 
-| Behaviour at risk | Selection | What to inspect |
-|---|---|---|
-| Text length, labels or font metrics | `text` | Coordinates at every size, folded and expanded sheets, typography and responsive layout |
-| Initial route, module loading or navigation | `startup` | Content at window load, interrupted navigation, inspectors, native Chrome at all sizes and the asset checks |
-| Shared scripts, styles or catalogue payload | `assets` | Requests on first use, appearance, cold loads in WebKit, Chrome and the selected engine |
-| Animation or gesture timing | `motion` | The selected engine's motion probe first, then selectors and feedback |
-| Journeys, filters and findings | `frontier` | Controls, phone and desktop reading |
-| Class relationships and overrides | `hierarchy` | Branches, settings and camera |
-| Cube manipulation | `cube` | Camera, wires and nested projections |
-| Operations and providers | `operations` | Formulae, disclosures and catalogue interactions |
-| A particular control or view | `--group` | Add its interaction groups, including both ends of a navigation change |
+Use [browser checks](README.md#browser-checks) when a change can affect
+readers. Select the relevant engines and groups. Follow shared changes
+into affected views and exercise both ends of a navigation change.
 
-For instance, a longer label in the shared catalogue needs both `text`
-and `assets`. An import change to fix that load adds `startup`. Choose
-the affected engine and add groups for any other affected behaviour.
-For a producer change select the relevant
-[component checks](#component-checks) too.
-These selections only shorten feedback during development. Every hosted
-browser job must establish full coverage under the [release gates](#release-gates).
+| Behaviour at risk | Examples of local checks |
+|---|---|
+| Quantities, inflection or accessible counts | `counts` walks the rendered views and labels |
+| Text fit, font metrics or layout | `coordinates`, `sheets`, `typography`, `layout` |
+| Initial route, navigation or asset loading | `appearance`, `catalogue`, native Chrome or a load probe |
+| Motion and gestures | `selectors`, `feedback`, the affected engine’s motion probe |
+| Journeys, filters and findings | `frontier_controls`, `frontier_phone`, `frontier_desktop` |
+| Hierarchy, cube or operations | `branches`, `settings`, `camera`, `nested`, `formula`, `catalogue` |
 
-The [focused runner](test/focus.py) repeats local diagnostics at the end,
-even when another check fails. Inspect the original samples before pushing
-and apply the [release gates](#release-gates). Follow the
-[project instructions](AGENTS.md#plan-the-work) for performance work.
+A changed plural can need both the count walk and a layout check.
+For wheel motion alone, check the journey controls and motion in the
+affected engine. Local selection never narrows hosted coverage.
 
 ### Hosted probe
 
@@ -369,39 +353,18 @@ functional matrix nor deployment and produces no promotable archive.
 
 [Testing](#testing) › [Release workflow](#release-workflow) › Local Linux workflow
 
-For a release, capture the reviewed commit once. Run the
-[Linux supervisor](test/linux.py) in a clean, detached Git worktree
-at that exact revision, with logs outside it. The `--candidate` option
-requires the complete local schedule and checks the checkout before any
-build and after both branches finish. The result identifies the candidate.
-Check the revision, lock and clean tree after each branch. A later edit
-in the development checkout cannot change the candidate's inputs.
+The [Linux supervisor](test/linux.py) uses the host toolchain for both
+schedules. Only hosted CI tests both architectures. Choose a local
+[component check](README.md#linux-checks) for distinct evidence, such as
+reproducing a registration-order failure. If a change could affect how
+the combined shell builds the site, compare its output with the package.
+CI checks the web shell’s output separately. Skip local repeats of
+rebuilds and shell checks on unchanged inputs.
 
-Use the same commit ID for the hosted candidate, promotion and live
-comparison. If a fix is needed, leave running checks undisturbed and
-verify the next candidate in its own worktree. Keep generated files
-local to each worktree. Locally both schedules use the host toolchain.
-Hosted jobs provide the independent architecture results.
-The flake defines the check inventory. The
-[dependency check](test/components.py) detects when a shared component
-would build under a different derivation. It also tests which inputs
-can invalidate each build. The exporter and its library build together
-in `.#functorium`. The catalogue and evidence suites build against the
-installed libraries in `.#tests`. The `.#testedCatalogue` check runs
-those binaries on current data independently of the expected publication
-hash. The release gate also checks that hash and the pinned site.
-Prepare pinned sources alongside independent builds. Start each
-component's reproducibility check as its inputs settle.
-After the catalogue comparison, rebuild the review executable with
-one core and compare its bytes. Parallel GHC can link local objects in
-completion order even with a stable package database.
-
-A cached result is reusable only for identical inputs. A change
-invalidates its dependants. Deliberate rebuilds always run, including
-byte comparisons of libraries and documentation. The Haskell, web and
-combined shells each exercise their own environment. Their outputs
-must agree with the packaged results. Writers to a shared output take
-turns. Development reload must also work from the web shell.
+For a full local reproduction, `--candidate` binds the combined schedule
+to a clean detached worktree and records its revision in `result.json`.
+Use a separate worktree for concurrent edits. The supervisor checks the
+lock, revision and clean tree and serialises writers to shared outputs.
 
 [Supervisor controls](test/linux_test.py) compare the combined workload
 with the independent schedules, preserving the multiplicity of deliberate
@@ -431,10 +394,21 @@ stays out of the upload. Only the restore command sees the temporary
 substituter and public key. Recheck the fixed-output editions against
 the current source pin before adding them to the store.
 
-Always run the [Linux workflow](#local-linux-workflow), including every
-deliberate rebuild, independent shell check and release comparison.
-Build and verify the revision-stamped site separately. The
-[origin controls](test/nix_origin_test.py) reject untrusted runs and
+Hosted CI runs both Linux architectures. Restoring outputs leaves all
+deliberate rebuilds in place, including byte comparisons of libraries,
+documentation, executables and the packaged site. The x64 job compares
+the reviewer with a single-core rebuild to expose link-order changes.
+The Haskell, web and combined shells each exercise their own environment.
+The web checks cover development reload and compare the built site with
+the package. The revision stamp is checked separately.
+
+The flake defines the checks. The [dependency controls](test/components.py)
+test which inputs invalidate each build and whether shared components
+use the same derivation. The exporter and its library build together in
+`.#functorium`. The catalogue and evidence suites in `.#tests` use the
+installed libraries. `.#testedCatalogue` runs them independently of the
+publication hash. CI also verifies pinned sources and the publication.
+The [origin controls](test/nix_origin_test.py) reject untrusted runs and
 the [store controls](test/nix_outputs_test.py) exercise signed outputs
 and damaged archives in disposable Nix stores.
 
@@ -457,23 +431,22 @@ both Linux architectures. Keep the reversed-registration check.
 
 [Testing](#testing) › [Release workflow](#release-workflow) › Release gates
 
-**Everywhere**, require functional correctness, complete coverage and
-traces, cold isolation, visible motion, pixel checks, every controlled
-compositor refresh, asset integrity and byte limits. A failed control,
-timeout or process failure blocks a release. Real-time cadence, frame
-counts, means, percentiles and shorter delivery gaps are diagnostic.
-Keep every sample and flag recurring misses in the logs. A warning alone
-cannot block release. Neither a retry nor a comparison with another build
-can clear a failure.
+**Local checks** must pass for the selected behaviour. Functional
+failures, failed controls, incomplete traces, timeouts and process
+failures block release. Local timing diagnostics and hosted cadence
+warnings are informational. Investigate them only when pursuing a
+specific regression. A retry or a comparison with another build cannot
+clear a failure.
 
-**On GitHub Actions**, also enforce load and action deadlines, page CPU
+**Hosted CI** establishes full coverage on both Linux architectures
+and for every browser in the matrix. Require correctness, cold isolation,
+visible motion, pixel checks, every controlled compositor refresh, asset
+integrity and byte limits. Enforce load and action deadlines, page CPU
 limits and the severe stall limit on every live sample, including press
-feedback. These measurements are diagnostic locally. The full browser
-suite on Actions, or a verified reuse of one, is authoritative through
-promotion. Reuse carries the original run’s timing samples and verdict.
-It takes no new live sample. Each browser job fetches the new
-Pages archive and checks the exact bytes of `revision.txt` against the
-candidate commit. A wrong stamp fails the job.
+feedback. Retain the timing samples and verdict on verified reuse. Each
+browser job checks the new Pages archive’s `revision.txt` against the
+candidate commit even when reusing a result. macOS runs independently
+of Pages.
 
 A first-attempt candidate push can [reuse a hosted result](test/browser_reuse.py)
 independently for each engine. Compare the [site and harness](test/browser_inputs.py)
@@ -512,21 +485,18 @@ Pull requests, manual runs and main's fallback also run it in full.
 failed harnesses, skipped publication and a validly hashed second-hand
 result.
 
-Promotion requires successful full local Linux verification and the
-complete hosted gate on the same revision. Match the candidate ID in
-the local result to the hosted commit and the packaged revision.
-Actions can attest only to the hosted half. Both Linux architectures
-and every scheduled browser must pass. macOS runs independently of Pages.
-
 ### Promotion
 
 [Testing](#testing) › [Release workflow](#release-workflow) › Promotion
 
+The candidate run for the reviewed revision must pass on its first
+attempt, including **Require complete verification**.
+
 The [CI workflow](.github/workflows/ci.yml) and
 [promotion checks](test/promote.py) inspect the actual jobs and steps.
-A successful matrix summary can hide a missing browser. Require exactly
-one complete successful job per engine on the first attempt, with
-checkout, archive preparation, verification and result recording in order. The
+A successful matrix summary can hide a missing browser. The gate requires
+one successful job per engine with checkout, archive preparation,
+verification and result recording in order. The
 [controls](test/promote_test.py) remove work, permit failures or
 substitute incomplete harnesses while retaining an apparent success.
 
@@ -535,8 +505,10 @@ branch, revision and predecessor. A changed base or candidate requires
 fresh verification of the integrated revision. Only the verified commit
 can fast-forward main. The main workflow verifies the unique archive,
 digest and embedded revision before reuse, or runs the full gate itself.
-The live check compares the served files, including `revision.txt`, with
-the tested site. See [Publication](README.md#publication).
+Confirm that Pages deployed the promoted commit and that the
+[served revision](README.md#pages-publication) matches it. Reserve
+individual file comparisons or live browser checks for investigating
+a deployment problem.
 
 ### Interpreting timings
 

@@ -180,10 +180,10 @@ git diff -- src/Functorium/journey.json web/planets.json web/modules.json test/r
 
 [Functorium](#functorium) › [Commands](#commands) › Verification
 
-[Browser checks](#browser-checks) exercise the site.
-[Linux checks](#linux-checks) run the local release workflow.
-See [AGENTS](AGENTS.md#check-the-change) for which checks to run and
-[Testing](TESTING.md) for what each result establishes.
+Choose [focused checks](TESTING.md#focused-checks) for the change.
+[Browser checks](#browser-checks) exercise the built site and
+[Linux checks](#linux-checks) can reproduce a component build.
+Check document structure and links with `python3 -B test/documents.py`.
 
 #### Browser checks
 
@@ -201,79 +201,71 @@ python3 -m pip install -r test/requirements.txt
 python3 -m playwright install chromium firefox webkit
 ```
 
-Combine [focused checks](TESTING.md#focused-checks) for the behaviours
-affected by a change. Preview the commands with `--plan`. Run against the
-same built site without rebuilding it during the checks. The default
-Playwright engine is Chromium. Use `--engine webkit` or `--engine firefox`
-for engine-specific work. Put `--chrome` and its executable and flags last.
+Use `test/render.py` to select individual groups on the same built site.
+For example, check the journey controls in WebKit or a change to
+quantities and label layout in Chromium.
+
+```sh
+python3 -B test/render.py --help
+python3 -B test/render.py webkit --group frontier_controls
+python3 -B test/render.py chromium --group counts --group layout
+```
+
+When the count walk and several other groups apply, `test/focus.py`
+bundles them by behaviour. It always includes `counts`. Preview with
+`--plan`. Use
+`--engine` for Playwright and put the native Chrome command last.
 
 ```sh
 python3 -B test/focus.py text startup --group formula --plan
 python3 -B test/focus.py text startup --group formula --chrome google-chrome
-python3 -B test/focus.py motion --engine webkit --group frontier_controls
 ```
 
-List the groups, run a selection and check a Chrome viewport with
+A Chrome viewport, WebKit motion and cold loading can also be checked
+individually.
 
 ```sh
-python3 -B test/render.py --help
-python3 -B test/render.py chromium --group counts --group frontier_controls
-python3 test/browser.py --viewport 390x844 google-chrome
-```
-
-The WebKit motion and load probes also run individually.
-
-```sh
+python3 -B test/browser.py --viewport 390x844 google-chrome
 python3 -B test/mobile.py
 python3 -B test/load.py webkit
 ```
 
-The full browser supervisor takes a new log directory and a Chrome executable.
+For a WebKit regression that needs the [hosted probe](TESTING.md#hosted-probe),
+push the development commit to its probe branch.
 
 ```sh
-exec python3 -B test/browsers.py ../browser-logs --chrome google-chrome
+probe=$(git rev-parse HEAD)
+git push origin "$probe:refs/heads/probe/$probe"
+```
+
+Delete the probe branch after the run.
+
+```sh
+git push --force-with-lease="refs/heads/probe/$probe:$probe" origin ":refs/heads/probe/$probe"
 ```
 
 #### Linux checks
 
 [Functorium](#functorium) › [Commands](#commands) › [Verification](#verification) › Linux checks
 
-For individual builds use `nix build` for the packaged site and
-`nix flake check` for the current system's flake checks. To check one
-component, give the Linux supervisor a new log path.
+Use [component commands](#development) for ordinary development.
+The [Linux supervisor](TESTING.md#local-linux-workflow) can reproduce
+a particular check. Both schedule names use the local host. For example,
+choose the core check or a deliberate rebuild of the catalogue producer
+and test executables. Give each run a fresh log directory.
 
 ```sh
 python3 -B test/linux.py --arch X64 --component core --logs ../core-logs
-```
-
-For an early reproducibility check on a settled component, use the
-ARM64 schedule in an isolated checkout. Locally it uses the host
-architecture. For example, the catalogue check compares both the
-installed producer and its test executables.
-
-```sh
 python3 -B test/linux.py --arch ARM64 --component catalogue --logs ../catalogue-logs
 ```
 
-For release rules, see [Deliver the release](AGENTS.md#deliver-the-release).
-The [local workflow](TESTING.md#local-linux-workflow) and
-[Pages publication](#pages-publication) share these shell variables.
+To check whether the combined shell produces the same site as the
+package, compare their files. CI checks the revision stamp separately.
 
 ```sh
-rev=$(git rev-parse --verify HEAD)
-verification=$(mktemp -d)
-tree="$verification/candidate"
-git worktree add --detach "$tree" "$rev"
-```
-
-Start the local checks in the background.
-
-```sh
-(
-  cd "$tree" || exit 1
-  exec python3 -B test/linux.py --arch both --candidate "$rev" --logs "$verification/linux"
-) >"$verification/linux.log" 2>&1 &
-linux_pid=$!
+nix build --no-update-lock-file
+nix develop --no-update-lock-file -c npm run build
+diff -qr --exclude=revision.txt dist result/share/functorium
 ```
 
 ### Publication
@@ -287,10 +279,10 @@ linux_pid=$!
 
 [Functorium](#functorium) › [Commands](#commands) › [Publication](#publication) › Catalogue publication
 
-Use a checkout with complete history and tags, GitHub CLI access,
-Node and Nix. Publish once if the iteration changes the catalogue. If
-it leaves the catalogue unchanged, keep both release pins and go straight
-to [Pages publication](#pages-publication) after the [review](TESTING.md#laws-and-observations).
+If catalogue inputs are unchanged, keep both pins and go straight to
+[Pages publication](#pages-publication). For changed inputs, follow
+[the review rules](TESTING.md#laws-and-observations) with full history,
+tags, GitHub CLI access, Node and Nix. Publish once if the export changes.
 
 Before the first catalogue change, verify the live release and record it
 for the [release comparison](ARCHITECTURE.md#release-comparison).
@@ -351,44 +343,31 @@ cmp "$payload" "$download/export.json"
 
 [Functorium](#functorium) › [Commands](#commands) › [Publication](#publication) › Pages publication
 
-The [hosted WebKit probe](.github/workflows/probe.yml) runs on a temporary
-branch named after the development commit.
+Follow [Deliver the release](AGENTS.md#deliver-the-release). Submit the
+reviewed commit to [CI](.github/workflows/ci.yml).
 
 ```sh
-probe=$(git rev-parse HEAD)
-git push origin "$probe:refs/heads/probe/$probe"
-```
-
-Delete that branch at the same revision with
-
-```sh
-git push --force-with-lease="refs/heads/probe/$probe:$probe" origin ":refs/heads/probe/$probe"
-```
-
-In the shell from [Linux checks](#linux-checks), submit the hosted
-candidate and wait for the local checks.
-
-```sh
+rev=$(git rev-parse --verify HEAD)
 git push origin "$rev:refs/heads/candidate/$rev"
-wait "$linux_pid"
 ```
 
-Before promoting the candidate, follow
-[Deliver the release](AGENTS.md#deliver-the-release).
-The push to main starts deployment.
+Wait for [complete verification](TESTING.md#promotion) of that candidate.
+If main or the candidate changes, verify the new integrated revision.
+Otherwise fast-forward main to the verified commit.
 
 ```sh
 git push origin "$rev:refs/heads/main"
 ```
 
-The local site is in `$tree/result/share/functorium`. The cleanup
-command checks the [served revision](https://bumbleblym.github.io/functorium/revision.txt)
-before removing the candidate branch and worktree.
+After **Deploy GitHub Pages** publishes that revision, check the
+[served revision](https://bumbleblym.github.io/functorium/revision.txt)
+and remove the matching candidate branch.
 
 ```sh
-test "$(curl -fsSL https://bumbleblym.github.io/functorium/revision.txt)" = "$rev" &&
-  git push --force-with-lease="refs/heads/candidate/$rev:$rev" origin ":refs/heads/candidate/$rev" &&
-  git worktree remove "$tree"
+site=https://bumbleblym.github.io/functorium
+served=$(curl -fsSL "$site/revision.txt?revision=$rev") &&
+  test "$served" = "$rev" &&
+  git push --force-with-lease="refs/heads/candidate/$rev:$rev" origin ":refs/heads/candidate/$rev"
 ```
 
 ## Licence
