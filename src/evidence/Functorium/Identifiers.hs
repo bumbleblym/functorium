@@ -7,7 +7,7 @@
 
 -- | Shared identities for the catalogue and its operation witnesses.
 module Functorium.Identifiers
-  ( Package (..), packageName, knownPackage, classSources, classNamespace, ClassId (..), PresentationId (..), ConceptId (..), conceptName, parseName
+  ( Package (..), packageName, knownPackage, classSources, classNamespace, publicAddress, ClassId (..), PresentationId (..), ConceptId (..), conceptName, parseName
   ) where
 
 import Data.Ord (comparing)
@@ -179,6 +179,15 @@ data Package = Base | Semigroupoids | ComonadPackage | ContravariantPackage | Pr
 -- | Names of the six equivalent mathematical presentations.
 data PresentationId = Semigroupal | Monoidal | SumPairing | SumUnit | Join | UnitAndJoin | ExternalForm Text
   deriving (Data, Eq, Show)
+
+-- Module exposure is a property of the installed database. A portable
+-- address has the additional requirement that it name a stable API,
+-- even when the defining library also exposes implementation modules.
+-- Check portable identifiers on input too, including a head embedded
+-- in a generated support identifier. Display text is not an address.
+publicAddress :: Text -> Bool
+publicAddress t = not (T.null (T.strip t)) && not (any (`T.isInfixOf` t)
+  ["-internal:", "-internal-", ":Internal.", ".Internal."])
 
 -- | A reference to either kind of catalogue entry.
 data ConceptId = Class ClassId | Form PresentationId

@@ -28,4 +28,4 @@ reading = $(do
   addDependentFile "ImportModules.hs"
   addDependentFile "functorium-evidence.cabal"
   -- Read the installed closure.
-  readCatalogue publicModules installedUnits classSources)
+  readCatalogue exposedModules installedUnits classSources)

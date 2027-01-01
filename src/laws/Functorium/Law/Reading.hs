@@ -36,7 +36,7 @@ import qualified Data.Text as Text
 import GHC.Generics (Generic)
 import Functorium.Declarations (ClassDecl (..), headKey, declarations, methodLabel, packageVersions, sourceVersions)
 import Functorium.Law.Syntax (LawSetId (..), LawF (premises, terms), Premise (Assuming), Term ((:@)))
-import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, parseName)
+import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, parseName, publicAddress)
 
 -- This tree is the interpreted projection. Each stored reading and its
 -- re-export pins carry the edition actually reviewed.
@@ -826,12 +826,6 @@ assess book reported local results = do
             | otherwise = assessHead (if binds d h then ByLaws else base) ts
             where ts = filter ((==h) . caseInstance) relevant
       pure d { violations = bad, carrierLevels = Map.fromList [(h,judge h) | h <- nub keys] }
-
--- Check portable identifiers on input too, including a head embedded
--- in a generated support identifier. Display text is not an address.
-publicAddress :: Text -> Bool
-publicAddress t = nonblank t && not (any (`Text.isInfixOf` t)
-  ["-internal:", "-internal-", ":Internal.", ".Internal."])
 
 -- Require an actual run at each head. A run at another instantiation of
 -- the same head cannot cover an unrelated constructor.

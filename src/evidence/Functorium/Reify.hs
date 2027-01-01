@@ -332,12 +332,12 @@ validClosure modules packages = distinct ids && distinct aliases &&
     distinct xs = not (null xs) && length xs == Set.size (Set.fromList xs)
 
 readCatalogue :: [Export] -> [(String,String)] -> [(C.ClassId,String,String,Name)] -> Q Exp
-readCatalogue modules packages quoted = do
+readCatalogue exposed packages quoted = do
   let homes = Map.fromList packages
   sources <- forM quoted $ \(cls,unit,modul,n) -> case Map.lookup unit homes of
     Nothing -> fail ("Class import outside the evidence closure: " ++ modul ++ " " ++ unit)
     Just pkg -> pure (cls,C.knownPackage (Text.pack pkg),modul,n)
-  unless (validClosure modules packages) (fail "Empty package closure or ambiguous public import alias")
+  unless (validClosure exposed packages) (fail "Empty package closure or ambiguous public import alias")
   -- Both passes read every declaration independently. Resolve exports
   -- once for the identical ordered inventory of GHC Names.
   forward@(rows,classes,contexts) <- collect homes sources
@@ -346,7 +346,10 @@ readCatalogue modules packages quoted = do
     "reading depends on source order: " ++ show
     [(classId x,length (instanceDecls x),length (instanceDecls y))
     | (x,y) <- zip classes reversed, x /= y]
-  let require n = publicHome homes modules n >>= maybe (fail ("No public export for " ++ show n)) pure
+  -- Every exposed module contributed to the reading above. Only apply
+  -- the portable address policy when choosing homes for publication.
+  let modules = [e | e@(p,m,_) <- exposed, C.publicAddress (Text.pack (p ++ ":" ++ m ++ "."))]
+      require n = publicHome homes modules n >>= maybe (fail ("No public export for " ++ show n)) pure
   keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> (Text.pack p,Text.pack m,Text.pack (nameBase n))) <$> publicHome homes modules n
   predicates <- forM contexts $ \n -> do
     (p,m) <- require n
