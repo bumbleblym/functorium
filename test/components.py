@@ -59,7 +59,9 @@ def workflow_targets(text, shells):
 def apple_workflow():
     shells = json.loads(subprocess.check_output([
         'nix', 'eval', '--no-update-lock-file', '--json',
-        '.#devShells.aarch64-darwin', '--apply', 'builtins.attrNames']))
+        '.#devShells.aarch64-darwin', '--apply',
+        'builtins.mapAttrs (_: shell: shell ? FUNCTORIUM_LOCATE)']))
+    assert shells["laws"] and not (shells["core"] or shells["evidence"] or shells["web"]), shells
     workflow = Path('.github/workflows/macos.yml').read_text()
     workflow_targets(workflow, shells)
 

@@ -290,25 +290,27 @@
             (n: !(pkgs.lib.hasPrefix "functorium" n))
             (pkgs.lib.unique (pkgs.lib.concatMap (file:
               builtins.concatLists (builtins.attrValues (dependencies pkgs file))) files)));
-          haskell = {
-            FUNCTORIUM_LOCATE = local.sources.locate;
-            FUNCTORIUM_PREVIOUS = local.previous;
-            packages = [
-              pkgs.cabal-install
-              (pkgs.haskellPackages.ghcWithPackages (shellDeps haskellFiles))
-            ];
+          compiler = {
             # All library dependencies are in GHC's package database.
             CABAL_CONFIG = pkgs.writeText "cabal-config" (
               "active-repositories: :none\n"
               + pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "executable-dynamic: True\n"
             );
           };
+          haskell = compiler // {
+            FUNCTORIUM_LOCATE = local.sources.locate;
+            FUNCTORIUM_PREVIOUS = local.previous;
+            packages = [
+              pkgs.cabal-install
+              (pkgs.haskellPackages.ghcWithPackages (shellDeps haskellFiles))
+            ];
+          };
         in {
-          core = pkgs.mkShellNoCC (haskell // {
+          core = pkgs.mkShellNoCC (compiler // {
             packages = [ pkgs.cabal-install pkgs.haskellPackages.ghc ];
           });
           haskell = pkgs.mkShellNoCC haskell;
-          evidence = pkgs.mkShellNoCC (haskell // {
+          evidence = pkgs.mkShellNoCC (compiler // {
             packages = [ pkgs.cabal-install (pkgs.haskellPackages.ghcWithPackages
               (shellDeps [ local.core.cabalFile local.evidence.cabalFile ])) ];
           });
