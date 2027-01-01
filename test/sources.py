@@ -71,3 +71,28 @@ for source in (b"-- | different qualification\n-- other\n", b"\n-- | new source\
     assert verify(data, {**inputs, "a": ("2", files)}, changed)[1] == []
     assert module["header"][0]["address"] in changed.awaiting
 print("A change beside, before or inside a quotation returns it for review")
+
+# One edit outside the quote, inside its reviewed context. Both excerpts
+# still match the GHC lexer, and the other window remains valid.
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+source = b"-- | Up to 2 values.\n-- other\n\n\n\ninstance C T where\n  f = id\n"
+p["site"]["firstLine"] = 6
+def inspect(body, audit):
+    packages = {**inputs, "a": ("2", {**inputs["a"][1], "lib/A.hs": body})}
+    assert check(data, packages) == (2, [])
+    assert verify(data, packages, audit) == (2, [])
+
+original = Audit({})
+inspect(source, original)
+change = Audit(original.observed)
+inspect(source.replace(b"2", b"3"), change)
+target = module["header"][0]["address"]
+with redirect_stdout(StringIO()) as log:
+    change.report()
+diagnostic, report = log.getvalue().splitlines()
+assert "Judgement " + target + " awaiting review" in diagnostic
+assert set(json.loads(report)["awaitingReview"]) == {target}
+print("Drift control passed. Changing 2 to 3 on the preceding line flags only",
+      target, "for review. Both quotes still match.")
