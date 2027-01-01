@@ -3,7 +3,7 @@
 -- | Project reified method types and independently typed witnesses into
 -- signatures for the same search. The declaration splice owns discovery.
 module Functorium.Reification
-  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH, term, inClosure, validClosure, valueHome, exposedClass, WrappedFunctor, StoreT ) where
+  ( Method, methodSignatures, methodReadings, className, qualifiedSignature, signature, fromTH, term, inClosure, validClosure, publicHome, valueHome, exposedClass, WrappedFunctor, StoreT ) where
 
 import Control.Comonad.Trans.Store (StoreT)
 import Data.Functor.Invariant (WrappedFunctor)
@@ -12,7 +12,7 @@ import Functorium.Constructors (byGHC)
 import qualified Functorium.Declarations as D
 import qualified Functorium.Identifiers as C
 import Functorium.ClassNames (exposedClass)
-import Functorium.Reify (binder, inClosure, validClosure, valueHome, predicate, readType, split, reifyTy, variable, variables, names)
+import Functorium.Reify (binder, inClosure, validClosure, publicHome, valueHome, predicate, readType, split, reifyTy, variable, variables, names)
 import qualified Functorium.Ty as T
 import qualified Functorium.Variance as V
 import Language.Haskell.TH

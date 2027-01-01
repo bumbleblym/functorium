@@ -36,7 +36,7 @@ depends: {depends}
     for version in ("1", "2"):
         unit = "twins-" + version
         source = root / (unit + ".hs")
-        source.write_text(f"module {module} where\nclass Sample a where value :: a -> a\n")
+        source.write_text(f"module {module} where\nclass Sample a where value :: a -> a\ndata Head = Con\ninstance Sample Head where value = id\n")
         run("ghc", "-v0", "-this-unit-id", unit, "-c", source, "-outputdir", unit)
         register(unit, "twins", version, module, base)
     # Both units are in the inventory. The compiler imports only one
@@ -61,6 +61,45 @@ import Functorium.ClassNames (declareClasses)
         result = compile(unit, db)
         if result.returncode:
             raise AssertionError(result.stderr)
+    # Both packages export identical spellings. Recover the head from its
+    # instance declaration, and check it in both directions like the values.
+    (root / "Homes.hs").write_text(r"""{-# LANGUAGE TemplateHaskell #-}
+module Homes where
+import qualified TwinA as A
+import qualified TwinB as B
+import qualified Data.Map.Strict as Map
+import Control.Monad
+import Language.Haskell.TH
+import Functorium.Reification (publicHome, valueHome)
+
+$(do
+    let homes = Map.fromList [("twins-1","twins"),("twins-2","twins")]
+    forM_ [("A","B",''A.Sample,''A.Head,'A.value,'A.Con),
+           ("B","A",''B.Sample,''B.Head,'B.value,'B.Con)] $ \(own,other,cls,ty,method,con) -> do
+      let via a = [("twins","Probe.Internal.Shared",a)]
+          yes = via own
+          no = via other
+      [InstanceD _ _ (AppT _ (ConT headName)) _] <- reifyInstances cls [ConT ty]
+      unless (headName == ty) (fail "wrong reified instance")
+      forM_ [headName,method,con] $ \n -> do
+        present <- publicHome homes yes n
+        absent <- publicHome homes no n
+        unless (present == Just ("twins","Probe.Internal.Shared") && absent == Nothing)
+          (fail ("unit mismatch for " ++ show n))
+      forM_ [method,con] $ \n -> do
+        found <- valueHome homes yes n
+        rejected <- recover (pure True) (valueHome homes no n >> pure False)
+        unless (found == "Probe.Internal.Shared" && rejected) (fail ("sibling supplied " ++ show n))
+    pure [])
+""")
+    ghc = subprocess.check_output(["ghc", "--numeric-version"], text=True).strip()
+    built = Path("dist-newstyle/packagedb", "ghc-" + ghc)
+    subprocess.run(["ghc", "-package-db", built, "-v0", "-fforce-recomp", "-fno-code",
+                    "-package", "functorium-evidence", "-package-db", db,
+                    "-package-id", "twins-1 (Probe.Internal.Shared as TwinA)",
+                    "-package-id", "twins-2 (Probe.Internal.Shared as TwinB)",
+                    "-outputdir", root, root / "Homes.hs"], check=True)
+
     # The same compiler still imports unit 1. Give the splice an
     # inconsistent inventory where only its sibling exposes the module.
     missing = root / "missing"
