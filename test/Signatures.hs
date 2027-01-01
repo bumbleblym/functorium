@@ -8,9 +8,10 @@ import Control.Monad (forM_)
 import Data.Either (isLeft)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Text as Text
 import qualified Functorium as C
 import Functorium.Constructors (known, origin, directionalWitnesses)
-import Functorium.ClassEntry (Note (..), attachDescriptions, resolveIdentifier, resolveLaw, Reference (..), method, fnId, (.:.))
+import Functorium.ClassEntry (Note (..), classEntry, attachDescriptions, resolveIdentifier, resolveLaw, Reference (..), method, fnId, (.:.))
 import Functorium.Law (LawF (Law), Conclusion (..), Term (..), Premise (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Functorium.Declarations as D
@@ -264,7 +265,17 @@ checkInstances = do
         _ -> False
       mentions label = any (headIs label) . rows
       ctor n = maybe (error "missing constructor") id (known n)
-      notes = [Note ["Kleisli a"] "Maybe",Note ["Kleisli a"] "List"]
+      kleisli x = App (Con (ctor "Kleisli")) [v x]
+      notes = [Note [kleisli 'y'] "Maybe",Note [kleisli 'x'] "List"]
+  let article c = C.documentation (C.concepts C.catalogue Map.! C.Class c)
+      regenerate c = C.definition . C.documentation . snd $
+        classEntry c [] (const (article c) { C.definition = "  type Forged f\n  mzero = forged" })
+  check "defaults and associated families cannot be supplied by documentation prose" $
+    let bare = regenerate C.MonadPlus
+        full = C.definition (article C.MonadPlus)
+    in not ("mzero =" `Text.isInfixOf` bare || "Forged" `Text.isInfixOf` bare) &&
+       all (`Text.isInfixOf` full) ["mzero = empty","mplus = (<|>)"] &&
+       all (Text.isInfixOf "type Rep f" . regenerate) [C.Representable,C.ContraRepresentable]
   let pairRows c = [i | i <- rows c,D.headKey i == Just ["(,) a"]]
       req c x = D.Requires [] [] (Class (D.className c) [v x])
       sample args cs = D.InstanceDecl cs C.Apply [App (Former (Tensor Product)) (map v args)]
@@ -314,7 +325,7 @@ checkInstances = do
   check "private heads remain in GHC evidence but cannot receive a catalogue note" $
     let hidden = [i | i <- rows C.Monoid, D.headKey i == Nothing]
     in not (null hidden) && all (\i -> isLeft (attachDescriptions (D.declaration C.Monoid)
-           [Note (D.headLabel i) "private"])) hidden
+           [Note (D.instanceArguments i) "private"])) hidden
   check "conditional instances retain the variable shared by the context and head" $
     case filter (headIs "Kleisli") (rows C.Arrow) of
       [D.InstanceDecl [D.Requires [] [] (Class cls [m])] _ [App _ [t]]] -> cls == D.className C.Monad && m == t
@@ -335,8 +346,12 @@ checkInstances = do
   check "a multi-parameter head includes its concrete index" $
     any (\i -> map renderTy (D.instanceArguments i) == ["Int","[]"]) (rows C.FunctorWithIndex)
   check "a missing instance is diagnosed with the class and arguments" $
-    attachDescriptions (D.declaration C.Functor) [Note ["UnknownHead"] "stray"] ==
+    attachDescriptions (D.declaration C.Functor) [Note [App (Con (Constructor "UnknownHead" Type [])) []] "stray"] ==
       Left "no instance for Functor UnknownHead"
+  check "a constructor with the same spelling but a different identity cannot take a note" $
+    let impostor = App (Con (Constructor "Kleisli" Type [])) [v 'a']
+    in renderTy impostor == renderTy (kleisli 'a') &&
+       isLeft (attachDescriptions (D.declaration C.Arrow) [Note [impostor] "wrong"])
   check "several examples annotate a single general instance" $
     case attachDescriptions (D.declaration C.Arrow) notes of
       Right result -> length result == length (exported C.Arrow) &&
@@ -344,7 +359,7 @@ checkInstances = do
       _ -> False
   check "semialign without Unalign [] rejects the obsolete list description" $
     mentions "[]" C.Unalign ||
-    attachDescriptions (D.declaration C.Unalign) [Note ["[]"] "stray"] == Left "no instance for Unalign []"
+    attachDescriptions (D.declaration C.Unalign) [Note [App (Con (ctor "[]")) []] "stray"] == Left "no instance for Unalign []"
   check "the read instance environment supplies abstract actions only" $
     mentions "IntMap" C.Functor && origin (ctor "IntMap") == Just D.Abstract &&
     origin (ctor "Maybe") == Just D.Fields && null (directionalWitnesses (ctor "Maybe")) &&

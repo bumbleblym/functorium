@@ -3,10 +3,12 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Functorium.ClassEntry (classEntry, module Functorium.Law.Author,
-   superclassEdges, Note (..), attachDescriptions) where
+   superclassEdges, Note (..), note, var, Layout (..), classEntryWith, attachDescriptions) where
 
 import Data.Char (isAlpha)
-import Data.List (sortOn)
+import Data.List (sortOn, nub)
+import qualified Language.Haskell.TH as TH
+import Functorium.Reification (term)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -18,7 +20,7 @@ import qualified Functorium.Model as C
 import Functorium.Ty
 
 short :: C.ClassId -> Text
-short = Text.takeWhileEnd (/= '.') . classLabel
+short = Text.pack . TH.nameBase . classNameGHC . declaration
 
 renderSuper :: Super -> Text
 renderSuper (Super bs cls args) = prefix <> Text.unwords (short cls : map argument args)
@@ -35,7 +37,23 @@ superclassEdges =
 
 -- Keys are the ordered, alpha-normalised arguments of an instance head.
 -- Notes on specialisations share their general instance and its context.
-data Note = Note [Text] Text deriving (Eq,Show)
+data Note = Note [Ty] Text deriving (Eq,Show)
+
+var :: Char -> TH.Type
+var = TH.VarT . TH.mkName . pure
+
+note :: [TH.Type] -> Text -> Note
+note = Note . either error id . term
+
+-- Use the same renaming across all arguments, including a repeated
+-- parameter. Constructor identity survives collisions in display text.
+canonical :: InstanceDecl -> [Ty]
+canonical decl = map rename (instanceArguments decl)
+  where
+    scope = headVariables decl
+    rename (App (Var n) ts) = App (Var (scope Map.! n)) (map rename ts)
+    rename (App h ts) = App h (map rename ts)
+    rename _ = error "Binder in instance argument"
 
 renderInstance :: InstanceDecl -> Text
 renderInstance i = renderContext (map requirement (instanceContext i)) <>
@@ -62,17 +80,23 @@ attachDescriptions d notes = do
   pure (map snd (sortOn fst (map annotate public)))
   where
     public = [(i,key) | i <- instanceDecls d, Just key <- [headKey i]]
-    index = Map.fromListWith (++) [(headLabel i,[i]) | (i,_) <- public]
-    target (rank,Note args desc) = case Map.findWithDefault [] args index of
+    index = Map.fromListWith (++) [(canonical i,[i]) | (i,_) <- public]
+    target (rank,Note args desc) = case Map.findWithDefault [] (canonical (InstanceDecl [] (classId d) args)) index of
       [i] -> Right (i,(rank,desc))
       [] -> Left ("no instance for " <> key)
       _ -> Left ("ambiguous instance for " <> key)
-      where key = Text.unwords (classLabel (classId d) : args)
+      where key = Text.unwords (classLabel (classId d) : map renderTy args)
 
 -- Examples select introductory methods and can include default bodies.
 -- The class header and every edge come from the same ordered context.
 classEntry :: C.ClassId -> [Note] -> ([C.Law] -> C.Documentation) -> (C.ConceptId,C.Concept)
-classEntry key notes make =
+classEntry = classEntryWith [] []
+
+data Layout = WrapContext | AlignMethods | WrapMethods | TightCommas deriving Eq
+
+classEntryWith :: [Layout] -> [(TH.Name,TH.Exp)] -> C.ClassId -> [Note]
+               -> ([C.Law] -> C.Documentation) -> (C.ConceptId,C.Concept)
+classEntryWith options defaults key notes make =
   (C.Class key,C.Typeclass (classPackage d) (classModule d)
     doc { C.definition = header <> body, C.instances = rows })
   where
@@ -85,35 +109,41 @@ classEntry key notes make =
       [] -> ""
       [s@(Super [] _ _)] -> renderSuper s <> " => "
       ss -> "(" <> Text.intercalate ", " (map renderSuper ss) <> ") =>" <> separator
-    separator | key `elem` [C.MonadPlus,C.Traversable,C.Traversable1,C.Bifunctor,C.Bitraversable] = "\n      "
+    separator | WrapContext `elem` options = "\n      "
               | otherwise = " "
     deps = case dependencies d of
       [] -> ""
       fds -> " | " <> Text.intercalate ", " [a <> " -> " <> b | (a,b) <- fds]
-    -- Documentation selects the introductory operations, and can supply
-    -- associated types or default equations. Inherited operations appear
-    -- in the guide but have no method declaration here.
-    extras = Text.lines (C.definition doc)
-    selected = [(label,t) | op <- C.operations doc
-                           , m@(MethodDecl _ t) <- methods d
-                           , let name = methodLabel m
-                           , let label = prefix name, op == name || op == label]
+    -- The declaration supplies the families and method names. Only
+    -- defaults are authored, with GHC identities on both sides.
+    families = ["  type " <> Text.unwords (occurrence n : [nameText x | Binder x _ <- bs])
+               | Associated n bs _ <- associatedTypes d]
+    occurrence = Text.pack . TH.nameBase
+    selected = [(n,label,t) | op <- C.operations doc
+                            , m@(MethodDecl n t) <- methods d
+                            , let name = methodLabel m
+                            , let label = prefix name, op == name || op == label]
     prefix name | Text.any isAlpha name = name
                 | otherwise = "(" <> name <> ")"
-    linesOf (label,t) = ("  " <> pad label <> " :: " <> pretty t) :
-                         [line | line <- extras, ("  " <> label <> " = ") `Text.isPrefixOf` line]
-    pad label | key `elem` [C.Applicative,C.Category] = Text.justifyLeft width ' ' label
+    rhs (TH.VarE n) = prefix (occurrence n)
+    rhs other = error ("Unsupported default " ++ TH.pprint other)
+    linesOf (n,label,t) = ("  " <> pad label <> " :: " <> pretty t) :
+                         ["  " <> label <> " = " <> rhs e | Just e <- [lookup n defaults]]
+    pad label | AlignMethods `elem` options = Text.justifyLeft width ' ' label
               | otherwise = label
-    width = maximum (map (Text.length . fst) selected)
+    width = maximum [Text.length label | (_,label,_) <- selected]
     pretty (Quant Universal _ cs t) = layout (renderTy (Quant Universal [] cs t))
     pretty t = layout (renderTy t)
     layout = wrap . commas . Text.replace "Contra.Rep" "Rep"
-    wrap | key `elem` [C.Traversable,C.Traversable1,C.Bifoldable,C.Bitraversable] =
+    wrap | WrapMethods `elem` options =
              Text.replace " => " " =>\n    "
          | otherwise = id
-    commas | key `elem` [C.MonadZip,C.Arrow,C.ArrowLoop,C.Divise,C.Divisible] =
+    commas | TightCommas `elem` options =
                Text.replace ", " ","
            | otherwise = id
-    body = case filter (Text.isPrefixOf "  type ") extras ++ concatMap linesOf selected of
+    names = map fst defaults
+    body | names /= nub names || any (`notElem` [n | (n,_,_) <- selected]) names =
+              error "Unknown or duplicate method default"
+         | otherwise = case families ++ concatMap linesOf selected of
       [] -> ""
       ls -> " where\n" <> Text.intercalate "\n" ls

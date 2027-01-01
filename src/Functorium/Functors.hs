@@ -1,18 +1,25 @@
 -- These articles are static data. Inlining the constructors enlarges the generated modules.
 {-# OPTIONS_GHC -O0 #-}
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | Additional unary functor interfaces, their constraints and examples.
 module Functorium.Functors (entries, links) where
 
 import Functorium.Model hiding (entries)
-import Functorium.ClassEntry (Note (..), classEntry)
+import Data.Functor.Contravariant (Op, Predicate)
+import Data.IntMap (IntMap)
+import Data.Functor.Identity (Identity)
+import Data.List.NonEmpty (NonEmpty)
+import Language.Haskell.TH (Type (..))
+import Data.Monoid (Endo)
+import Functorium.Reification (StoreT, WrappedFunctor)
+import Functorium.ClassEntry (note, var, classEntry)
 
 entries :: [(ConceptId, Concept)]
 entries =
   [ ( classEntry Invariant
-        [ Note ["Maybe"] "Only the forward map is needed."
-        , Note ["Endo"] "Convert the input back and the result forward."
+        [ note [ConT ''Maybe] "Only the forward map is needed."
+        , note [ConT ''Endo] "Convert the input back and the result forward."
         ] (\canonical -> Documentation
         { operations = ["invmap"]
         , description = "Change a parameter that can occur in both input and output positions."
@@ -26,7 +33,7 @@ entries =
         })
     )
   , ( classEntry Inply
-        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
+        [ note [ConT ''WrappedFunctor `AppT` var 'a'] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["gathered"]
         , description = "Pair 2 invariant structures so that the result can also be split."
@@ -40,7 +47,7 @@ entries =
         })
     )
   , ( classEntry Inplicative
-        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
+        [ note [ConT ''WrappedFunctor `AppT` var 'a'] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["knot"]
         , description = "Supply a constant without requiring another invariant structure."
@@ -54,7 +61,7 @@ entries =
         })
     )
   , ( classEntry Inalt
-        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
+        [ note [ConT ''WrappedFunctor `AppT` var 'a'] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["swerved"]
         , description = "Choose between invariant branches with an explicit tag."
@@ -68,7 +75,7 @@ entries =
         })
     )
   , ( classEntry Inplus
-        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
+        [ note [ConT ''WrappedFunctor `AppT` var 'a'] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["reject"]
         , description = "Describe the empty choice by ruling out every possible input."
@@ -82,7 +89,7 @@ entries =
         })
     )
   , ( classEntry Internative
-        [ Note ["WrappedFunctor a"] "WrappedFunctor over Maybe uses the forward map."
+        [ note [ConT ''WrappedFunctor `AppT` var 'a'] "WrappedFunctor over Maybe uses the forward map."
         ] (\canonical -> Documentation
         { operations = ["knot", "swerved"]
         , description = "Require invariant products and choices together with their units."
@@ -96,8 +103,8 @@ entries =
         })
     )
   , ( classEntry Unzip
-        [ Note ["[]"] "Project every element in list order."
-        , Note ["Maybe"] "Both projections have the same presence."
+        [ note [ListT] "Project every element in list order."
+        , note [ConT ''Maybe] "Both projections have the same presence."
         ] (\canonical -> Documentation
         { operations = ["unzip"]
         , description = "Project the 2 components of each pair without changing the outer shape."
@@ -111,8 +118,8 @@ entries =
         })
     )
   , ( classEntry Zip
-        [ Note ["[]"] "Stop at the shorter list."
-        , Note ["Maybe"] "Require both values."
+        [ note [ListT] "Stop at the shorter list."
+        , note [ConT ''Maybe] "Require both values."
         ] (\canonical -> Documentation
         { operations = ["zip"]
         , description = "Combine matching positions, keeping only their intersection."
@@ -126,8 +133,8 @@ entries =
         })
     )
   , ( classEntry Repeat
-        [ Note ["[]"] "The repeated list is infinite."
-        , Note ["Maybe"] "The full shape is Just."
+        [ note [ListT] "The repeated list is infinite."
+        , note [ConT ''Maybe] "The full shape is Just."
         ] (\canonical -> Documentation
         { operations = ["repeat"]
         , description = "Fill every available position with the same value."
@@ -141,8 +148,8 @@ entries =
         })
     )
   , ( classEntry Semialign
-        [ Note ["[]"] "Retain the tail of the longer list."
-        , Note ["Maybe"] "A single input suffices for a result."
+        [ note [ListT] "Retain the tail of the longer list."
+        , note [ConT ''Maybe] "A single input suffices for a result."
         ] (\canonical -> Documentation
         { operations = ["align"]
         , description = "Combine the union of positions, recording which inputs are present."
@@ -156,8 +163,8 @@ entries =
         })
     )
   , ( classEntry Align
-        [ Note ["[]"] "Use the empty list."
-        , Note ["Maybe"] "Use Nothing."
+        [ note [ListT] "Use the empty list."
+        , note [ConT ''Maybe] "Use Nothing."
         ] (\canonical -> Documentation
         { operations = ["nil"]
         , description = "Supply the empty shape for alignment."
@@ -171,8 +178,8 @@ entries =
         })
     )
   , ( classEntry Unalign
-        [ Note ["Maybe"] "Split This, That or These when present."
-        , Note ["IntMap"] "Keep each key on the sides that carry a value."
+        [ note [ConT ''Maybe] "Split This, That or These when present."
+        , note [ConT ''IntMap] "Keep each key on the sides that carry a value."
         ] (\canonical -> Documentation
         { operations = ["unalign"]
         , description = "Recover the 2 contributions from tagged positions."
@@ -186,8 +193,8 @@ entries =
         })
     )
   , ( classEntry Crosswalk
-        [ Note ["[]"] "Collect available contributions in order."
-        , Note ["Maybe"] "An absent input contributes nil."
+        [ note [ListT] "Collect available contributions in order."
+        , note [ConT ''Maybe] "An absent input contributes nil."
         ] (\canonical -> Documentation
         { operations = ["crosswalk"]
         , description = "Collect an aligned effect across a foldable shape, allowing gaps."
@@ -201,7 +208,7 @@ entries =
         })
     )
   , ( classEntry Keyed
-        [ Note ["[]"] "Keys are Int positions starting at 0."
+        [ note [ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["mapWithKey"]
         , description = "Give a mapping function both the key and the value at each position."
@@ -215,7 +222,7 @@ entries =
         })
     )
   , ( classEntry KeyZip
-        [ Note ["[]"] "The length is the smaller input length."
+        [ note [ListT] "The length is the smaller input length."
         ] (\canonical -> Documentation
         { operations = ["zip"]
         , description = "Combine 2 containers at matching positions."
@@ -229,7 +236,7 @@ entries =
         })
     )
   , ( classEntry ZipWithKey
-        [ Note ["[]"] "Keys are Int positions starting at 0."
+        [ note [ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["zipWithKey"]
         , description = "Use the common key while combining matching values."
@@ -243,7 +250,7 @@ entries =
         })
     )
   , ( classEntry Lookup
-        [ Note ["[]"] "Keys are Int positions starting at 0."
+        [ note [ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["lookup"]
         , description = "Look up a key and report absence explicitly."
@@ -257,7 +264,7 @@ entries =
         })
     )
   , ( classEntry Indexable
-        [ Note ["[]"] "Keys are Int positions starting at 0."
+        [ note [ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["index"]
         , description = "Read an element at a key known to be present."
@@ -271,7 +278,7 @@ entries =
         })
     )
   , ( classEntry Adjustable
-        [ Note ["[]"] "Keys are Int positions starting at 0."
+        [ note [ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["adjust"]
         , description = "Change an existing value at 1 key."
@@ -285,7 +292,7 @@ entries =
         })
     )
   , ( classEntry FoldableWithKey
-        [ Note ["[]"] "Keys are Int positions starting at 0."
+        [ note [ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["foldMapWithKey"]
         , description = "Fold a structure with access to its keys."
@@ -299,7 +306,7 @@ entries =
         })
     )
   , ( classEntry FoldableWithKey1
-        [ Note ["NonEmpty"] "There is always a first position, with key 0."
+        [ note [ConT ''NonEmpty] "There is always a first position, with key 0."
         ] (\canonical -> Documentation
         { operations = ["foldMapWithKey1"]
         , description = "Fold a nonempty keyed structure using a semigroup."
@@ -313,7 +320,7 @@ entries =
         })
     )
   , ( classEntry TraversableWithKey
-        [ Note ["[]"] "Keys are Int positions starting at 0."
+        [ note [ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["traverseWithKey"]
         , description = "Traverse a shape with effects that can inspect each key."
@@ -327,7 +334,7 @@ entries =
         })
     )
   , ( classEntry TraversableWithKey1
-        [ Note ["NonEmpty"] "There is always a first position, with key 0."
+        [ note [ConT ''NonEmpty] "There is always a first position, with key 0."
         ] (\canonical -> Documentation
         { operations = ["traverseWithKey1"]
         , description = "Traverse at least 1 keyed position with an Apply effect."
@@ -341,7 +348,7 @@ entries =
         })
     )
   , ( classEntry FunctorWithIndex
-        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
+        [ note [ConT ''Int, ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["imap"]
         , description = "Map values with an index determined by the container."
@@ -355,7 +362,7 @@ entries =
         })
     )
   , ( classEntry FoldableWithIndex
-        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
+        [ note [ConT ''Int, ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["ifoldMap"]
         , description = "Combine contributions that depend on each element’s index."
@@ -369,7 +376,7 @@ entries =
         })
     )
   , ( classEntry TraversableWithIndex
-        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
+        [ note [ConT ''Int, ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["itraverse"]
         , description = "Traverse an indexed shape and rebuild it inside an effect."
@@ -383,7 +390,7 @@ entries =
         })
     )
   , ( classEntry SemialignWithIndex
-        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
+        [ note [ConT ''Int, ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["ialignWith"]
         , description = "Handle a union of shapes with access to the output position."
@@ -397,7 +404,7 @@ entries =
         })
     )
   , ( classEntry ZipWithIndex
-        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
+        [ note [ConT ''Int, ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["izipWith"]
         , description = "Use an index to combine values in the overlap of 2 structures."
@@ -411,7 +418,7 @@ entries =
         })
     )
   , ( classEntry RepeatWithIndex
-        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
+        [ note [ConT ''Int, ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["irepeat"]
         , description = "Construct a full shape by computing a value at each index."
@@ -425,8 +432,8 @@ entries =
         })
     )
   , ( classEntry Filterable
-        [ Note ["[]"] "Keep the successful results in order."
-        , Note ["Maybe"] "A successful input can still be dropped."
+        [ note [ListT] "Keep the successful results in order."
+        , note [ConT ''Maybe] "A successful input can still be dropped."
         ] (\canonical -> Documentation
         { operations = ["mapMaybe"]
         , description = "Transform elements while allowing individual results to be discarded."
@@ -440,7 +447,7 @@ entries =
         })
     )
   , ( classEntry Witherable
-        [ Note ["[]"] "Combine effects in list order and compact the results."
+        [ note [ListT] "Combine effects in list order and compact the results."
         ] (\canonical -> Documentation
         { operations = ["wither"]
         , description = "Traverse with effects that also decide which results survive."
@@ -454,7 +461,7 @@ entries =
         })
     )
   , ( classEntry FilterableWithIndex
-        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
+        [ note [ConT ''Int, ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["imapMaybe"]
         , description = "Let an element’s original index influence whether it survives."
@@ -468,7 +475,7 @@ entries =
         })
     )
   , ( classEntry WitherableWithIndex
-        [ Note ["Int", "[]"] "Keys are Int positions starting at 0."
+        [ note [ConT ''Int, ListT] "Keys are Int positions starting at 0."
         ] (\canonical -> Documentation
         { operations = ["iwither"]
         , description = "Filter an indexed traversal inside an applicative effect."
@@ -482,8 +489,8 @@ entries =
         })
     )
   , ( classEntry Distributive
-        [ Note ["(->) a"] "Evaluate every function in the same environment."
-        , Note ["Identity"] "Move the sole available slot outside."
+        [ note [ArrowT `AppT` var 'a'] "Evaluate every function in the same environment."
+        , note [ConT ''Identity] "Move the sole available slot outside."
         ] (\canonical -> Documentation
         { operations = ["distribute"]
         , description = "Move a functor of fixed-shape structures inside that shape."
@@ -497,12 +504,12 @@ entries =
         })
     )
   , ( classEntry Representable
-        [ Note ["(->) a"] "The function’s input type serves as its index."
-        , Note ["Identity"] "There is 1 position, indexed by ()."
+        [ note [ArrowT `AppT` var 'a'] "The function’s input type serves as its index."
+        , note [ConT ''Identity] "There is 1 position, indexed by ()."
         ] (\canonical -> Documentation
         { operations = ["tabulate", "index"]
         , description = "Describe a functor as a table indexed by a fixed type."
-        , definition = "  type Rep f"
+        , definition = ""
         , alternative = ""
         , laws = canonical
         , instances = []
@@ -512,7 +519,7 @@ entries =
         })
     )
   , ( classEntry Adjunction
-        [ Note ["(,) a", "(->) a"] "Pairing with an environment is left adjoint to reading it."
+        [ note [TupleT 2 `AppT` var 'a', ArrowT `AppT` var 'a'] "Pairing with an environment is left adjoint to reading it."
         ] (\canonical -> Documentation
         { operations = ["unit", "counit"]
         , description = "Move a left adjoint from the input of a function to its right adjoint in the output."
@@ -526,12 +533,12 @@ entries =
         })
     )
   , ( classEntry ContraRepresentable
-        [ Note ["Predicate"] "A predicate sends each input to a Boolean."
-        , Note ["Op a"] "Each input produces a result of type r."
+        [ note [ConT ''Predicate] "A predicate sends each input to a Boolean."
+        , note [ConT ''Op `AppT` var 'a'] "Each input produces a result of type r."
         ] (\canonical -> Documentation
         { operations = ["tabulate", "index"]
         , description = "Represent a consumer by a function from its input to a fixed result."
-        , definition = "  type Rep f"
+        , definition = ""
         , alternative = ""
         , laws = canonical
         , instances = []
@@ -541,7 +548,7 @@ entries =
         })
     )
   , ( classEntry ContraAdjunction
-        [ Note ["Predicate", "Predicate"] "Transposition exchanges the arguments of a Boolean relation."
+        [ note [ConT ''Predicate, ConT ''Predicate] "Transposition exchanges the arguments of a Boolean relation."
         ] (\canonical -> Documentation
         { operations = ["unit", "counit"]
         , description = "Exchange the arguments of a relation expressed by 2 contravariant functors."
@@ -555,7 +562,7 @@ entries =
         })
     )
   , ( classEntry ComonadApply
-        [ Note ["Identity"] "Apply the single function to the single argument."
+        [ note [ConT ''Identity] "Apply the single function to the single argument."
         ] (\canonical -> Documentation
         { operations = ["<@>"]
         , description = "Apply contextual functions to contextual arguments while respecting extraction."
@@ -569,7 +576,7 @@ entries =
         })
     )
   , ( classEntry ComonadEnv
-        [ Note ["a", "(,) a"] "The first component is the environment."
+        [ note [var 'a', TupleT 2 `AppT` var 'a'] "The first component is the environment."
         ] (\canonical -> Documentation
         { operations = ["ask"]
         , description = "Read a fixed environment accompanying the current value."
@@ -583,7 +590,7 @@ entries =
         })
     )
   , ( classEntry ComonadStore
-        [ Note ["a", "Control.Comonad.Trans.Store.StoreT a b"] "Store pairs a lookup function with the current position."
+        [ note [var 'a', ConT ''StoreT `AppT` var 'a' `AppT` var 'b'] "Store pairs a lookup function with the current position."
         ] (\canonical -> Documentation
         { operations = ["pos", "peek"]
         , description = "Inspect a value at a position while retaining the current focus."
@@ -597,7 +604,7 @@ entries =
         })
     )
   , ( classEntry ComonadTraced
-        [ Note ["a", "(->) a"] "A monoid supplies the origin and combines displacements."
+        [ note [var 'a', ArrowT `AppT` var 'a'] "A monoid supplies the origin and combines displacements."
         ] (\canonical -> Documentation
         { operations = ["trace"]
         , description = "Observe a context after a relative displacement."

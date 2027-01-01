@@ -19,7 +19,21 @@ import Functorium.Hierarchy (currentEvidence)
 import Functorium.LawExchange (localLanguage)
 import qualified Functorium.Findings as Research
 import qualified Functorium.Atlas as A
-import Functorium.ClassEntry (Note (..), classEntry)
+import Data.Functor.Contravariant (Op, Predicate)
+import Data.IntMap (IntMap)
+import Data.Functor.Identity (Identity)
+import Data.List.NonEmpty (NonEmpty)
+import Language.Haskell.TH (Type (..))
+import Control.Applicative (ZipList, empty, (<|>))
+import Control.Arrow (Kleisli)
+import Control.Monad (mplus, mzero)
+import Data.Functor.Const (Const)
+import qualified Data.Functor.Contravariant as Contra
+import Data.Monoid (Product, Sum)
+import Data.Sequence (Seq)
+import Text.ParserCombinators.ReadP (ReadP)
+import Language.Haskell.TH (Exp (VarE))
+import Functorium.ClassEntry (note, var, classEntry, Layout (..), classEntryWith)
 import qualified Functorium.Functors as Functors
 
 -- The class scope and form vocabulary are checked by the law book.
@@ -55,11 +69,11 @@ catalogue = Catalogue
   , packages = Map.fromList packageVersions
   , concepts = Map.fromList $ Functors.entries ++
     [ ( classEntry Functor
-          [ Note ["Maybe"] "This instance maps over Just and preserves Nothing."
-          , Note ["[]"] "This instance maps over each element."
-          , Note ["Either a"] "This instance transforms only Right."
-          , Note ["(->) a"] "This instance post-composes the result of a function."
-          , Note ["IO"] "This instance transforms the result of an action."
+          [ note [ConT ''Maybe] "This instance maps over Just and preserves Nothing."
+          , note [ListT] "This instance maps over each element."
+          , note [ConT ''Either `AppT` var 'a'] "This instance transforms only Right."
+          , note [ArrowT `AppT` var 'a'] "This instance post-composes the result of a function."
+          , note [ConT ''IO] "This instance transforms the result of an action."
           ] (\canonical -> Documentation
           { operations = ["fmap"]
           , description = "Transform the values inside a context while preserving its structure."
@@ -72,11 +86,11 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Apply
-          [ Note ["Maybe"] "A missing value propagates as Nothing."
-          , Note ["[]"] "This instance combines every possible result in list order."
-          , Note ["IntMap"] "This instance combines values only at matching keys."
-          , Note ["Const a"] "This instance combines annotations using their semigroup operation. No identity is needed."
-          , Note ["IO"] "This instance performs actions in sequence."
+          [ note [ConT ''Maybe] "A missing value propagates as Nothing."
+          , note [ListT] "This instance combines every possible result in list order."
+          , note [ConT ''IntMap] "This instance combines values only at matching keys."
+          , note [ConT ''Const `AppT` var 'a'] "This instance combines annotations using their semigroup operation. No identity is needed."
+          , note [ConT ''IO] "This instance performs actions in sequence."
           ] (\canonical -> Documentation
           { operations = ["<.>"]
           , description = "Apply a function in 1 context to a value in another. Both contexts must already exist."
@@ -88,13 +102,13 @@ catalogue = Catalogue
           , detail = "IntMap is a useful dividing line. Application intersects its key sets. A lawful pure would need to supply a value at every key, which this instance does not provide."
           })
       )
-    , ( classEntry Applicative
-          [ Note ["Maybe"] "A missing value propagates as Nothing."
-          , Note ["[]"] "This instance combines every possible result in list order."
-          , Note ["Either a"] "This instance stops at the first Left."
-          , Note ["IO"] "This instance performs actions in sequence."
-          , Note ["ZipList"] "This instance zips functions and arguments pointwise. Its pure repeats a value indefinitely."
-          , Note ["Const a"] "This instance combines annotations using their monoid operation and uses mempty for pure."
+    , ( classEntryWith [AlignMethods] [] Applicative
+          [ note [ConT ''Maybe] "A missing value propagates as Nothing."
+          , note [ListT] "This instance combines every possible result in list order."
+          , note [ConT ''Either `AppT` var 'a'] "This instance stops at the first Left."
+          , note [ConT ''IO] "This instance performs actions in sequence."
+          , note [ConT ''ZipList] "This instance zips functions and arguments pointwise. Its pure repeats a value indefinitely."
+          , note [ConT ''Const `AppT` var 'a'] "This instance combines annotations using their monoid operation and uses mempty for pure."
           ] (\canonical -> Documentation
           { operations = ["pure", "<*>"]
           , description = "Lift pure values into a context and combine independent computations."
@@ -107,10 +121,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Alt
-          [ Note ["Maybe"] "This instance keeps the first Just. If both sides fail, the result is Nothing."
-          , Note ["[]"] "This instance concatenates both lists in order."
-          , Note ["IntMap"] "This instance takes a left-biased union of keys."
-          , Note ["NonEmpty"] "Concatenation needs an empty list for an identity. NonEmpty has no such value."
+          [ note [ConT ''Maybe] "This instance keeps the first Just. If both sides fail, the result is Nothing."
+          , note [ListT] "This instance concatenates both lists in order."
+          , note [ConT ''IntMap] "This instance takes a left-biased union of keys."
+          , note [ConT ''NonEmpty] "Concatenation needs an empty list for an identity. NonEmpty has no such value."
           ] (\canonical -> Documentation
           { operations = ["<!>"]
           , description = "Combine 2 alternatives of the same type with an associative choice."
@@ -123,10 +137,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Plus
-          [ Note ["Maybe"] "Nothing is the identity for choice."
-          , Note ["[]"] "The empty list is the identity."
-          , Note ["IntMap"] "An empty map contributes no keys."
-          , Note ["Seq"] "The identity is the empty sequence."
+          [ note [ConT ''Maybe] "Nothing is the identity for choice."
+          , note [ListT] "The empty list is the identity."
+          , note [ConT ''IntMap] "An empty map contributes no keys."
+          , note [ConT ''Seq] "The identity is the empty sequence."
           ] (\canonical -> Documentation
           { operations = ["zero"]
           , description = "Add an empty alternative that leaves either side of a choice unchanged."
@@ -139,11 +153,11 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Bind
-          [ Note ["Maybe"] "A missing value propagates as Nothing."
-          , Note ["[]"] "This instance combines every possible result in list order."
-          , Note ["IntMap"] "This instance combines values only at matching keys."
-          , Note ["NonEmpty"] "The result always has at least 1 element."
-          , Note ["IO"] "This instance performs actions in sequence."
+          [ note [ConT ''Maybe] "A missing value propagates as Nothing."
+          , note [ListT] "This instance combines every possible result in list order."
+          , note [ConT ''IntMap] "This instance combines values only at matching keys."
+          , note [ConT ''NonEmpty] "The result always has at least 1 element."
+          , note [ConT ''IO] "This instance performs actions in sequence."
           ] (\canonical -> Documentation
           { operations = [">>-"]
           , description = "Choose the next computation from a previous result, without requiring pure."
@@ -156,11 +170,11 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Monad
-          [ Note ["Maybe"] "A missing value propagates as Nothing."
-          , Note ["[]"] "This instance combines every possible result in list order."
-          , Note ["Either a"] "This instance stops at the first Left."
-          , Note ["IO"] "This instance performs actions in sequence."
-          , Note ["(->) a"] "This instance passes the same environment to both computations."
+          [ note [ConT ''Maybe] "A missing value propagates as Nothing."
+          , note [ListT] "This instance combines every possible result in list order."
+          , note [ConT ''Either `AppT` var 'a'] "This instance stops at the first Left."
+          , note [ConT ''IO] "This instance performs actions in sequence."
+          , note [ArrowT `AppT` var 'a'] "This instance passes the same environment to both computations."
           ] (\canonical -> Documentation
           { operations = [">>="]
           , description = "Sequence computations where an earlier result determines what happens next."
@@ -173,10 +187,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Alternative
-          [ Note ["Maybe"] "This instance keeps the first Just. If both sides fail, the result is Nothing."
-          , Note ["[]"] "This instance concatenates both lists in order."
-          , Note ["IO"] "This instance runs the second action if the first raises an IO exception."
-          , Note ["ReadP"] "This instance combines possible parses."
+          [ note [ConT ''Maybe] "This instance keeps the first Just. If both sides fail, the result is Nothing."
+          , note [ListT] "This instance concatenates both lists in order."
+          , note [ConT ''IO] "This instance runs the second action if the first raises an IO exception."
+          , note [ConT ''ReadP] "This instance combines possible parses."
           ] (\canonical -> Documentation
           { operations = ["empty", "<|>"]
           , description = "Choose between computations and represent failure with an empty alternative."
@@ -188,14 +202,14 @@ catalogue = Catalogue
           , detail = "Compatible Alt and Plus operations match `<|>` and `empty`. The superclass in base is Applicative. Choice need not be left-biased."
           })
       )
-    , ( classEntry MonadPlus
-          [ Note ["Maybe"] "This instance keeps the first Just. If both sides fail, the result is Nothing."
-          , Note ["[]"] "This instance concatenates both lists in order."
-          , Note ["ReadP"] "This instance backtracks across possible parses."
+    , ( classEntryWith [WrapContext] [('mzero,VarE 'empty),('mplus,VarE '(<|>))] MonadPlus
+          [ note [ConT ''Maybe] "This instance keeps the first Just. If both sides fail, the result is Nothing."
+          , note [ListT] "This instance concatenates both lists in order."
+          , note [ConT ''ReadP] "This instance backtracks across possible parses."
           ] (\canonical -> Documentation
           { operations = ["mzero", "mplus"]
           , description = "Use failure and associative choice together with dependent sequencing."
-          , definition = "  mzero = empty\n  mplus = (<|>)"
+          , definition = ""
           , alternative = "No methods are required. Both have defaults."
           , laws = canonical
           , instances = []
@@ -204,9 +218,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry MonadFail
-          [ Note ["Maybe"] "This instance returns Nothing."
-          , Note ["[]"] "This instance produces no results."
-          , Note ["IO"] "This instance raises an IO error with the message."
+          [ note [ConT ''Maybe] "This instance returns Nothing."
+          , note [ListT] "This instance produces no results."
+          , note [ConT ''IO] "This instance raises an IO error with the message."
           ] (\canonical -> Documentation
           { operations = ["fail"]
           , description = "Handle a failed pattern match in do notation inside the computation."
@@ -219,9 +233,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry MonadFix
-          [ Note ["Maybe"] "This instance can tie a knot inside Just."
-          , Note ["IO"] "This instance executes the action once and shares its result."
-          , Note ["Identity"] "This instance reduces to an ordinary lazy fixed point."
+          [ note [ConT ''Maybe] "This instance can tie a knot inside Just."
+          , note [ConT ''IO] "This instance executes the action once and shares its result."
+          , note [ConT ''Identity] "This instance reduces to an ordinary lazy fixed point."
           ] (\canonical -> Documentation
           { operations = ["mfix"]
           , description = "Feed the eventual result back into a computation through a lazy fixed point."
@@ -233,10 +247,10 @@ catalogue = Catalogue
           , detail = "Demanding the feedback value before producing any output can cause divergence. This class supports recursive do notation."
           })
       )
-    , ( classEntry MonadZip
-          [ Note ["[]"] "This instance zips to the length of the shorter list."
-          , Note ["Maybe"] "A missing value propagates as Nothing."
-          , Note ["NonEmpty"] "This instance zips 2 nonempty lists."
+    , ( classEntryWith [TightCommas] [] MonadZip
+          [ note [ListT] "This instance zips to the length of the shorter list."
+          , note [ConT ''Maybe] "A missing value propagates as Nothing."
+          , note [ConT ''NonEmpty] "This instance zips 2 nonempty lists."
           ] (\canonical -> Documentation
           { operations = ["mzip"]
           , description = "Combine matching positions from 2 monadic structures."
@@ -249,10 +263,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Semigroup
-          [ Note ["[a]"] "This instance appends 2 lists."
-          , Note ["NonEmpty a"] "This instance appends lists that must each have an element."
-          , Note ["Sum a"] "Sum Int adds the wrapped numbers."
-          , Note ["Ordering"] "This instance keeps the first non-EQ result."
+          [ note [ListT `AppT` var 'a'] "This instance appends 2 lists."
+          , note [ConT ''NonEmpty `AppT` var 'a'] "This instance appends lists that must each have an element."
+          , note [ConT ''Sum `AppT` var 'a'] "Sum Int adds the wrapped numbers."
+          , note [ConT ''Ordering] "This instance keeps the first non-EQ result."
           ] (\canonical -> Documentation
           { operations = ["<>"]
           , description = "Combine 2 values of the same type. Grouping the operations does not affect the result."
@@ -265,10 +279,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Monoid
-          [ Note ["[a]"] "This instance uses the empty list."
-          , Note ["Sum a"] "For Sum Int, the identity for addition is 0."
-          , Note ["Product a"] "For Product Int, the identity for multiplication is 1."
-          , Note ["Ordering"] "EQ lets the next comparison decide."
+          [ note [ListT `AppT` var 'a'] "This instance uses the empty list."
+          , note [ConT ''Sum `AppT` var 'a'] "For Sum Int, the identity for addition is 0."
+          , note [ConT ''Product `AppT` var 'a'] "For Product Int, the identity for multiplication is 1."
+          , note [ConT ''Ordering] "EQ lets the next comparison decide."
           ] (\canonical -> Documentation
           { operations = ["mempty"]
           , description = "Equip an associative operation with an identity, allowing even an empty collection to fold."
@@ -373,10 +387,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Foldable
-          [ Note ["[]"] "This instance combines elements from left to right."
-          , Note ["Maybe"] "This instance contributes at most 1 value."
-          , Note ["(,) a"] "This instance visits only the second position."
-          , Note ["NonEmpty"] "This instance visits at least 1 element."
+          [ note [ListT] "This instance combines elements from left to right."
+          , note [ConT ''Maybe] "This instance contributes at most 1 value."
+          , note [TupleT 2 `AppT` var 'a'] "This instance visits only the second position."
+          , note [ConT ''NonEmpty] "This instance visits at least 1 element."
           ] (\canonical -> Documentation
           { operations = ["foldMap"]
           , description = "Summarize a structure by combining its elements in a consistent order."
@@ -389,9 +403,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Foldable1
-          [ Note ["NonEmpty"] "The result always has at least 1 element."
-          , Note ["Identity"] "This instance contains exactly 1 value."
-          , Note ["(,) a"] "This instance visits only the second position."
+          [ note [ConT ''NonEmpty] "The result always has at least 1 element."
+          , note [ConT ''Identity] "This instance contains exactly 1 value."
+          , note [TupleT 2 `AppT` var 'a'] "This instance visits only the second position."
           ] (\canonical -> Documentation
           { operations = ["foldMap1"]
           , description = "Fold a nonempty structure using a Semigroup. There is no empty case to handle."
@@ -403,11 +417,11 @@ catalogue = Catalogue
           , detail = "Foldable1 is in base since 4.18. Its extra guarantee on the structure allows a weaker constraint on the accumulator."
           })
       )
-    , ( classEntry Traversable
-          [ Note ["[]"] "This instance visits elements from left to right."
-          , Note ["Maybe"] "Nothing requires no effects."
-          , Note ["(,) a"] "This instance visits only the second position."
-          , Note ["Either a"] "This instance traverses the Right branch."
+    , ( classEntryWith [WrapContext,WrapMethods] [] Traversable
+          [ note [ListT] "This instance visits elements from left to right."
+          , note [ConT ''Maybe] "Nothing requires no effects."
+          , note [TupleT 2 `AppT` var 'a'] "This instance visits only the second position."
+          , note [ConT ''Either `AppT` var 'a'] "This instance traverses the Right branch."
           ] (\canonical -> Documentation
           { operations = ["traverse"]
           , description = "Run an effect at each position and rebuild the original shape inside the effect."
@@ -419,10 +433,10 @@ catalogue = Catalogue
           , detail = "The Applicative constraint belongs to the effect f. The container t needs Functor and Foldable instances."
           })
       )
-    , ( classEntry Traversable1
-          [ Note ["NonEmpty"] "The result always has at least 1 element."
-          , Note ["Identity"] "This instance contains exactly 1 value."
-          , Note ["(,) a"] "This instance visits only the second position."
+    , ( classEntryWith [WrapContext,WrapMethods] [] Traversable1
+          [ note [ConT ''NonEmpty] "The result always has at least 1 element."
+          , note [ConT ''Identity] "This instance contains exactly 1 value."
+          , note [TupleT 2 `AppT` var 'a'] "This instance visits only the second position."
           ] (\canonical -> Documentation
           { operations = ["traverse1"]
           , description = "Traverse at least 1 element, so the effect only needs Apply."
@@ -434,9 +448,9 @@ catalogue = Catalogue
           , detail = "A traversal of an empty structure would have to manufacture an effect. Nonemptiness means the first element can supply it."
           })
       )
-    , ( classEntry Bifunctor
-          [ Note ["Either"] "This instance acts on the branch that is present."
-          , Note ["(,)"] "This instance uses both positions of a pair."
+    , ( classEntryWith [WrapContext] [] Bifunctor
+          [ note [ConT ''Either] "This instance acts on the branch that is present."
+          , note [TupleT 2] "This instance uses both positions of a pair."
           ] (\canonical -> Documentation
           { operations = ["bimap"]
           , description = "Map covariantly over both parameters of a binary type constructor."
@@ -448,9 +462,9 @@ catalogue = Catalogue
           , detail = "Since base 4.18, fixing any first argument must give a Functor. Orion shows this quantified requirement with 1 edge."
           })
       )
-    , ( classEntry Bifoldable
-          [ Note ["Either"] "This instance acts on the branch that is present."
-          , Note ["(,)"] "This instance uses both positions of a pair."
+    , ( classEntryWith [WrapMethods] [] Bifoldable
+          [ note [ConT ''Either] "This instance acts on the branch that is present."
+          , note [TupleT 2] "This instance uses both positions of a pair."
           ] (\canonical -> Documentation
           { operations = ["bifoldMap"]
           , description = "Map both parameter positions to a common monoid and combine the contributions."
@@ -462,9 +476,9 @@ catalogue = Catalogue
           , detail = ""
           })
       )
-    , ( classEntry Bitraversable
-          [ Note ["Either"] "This instance acts on the branch that is present."
-          , Note ["(,)"] "This instance uses both positions of a pair."
+    , ( classEntryWith [WrapContext,WrapMethods] [] Bitraversable
+          [ note [ConT ''Either] "This instance acts on the branch that is present."
+          , note [TupleT 2] "This instance uses both positions of a pair."
           ] (\canonical -> Documentation
           { operations = ["bitraverse"]
           , description = "Traverse both parameters using the same applicative effect."
@@ -477,10 +491,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Extend
-          [ Note ["[]"] "Each position sees the suffix starting there."
-          , Note ["Maybe"] "There is no observation position in Nothing."
-          , Note ["Identity"] "This instance contains exactly 1 value."
-          , Note ["NonEmpty"] "The result always has at least 1 element."
+          [ note [ListT] "Each position sees the suffix starting there."
+          , note [ConT ''Maybe] "There is no observation position in Nothing."
+          , note [ConT ''Identity] "This instance contains exactly 1 value."
+          , note [ConT ''NonEmpty] "The result always has at least 1 element."
           ] (\canonical -> Documentation
           { operations = ["extended"]
           , description = "Compute a new result at each position by inspecting its surrounding context."
@@ -493,9 +507,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Comonad
-          [ Note ["NonEmpty"] "This instance observes the head and extends over nonempty suffixes."
-          , Note ["Identity"] "This instance contains exactly 1 value."
-          , Note ["(,) a"] "This instance observes a value paired with a fixed environment."
+          [ note [ConT ''NonEmpty] "This instance observes the head and extends over nonempty suffixes."
+          , note [ConT ''Identity] "This instance contains exactly 1 value."
+          , note [TupleT 2 `AppT` var 'a'] "This instance observes a value paired with a fixed environment."
           ] (\canonical -> Documentation
           { operations = ["extract", "extend"]
           , description = "Observe a focused value and extend a context-dependent calculation to every focus."
@@ -508,10 +522,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Semigroupoid
-          [ Note ["(->)"] "This instance works on ordinary functions."
-          , Note ["Kleisli a"] "Kleisli arrows over Maybe can return Nothing."
-          , Note ["Kleisli a"] "Over lists they can return any number of results."
-          , Note ["(,)"] "Composition retains the 2 outer endpoints."
+          [ note [ArrowT] "This instance works on ordinary functions."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe can return Nothing."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Over lists they can return any number of results."
+          , note [TupleT 2] "Composition retains the 2 outer endpoints."
           ] (\canonical -> Documentation
           { operations = ["o"]
           , description = "Compose arrows with matching endpoints. No identity arrow is required."
@@ -523,10 +537,10 @@ catalogue = Catalogue
           , detail = "A semigroupoid with 1 object behaves like a semigroup. A Kleisli arrow only needs Bind for composition."
           })
       )
-    , ( classEntry Category
-          [ Note ["(->)"] "This instance works on ordinary functions."
-          , Note ["Kleisli a"] "Kleisli arrows over Maybe can return Nothing."
-          , Note ["Kleisli a"] "Over lists they can return any number of results."
+    , ( classEntryWith [AlignMethods] [] Category
+          [ note [ArrowT] "This instance works on ordinary functions."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe can return Nothing."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Over lists they can return any number of results."
           ] (\canonical -> Documentation
           { operations = ["id", "(.)"]
           , description = "Compose compatible arrows and provide an identity at every object."
@@ -538,10 +552,10 @@ catalogue = Catalogue
           , detail = "The actual class is kind-polymorphic. The simpler signature here suppresses the kind annotation. No Semigroupoid instance is required by base."
           })
       )
-    , ( classEntry Arrow
-          [ Note ["(->)"] "This instance works on ordinary functions."
-          , Note ["Kleisli a"] "Kleisli arrows over Maybe can return Nothing."
-          , Note ["Kleisli a"] "Over lists they can return any number of results."
+    , ( classEntryWith [TightCommas] [] Arrow
+          [ note [ArrowT] "This instance works on ordinary functions."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe can return Nothing."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Over lists they can return any number of results."
           ] (\canonical -> Documentation
           { operations = ["arr", "first"]
           , description = "Embed functions into a category and run an arrow on 1 component of a pair."
@@ -554,9 +568,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry ArrowChoice
-          [ Note ["(->)"] "This instance works on ordinary functions."
-          , Note ["Kleisli a"] "Kleisli arrows over Maybe can return Nothing."
-          , Note ["Kleisli a"] "Over lists they can return any number of results."
+          [ note [ArrowT] "This instance works on ordinary functions."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe can return Nothing."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Over lists they can return any number of results."
           ] (\canonical -> Documentation
           { operations = ["left"]
           , description = "Route a sum through different arrows according to its constructor."
@@ -569,9 +583,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry ArrowApply
-          [ Note ["(->)"] "This instance works on ordinary functions."
-          , Note ["Kleisli a"] "Kleisli arrows over Maybe can return Nothing."
-          , Note ["Kleisli a"] "Over lists they can return any number of results."
+          [ note [ArrowT] "This instance works on ordinary functions."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe can return Nothing."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Over lists they can return any number of results."
           ] (\canonical -> Documentation
           { operations = ["app"]
           , description = "Accept an arrow as part of the input and apply it dynamically."
@@ -583,9 +597,9 @@ catalogue = Catalogue
           , detail = "ArrowApply supports dynamic selection. The ArrowMonad wrapper uses this power to implement bind."
           })
       )
-    , ( classEntry ArrowLoop
-          [ Note ["(->)"] "This instance ties a lazy recursive knot."
-          , Note ["Kleisli a"] "Kleisli arrows over Maybe use the MonadFix instance of Maybe."
+    , ( classEntryWith [TightCommas] [] ArrowLoop
+          [ note [ArrowT] "This instance ties a lazy recursive knot."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe use the MonadFix instance of Maybe."
           ] (\canonical -> Documentation
           { operations = ["loop"]
           , description = "Feed part of an output back as input using a lazy feedback loop."
@@ -598,8 +612,8 @@ catalogue = Catalogue
           })
       )
     , ( classEntry ArrowZero
-          [ Note ["Kleisli a"] "Kleisli arrows over Maybe use Nothing for failure and keep the first Just."
-          , Note ["Kleisli a"] "Over lists, failure gives no results and choice concatenates both lists."
+          [ note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe use Nothing for failure and keep the first Just."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Over lists, failure gives no results and choice concatenates both lists."
           ] (\canonical -> Documentation
           { operations = ["zeroArrow"]
           , description = "Represent an arrow that produces no successful result."
@@ -612,8 +626,8 @@ catalogue = Catalogue
           })
       )
     , ( classEntry ArrowPlus
-          [ Note ["Kleisli a"] "Kleisli arrows over Maybe use Nothing for failure and keep the first Just."
-          , Note ["Kleisli a"] "Over lists, failure gives no results and choice concatenates both lists."
+          [ note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe use Nothing for failure and keep the first Just."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Over lists, failure gives no results and choice concatenates both lists."
           ] (\canonical -> Documentation
           { operations = ["<+>"]
           , description = "Combine arrows with the same input and output types using associative choice."
@@ -626,10 +640,10 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Contravariant
-          [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares 2 inputs."
-          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
-          , Note ["Op a"] "This instance pre-composes a function whose result type is fixed."
+          [ note [ConT ''Predicate] "This instance consumes a value to produce a Boolean."
+          , note [ConT ''Contra.Comparison] "This instance compares 2 inputs."
+          , note [ConT ''Contra.Equivalence] "This instance checks whether 2 inputs are equivalent."
+          , note [ConT ''Op `AppT` var 'a'] "This instance pre-composes a function whose result type is fixed."
           ] (\canonical -> Documentation
           { operations = ["contramap"]
           , description = "Adapt a consumer by transforming values before it receives them."
@@ -641,10 +655,10 @@ catalogue = Catalogue
           , detail = ""
           })
       )
-    , ( classEntry Divise
-          [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares 2 inputs."
-          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
+    , ( classEntryWith [TightCommas] [] Divise
+          [ note [ConT ''Predicate] "This instance consumes a value to produce a Boolean."
+          , note [ConT ''Contra.Comparison] "This instance compares 2 inputs."
+          , note [ConT ''Contra.Equivalence] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["divise"]
           , description = "Split 1 input and feed both pieces to consumers. This is the contravariant counterpart of Apply."
@@ -656,10 +670,10 @@ catalogue = Catalogue
           , detail = "In the law, `both = divise (\\x -> (x,x))` sends the same value to both consumers."
           })
       )
-    , ( classEntry Divisible
-          [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares 2 inputs."
-          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
+    , ( classEntryWith [TightCommas] [] Divisible
+          [ note [ConT ''Predicate] "This instance consumes a value to produce a Boolean."
+          , note [ConT ''Contra.Comparison] "This instance compares 2 inputs."
+          , note [ConT ''Contra.Equivalence] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["divide", "conquer"]
           , description = "Combine 2 consumers and provide a neutral consumer that ignores its input."
@@ -672,9 +686,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Decide
-          [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares 2 inputs."
-          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
+          [ note [ConT ''Predicate] "This instance consumes a value to produce a Boolean."
+          , note [ConT ''Contra.Comparison] "This instance compares 2 inputs."
+          , note [ConT ''Contra.Equivalence] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["decide"]
           , description = "Route each input to 1 of 2 consumers. This is the contravariant counterpart of Alt."
@@ -687,9 +701,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Conclude
-          [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares 2 inputs."
-          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
+          [ note [ConT ''Predicate] "This instance consumes a value to produce a Boolean."
+          , note [ConT ''Contra.Comparison] "This instance compares 2 inputs."
+          , note [ConT ''Contra.Equivalence] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["conclude"]
           , description = "Give a consumer an impossible input as the identity for routing."
@@ -702,9 +716,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Decidable
-          [ Note ["Predicate"] "This instance consumes a value to produce a Boolean."
-          , Note ["Comparison"] "This instance compares 2 inputs."
-          , Note ["Equivalence"] "This instance checks whether 2 inputs are equivalent."
+          [ note [ConT ''Predicate] "This instance consumes a value to produce a Boolean."
+          , note [ConT ''Contra.Comparison] "This instance compares 2 inputs."
+          , note [ConT ''Contra.Equivalence] "This instance checks whether 2 inputs are equivalent."
           ] (\canonical -> Documentation
           { operations = ["choose", "lose"]
           , description = "Extend product consumers with a choice of branches and an impossible branch."
@@ -717,9 +731,9 @@ catalogue = Catalogue
           })
       )
     , ( classEntry Profunctor
-          [ Note ["(->)"] "This instance works on ordinary functions."
-          , Note ["Kleisli a"] "Kleisli arrows over Maybe can return Nothing."
-          , Note ["Kleisli a"] "Over lists they can return any number of results."
+          [ note [ArrowT] "This instance works on ordinary functions."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Kleisli arrows over Maybe can return Nothing."
+          , note [ConT ''Kleisli `AppT` var 'a'] "Over lists they can return any number of results."
           ] (\canonical -> Documentation
           { operations = ["dimap"]
           , description = "Adapt the input contravariantly and the output covariantly."
@@ -731,63 +745,63 @@ catalogue = Catalogue
           , detail = "For functions, `dimap f g h = g . h . f`. A Bifunctor maps both arguments in the same direction."
           })
       )
-    , classEntry Strong [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry Strong [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["first'"]
         , description = "Carry an extra value through a product."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "first' (+1) (3,True)\n-- (4,True)" "import Data.Profunctor.Strong"
         , detail = "The untouched component can sit on either side of the input."
         })
-    , classEntry Costrong [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry Costrong [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["unfirst"]
         , description = "Feed the second output back as the second input."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "unfirst (\\(x,y) -> (y+1,x*2)) 3\n-- 7" "import Data.Profunctor.Strong"
         , detail = "Feedback can diverge if the output demands its own input."
         })
-    , classEntry Choice [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry Choice [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["left'"]
         , description = "Act on 1 branch of a sum."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "left' (+1) (Right True) :: Either Int Bool\n-- Right True" "import Data.Profunctor.Choice"
         , detail = "The unselected alternative passes through unchanged."
         })
-    , classEntry Cochoice [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry Cochoice [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["unleft"]
         , description = "Feed an alternative back until a result arrives."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "unleft (either (Left . (+1)) Left) 2\n-- 3" "import Data.Profunctor.Choice"
         , detail = "A function returning Right forever makes no progress."
         })
-    , classEntry Closed [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry Closed [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["closed"]
         , description = "Lift through a shared function input."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "closed (+1) (*2) 3\n-- 7" "import Data.Profunctor.Closed"
         , detail = "Both sides receive the same environment."
         })
-    , classEntry Traversing [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry Traversing [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["traverse'"]
         , description = "Lift a process over the positions of a traversal."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "traverse' (+1) [1,2]\n-- [2,3]" "import Data.Profunctor.Traversing"
         , detail = "wander accepts a traversal that can change the outer type."
         })
-    , classEntry Mapping [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry Mapping [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["map'"]
         , description = "Lift a process through any functor."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "map' (+1) (Just 3)\n-- Just 4" "import Data.Profunctor.Mapping"
         , detail = "roam takes a mapping function. Unlike wander it need not sequence effects."
         })
-    , classEntry ProductProfunctor [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry ProductProfunctor [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["***!"]
         , description = "Run 2 processes side by side on paired inputs."
         , definition = "", alternative = "", laws = canonical, instances = []
         , example = Example "((+1) ***! even) (3,2)\n-- (4,True)" "import Data.Profunctor.Product"
         , detail = "With a shared input, purePP and **** give the familiar applicative operations."
         })
-    , classEntry SumProfunctor [Note ["(->)"] "This instance works on ordinary functions."] (\canonical -> Documentation
+    , classEntry SumProfunctor [note [ArrowT] "This instance works on ordinary functions."] (\canonical -> Documentation
         { operations = ["+++!"]
         , description = "Route each alternative to its own process."
         , definition = "", alternative = "", laws = canonical, instances = []
