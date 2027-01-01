@@ -23,7 +23,7 @@ def expected_edges(checks):
     edges["sources"] = {"laws"}
     edges["tests"] = {"functorium", "evidence"}
     edges["testedCatalogue"] = {"catalogue", "functorium", "tests"}
-    edges["publication"] = {"catalogue", "review"}
+    edges["publication"] = {"catalogue", "review", "sources"}
     edges["catalogue-check"] = {"testedCatalogue", "publication", "review"}
     edges["review"] = {"laws", "functorium"}
     return edges
@@ -137,6 +137,13 @@ def main():
     raw = subprocess.check_output(["nix", "derivation", "show", "--no-update-lock-file", *packages, *checks])
     drvs = json.loads(raw)["derivations"]
     check_derivations(drvs, edges)
+    # Indirect dependencies count too. None of the hosted derivations may
+    # bring an edition into an otherwise empty store.
+    roots = ["/nix/store/" + name for name in drvs]
+    shells = json.loads(subprocess.check_output(["nix", "eval", "--no-update-lock-file", "--json",
+        f".#devShells.{system}", "--apply", "s: map (d: d.drvPath) (builtins.attrValues s)"]))
+    closure = subprocess.check_output(["nix-store", "--query", "--requisites", *roots, *shells], text=True)
+    assert not any("external-edition" in path for path in closure.splitlines()), "Hosted source fetch"
     # Independently enumerate every output, including documentation, from
     # the actual native build and check graph. The site is revision-stamped.
     expected = {f"/nix/store/{drv}": sorted("/nix/store/" + o["path"] for o in d["outputs"].values())

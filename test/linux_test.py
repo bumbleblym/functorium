@@ -130,8 +130,6 @@ def native(path, arch, failures, component="native"):
                      "versions-controls", "predecessor", "documents", "reservations", "receipts"]
         assert calls["nix-output-controls"] == ("python3", "-B", "-m", "unittest", "discover",
                                                  "-s", "test", "-p", "nix_*_test.py")
-        expected.append("pinned-editions")
-        assert calls["pinned-editions"] == ("nix", "run", "--no-update-lock-file", ".#sources.fetch")
     assert not any("--external" in command for command in calls.values())
     prefix = ("nix", "build", "--no-update-lock-file")
     for name in names:
@@ -157,19 +155,11 @@ def native(path, arch, failures, component="native"):
 
 
 def overlap(path):
-    # Hold a synthetic download and runtime check open until the
-    # independent comparisons start. No assertion about host speed.
+    # Hold the runtime check open until its independent comparison starts.
     run = Run(path)
-    ready, compiling, tests = Event(), Event(), Event()
+    tests = Event()
 
     def task(name, *command):
-        if name == "pinned-editions":
-            assert compiling.wait(5), "rebuild waited on the edition download"
-            ready.set()
-        if name == "core-rebuild":
-            compiling.set()
-        if name in ("laws", "catalogue", "haskell", "receipts", "combined"):
-            assert ready.is_set(), "started a pinned consumer before fetching editions"
         if name == "catalogue":
             assert tests.wait(5), "rebuild waited on the entire catalogue check"
         if name == "tests-rebuild":
@@ -179,10 +169,22 @@ def overlap(path):
 
     run.task = task
     verify(run, "ARM64", "native", checks)
-    assert ready.is_set() and tests.is_set()
+    assert tests.is_set()
+
+
+def offline(text):
+    for forbidden in (".#sources.fetch", ".#sources.proof", "--external", "--collect", "--bundle", "nix/prove.py"):
+        if forbidden in text:
+            raise ValueError(f"Hosted source fetch via {forbidden}")
 
 
 def check_local_plan(path):
+    for workflow in Path(".github/workflows").glob("*.yml"):
+        offline(workflow.read_text())
+    for invocation in ["nix run .#sources.fetch", 'functorium-sources --external']:
+        with TestCase().assertRaisesRegex(ValueError, "Hosted source fetch"):
+            offline(invocation)
+
     # Compare commands, not branch labels. Any new difference between the
     # two schedules must also appear in the local run. Even identical rebuild
     # comparisons are deliberate, so compare those with multiplicity.
@@ -220,8 +222,8 @@ def check_local_plan(path):
                 assert counts[check + "-rebuild"] == 1
         for name in ("site-rebuild", "wrapper-revision", "wrapper-compare"):
             assert counts[name] == 2, name
-        assert not any("--external" in command for _, command in actual)
-        assert counts["pinned-editions"] == 1
+        for _, command in actual:
+            offline(" ".join(command))
         assert counts["tests-rebuild"] == 1
         assert counts["site_controls"] == 1
         assert counts["catalogue-review"] == 1
@@ -261,7 +263,6 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     native(root, "X64", {"catalogue-review": 1})
     native(root, "X64", {"review-rebuild": 1})
     native(root, "X64", {"sources": 1})
-    native(root, "X64", {"pinned-editions": 2})
     native(root, "ARM64", {})
     checks["extra"] = extra
     native(root, "ARM64", {"extra-rebuild": 1})

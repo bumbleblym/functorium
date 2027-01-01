@@ -72,12 +72,32 @@ let
     ${certificates}
     ${collect} > "$out"
   '';
-  locate = pkgs.writeText "source-manifest.json" (builtins.toJSON [
+  manifest = pkgs.writeText "source-manifest.json" (builtins.toJSON [
     "${reader}/bin/source-info" (lib.mapAttrs unpack sources) ./windows.json external
   ]);
+  locate = ./positions.json;
+  footprint = pkgs.writeText "source-footprint.json" (builtins.toJSON {
+    prover = map (builtins.hashFile "sha256") [
+      ../flake.lock ./Source.hs ./transport.py ./sources.nix ./receipts.py
+      ../src/laws/source/Main.hs ../src/laws/Functorium/Law/Source.hs
+      ../src/laws/Functorium/Law/Locate.hs ../src/laws/Functorium/Law/Reading.hs
+    ];
+    editions = { inherit digest; packages = lib.mapAttrs (_: src: src.outputHash or src.src.outputHash)
+      (lib.genAttrs packages (name: hs.${name}.src) // { ghc = hs.ghc.src; }); };
+  });
+  proof = pkgs.runCommand "local-source-proof" {
+    FUNCTORIUM_PROOF = manifest;
+    FUNCTORIUM_LOCATE = locate;
+  } ''
+    cd ${data}
+    ${exporter} --source-check > "$TMPDIR/verified"
+    ${exporter} --subjects > "$TMPDIR/subjects"
+    ${pkgs.python3}/bin/python -B ${./receipts.py} record ${footprint} "$TMPDIR/subjects" \
+      ${./windows.json} ${locate} "$TMPDIR/verified" > "$out"
+  '';
 in pkgs.runCommand "functorium-source-check" {
   nativeBuildInputs = [ pkgs.nix ];
-  passthru = { inherit reader locate external fetch transport; };
+  passthru = { inherit reader locate proof fetch transport manifest; };
   inherit projectVersion;
   FUNCTORIUM_LOCATE = locate;
 } ''
@@ -96,6 +116,9 @@ in pkgs.runCommand "functorium-source-check" {
   grep -qF "Source edition changed." error
   ${control "pinned"}/bin/fetch-editions
   cd ${data}
-  ${exporter} --source-check > "$out"
-  cat "$out"
+  ${exporter} --source-controls ${reader}/bin/source-info
+  ${exporter} --subjects > "$TMPDIR/subjects"
+  ${pkgs.python3}/bin/python -B ${./receipts.py} check ${footprint} "$TMPDIR/subjects" \
+    ${./windows.json} ${locate} ${./receipts.json}
+  touch "$out"
 ''

@@ -17,6 +17,8 @@ main = do
 run :: [String] -> IO ()
 run args = case args of
   ["--source-check"] -> sourceCheck
+  ["--source-controls",reader] -> sourceControls reader
+  ["--subjects"] -> printSubjects
   ["--observed"] -> observedWindows
   ["--external"] -> external False
   ["--external","--observed"] -> external True
@@ -25,4 +27,4 @@ run args = case args of
   ["--inventory"] -> inventory
   ["--versions"] -> versions
   ["--version-controls"] -> controls
-  _ -> die "Usage: functorium-sources --source-check|--observed|--external [--observed]|--locate|--bundle|--inventory|--versions|--version-controls"
+  _ -> die "Usage: functorium-sources --source-check|--source-controls READER|--subjects|--observed|--external [--observed]|--locate|--bundle|--inventory|--versions|--version-controls"

@@ -23,8 +23,6 @@ jobs:
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
       - name: Check the publication against current main
         run: python3 -B test/release_range.py --publish
-      - name: Fetch pinned editions with runner trust roots
-        run: nix run --no-update-lock-file .#sources.fetch
       - name: Rebuild and verify the reviewed pin
         run: |
           set -eo pipefail

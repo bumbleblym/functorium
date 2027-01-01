@@ -51,15 +51,16 @@ record. Retain earlier editions in the archive with their original
 addresses. A changed quotation invalidates the link and identifies
 the judgements needing review.
 
-The [source checks](src/laws/Functorium/Law/Locate.hs) compare quotations
-with locked package sources and pinned papers, issues, comments and
-repository files. The [reviewed windows](nix/windows.json) give a
-separate digest of the surrounding lines.
-A changed qualification can send a judgement back for review while its
-quotation remains verbatim. The pinned check is part of every release.
-[Live source review](LAW.md#verify-a-source) is a separate, explicitly
-requested comparison with upstream. Both identify affected passages by
-address and leave published judgements intact.
+A local [source proof](src/laws/Functorium/Law/Locate.hs) finds each
+quotation in its pinned edition. The [reviewed windows](nix/windows.json)
+bind the surrounding lines. An absent or changed window blocks release.
+The catalogue gets only [line numbers](nix/positions.json) for links.
+CI checks the [source proof receipt](nix/receipts.json) against the
+current inputs without fetching publishers’ texts. A receipt records
+that the prover ran. Only a maintainer who has run it can vouch for it.
+The judgement log separately records what the reader concluded.
+[Live source review](LAW.md#verify-a-source) compares current upstream
+texts on explicit request.
 
 ### Judgements
 

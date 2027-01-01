@@ -1,9 +1,8 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
--- | Reconstruct the typed record at the pinned editions. The build
--- and the independent source audit use the same resolver.
+-- | Local source proof and its smaller, text-free catalogue input.
 module Functorium.Law.Locate
-  ( locate, sourceCheck, external, bundle, observedWindows, printRecord, reviewed, address, fetch, parallel ) where
+  ( locate, sourceCheck, sourceControls, printSubjects, external, bundle, observedWindows, printRecord, reviewed, address, fetch, parallel ) where
 
 import Control.Exception (bracket,throwIO)
 import Control.Concurrent (forkFinally, newEmptyMVar, putMVar, takeMVar)
@@ -42,7 +41,7 @@ type Editions = M.Map Pin [(Text,Text)]
 data File = SourceFile Text Text [(Int,Text,Text)]
 
 manifest :: IO Manifest
-manifest = getEnv "FUNCTORIUM_LOCATE" >>= decodeFile
+manifest = getEnv "FUNCTORIUM_PROOF" >>= decodeFile
 
 -- Compiler subprocess pipes inherit the process locale. A Nix builder
 -- may have only the C locale, even when the sources contain Unicode.
@@ -147,20 +146,50 @@ editions path = do
   let key = eitherDecodeStrict' . UTF8.encodeUtf8
   M.fromList <$> traverse (\(k,v) -> (\p -> (p,v)) <$> either fail pure (key k)) (M.toList table)
 
+type Positions = M.Map Text Int
+
+-- The source proof returns just the coordinates needed for citation links.
+-- Verify them against the authored text before joining its judgements.
+positions :: IO Positions
+positions = getEnv "FUNCTORIUM_LOCATE" >>= decodeFile
+
+position :: Positions -> Slot -> Quote -> Either String Window
+position places slot q =
+  case [p | n <- S.toList (S.fromList (M.elems places)),
+            let p@(Window (Address k) _ _) = identify slot q n, M.lookup k places == Just n] of
+    [p] -> Right p
+    _ -> Left ("Missing or ambiguous proof position at " ++ show slot)
+
 locate :: FilePath -> [Batch a] -> IO Record
-locate root ledger = withSourceEncoding $ do
+locate root ledger = do
   input@(Source _ _ waiting _) <- load root
-  cfg@(_,_,index,refs) <- manifest
-  baseline <- decodeFile index
-  documentsByPin <- editions refs
+  places <- positions
   let (now,old) = subjects input
-  files <- pinned cfg waiting (now ++ old)
-  let resolveAt (Own i day,q) = local ledger i day q
-      resolveAt pair = fst <$> findAt baseline files documentsByPin pair
+      resolveAt (Own i day,q) = local ledger i day q
+      resolveAt (slot,q) = position places slot q
   either fail pure $ Record <$> traverse (traverse resolveAt) now <*> traverse (traverse resolveAt) old <*> pure waiting
 
--- A changed context is a review request. Structural failures and
--- quotations absent from their pin still fail the locator.
+-- Include roots with no quotations. Re-exports prove the actual edition
+-- containing the passage while retaining the slot of the public import.
+printSubjects :: IO ()
+printSubjects = do
+  input@(Source _ _ waiting _) <- load "src/laws"
+  places <- positions
+  let (now,old) = subjects input
+      readingsAt = now ++ old
+      pairs = [(slot,q) | r <- readingsAt, (slot,q) <- toList r, case slot of Own{} -> False; _ -> True]
+      targets = nub (map snd waiting ++ concatMap pinOf readingsAt ++ map (uncurry origin) pairs)
+      group target = do
+        qs <- forM [(s,q) | (s,q) <- pairs, origin s q == target] $ \(s,q) -> do
+          Window a _ _ <- position places s q
+          pure (s,q,a)
+        let extra = case target of
+              Release p v -> ["roots" .= [f | ReleaseFile p' v' f <- targets, p == p', v == v',
+                                         T.toLower (T.takeWhile (/='.') f) == "readme"]]
+              _ -> []
+        pure (object (["pin" .= target, "quotes" .= qs] ++ extra))
+  BL.putStrLn . encode =<< either fail pure (traverse group targets)
+
 fingerprint :: Baseline -> Located -> (Text,Text,Maybe Text)
 fingerprint baseline (Window (Address key) q (Just (Site n _)),Just (path,full)) =
   let d = digest full n q
@@ -176,18 +205,32 @@ report include rows = do
   BL.putStrLn (encode (object ["checked" .= length rows, "awaitingReview" .= flags]))
   when include (BL.putStrLn (encode (M.fromList [(k,v) | (k,v,_) <- rows])))
 
+requireReviewed :: Baseline -> [Located] -> Either String Positions
+requireReviewed baseline checked = do
+  let places = M.fromList [(key,n) | (Window (Address key) _ (Just (Site n _)),_) <- checked]
+      pending = [T.unpack (key <> " " <> why) | hit <- checked,
+                  let (key,_,warning) = fingerprint baseline hit, Just why <- [warning]]
+  unless (null pending) (Left (unlines pending))
+  unless (M.keysSet places == M.keysSet baseline && M.size places == length checked)
+    (Left "Duplicate quotation or unmatched reviewed window")
+  pure places
+
 audit :: Bool -> IO ()
-audit include = do
+audit include = withSourceEncoding $ do
   raw@(Source _ _ waiting _) <- load "src/laws"
-  cfg@(_,_,index,_) <- manifest
+  cfg@(_,_,index,refs) <- manifest
   baseline <- decodeFile index
-  let now = fst (subjects raw)
-  files <- pinned cfg waiting now
-  let checks = [findAt baseline files M.empty (slot,q) | r <- now, (slot,q) <- toList r,
-                  case slot of Own{} -> False; _ -> isJust (packageOf (origin slot q))]
+  stored <- editions refs
+  let (now,old) = subjects raw
+      allReadings = now ++ old
+  files <- pinned cfg waiting allReadings
+  let checks = [findAt baseline files stored (slot,q) | r <- allReadings, (slot,q) <- toList r,
+                  case slot of Own{} -> False; _ -> True]
       failures = [msg | Left msg <- checks]
+      checked = [result | Right result <- checks]
   unless (null failures) (fail (unlines failures))
-  report include [fingerprint baseline result | Right result <- checks]
+  if include then report True (map (fingerprint baseline) checked)
+    else BL.putStrLn . encode =<< either fail pure (requireReviewed baseline checked)
 
 printRecord :: IO ()
 printRecord = do
@@ -195,7 +238,7 @@ printRecord = do
   BL.putStrLn . encode =<< locate "src/laws" batches
 
 sourceCheck, observedWindows, bundle :: IO ()
-sourceCheck = sourceControls >> audit False
+sourceCheck = audit False
 observedWindows = audit True
 
 -- The transport bridges HTML metadata, HTTP and the PDF library.
@@ -306,9 +349,8 @@ external observedNow = do
 
 -- The fixtures go through the same Cabal parser and GHC lexer as a
 -- real distribution, including a re-export and two plausible source roots.
-sourceControls :: IO ()
-sourceControls = do
-  (reader,_,_,_) <- manifest
+sourceControls :: FilePath -> IO ()
+sourceControls reader = withSourceEncoding $ do
   tmp <- getTemporaryDirectory
   let new = do
         (path,h) <- openBinaryTempFile tmp "sources"
@@ -363,6 +405,12 @@ sourceControls = do
         baseline = M.fromList [(k,d) | (k,d,_) <- first]
         drift = [T.replace "2" "3" original,"\n" <> original,T.replace "other" "gone" original]
     expect "missing baseline" (length first == 2 && all (\(_,_,x) -> isJust x) first)
+    expect "unreviewed window admitted" (isLeft (requireReviewed M.empty originalRows))
+    let edited = M.map (const (sha "changed")) baseline
+    expect "changed context admitted" (isLeft (requireReviewed edited originalRows))
+    places <- either fail pure (requireReviewed baseline originalRows)
+    expect "proof positions" (position places slot (Quote "other" Nothing) == Right (fst (head originalRows))
+       && isLeft (position (M.map (+1) places) slot (Quote "other" Nothing)))
     expect "matching baseline" (all (\r -> let (_,_,x) = fingerprint baseline r in isNothing x) originalRows)
     forM_ drift $ \changed -> do
       T.writeFile file changed

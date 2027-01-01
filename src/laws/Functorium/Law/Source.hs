@@ -1,4 +1,4 @@
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 -- | Source coordinates. An authored quotation has neither line nor
 -- address. Only the cited edition can supply the missing coordinates.
@@ -23,10 +23,13 @@ import qualified Data.Text.Encoding as UTF8
 import Functorium.Identifiers (ClassId, packageName)
 import Functorium.Law.Reading hiding (unread, site, quotationText)
 import Functorium.Law.Record hiding (address)
+import GHC.Generics (Generic)
 import Numeric (showHex)
 import System.FilePath ((</>))
 
 data Quote = Quote Text (Maybe Pin) deriving (Eq,Show)
+instance ToJSON Quote where
+  toJSON (Quote t hint) = object (["quotationText" .= t] ++ ["site" .= object ["via" .= p] | Just p <- [hint]])
 instance FromJSON Quote where
   parseJSON = withObject "quotation" $ \o -> do
     unless (all (`elem` ["quotationText","site"]) (KM.keys o)) (fail "Stored passage coordinates")
@@ -53,7 +56,9 @@ load root = decodeFile (root </> "readings.json")
 -- The first two alternatives have a pin and a subject. Only an instance
 -- slot can quote the implementation itself instead of a Haddock comment.
 data Slot = ModuleSlot Pin [Value] Bool | DocumentSlot Pin Text DocumentLocation | Own Int Text
-  deriving (Eq,Show)
+  deriving (Eq,Show,Generic)
+instance ToJSON Slot where toJSON = genericToJSON opts
+instance FromJSON Slot where parseJSON = closedTag (genericParseJSON opts)
 
 packageOf :: Pin -> Maybe Text
 packageOf p = case p of

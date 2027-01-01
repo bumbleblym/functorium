@@ -334,6 +334,7 @@
           exec ${review}/bin/functorium-review history
         '';
         publication = pkgs.runCommand "functorium-publication" {
+          proofReceipts = sources;
           FUNCTORIUM_REVIEW = "${review}/bin/functorium-review";
           src = source ./. (fs.unions [ ./review/guard.mjs ./publish.mjs ./publication.mjs ./test/semantic-hash.mjs ]);
           nativeBuildInputs = [ pkgs.nodejs_24 ];

@@ -120,9 +120,8 @@ def verify(run, arch, component, checks=None):
         if installed or nix(label + "-install", "build", "--no-link", "-L", ".#" + target):
             nix(label + "-rebuild", "build", "--rebuild", "--no-link", "-L", ".#" + target)
 
-    def libraries(names, editions=None):
+    def libraries(names):
         # Keep one deliberate rebuild in flight alongside forward progress.
-        # The compiler and evidence can start before the pinned texts arrive.
         with ThreadPoolExecutor(1) as pool:
             comparisons = []
             for name in names:
@@ -134,16 +133,13 @@ def verify(run, arch, component, checks=None):
                         comparisons.append(pool.submit(compare_package, name, target, False))
                         for other in row["alsoRebuild"]:
                             comparisons.append(pool.submit(compare_package, other, other, False))
-                    if editions:
-                        editions.result()
                 passed = build(name)
                 if passed and arch == "ARM64" and not separate:
                     comparisons.append(pool.submit(compare_package, name, target, True))
             for job in comparisons:
                 job.result()
 
-    def readings(editions):
-        editions.result()
+    def readings():
         if component is None or arch == "X64":
             independent()
             output = Path(os.environ.get("RUNNER_TEMP", run.directory)) / "catalogue-review"
@@ -174,7 +170,7 @@ def verify(run, arch, component, checks=None):
                  'test "$(cat result/share/functorium/revision.txt)" = "$(git rev-parse HEAD)"')
         run.task("wrapper-compare", "diff", "-qr", "--exclude=revision.txt", "dist", "result/share/functorium")
 
-    def integration(editions=None):
+    def integration(with_readings=False):
         run.task("wrapper-controls", "python3", "-B", "test/linux_test.py")
         run.task("promotion-controls", "python3", "-B", "test/promote_test.py")
         run.task("browser-input-controls", "python3", "-B", "-m", "unittest", "discover",
@@ -188,9 +184,7 @@ def verify(run, arch, component, checks=None):
         run.task("documents", "python3", "-B", "test/documents.py")
         # The component checks already build every check target.
         run.task("flake", "nix", "flake", "check", "--no-build", "--no-update-lock-file", "-L")
-        if editions:
-            editions.result()
-        else:
+        if not with_readings:
             nix("receipts", "run", ".#history")
         nix("versions-controls", "develop", ".#sources", "-c", "functorium-sources", "--version-controls")
         nix("haskell", "develop", ".#haskell", "-c", "cabal", "test", "all", "--test-show-details=direct")
@@ -220,13 +214,12 @@ def verify(run, arch, component, checks=None):
     else:
         # Cabal has a separate build tree but shares Nix's toolchain. When
         # running the whole workflow locally, serialize both writers to dist.
-        with ThreadPoolExecutor(3) as pool:
-            editions = pool.submit(nix, "pinned-editions", "run", ".#sources.fetch")
-            native = pool.submit(libraries, native_targets, editions)
-            review = pool.submit(readings, editions)
+        with ThreadPoolExecutor(2) as pool:
+            native = pool.submit(libraries, native_targets)
+            review = pool.submit(readings)
             if component is None:
                 web()
-            integration(editions)
+            integration(with_readings=True)
             native.result()
             review.result()
     run.task("wrapper-lock", "git", "diff", "--exit-code", "--", "flake.lock")
