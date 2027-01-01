@@ -1056,7 +1056,9 @@
       $('#cameraReset').classList.contains('home'), 'Reset camera')
     const operations = await (await fetch('./operations.json')).json()
     const { studies, references } = await (await fetch('./guide.json')).json()
-    const provider = new Map(Object.entries(references).filter(([,r])=>r.class).map(([id,r])=>[r.class,id]))
+    // Compare the public keys directly, independently of the site's anchor conversion.
+    const provider = new Map(Object.entries(references).filter(([,r])=>r.class).map(([id,r])=>[r.class.$class,id]))
+    const isApplicative = ref => ref.$class === references.Applicative.class.$class
     const focus = width === 1440 ? '&selected=Applicative' : ''
     for (const op of operations) {
       const key = (side) => (side.orientation + '-' + side.tensor).toLowerCase()
@@ -1098,8 +1100,8 @@
       const study = studies[op.className]
       if (focus) {
         const classes = $('#vertices [aria-pressed=true]').classList
-        check(classes.contains('provided') === study.operationClasses.includes(references.Applicative.class), 'Binary highlight')
-        check(classes.contains('unitProvided') === study.unitClasses.includes(references.Applicative.class), 'Unit highlight')
+        check(classes.contains('provided') === study.operationClasses.some(isApplicative), 'Binary highlight')
+        check(classes.contains('unitProvided') === study.unitClasses.some(isApplicative), 'Unit highlight')
       }
       const free = op.unitSignature.startsWith('Void -> ') || op.unitSignature.endsWith(' -> ()')
       const status = $('#study .unitStatus')?.textContent
@@ -1109,7 +1111,7 @@
       for (const [index, summary] of summaries.entries()) {
         const detail = summary.parentElement
         const providers = [...detail.querySelectorAll('.providers button')].map((b) => b.dataset.go)
-        const expected = (index === 0 ? study.operationClasses : study.unitClasses).map(k => provider.get(k))
+        const expected = (index === 0 ? study.operationClasses : study.unitClasses).map(ref => provider.get(ref.$class))
         check(JSON.stringify(providers) === JSON.stringify(expected), 'All class links at the correct arity')
         const expectedCode = index === 0 ? (study.canonical ? op.operationName : null) : study.unitCode
         const examples = [...detail.querySelectorAll(':scope > div > .snippet > pre')].map(el => el.textContent)
@@ -1139,7 +1141,7 @@
         all('#study a').every((a) => a.href.startsWith('https://')),
         'Reference links',
       )
-      check(($('#classLink button')?.dataset.go ?? null) === (op.relatedClass ? provider.get(op.relatedClass) : null), 'Catalogue link')
+      check(($('#classLink button')?.dataset.go ?? null) === (op.relatedClass ? provider.get(op.relatedClass.$class) : null), 'Catalogue link')
     }
     for (const [axis, value] of ['Product', 'Covariant', 'Lax', 'Product'].entries())
       click('#selectors [data-axis="' + axis + '"][data-value="' + value + '"]')
