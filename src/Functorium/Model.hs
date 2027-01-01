@@ -311,13 +311,17 @@ projection lang ds = toJSON
 hierarchy :: Catalogue -> Either Text H.Projection
 hierarchy c = do
   let index = atlas c
-      parents = [(conceptName (Class (superclass e)),conceptName (Class (subclass e)),arguments e)
+      -- A newer publication knows its own anchors. The local display
+      -- vocabulary cannot select a prefix for an unknown dictionary.
+      anchors = Map.fromList [(k,a) | (Class k,Typeclass {classAnchor=a}) <- Map.toList (concepts c)]
+      label k = Map.findWithDefault (conceptKey (Class k)) k anchors
+      parents = [(label (superclass e),label (subclass e),arguments e)
                 | e <- atlasSuperclasses index, classParent e]
       entry = withObject "provision" $ \o -> (,,,) <$> ((,) <$> o .: "class" <*> o .: "witness")
         <*> o .: "operation" <*> o .: "term" <*> o .: "basis"
       evidence = proposalEvidence c
   unless (Map.keysSet (H.parameters evidence) ==
-          Set.fromList [conceptName k | k@Class{} <- Map.keys (concepts c)]) (Left "Incomplete hierarchy")
+          Set.fromList (Map.elems anchors)) (Left "Incomplete hierarchy")
   methods <- either (Left . Text.pack) Right (traverse (parseEither entry) (atlasProvisions index))
   nodeIds <- either (Left . Text.pack) Right $
     traverse (parseEither (withObject "operation" (.: "id"))) (atlasOperations index)

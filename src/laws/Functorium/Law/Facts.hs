@@ -17,7 +17,8 @@ import qualified Data.Text as T
 import qualified Functorium.Law.Record as R
 import Functorium.Law.Reading
 import Functorium.Declarations (classLabel)
-import Functorium.Identifiers (ClassId)
+import Functorium.Identifiers (ClassId, classKey)
+import qualified Functorium.Identifiers as I
 import qualified Functorium.ProposalEvidence as P
 import GHC.Generics (Generic)
 
@@ -79,7 +80,7 @@ interpretRecord book record batches = do
     interpretWindow renderer (w,R.Revision revision _ claimsAt) = do
       let key@(R.Address full) = R.address w
           add s (claims,refs,notes) = case s of
-            R.Assertion a -> (a:claims,refs,notes)
+            R.Assertion (p,c) -> ((p,c {witness=trialRoute p <$> witness c}):claims,refs,notes)
             R.Reference target why -> (claims,(target,why):refs,notes)
             R.Coverage note -> (claims,refs,note:notes)
           (claimsHere,links,ns) = foldr add ([],[],[]) claimsAt
@@ -114,8 +115,60 @@ coverage Summary{} = True
 coverage Explains{} = True
 coverage _ = False
 
+-- A hierarchy vertex can also denote a proposed class. For a claim
+-- about a class itself, retain the claim's class/ discriminator.
+classRoute :: Text -> Text
+classRoute = I.classRoute . T.intercalate "/" . local . T.splitOn "/"
+  where
+    local ("class":"functorium":"Functorium.Hierarchy":n:rest) = n : local rest
+    local (x:xs) = x : local xs
+    local [] = []
+
+claimRoute :: Text -> Text
+claimRoute k | "class/" `T.isPrefixOf` k, let name = classRoute k, name /= k = "class/" <> name
+             | otherwise = classRoute k
+
+-- Evaluate an authored address using this build's dictionary. The law
+-- and model names after the owner are opaque, including any slashes.
+trialRoute :: Proposition -> Text -> Text
+trialRoute (ModelAt k m) w
+  | Just path <- T.stripPrefix "model/" w >>= T.stripSuffix ("/" <> m)
+  , claimRoute path == k = modelId k m
+trialRoute (LawAt (LawRef (ClassOwner c) _) _ _) w
+  | Just rest <- T.stripPrefix ("search/" <> classKey c <> "/") w =
+      "search/" <> classLabel c <> "/" <> rest
+  | Just rest <- T.stripPrefix ("positions/" <> classKey c <> "/") w =
+      "positions/" <> T.pack (show (ClassOwner c)) <> "/" <> rest
+trialRoute _ w = w
+
 instance ToJSON Proposition where toJSON = genericToJSON opts
-instance FromJSON Proposition where parseJSON = genericParseJSON opts
+instance FromJSON Proposition where
+  parseJSON v = do
+    p <- genericParseJSON opts v
+    pure $ case p of
+      Hierarchy x -> Hierarchy (routes x)
+      ModelAt key m -> ModelAt (claimRoute key) m
+      _ -> p
+    where
+      routes (Introduce n description) = Introduce (classRoute n) description
+      routes (OperationSlot n description) = OperationSlot (classRoute n) description
+      routes (ParentsOf n ns) = ParentsOf (classRoute n) (map classRoute ns)
+      routes (Conjunction n ns) = Conjunction (classRoute n) (map classRoute ns)
+      routes (Retire n ns) = Retire (classRoute n) (map classRoute ns)
+      routes (RequireParent a b) = RequireParent (classRoute a) (classRoute b)
+      routes (Withdraw a b) = Withdraw (classRoute a) (classRoute b)
+      routes (Restate a b) = Restate (classRoute a) (classRoute b)
+      routes (Adjoints a b) = Adjoints (classRoute a) (classRoute b)
+      routes (FillSlot n c b) = FillSlot (classRoute n) c (case b of
+        ViaEffect e -> ViaEffect (classRoute e)
+        ViaZip z -> ViaZip (classRoute z)
+        ViaMethod{} -> b)
+      routes (ProvidesSlot n c m) = ProvidesSlot (classRoute n) c m
+      routes (PairFamily a b c d) = PairFamily (classRoute a) (classRoute b) (classRoute c) (classRoute d)
+      routes (WorksAs a b c d) = WorksAs a b (classRoute c) (classRoute d)
+      routes (MapsLaw k a b) = MapsLaw (claimRoute k) a b
+      routes (DerivesOperation n a) = DerivesOperation (classRoute n) a
+      routes (UsesWitness k a b) = UsesWitness (claimRoute k) a b
 instance ToJSON a => ToJSON (CreditF a) where toJSON = genericToJSON opts
 instance FromJSON a => FromJSON (CreditF a) where parseJSON = genericParseJSON opts
 instance ToJSON WordsAt where toJSON = genericToJSON opts

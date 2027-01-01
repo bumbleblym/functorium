@@ -22,7 +22,7 @@
     ],
     "zipList": [
       "base, ZipList",
-      "Alternative",
+      "class/base/Control.Applicative/Alternative",
       "ZipList"
     ],
     "io": [
@@ -71,13 +71,13 @@
     ],
     "expo": [
       "Enumeration by sequencing with replicateM and sequenceA",
-      "Monad",
+      "class/base/Control.Monad/Monad",
       "replicateM",
       "Control-Monad"
     ],
     "ordering": [
       "base, Ordering monoid",
-      "Monoid",
+      "class/base/Data.Monoid/Monoid",
       "Ordering",
       "Data-Ord"
     ],
@@ -89,69 +89,69 @@
       "Tropical arithmetic",
       "https://arxiv.org/abs/math/0408099"
     ],
-    "Zip": [
+    "class/semialign/Data.Zip/Zip": [
       "semialign, Zippyness",
-      "Zip"
+      "class/semialign/Data.Zip/Zip"
     ],
-    "Key.Zip": [
+    "class/keys/Data.Key/Zip": [
       "keys, projection laws",
-      "Key.Zip"
+      "class/keys/Data.Key/Zip"
     ],
-    "Repeat": [
+    "class/semialign/Data.Zip/Repeat": [
       "semialign, Repeat",
-      "Repeat"
+      "class/semialign/Data.Zip/Repeat"
     ],
-    "Adjunction": [
+    "class/adjunctions/Data.Functor.Adjunction/Adjunction": [
       "adjunctions, product and reader",
-      "Adjunction"
+      "class/adjunctions/Data.Functor.Adjunction/Adjunction"
     ],
-    "Crosswalk": [
+    "class/semialign/Data.Crosswalk/Crosswalk": [
       "semialign, Crosswalk",
-      "Crosswalk"
+      "class/semialign/Data.Crosswalk/Crosswalk"
     ],
-    "Semialign": [
+    "class/semialign/Data.Align/Semialign": [
       "semialign, absorption and distributivity",
-      "Semialign"
+      "class/semialign/Data.Align/Semialign"
     ],
-    "Divisible": [
+    "class/contravariant/Data.Functor.Contravariant.Divisible/Divisible": [
       "Contravariant products",
-      "Divisible"
+      "class/contravariant/Data.Functor.Contravariant.Divisible/Divisible"
     ],
-    "Decidable": [
+    "class/contravariant/Data.Functor.Contravariant.Divisible/Decidable": [
       "Contravariant alternatives",
-      "Decidable"
+      "class/contravariant/Data.Functor.Contravariant.Divisible/Decidable"
     ],
-    "Alt": [
+    "class/semigroupoids/Data.Functor.Alt/Alt": [
       "semigroupoids, choice laws",
-      "Alt"
+      "class/semigroupoids/Data.Functor.Alt/Alt"
     ],
-    "Representable": [
+    "class/adjunctions/Data.Functor.Rep/Representable": [
       "Representable functors",
-      "Representable"
+      "class/adjunctions/Data.Functor.Rep/Representable"
     ],
-    "Apply": [
+    "class/semigroupoids/Data.Functor.Apply/Apply": [
       "semigroupoids, Apply",
-      "Apply"
+      "class/semigroupoids/Data.Functor.Apply/Apply"
     ],
-    "MonadZip": [
+    "class/base/Control.Monad.Zip/MonadZip": [
       "base, MonadZip",
-      "MonadZip"
+      "class/base/Control.Monad.Zip/MonadZip"
     ],
-    "Unzip": [
+    "class/semialign/Data.Zip/Unzip": [
       "semialign, Unzip",
-      "Unzip"
+      "class/semialign/Data.Zip/Unzip"
     ],
-    "Filterable": [
+    "class/witherable/Witherable/Filterable": [
       "witherable, Filterable",
-      "Filterable"
+      "class/witherable/Witherable/Filterable"
     ],
-    "Inply": [
+    "class/functor-combinators/Data.Functor.Invariant.Inplicative/Inply": [
       "invariant, Inply",
-      "Inply"
+      "class/functor-combinators/Data.Functor.Invariant.Inplicative/Inply"
     ],
-    "Functor": [
+    "class/base/Data.Functor/Functor": [
       "base, Functor",
-      "Functor"
+      "class/base/Data.Functor/Functor"
     ],
     "orders": [
       "Davey and Priestley, Introduction to Lattices and Order (2nd ed.)",
@@ -163,63 +163,63 @@
     ],
     "ContraAdjunction": [
       "adjunctions, contravariant adjunctions",
-      "Contra.Adjunction"
+      "class/adjunctions/Data.Functor.Contravariant.Adjunction/Adjunction"
     ],
-    "ArrowPlus": [
+    "class/base/Control.Arrow/ArrowPlus": [
       "base, ArrowPlus",
-      "ArrowPlus"
+      "class/base/Control.Arrow/ArrowPlus"
     ],
-    "Monad": [
+    "class/base/Control.Monad/Monad": [
       "base, Monad",
-      "Monad"
+      "class/base/Control.Monad/Monad"
     ],
-    "Applicative": [
+    "class/base/Control.Applicative/Applicative": [
       "base, Applicative",
-      "Applicative"
+      "class/base/Control.Applicative/Applicative"
     ],
-    "Traversable": [
+    "class/base/Data.Traversable/Traversable": [
       "base, Traversable",
-      "Traversable"
+      "class/base/Data.Traversable/Traversable"
     ],
-    "Comonad": [
+    "class/comonad/Control.Comonad/Comonad": [
       "comonad, Comonad",
-      "Comonad"
+      "class/comonad/Control.Comonad/Comonad"
     ],
     "Store": [
       "comonad, ComonadStore",
-      "ComonadStore"
+      "class/comonad/Control.Comonad.Store.Class/ComonadStore"
     ],
-    "Distributive": [
+    "class/distributive/Data.Distributive/Distributive": [
       "distributive, Distributive",
-      "Distributive"
+      "class/distributive/Data.Distributive/Distributive"
     ],
-    "Lookup": [
+    "class/keys/Data.Key/Lookup": [
       "keys, Lookup",
-      "Lookup"
+      "class/keys/Data.Key/Lookup"
     ],
-    "Semigroup": [
+    "class/base/Data.Semigroup/Semigroup": [
       "base, Semigroup",
-      "Semigroup"
+      "class/base/Data.Semigroup/Semigroup"
     ],
-    "Profunctor": [
+    "class/profunctors/Data.Profunctor/Profunctor": [
       "profunctors, Profunctor",
-      "Profunctor"
+      "class/profunctors/Data.Profunctor/Profunctor"
     ],
-    "Divise": [
+    "class/semigroupoids/Data.Functor.Contravariant.Divise/Divise": [
       "semigroupoids, Divise",
-      "Divise"
+      "class/semigroupoids/Data.Functor.Contravariant.Divise/Divise"
     ],
-    "Invariant": [
+    "class/invariant/Data.Functor.Invariant/Invariant": [
       "invariant, Invariant",
-      "Invariant"
+      "class/invariant/Data.Functor.Invariant/Invariant"
     ],
-    "Extend": [
+    "class/semigroupoids/Data.Functor.Extend/Extend": [
       "semigroupoids, Extend",
-      "Extend"
+      "class/semigroupoids/Data.Functor.Extend/Extend"
     ],
-    "Plus": [
+    "class/semigroupoids/Data.Functor.Plus/Plus": [
       "semigroupoids, Plus",
-      "Plus"
+      "class/semigroupoids/Data.Functor.Plus/Plus"
     ]
   },
   "relations": {
@@ -229,11 +229,11 @@
       ],
       "laws": [
         [
-          "ComonadApply",
+          "class/comonad/Control.Comonad/ComonadApply",
           "Duplication"
         ],
         [
-          "ComonadApply",
+          "class/comonad/Control.Comonad/ComonadApply",
           "Extraction"
         ]
       ],
@@ -297,7 +297,7 @@
     "two-points": {
       "reproduces": [
         "zipList",
-        "Repeat"
+        "class/semialign/Data.Zip/Repeat"
       ],
       "known": "Ordinary lists and `ZipList` give `pure` different meanings.",
       "contribution": "These are 2 ways to introduce a value into the same underlying list type.",
@@ -331,7 +331,7 @@
     "units": {
       "reproduces": [
         "zipList",
-        "Repeat"
+        "class/semialign/Data.Zip/Repeat"
       ],
       "known": "`ZipList` introduces a repeated value and ordinary lists introduce a singleton.",
       "contribution": "Zipping 2 singletons preserves them even though 1 singleton truncates a longer input.",
@@ -365,19 +365,19 @@
     },
     "old-zip": {
       "reproduces": [
-        "Zip",
-        "Key.Zip"
+        "class/semialign/Data.Zip/Zip",
+        "class/keys/Data.Key/Zip"
       ],
       "trials": [
         [
           "[]",
           "Diagonal",
-          "Apply.<.>"
+          "method/class/semigroupoids/Data.Functor.Apply/Apply/<.>"
         ],
         [
           "[]",
           "Diagonal",
-          "Zip.zip"
+          "method/class/semialign/Data.Zip/Zip/zip"
         ]
       ],
       "known": "The zip laws describe how projection recovers the input.",
@@ -411,8 +411,8 @@
     },
     "carrier-diagonals": {
       "reproduces": [
-        "Zip",
-        "Key.Zip"
+        "class/semialign/Data.Zip/Zip",
+        "class/keys/Data.Key/Zip"
       ],
       "known": "The zip laws require recovery after pairing an input with itself.",
       "contribution": "Checking application and choice separately reveals differences on the same type.",
@@ -468,7 +468,7 @@
     },
     "shape-duality": {
       "reproduces": [
-        "Adjunction"
+        "class/adjunctions/Data.Functor.Adjunction/Adjunction"
       ],
       "known": "Products with a fixed type are left adjoint to functions from that type.",
       "contribution": "The table matches each restriction on positions to the effect operations it saves.",
@@ -516,7 +516,7 @@
     },
     "identity-meet": {
       "reproduces": [
-        "Adjunction"
+        "class/adjunctions/Data.Functor.Adjunction/Adjunction"
       ],
       "known": "Pairing with a fixed value and reading a fixed input are adjoint operations.",
       "contribution": "For these 2 functors to coincide, both fixed types must have just 1 value.",
@@ -532,27 +532,27 @@
       ],
       "laws": [
         [
-          "Alternative",
+          "class/base/Control.Applicative/Alternative",
           "Right identity"
         ],
         [
-          "Plus",
+          "class/semigroupoids/Data.Functor.Plus/Plus",
           "Right identity"
         ],
         [
-          "Inplus",
+          "class/functor-combinators/Data.Functor.Invariant.Internative/Inplus",
           "Right unit"
         ],
         [
-          "MonadPlus",
+          "class/base/Control.Monad/MonadPlus",
           "Right zero (documented expectation)"
         ],
         [
-          "Sum",
+          "class/functorium/Functorium.Hierarchy/Sum",
           "Agreement with Alternative"
         ],
         [
-          "Zero",
+          "class/functorium/Functorium.Hierarchy/Zero",
           "Agreement with Alternative"
         ]
       ],
@@ -560,20 +560,20 @@
         [
           "IO",
           "Right unit",
-          "Alt.<!>",
-          "Alternative.empty"
+          "method/class/semigroupoids/Data.Functor.Alt/Alt/<!>",
+          "method/class/base/Control.Applicative/Alternative/empty"
         ],
         [
           "IO",
           "Agreement with Alternative",
-          "Alt.<!>",
-          "Alternative.<|>"
+          "method/class/semigroupoids/Data.Functor.Alt/Alt/<!>",
+          "method/class/base/Control.Applicative/Alternative/<|>"
         ],
         [
           "IO",
           "Agreement with Alternative",
-          "Plus.zero",
-          "Alternative.empty"
+          "method/class/semigroupoids/Data.Functor.Plus/Plus/zero",
+          "method/class/base/Control.Applicative/Alternative/empty"
         ]
       ],
       "known": "The IO choice discussion and GHC issue document the lost exception.",
@@ -647,7 +647,7 @@
     },
     "align-effect": {
       "reproduces": [
-        "Crosswalk"
+        "class/semialign/Data.Crosswalk/Crosswalk"
       ],
       "known": "`Crosswalk` uses `Align` where ordinary traversal uses `Applicative`.",
       "contribution": "The missing empty value explains why the identity law needs reformulating for both methods.",
@@ -1267,7 +1267,7 @@
         }
       ]
     },
-    "Branch": {
+    "class/functorium/Functorium.Hierarchy/Branch": {
       "reproduces": [
         "reform"
       ],
@@ -1280,7 +1280,7 @@
       "heading": "Applying a list of functions distributes over concatenation",
       "lead": "Concatenate the functions and apply them, or apply each group separately and concatenate the results. The list comes out in the same order."
     },
-    "Fallback": {
+    "class/functorium/Functorium.Hierarchy/Fallback": {
       "reproduces": [
         "or"
       ],
@@ -1295,7 +1295,7 @@
     },
     "union-diagonal": {
       "related": [
-        "Alt"
+        "class/semigroupoids/Data.Functor.Alt/Alt"
       ],
       "known": "The choice laws describe distribution and the priority of a pure result.",
       "contribution": "Applying a choice of 2 identity functions connects those laws to idempotence.",
@@ -1413,7 +1413,7 @@
     },
     "extended": {
       "related": [
-        "Semialign"
+        "class/semialign/Data.Align/Semialign"
       ],
       "known": "Alignment laws relate shared positions to positions present on either side.",
       "contribution": "Changing priority alone separates both ways of distributing a choice over `zip`.",
@@ -1454,7 +1454,7 @@
     },
     "reconstruction": {
       "related": [
-        "Semialign"
+        "class/semialign/Data.Align/Semialign"
       ],
       "known": "`align` records which inputs supplied each position.",
       "contribution": "Giving zipped pairs priority reconstructs `align` on every tested list pair.",
@@ -1491,7 +1491,7 @@
     },
     "rectangular": {
       "related": [
-        "Representable"
+        "class/adjunctions/Data.Functor.Rep/Representable"
       ],
       "known": "Representable functors are tables over a fixed key type.",
       "contribution": "The split explains associative choice under a locality assumption.",
@@ -1506,7 +1506,7 @@
     },
     "zip-polynomial": {
       "related": [
-        "Zip"
+        "class/semialign/Data.Zip/Zip"
       ],
       "known": "The reconstruction law starts with a container of pairs.",
       "contribution": "On a shared shape it implies the reverse round trip, starting with 2 containers.",
@@ -1525,19 +1525,19 @@
     "missing-compatibility": {
       "related": [
         "libraries",
-        "MonadZip"
+        "class/base/Control.Monad.Zip/MonadZip"
       ],
       "trials": [
         [
           "[]",
           "Unit preservation",
-          "MonadZip.mzip",
-          "Applicative.pure"
+          "method/class/base/Control.Monad.Zip/MonadZip/mzip",
+          "method/class/base/Control.Applicative/Applicative/pure"
         ]
       ],
       "laws": [
         [
-          "MonadZip",
+          "class/base/Control.Monad.Zip/MonadZip",
           "Agreement with Apply pairing"
         ]
       ],
@@ -1581,8 +1581,8 @@
     },
     "map-separates": {
       "related": [
-        "Apply",
-        "Zip"
+        "class/semigroupoids/Data.Functor.Apply/Apply",
+        "class/semialign/Data.Zip/Zip"
       ],
       "known": "Map zip pairs entries found at the same key.",
       "contribution": "Comparing integer and Boolean keys separates compatibility with flattening from the existence of `pure`.",
@@ -1616,15 +1616,15 @@
     },
     "cofree-point": {
       "related": [
-        "Key.Zip"
+        "class/keys/Data.Key/Zip"
       ],
       "laws": [
         [
-          "Key.Zip",
+          "class/keys/Data.Key/Zip",
           "Left projection"
         ],
         [
-          "Key.Zip",
+          "class/keys/Data.Key/Zip",
           "Right projection"
         ]
       ],
@@ -1632,13 +1632,13 @@
         [
           "Maybe",
           "Diagonal",
-          "Key.Zip.zip"
+          "method/class/keys/Data.Key/Zip/zip"
         ],
         [
           "Cofree Maybe",
           "Unit preservation",
-          "Key.Zip.zip",
-          "Applicative.pure"
+          "method/class/keys/Data.Key/Zip/zip",
+          "method/class/base/Control.Applicative/Applicative/pure"
         ]
       ],
       "known": "The projection laws require a repeated input to be recoverable, including at `Nothing`.",
@@ -1708,7 +1708,7 @@
     },
     "crosswalk-independent": {
       "related": [
-        "Crosswalk"
+        "class/semialign/Data.Crosswalk/Crosswalk"
       ],
       "known": "`Crosswalk` documents the empty and mapping laws.",
       "contribution": "2 implementations separate the proposed identity from mapping while both respect emptiness.",
@@ -1749,8 +1749,8 @@
     },
     "cube": {
       "related": [
-        "Divisible",
-        "Decidable"
+        "class/contravariant/Data.Functor.Contravariant.Divisible/Divisible",
+        "class/contravariant/Data.Functor.Contravariant.Divisible/Decidable"
       ],
       "axes": true,
       "known": "Products and alternatives already have counterparts for consumers.",
@@ -1841,7 +1841,7 @@
     },
     "split-sum": {
       "related": [
-        "Filterable"
+        "class/witherable/Witherable/Filterable"
       ],
       "known": "`Filterable` provides a way to keep or discard each entry.",
       "contribution": "This explains why splitting alternatives asks more of a functor than splitting pairs.",
@@ -1875,7 +1875,7 @@
     },
     "closed-independent": {
       "related": [
-        "Unzip"
+        "class/semialign/Data.Zip/Unzip"
       ],
       "known": "`Unzip` projects both components by mapping.",
       "contribution": "The proposed round trip for functions faces an extra case at `Nothing`.",
@@ -1889,8 +1889,8 @@
     },
     "free-maps": {
       "related": [
-        "Functor",
-        "Extend"
+        "class/base/Data.Functor/Functor",
+        "class/semigroupoids/Data.Functor.Extend/Extend"
       ],
       "known": "`fmap` changes values without changing their arrangement.",
       "contribution": "The list checks show why some binary laws impose little extra structure.",
@@ -1921,8 +1921,8 @@
     },
     "triple": {
       "related": [
-        "Apply",
-        "Applicative"
+        "class/semigroupoids/Data.Functor.Apply/Apply",
+        "class/base/Control.Applicative/Applicative"
       ],
       "known": "The `Applicative` instance for triples uses 2 monoids.",
       "contribution": "Dropping `pure` suggests an `Apply` instance under weaker constraints.",
@@ -1985,8 +1985,8 @@
     },
     "invariant-layer": {
       "related": [
-        "Inply",
-        "Invariant"
+        "class/functor-combinators/Data.Functor.Invariant.Inplicative/Inply",
+        "class/invariant/Data.Functor.Invariant/Invariant"
       ],
       "known": "`Invariant` accepts a conversion in each direction.",
       "contribution": "Folding the 2 tags of a choice gives a concrete agreement check alongside rejection.",
@@ -2025,12 +2025,12 @@
         [
           "Writer [Bool]",
           "Join preserves pairing",
-          "MonadZip.mzip"
+          "method/class/base/Control.Monad.Zip/MonadZip/mzip"
         ],
         [
           "ExceptT Bool Identity",
           "Join preserves pairing",
-          "MonadZip.mzip"
+          "method/class/base/Control.Monad.Zip/MonadZip/mzip"
         ]
       ],
       "known": "The agreement test compares `mzip` with pairing by monadic application.",
@@ -2070,18 +2070,18 @@
         ]
       },
       "related": [
-        "MonadZip",
-        "Monad"
+        "class/base/Control.Monad.Zip/MonadZip",
+        "class/base/Control.Monad/Monad"
       ]
     },
     "crosswalk-just": {
       "positions": [
         [
-          "Crosswalk",
+          "class/semialign/Data.Crosswalk/Crosswalk",
           "Identity"
         ]
       ],
-      "modelsFor": "class/Crosswalk1",
+      "modelsFor": "class/functorium/Functorium.Hierarchy/Crosswalk1",
       "known": "The library instance walks the inner layer and then the outer layer.",
       "contribution": "The empty-row counterexample separates the proposed identity from the nonempty version, which still composes.",
       "definitions": [
@@ -2120,7 +2120,7 @@
       },
       "sketch": "For `Crosswalk1`, applying the inner identity gives the outer walk exactly `Just` again. Applying the outer identity then recovers both layers.",
       "related": [
-        "Crosswalk"
+        "class/semialign/Data.Crosswalk/Crosswalk"
       ],
       "equations": [
         "crosswalk1 Just ≡ Just"
@@ -2130,14 +2130,14 @@
       "known": "`align` keeps the positions supplied by either input.",
       "contribution": "The conjecture asks for a converse to the list construction.",
       "related": [
-        "Semialign"
+        "class/semialign/Data.Align/Semialign"
       ]
     },
     "lookup-observation": {
       "known": "`lookup` distinguishes an absent key from a present value.",
       "contribution": "The list calculation suggests how to test union on other types that support lookup.",
       "related": [
-        "Lookup"
+        "class/keys/Data.Key/Lookup"
       ]
     },
     "canonical": {
@@ -2160,8 +2160,8 @@
         ]
       },
       "related": [
-        "Unzip",
-        "Divisible"
+        "class/semialign/Data.Zip/Unzip",
+        "class/contravariant/Data.Functor.Contravariant.Divisible/Divisible"
       ]
     },
     "free-units": {
@@ -2175,7 +2175,7 @@
         }
       ],
       "related": [
-        "Comonad"
+        "class/comonad/Control.Comonad/Comonad"
       ]
     },
     "closed-representation": {
@@ -2192,7 +2192,7 @@
         "recover :: (f a -> f b) -> f (a -> b)"
       ],
       "related": [
-        "Representable"
+        "class/adjunctions/Data.Functor.Rep/Representable"
       ]
     },
     "strength": {
@@ -2202,7 +2202,7 @@
         "(c -> f a) -> f (c -> a)\nFunctor g => g (f a) -> f (g a)"
       ],
       "related": [
-        "Distributive"
+        "class/distributive/Data.Distributive/Distributive"
       ]
     },
     "both-sided": {
@@ -2216,7 +2216,7 @@
       "known": "Filtering separates contributions on the 2 sides of a sum.",
       "contribution": "This question asks for a split that chooses only 1 side.",
       "related": [
-        "Filterable"
+        "class/witherable/Witherable/Filterable"
       ]
     },
     "natural-band": {
@@ -2233,7 +2233,7 @@
       "known": "A semigroup combines 2 annotations associatively.",
       "contribution": "The same multiplication serves all 4 ways to combine constant functors in the chart.",
       "related": [
-        "Semigroup"
+        "class/base/Data.Semigroup/Semigroup"
       ]
     },
     "yoneda": {
@@ -2257,7 +2257,7 @@
         "fmap id ≡ id\nfmap (g . f) ≡ fmap g . fmap f"
       ],
       "related": [
-        "Functor"
+        "class/base/Data.Functor/Functor"
       ]
     },
     "diagonal": {
@@ -2287,8 +2287,8 @@
         ]
       },
       "related": [
-        "Profunctor",
-        "Inply"
+        "class/profunctors/Data.Profunctor/Profunctor",
+        "class/functor-combinators/Data.Functor.Invariant.Inplicative/Inply"
       ]
     },
     "rediscovery": {
@@ -2302,15 +2302,15 @@
       "known": "The choice laws can be tested even on operations that discard an input.",
       "contribution": "A similar issue arises when extending a constant functor ignores the function supplied.",
       "related": [
-        "Alt",
-        "Extend"
+        "class/semigroupoids/Data.Functor.Alt/Alt",
+        "class/semigroupoids/Data.Functor.Extend/Extend"
       ]
     },
     "empty-bottom": {
       "known": "Mapping a constant functor leaves its annotation unchanged.",
       "contribution": "The correction distinguishes an empty set of positions from an empty set of examples.",
       "related": [
-        "Functor"
+        "class/base/Data.Functor/Functor"
       ]
     },
     "zip-meet": {
@@ -2346,36 +2346,36 @@
         ]
       },
       "related": [
-        "Apply",
-        "Unzip"
+        "class/semigroupoids/Data.Functor.Apply/Apply",
+        "class/semialign/Data.Zip/Unzip"
       ]
     },
     "monadzip-assoc": {
       "known": "`MonadZip` specifies naturality and information preservation.",
       "contribution": "A separating example would justify adding a separate law.",
       "related": [
-        "MonadZip"
+        "class/base/Control.Monad.Zip/MonadZip"
       ]
     },
     "zip-assoc": {
       "known": "`Zip` states an associativity law.",
       "contribution": "The open problem is to derive the law or separate it with a counterexample.",
       "related": [
-        "Zip"
+        "class/semialign/Data.Zip/Zip"
       ]
     },
     "old-comonad": {
       "known": "`Env` keeps a fixed environment when it duplicates a value.",
       "contribution": "This example rules out requiring idempotence of the environment operation.",
       "related": [
-        "Comonad"
+        "class/comonad/Control.Comonad/Comonad"
       ]
     },
     "pair-symmetry": {
       "known": "Semigroup multiplication has to associate but can depend on order.",
       "contribution": "The Boolean word test shows why symmetry would require commuting contexts.",
       "related": [
-        "Semigroup"
+        "class/base/Data.Semigroup/Semigroup"
       ]
     },
     "weakest": {
@@ -2385,7 +2385,7 @@
         "join (fmap (uncurry pair) (pair xs ys)) ≡ pair (join xs) (join ys)"
       ],
       "related": [
-        "Zip"
+        "class/semialign/Data.Zip/Zip"
       ]
     },
     "oplax-dual": {
@@ -2395,8 +2395,8 @@
         "fmap fst (join p) ≡ join (fmap (fmap fst) p)\nfmap snd (join p) ≡ join (fmap (fmap snd) p)"
       ],
       "related": [
-        "Monad",
-        "Unzip"
+        "class/base/Control.Monad/Monad",
+        "class/semialign/Data.Zip/Unzip"
       ]
     },
     "crosswalk-laws": {
@@ -2406,7 +2406,7 @@
         "crosswalk f xs ≡ sequenceL (fmap f xs)"
       ],
       "related": [
-        "Crosswalk"
+        "class/semialign/Data.Crosswalk/Crosswalk"
       ]
     },
     "crosswalk-composition": {
@@ -2423,16 +2423,16 @@
         "h (align x y) ≡ align (h x) (h y)"
       ],
       "related": [
-        "Crosswalk",
-        "Traversable"
+        "class/semialign/Data.Crosswalk/Crosswalk",
+        "class/base/Data.Traversable/Traversable"
       ]
     },
     "keyed": {
       "known": "The `keys` interface distinguishes lookup from partial indexing.",
       "contribution": "A fixed table identifies where total access is possible.",
       "related": [
-        "Lookup",
-        "Representable"
+        "class/keys/Data.Key/Lookup",
+        "class/adjunctions/Data.Functor.Rep/Representable"
       ]
     },
     "adjustment": {
@@ -2446,14 +2446,14 @@
         }
       ],
       "related": [
-        "Representable"
+        "class/adjunctions/Data.Functor.Rep/Representable"
       ]
     },
     "io-units": {
       "known": "The 2 libraries expose different empty IO actions.",
       "contribution": "Recording both traces and both exception types removes the spurious disagreement.",
       "related": [
-        "Plus",
+        "class/semigroupoids/Data.Functor.Plus/Plus",
         "io"
       ]
     },
@@ -2461,16 +2461,16 @@
       "known": "The preservation laws describe how pairing interacts with other operations.",
       "contribution": "The proposed hierarchy separates compatible pairings and reuses constructions across mapping directions.",
       "related": [
-        "Apply",
-        "Zip"
+        "class/semigroupoids/Data.Functor.Apply/Apply",
+        "class/semialign/Data.Zip/Zip"
       ]
     },
     "contra-these": {
       "known": "`Divise` splits an input between 2 consumers.",
       "contribution": "The open case replaces a pair of inputs by the 3 possibilities in `These`.",
       "related": [
-        "Divise",
-        "Semialign"
+        "class/semigroupoids/Data.Functor.Contravariant.Divise/Divise",
+        "class/semialign/Data.Align/Semialign"
       ],
       "definitions": [
         {
@@ -2526,7 +2526,7 @@
       ],
       "related": [
         "day",
-        "Semialign"
+        "class/semialign/Data.Align/Semialign"
       ]
     },
     "magma": {
@@ -2549,8 +2549,8 @@
         ]
       },
       "related": [
-        "Zip",
-        "Key.Zip",
+        "class/semialign/Data.Zip/Zip",
+        "class/keys/Data.Key/Zip",
         "day"
       ]
     },
@@ -2592,7 +2592,7 @@
         ]
       },
       "related": [
-        "Semialign"
+        "class/semialign/Data.Align/Semialign"
       ]
     },
     "shape-only": {
@@ -2606,22 +2606,22 @@
         }
       ],
       "related": [
-        "Functor",
-        "Applicative"
+        "class/base/Data.Functor/Functor",
+        "class/base/Control.Applicative/Applicative"
       ]
     },
     "no-duplication": {
       "known": "Projection tests observe the entire result.",
       "contribution": "This stronger hypothesis addresses the constant functor counterexample.",
       "related": [
-        "Zip"
+        "class/semialign/Data.Zip/Zip"
       ]
     },
     "swap": {
       "known": "The zip symmetry law compares exchanging inputs with exchanging the 2 components.",
       "contribution": "The comparison separates repeated-input behaviour from priority.",
       "related": [
-        "Zip",
+        "class/semialign/Data.Zip/Zip",
         "brown"
       ]
     },
@@ -2666,7 +2666,7 @@
       "known": "Distribution would allow choice to move across application.",
       "contribution": "A single position refutes the corresponding law for zip and append.",
       "related": [
-        "Alt"
+        "class/semigroupoids/Data.Functor.Alt/Alt"
       ]
     },
     "heyting": {
@@ -2687,15 +2687,15 @@
         }
       ],
       "related": [
-        "Repeat"
+        "class/semialign/Data.Zip/Repeat"
       ]
     },
     "difference": {
       "known": "`Filterable` can keep or discard a value without being told its key.",
       "contribution": "An indexed filter and a lookup suffice to compute the difference.",
       "related": [
-        "Filterable",
-        "Lookup"
+        "class/witherable/Witherable/Filterable",
+        "class/keys/Data.Key/Lookup"
       ]
     },
     "monus": {
@@ -2746,7 +2746,7 @@
       ],
       "related": [
         "orders",
-        "Repeat"
+        "class/semialign/Data.Zip/Repeat"
       ]
     },
     "internal-hom": {
@@ -2760,14 +2760,14 @@
       "known": "A traversal can count positions while ignoring their labels.",
       "contribution": "The conjecture asks how much more must be forgotten to recover idempotent operations.",
       "related": [
-        "Traversable"
+        "class/base/Data.Traversable/Traversable"
       ]
     },
     "old-expo": {
       "known": "`Distributive` quantifies over arbitrary outer functors.",
       "contribution": "The correction identifies the weaker operation actually used.",
       "related": [
-        "Distributive",
+        "class/distributive/Data.Distributive/Distributive",
         "expo"
       ]
     },
@@ -2785,7 +2785,7 @@
         "fmap fst (pair x x) ≡ x  ⇒  fmap snd (pair x x) ≡ x"
       ],
       "related": [
-        "Zip"
+        "class/semialign/Data.Zip/Zip"
       ]
     },
     "positions": {
@@ -2812,7 +2812,7 @@
         ]
       },
       "related": [
-        "Lookup"
+        "class/keys/Data.Key/Lookup"
       ]
     },
     "old-gcd": {
@@ -2850,7 +2850,7 @@
         ]
       },
       "related": [
-        "Semialign"
+        "class/semialign/Data.Align/Semialign"
       ]
     },
     "dioids": {
@@ -2894,22 +2894,22 @@
       "known": "Alignment records the contributions at each key.",
       "contribution": "Comparing lists with maps separates choosing a shape from choosing its contents.",
       "related": [
-        "Semialign"
+        "class/semialign/Data.Align/Semialign"
       ]
     },
     "positive": {
       "known": "`These` can represent an entry supplied by only 1 input.",
       "contribution": "The open case concerns extending a pairing from nonempty lists to empty inputs.",
       "related": [
-        "Semialign"
+        "class/semialign/Data.Align/Semialign"
       ]
     },
     "primitive": {
       "known": "Zip and repetition already supply pairs at matching positions.",
       "contribution": "The proposal asks how to derive periodic sampling from a small set of sequence operations.",
       "related": [
-        "Zip",
-        "Repeat"
+        "class/semialign/Data.Zip/Zip",
+        "class/semialign/Data.Zip/Repeat"
       ]
     },
     "no-hierarchy": {
@@ -2926,7 +2926,7 @@
         "s = xs <!> s"
       ],
       "related": [
-        "Alt"
+        "class/semigroupoids/Data.Functor.Alt/Alt"
       ]
     },
     "contra": {
@@ -2971,7 +2971,7 @@
         "-- Predicate implication at each input\nimplies p q x = not (p x) || q x"
       ],
       "related": [
-        "Divise"
+        "class/semigroupoids/Data.Functor.Contravariant.Divise/Divise"
       ]
     },
     "hom-set": {
@@ -2991,7 +2991,7 @@
         "zeroArrow <+> f ≡ f\nf <+> zeroArrow ≡ f"
       ],
       "related": [
-        "ArrowPlus"
+        "class/base/Control.Arrow/ArrowPlus"
       ]
     },
     "sequencing": {
@@ -3001,15 +3001,15 @@
         "(>>) ≡ (*>)"
       ],
       "related": [
-        "Monad",
-        "Applicative"
+        "class/base/Control.Monad/Monad",
+        "class/base/Control.Applicative/Applicative"
       ]
     },
     "monad-zip-edge": {
       "known": "`MonadZip` lists 2 obligations on its pairing.",
       "contribution": "The distinction identifies where an additional equation would be needed.",
       "related": [
-        "MonadZip"
+        "class/base/Control.Monad.Zip/MonadZip"
       ]
     },
     "unzip-edge": {
@@ -3019,7 +3019,7 @@
         "uncurry zip (unzip xs) ≡ xs"
       ],
       "related": [
-        "Unzip"
+        "class/semialign/Data.Zip/Unzip"
       ]
     },
     "repair-or-boundary": {
@@ -3027,100 +3027,100 @@
       "contribution": "Compare a repairable instance with effect order in `Writer` and a false disagreement in `IO`.",
       "related": [
         "free",
-        "MonadZip"
+        "class/base/Control.Monad.Zip/MonadZip"
       ]
     }
   },
   "counterexamples": {
-    "Alt/Distribution over argument choice": {
+    "class/semigroupoids/Data.Functor.Alt/Alt/Distribution over argument choice": {
       "heading": "Choosing arguments before applying functions can change the order of a list",
       "known": "List choice appends the alternatives, and list application tries each function in turn.",
       "lead": "With 2 functions and 2 alternatives, the placement of the choice determines which loop runs first."
     },
-    "Alt/Left catch": {
+    "class/semigroupoids/Data.Functor.Alt/Alt/Left catch": {
       "heading": "A list can keep more alternatives after a successful choice",
       "known": "Left catch means that an injected value wins immediately. The Alt documentation names specific instances for this rule.",
       "lead": "The list instance appends the second list even when the first already contains a value."
     },
-    "Alt/Left distribution (Apply)": {
+    "class/semigroupoids/Data.Functor.Alt/Alt/Left distribution (Apply)": {
       "heading": "Distributing application over a choice of functions can change the error",
       "known": "The proposed distribution law compares choosing a function first with applying both alternatives first.",
       "lead": "For Either, the 2 orders can return different errors even when both fail."
     },
-    "Alt/Right distribution with Bind": {
+    "class/semigroupoids/Data.Functor.Alt/Alt/Right distribution with Bind": {
       "heading": "Binding both alternatives can recover a value lost by choosing first",
       "known": "Bind passes the result of a computation to the next step.",
       "lead": "Maybe keeps the first available input. If the next step rejects it, a second input could still have worked."
     },
-    "Alt/Right distribution with Monad": {
+    "class/semigroupoids/Data.Functor.Alt/Alt/Right distribution with Monad": {
       "heading": "A monadic choice can discard a useful second input",
       "known": "The distribution law asks whether binding both alternatives before choosing gives the same answer.",
       "lead": "On Maybe the first available input wins, even if the next computation fails on that input."
     },
-    "Applicative/Inject after discard": {
+    "class/base/Control.Applicative/Applicative/Inject after discard": {
       "heading": "Replacing an empty computation with pure adds a result",
       "known": "For lists, pure produces a singleton.",
       "lead": "Discarding an empty list and injecting the unit value changes the length from 0 to 1."
     },
-    "Applicative/Pair after projection": {
+    "class/base/Control.Applicative/Applicative/Pair after projection": {
       "heading": "Separating and recombining a list of pairs can add pairs",
       "known": "List application pairs every left choice with every right choice.",
       "lead": "Starting with 2 pairs can give 4. Taking the columns apart loses the information about which entries belonged together."
     },
-    "Applicative/Project after pairing": {
+    "class/base/Control.Applicative/Applicative/Project after pairing": {
       "heading": "Pairing with an empty list loses the other list",
       "known": "Each projection of a list of pairs takes 1 column.",
       "lead": "There are no pairs when either list is empty, so both columns come back empty."
     },
-    "Crosswalk/Identity": {
+    "class/semialign/Data.Crosswalk/Crosswalk/Identity": {
       "heading": "Crosswalk can lose empty positions inside a nested structure",
       "known": "The identity test wraps each value in Just and asks whether the whole occupied structure survives.",
       "lead": "For a list of optional values, an empty inner position can disappear even when another position supplies a value."
     },
-    "MonadFail/Failure as zero": {
+    "class/base/Control.Monad.Fail/MonadFail/Failure as zero": {
       "heading": "Replacing fail with mzero can change an error message",
       "known": "MonadFail documents ignoring the message and returning mzero as a popular definition.",
       "lead": "The message is observable on some instances. The suggested definition therefore cannot serve as a general law."
     },
-    "Zip/Converse distribution": {
+    "class/semialign/Data.Zip/Zip/Converse distribution": {
       "heading": "Zipping before alignment can lose a value on lists",
       "known": "Alignment keeps positions found on either side. Zipping keeps only shared positions.",
       "lead": "The 2 orders can produce pairs of the same length with different contents."
     },
-    "Product/Agreement with Applicative": {
+    "class/functorium/Functorium.Hierarchy/Product/Agreement with Applicative": {
       "heading": "The 2 applications for Cofree can produce different lengths",
       "known": "Cofree over Maybe represents a nonempty sequence, with a value at the root and an optional tail.",
       "lead": "The Apply and Applicative operations agree on the result type yet can disagree on how many positions survive."
     },
-    "SingletonShape/Singleton shape": {
+    "class/functorium/Functorium.Hierarchy/SingletonShape/Singleton shape": {
       "heading": "Duplicating a nonempty list exposes its suffixes",
       "known": "For a shape with 1 position, duplication puts the original structure at that position.",
       "lead": "On a list with 2 positions, the second suffix is shorter. Copying the whole list into every position gives a different answer."
     }
   },
   "repairs": {
-    "Foldable1/Right reduction": "The right fold after conversion belongs to NonEmpty",
-    "Foldable1/Strict left reduction": "The strict left fold after conversion belongs to NonEmpty",
-    "Foldable1/Left reduction": "The left fold after conversion belongs to NonEmpty",
-    "Traversable/List multiplicity": "The traversal counts list results at each position",
-    "Traversable/Empty constant traversal": "An empty traversal contributes the identity to Const",
-    "ArrowLoop/Extension": "The feedback pair must stay lazy for loop to work",
-    "Decidable/Reassociate choices": "Regrouping 3 choices changes the first 2 injections",
-    "Distributive/Collection through Identity": "The inner collection uses the Identity instance",
-    "Distributive/Monadic collection": "The definition of collectM needs its function argument",
-    "FoldableWithIndex/Forget indices in foldl'": "Ignoring the index recovers the strict left fold",
-    "Key.Zip/Symmetry": "Swapping the pairs needs zipWith",
-    "Costrong/unfirst · reassociation": "Nested unfirst calls need the inverse input rearrangement",
-    "Costrong/unsecond · reassociation": "Nested unsecond calls need the inverse input rearrangement",
-    "Cochoice/unleft · sliding": "Sliding a function past unleft uses a sum",
-    "Cochoice/unright · sliding": "Sliding a function past unright uses a sum",
-    "Cochoice/unleft · reassociation": "Nested unleft calls must regroup the input sum in reverse",
-    "Cochoice/unright · reassociation": "Nested unright calls must regroup the input sum in reverse",
-    "Zip/Combining": "Mapping a binary function over zipped pairs requires uncurry",
-    "Alt/Right distribution with Bind": "Bind must use the second alternative in the second branch",
-    "Alt/Right distribution with Monad": "Monadic bind must keep both alternatives distinct",
-    "Conclude/Left identity on the live branch": "An impossible left branch must leave the right input intact",
-    "Conclude/Right identity on the live branch": "An impossible right branch must leave the left input intact",
-    "Witherable/Composition": "The inner operation in the composition law acts on Maybe"
+    "class/base/Data.Foldable1/Foldable1/Right reduction": "The right fold after conversion belongs to NonEmpty",
+    "class/base/Data.Foldable1/Foldable1/Strict left reduction": "The strict left fold after conversion belongs to NonEmpty",
+    "class/base/Data.Foldable1/Foldable1/Left reduction": "The left fold after conversion belongs to NonEmpty",
+    "class/base/Data.Traversable/Traversable/List multiplicity": "The traversal counts list results at each position",
+    "class/base/Data.Traversable/Traversable/Empty constant traversal": "An empty traversal contributes the identity to Const",
+    "class/base/Control.Arrow/ArrowLoop/Extension": "The feedback pair must stay lazy for loop to work",
+    "class/contravariant/Data.Functor.Contravariant.Divisible/Decidable/Reassociate choices": "Regrouping 3 choices changes the first 2 injections",
+    "class/distributive/Data.Distributive/Distributive/Collection through Identity": "The inner collection uses the Identity instance",
+    "class/distributive/Data.Distributive/Distributive/Monadic collection": "The definition of collectM needs its function argument",
+    "class/indexed-traversable/Data.Foldable.WithIndex/FoldableWithIndex/Forget indices in foldl'": "Ignoring the index recovers the strict left fold",
+    "class/keys/Data.Key/Zip/Symmetry": "Swapping the pairs needs zipWith",
+    "class/profunctors/Data.Profunctor.Strong/Costrong/unfirst · reassociation": "Nested unfirst calls need the inverse input rearrangement",
+    "class/profunctors/Data.Profunctor.Strong/Costrong/unsecond · reassociation": "Nested unsecond calls need the inverse input rearrangement",
+    "class/profunctors/Data.Profunctor.Choice/Cochoice/unleft · sliding": "Sliding a function past unleft uses a sum",
+    "class/profunctors/Data.Profunctor.Choice/Cochoice/unright · sliding": "Sliding a function past unright uses a sum",
+    "class/profunctors/Data.Profunctor.Choice/Cochoice/unleft · reassociation": "Nested unleft calls must regroup the input sum in reverse",
+    "class/profunctors/Data.Profunctor.Choice/Cochoice/unright · reassociation": "Nested unright calls must regroup the input sum in reverse",
+    "class/semialign/Data.Zip/Zip/Combining": "Mapping a binary function over zipped pairs requires uncurry",
+    "class/semigroupoids/Data.Functor.Alt/Alt/Right distribution with Bind": "Bind must use the second alternative in the second branch",
+    "class/semigroupoids/Data.Functor.Alt/Alt/Right distribution with Monad": "Monadic bind must keep both alternatives distinct",
+    "class/semigroupoids/Data.Functor.Contravariant.Conclude/Conclude/Left identity on the live branch": "An impossible left branch must leave the right input intact",
+    "class/semigroupoids/Data.Functor.Contravariant.Conclude/Conclude/Right identity on the live branch": "An impossible right branch must leave the left input intact",
+    "class/witherable/Witherable/Witherable/Composition": "The inner operation in the composition law acts on Maybe"
   }
 }

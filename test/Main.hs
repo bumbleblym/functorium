@@ -1329,12 +1329,13 @@ checkCatalogue = do
   check "public dictionary addresses are independent of class labels" $
     let rows = [(k,Text.intercalate "/" ["class",packageName p,m,n])
                | (Class k, Typeclass { package=p, moduleName=m, occurrence=n }) <- Map.toList (concepts catalogue)]
-        linked (k,address) = toJSON k == toJSON address && toJSON (Class k) == toJSON address
+        linked (k,address) = toJSON k == JSON.object ["$class" JSON..= address] && toJSON (Class k) == toJSON k
                       && address /= conceptName (Class k) && eitherDecode (encode address) == Right k
     in not (null rows) && all linked rows && nub (map snd rows) == map snd rows
   check "wire identities may be newer than the local declarations" $
-    let renameWire key = Map.findWithDefault key key (Map.fromList
-          [(conceptName (Class ZipWithKey),"ZippedLater"),(conceptKey (Class ZipWithKey),"ZippedLater"),(conceptName (Form UnitAndJoin),"Updated presentation"),
+    let futureKey = "class/young-package/New.Module/ZippedLater"
+        renameWire key = Map.findWithDefault key key (Map.fromList
+          [(conceptName (Class ZipWithKey),"ZippedLater"),(conceptKey (Class ZipWithKey),futureKey),("$" <> conceptKey (Class ZipWithKey),"$" <> futureKey),(conceptName (Form UnitAndJoin),"Updated presentation"),
            ("ApplyTransformation","ApplyTransformationV2"),("witherable","young-package")])
         future (JSON.Object o) = JSON.Object (KeyMap.fromList
           [(Key.fromText (renameWire (Key.toText k)),future v) | (k,v) <- KeyMap.toList o])
@@ -1344,12 +1345,14 @@ checkCatalogue = do
         wire = future (toJSON catalogue)
     in case fromJSON wire of
       Success c -> toJSON c == wire && isLeft (checkBuild c) &&
-        Map.member (Class (ExternalClass "ZippedLater")) (concepts c) &&
+        Map.member (Class (ExternalClass futureKey)) (concepts c) &&
         Map.member (Form (ExternalForm "Updated presentation")) (concepts c) &&
         Map.member (ExternalPackage "young-package") (packages c) &&
         ExternalSet "ApplyTransformationV2" `elem` map lawSetId (lawSets c) &&
-        broken c { concepts = Map.delete (Class (ExternalClass "ZippedLater")) (concepts c) }
+        broken c { concepts = Map.delete (Class (ExternalClass futureKey)) (concepts c) }
       Error e -> error e
+  check "an unrecognised class label cannot become an external dictionary" $
+    all (\s -> isLeft (eitherDecode (encode (s::Text.Text)) :: Either String ClassId)) ["NeverDeclared", "class/missing", "Key.Zip"]
   check "empty identities cannot decode" (isLeft (eitherDecode "\"\"" :: Either String ClassId))
   check "a form cannot be a superclass" $
     isLeft (eitherDecode "{\"kind\":\"superclass\",\"superclass\":\"Monoidal\",\"subclass\":\"Monad\",\"constraint\":\"Monoidal m\"}" :: Either String Relationship)

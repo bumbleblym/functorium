@@ -8,11 +8,12 @@
 
 -- | Shared identities for the catalogue and its operation witnesses.
 module Functorium.Identifiers
-  ( Package (..), packageName, knownPackage, classSources, classNamespace, publicAddress, ClassId (..), PresentationId (..), ConceptId (..), conceptName, conceptKey, classKey, parseName
+  ( Package (..), packageName, knownPackage, classSources, classNamespace, publicAddress, ClassId (..), PresentationId (..), ConceptId (..), conceptName, conceptKey, classKey, classRoute, parseName
   ) where
 
 import Data.Ord (comparing)
 import Data.Aeson
+import qualified Data.Aeson.KeyMap as KM
 import Data.Data (Data)
 import Data.Aeson.Types (Parser, toJSONKeyText)
 import qualified Data.Map.Strict as Map
@@ -240,12 +241,24 @@ parseName label external = parse
 
 parseClass :: Text -> Parser ClassId
 parseClass key
-  | T.null (T.strip key) = fail "Empty class identifier"
-  | otherwise = pure (Map.findWithDefault (ExternalClass key) key classNames)
+  | Just cls <- Map.lookup key classNames = pure cls
+  | ["class",p,m,n] <- T.splitOn "/" key, all (not . T.null . T.strip) [p,m,n] = pure (ExternalClass key)
+  | ["local",n] <- T.splitOn "/" key, not (T.null (T.strip n)) = pure (ExternalClass key)
+  | otherwise = fail ("Unknown class identifier " ++ T.unpack key)
 
--- The immutable source record predates public wire identifiers.
 classNames :: Map.Map Text ClassId
-classNames = Map.fromList [(n,c) | (c,k) <- Map.toList classKeys, n <- [conceptName (Class c),k]]
+classNames = Map.fromList [(k,c) | (c,k) <- Map.toList classKeys]
+
+-- Textual hierarchy vertices also include proposals and operation slots.
+-- Convert only complete dictionary path components to current routes.
+classRoute :: Text -> Text
+classRoute = T.intercalate "/" . go . T.splitOn "/"
+  where
+    go ("class":p:m:n:rest)
+      | Just c <- Map.lookup (T.intercalate "/" ["class",p,m,n]) classNames =
+          classIdentifier c : go rest
+    go (x:xs) = x : go xs
+    go [] = []
 
 parsePresentation :: Text -> Parser PresentationId
 parsePresentation = parseName (conceptName . Form) ExternalForm
@@ -255,19 +268,30 @@ parseConceptId :: Text -> Parser ConceptId
 parseConceptId key = do
   f <- parsePresentation key
   case f of
-    ExternalForm{} -> Class <$> parseClass key
+    ExternalForm{} | "class/" `T.isPrefixOf` key -> Class <$> parseClass key
     _ -> pure (Form f)
 
-instance ToJSON ClassId where toJSON = String . classKey
+-- Mark class references at their type, including dictionary keys. Stored
+-- inputs can name their public key directly.
+instance ToJSON ClassId where toJSON c = object ["$class" .= classKey c]
 instance FromJSON ClassId where
-  parseJSON = withText "class ID" parseClass
+  parseJSON (Object o) | KM.size o == 1 = o .: "$class" >>= parseClass
+  parseJSON v = withText "class ID" parseClass v
 instance ToJSON PresentationId where toJSON = String . conceptName . Form
 instance FromJSON PresentationId where
   parseJSON = withText "presentation ID" parsePresentation
-instance ToJSON ConceptId where toJSON = String . conceptKey
-instance FromJSON ConceptId where parseJSON = withText "concept ID" parseConceptId
-instance ToJSONKey ConceptId where toJSONKey = toJSONKeyText conceptKey
-instance FromJSONKey ConceptId where fromJSONKey = FromJSONKeyTextParser parseConceptId
+instance ToJSON ConceptId where
+  toJSON (Class c) = toJSON c
+  toJSON (Form f) = toJSON f
+instance FromJSON ConceptId where
+  parseJSON o@Object{} = Class <$> parseJSON o
+  parseJSON v = withText "concept ID" parseConceptId v
+instance ToJSONKey ConceptId where
+  toJSONKey = toJSONKeyText (\k -> case k of Class c -> "$" <> classKey c; Form _ -> conceptKey k)
+instance FromJSONKey ConceptId where
+  fromJSONKey = FromJSONKeyTextParser (\s -> case T.stripPrefix "$" s of
+    Just key -> Class <$> parseClass key
+    Nothing -> parseConceptId s)
 
 packageName :: Package -> Text
 packageName (ExternalPackage t) = t

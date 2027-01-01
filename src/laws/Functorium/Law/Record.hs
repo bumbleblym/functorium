@@ -11,6 +11,9 @@ module Functorium.Law.Record
 import Control.Monad (foldM, unless)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
+import qualified Data.Aeson.KeyMap as KM
+import Functorium.Identifiers (packageName, classKey)
+import Functorium.Declarations (ClassDecl(..), declarations)
 import Data.Char (isHexDigit)
 import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty)
@@ -31,7 +34,31 @@ instance FromJSON Window where parseJSON = genericParseJSON opts
 
 data Record = Record { readings :: [Reading Window], archive :: [Reading Window], unread :: [(Text,Pin)] }
   deriving (Eq,Show,Generic)
-instance FromJSON Record where parseJSON = genericParseJSON opts
+-- The original module slots are part of SHA-addressed quotations.
+-- Resolve their source occurrences within the recorded public import,
+-- independent of the display prefix a later edition chooses.
+instance FromJSON Record where
+  parseJSON = withObject "record" $ \o -> do
+    let layer k = traverse source =<< o .: k
+        source (Object r) | Just (Object m) <- KM.lookup "module" r = do
+          p <- r .: "package"
+          home <- m .: "name"
+          let slot = withObject "class slot" $ \c -> do
+                name <- c .: "name"
+                let matches d = classPackage d == p && classModule d == home &&
+                      case T.splitOn "/" (classKey (classId d)) of
+                        ["class",pkg,modul,n] -> pkg == packageName p && modul == home &&
+                          (name == n || ("." <> n) `T.isSuffixOf` name)
+                        _ -> False
+                case filter matches declarations of
+                  [d] -> pure (Object (KM.insert "name" (toJSON (classId d)) c))
+                  _ -> fail ("Unknown class in source slot " ++ T.unpack name)
+          cs <- traverse slot =<< m .: "classes"
+          pure (Object (KM.insert "module" (Object (KM.insert "classes" (Array cs) m)) r))
+        source other = pure other
+    rs <- layer "readings"
+    old <- layer "archive"
+    genericParseJSON opts (Object (KM.insert "readings" (Array rs) (KM.insert "archive" (Array old) o)))
 
 -- An assertion refers to a typed term, instance or hierarchy proposition
 -- through the book's own vocabulary. References and coverage decisions

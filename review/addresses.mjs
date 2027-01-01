@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { claimAddress, classDictionary, proposalDictionary, qualifyJudgements } from './references.mjs'
+import { claimAddress, classDictionary, proposalDictionary, qualifyJudgements, witnessAddress } from './references.mjs'
 
 // The site projects declarations to anchors before deriving findings.
 // Resolve those anchors in the *same* edition. Proposed classes have
@@ -33,6 +33,11 @@ export function addresses(data) {
     if (kind==='model') return 'model/'+address(parts.join('/'))
     return claimAddress(id,owner,classes)
   }
+  const labels = new Map([...classes].map(([label,key])=>[key,label]))
+  function witness(id,law) {
+    const key = law?.lawOwner.class
+    return witnessAddress(address(id),labels.get(key),key)
+  }
   function proposition(p) {
     if (p.kind==='modelAt') return {...p,contents:p.contents.with(0,address(p.contents[0]))}
     if (p.kind!=='hierarchy') return p
@@ -50,5 +55,5 @@ export function addresses(data) {
     ...(body.subject && {subject:owner(body.subject)}),
     ...(body.claims && {claims:body.claims.map(address).sort()}),
     ...(body.cites && {cites:body.cites.map(address)})})
-  return {address,owner,proposition,finding,note,method}
+  return {address,owner,proposition,finding,note,method,witness}
 }

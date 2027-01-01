@@ -92,25 +92,28 @@ export function interpretation(data, findings) {
   for (const {proposition:subject,attributions,evidence,candidates,...other} of propositions) {
     exhausted('proposition',other)
     const proposition = ids.proposition(subject)
+    const witness = id=>ids.witness(id,subject.kind==='lawAt' ? subject.contents[0] : undefined)
     fact('proposition',proposition,true)
     for (const [source,claims] of Map.groupBy(tuples('attribution',2,attributions),([source])=>source)) {
       const assertions = claims.map(([,credit])=>{
         // Excerpt spellings belong to the quotation and printer. Retain the decision.
-        if (credit.witness) credit = {...credit,witness:ids.address(credit.witness)}
+        if (credit.witness) credit = {...credit,witness:witness(credit.witness)}
         if (!credit.review) return credit
         const {raw,rendered,printed,...review} = credit.review
         return {...credit,review}
       })
       fact('attribution',[proposition,source],sorted(assertions))
     }
-    for (const [key,...result] of evidence) fact('evidence',[proposition,ids.address(key)],result)
+    for (const [key,...result] of evidence) fact('evidence',[proposition,witness(key)],result)
     for (const [head,trial] of Object.entries(candidates ?? {})) fact('candidate',[proposition,head],
       trial.kind==='reuses' ? {...trial,contents:ids.address(trial.contents)} : trial)
   }
   for (const [law,heads] of tuples('trial',2,trials))
-    for (const [head,...outcome] of heads) fact('trial',[law,head],outcome)
+    for (const [head,n,failure] of tuples('trial result',3,heads))
+      fact('trial',[law,head],[n,ids.witness(failure,law)])
   for (const {law,head,...result} of shapeTrials)
-    fact('shape',[law,head,result.domain.carrier],result)
+    fact('shape',[law,head,result.domain.carrier],
+      result.failure ? {...result,failure:ids.witness(result.failure,law)} : result)
 
   for (const {subclass,superclass,constraint,...details} of superclasses)
     fact('superclass',[subclass,superclass],details)

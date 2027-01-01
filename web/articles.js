@@ -9,315 +9,315 @@ import { slotOf, childrenOf } from './model.js'
 // The noun stays on the handle when the sheet folds. Its predicate is
 // shared by the full heading and the side-by-side comparison.
 const capabilities = {
-  Adjunction: [
+  'class/adjunctions/Data.Functor.Adjunction/Adjunction': [
     'moves a functor across a function arrow',
     'Taking a pair apart gives 2 arguments. The product and function functors are adjoint because you can reverse that change for any function on pairs.',
   ],
-  Adjustable: [
+  'class/keys/Data.Key/Adjustable': [
     'updates a value at an existing key',
     'On a list, updating the second value leaves the list the same length.',
   ],
-  Align: [
+  'class/semialign/Data.Align/Align': [
     'adds an empty shape to Semialign',
     'Aligning a list with the empty list leaves every value on the other side.',
   ],
-  Alt: [
+  'class/semigroupoids/Data.Functor.Alt/Alt': [
     'requires associativity of choice',
     'You can choose among 3 lists in either grouping. Both give the same concatenation.',
   ],
-  Alternative: [
+  'class/base/Control.Applicative/Alternative': [
     'adds choice and failure to Applicative',
     'Maybe keeps the first available value. Lists keep every result, with an empty list for failure.',
   ],
-  Applicative: [
+  'class/base/Control.Applicative/Applicative': [
     'combines independent effects',
     'You can add 2 optional numbers without seeing either value first. The sum is missing if either number is missing.',
   ],
-  Apply: [
+  'class/semigroupoids/Data.Functor.Apply/Apply': [
     'combines effects without needing pure',
     'An IntMap of functions acts on an IntMap of values only at shared keys. Neither map needs a default value.',
   ],
-  Arrow: [
+  'class/base/Control.Arrow/Arrow': [
     'lifts functions and acts on pairs',
     'An arrow is a process with an input and an output. It can increment the number in a pair and pass the string through untouched.',
   ],
-  ArrowApply: [
+  'class/base/Control.Arrow/ArrowApply': [
     'lets an input choose the arrow to run',
     'A process can receive a number and a function together and use that function on the number.',
   ],
-  ArrowChoice: [
+  'class/base/Control.Arrow/ArrowChoice': [
     'routes inputs by their Either tag',
     'A Left value can go to a function on numbers and a Right value to a function on strings.',
   ],
-  ArrowLoop: [
+  'class/base/Control.Arrow/ArrowLoop': [
     'feeds an output back as input',
     'A calculation can use a result it also produces. Lazy evaluation lets the calculation start before that result is known.',
   ],
-  ArrowPlus: [
+  'class/base/Control.Arrow/ArrowPlus': [
     'combines arrows as alternatives',
     '2 searches on the same input can contribute results to 1 list.',
   ],
-  ArrowZero: [
+  'class/base/Control.Arrow/ArrowZero': [
     'provides an arrow that always fails',
     'An arrow that returns an optional value can always return Nothing.',
   ],
-  Bifoldable: [
+  'class/base/Data.Bifoldable/Bifoldable': [
     'folds both parameters into 1 result',
     'You can render the number in a pair as text and append the accompanying string.',
   ],
-  Bifunctor: [
+  'class/base/Data.Bifunctor/Bifunctor': [
     'maps both parameters forward',
     'A single map over a pair can take the length of its string and increment its number.',
   ],
-  Bind: [
+  'class/semigroupoids/Data.Functor.Bind/Bind': [
     'lets a result choose the next effect',
     'A list computation can replace each number with the 2 choices of that number and its negative.',
   ],
-  Bitraversable: [
+  'class/base/Data.Bitraversable/Bitraversable': [
     'visits both parameters with 1 effect',
     'A pair of optional values becomes 1 optional pair when both values are present.',
   ],
-  Category: [
+  'class/base/Control.Category/Category': [
     'adds identities to composition',
     'An identity arrow can run before or after a function without changing its result.',
   ],
-  Choice: [
+  'class/profunctors/Data.Profunctor.Choice/Choice': [
     'acts on 1 branch of Either',
     'An operation on Left values passes every Right value through unchanged.',
   ],
-  Closed: [
+  'class/profunctors/Data.Profunctor.Closed/Closed': [
     'passes 1 input to both sides',
     'If a function returns a number, you can increment its result at every input.',
   ],
-  Cochoice: [
+  'class/profunctors/Data.Profunctor.Choice/Cochoice': [
     'feeds 1 branch back into the input',
     'An operation can keep returning an intermediate Right value until it produces a final Left value.',
   ],
-  Comonad: [
+  'class/comonad/Control.Comonad/Comonad': [
     'reads a value in its surrounding context',
     'On a nonempty list, extraction reads the head. Extension gives each element a view of the suffix starting there.',
   ],
-  ComonadApply: [
+  'class/comonad/Control.Comonad/ComonadApply': [
     'applies functions inside a comonad',
     'In Identity, the single function acts on the single argument. Extracting the result must agree with applying the extracted function.',
   ],
-  ComonadEnv: [
+  'class/comonad/Control.Comonad.Env.Class/ComonadEnv': [
     'reads a shared environment',
     'A pair can hold a language setting beside a value. Reading the language leaves the value in place.',
   ],
-  ComonadStore: [
+  'class/comonad/Control.Comonad.Store.Class/ComonadStore': [
     'lets you inspect another position',
     'A store holds a lookup function and a current position. A peek elsewhere leaves that position unchanged.',
   ],
-  ComonadTraced: [
+  'class/comonad/Control.Comonad.Traced.Class/ComonadTraced': [
     'reads a value at a relative offset',
     'For a function on strings, an offset is another string. Concatenation combines offsets.',
   ],
-  Conclude: [
+  'class/semigroupoids/Data.Functor.Contravariant.Conclude/Conclude': [
     'adds an impossible branch to Decide',
     'When 1 branch takes a value of the empty type Void, every defined input goes to the other branch.',
   ],
-  'Contra.Adjunction': [
+  'class/adjunctions/Data.Functor.Contravariant.Adjunction/Adjunction': [
     'exchanges 2 inputs to a relation',
     'A Boolean relation can fix either argument first and turn the other into an input to a predicate.',
   ],
-  'Contra.Representable': [
+  'class/adjunctions/Data.Functor.Contravariant.Rep/Representable': [
     'expresses a consumer as a function',
     'A predicate consumes a value and produces a Boolean. The result type stays fixed as the input type varies.',
   ],
-  Contravariant: [
+  'class/base/Data.Functor.Contravariant/Contravariant': [
     'adapts a function’s input',
     'Taking the length of a string turns a test for even numbers into a test for even-length strings.',
   ],
-  Costrong: [
+  'class/profunctors/Data.Profunctor.Strong/Costrong': [
     'feeds 1 output of a pair back as input',
     'A component of a pair can supply feedback while the other carries the result.',
   ],
-  Crosswalk: [
+  'class/semialign/Data.Crosswalk/Crosswalk': [
     'can transpose rows of different lengths',
     'On lists, the second column of a short row can be missing. The longer row still contributes its second value.',
   ],
-  Decidable: [
+  'class/contravariant/Data.Functor.Contravariant.Divisible/Decidable': [
     'lets a consumer handle either branch',
     'A predicate can test numbers for evenness and another can test strings for emptiness. An Either tag selects the test.',
   ],
-  Decide: [
+  'class/semigroupoids/Data.Functor.Contravariant.Decide/Decide': [
     'routes an input to either of 2 consumers',
     'The Either tag chooses which predicate receives the input. The other predicate need never run.',
   ],
-  Distributive: [
+  'class/distributive/Data.Distributive/Distributive': [
     'moves a fixed shape outside a functor',
     'A list of functions becomes 1 function returning a list. Each function sees the same input.',
   ],
-  Divise: [
+  'class/semigroupoids/Data.Functor.Contravariant.Divise/Divise': [
     'splits an input between 2 consumers',
     'A predicate can check the first number of a pair and a second predicate can check the other.',
   ],
-  Divisible: [
+  'class/contravariant/Data.Functor.Contravariant.Divisible/Divisible': [
     'adds a consumer that ignores its input',
     'A predicate that always accepts leaves the other test unchanged when the 2 tests are combined.',
   ],
-  Extend: [
+  'class/semigroupoids/Data.Functor.Extend/Extend': [
     'lets each position see its surroundings',
     'On lists, a calculation at each position can read the entire suffix starting there.',
   ],
-  Filterable: [
+  'class/witherable/Witherable/Filterable': [
     'can drop values while mapping',
     'A mapping function can keep even numbers and return Nothing for odd ones.',
   ],
-  FilterableWithIndex: [
+  'class/witherable/Witherable/FilterableWithIndex': [
     'can drop values by position',
     'A list filter can keep the even positions, regardless of the values stored there.',
   ],
-  Foldable: [
+  'class/base/Data.Foldable/Foldable': [
     'combines elements in order',
     'A fold can turn the numbers in a list into strings and concatenate them in list order.',
   ],
-  Foldable1: [
+  'class/base/Data.Foldable1/Foldable1': [
     'can fold without an identity element',
     'A nonempty input supplies the first contribution, so an associative operation suffices.',
   ],
-  FoldableWithIndex: [
+  'class/indexed-traversable/Data.Foldable.WithIndex/FoldableWithIndex': [
     'exposes each position during a fold',
     'A fold over text can record each character together with its original offset.',
   ],
-  FoldableWithKey: [
+  'class/keys/Data.Key/FoldableWithKey': [
     'includes keys in a fold',
     'A fold over a map can inspect each key as well as the value stored there.',
   ],
-  FoldableWithKey1: [
+  'class/keys/Data.Key/FoldableWithKey1': [
     'folds keys without an empty case',
     'A nonempty input supplies the first keyed contribution, so the accumulator needs only a Semigroup.',
   ],
-  Functor: [
+  'class/base/Data.Functor/Functor': [
     'changes values and keeps the structure',
     'Mapping length over an optional string returns an optional number. A missing string stays missing.',
   ],
-  FunctorWithIndex: [
+  'class/indexed-traversable/Data.Functor.WithIndex/FunctorWithIndex': [
     'maps with access to each index',
     'Mapping over a string can attach each character’s original offset to it.',
   ],
-  Inalt: [
+  'class/functor-combinators/Data.Functor.Invariant.Internative/Inalt': [
     'tags alternatives in both directions',
     'Producing an Either records the branch taken. Consuming it uses the same tag to choose a branch.',
   ],
-  Indexable: [
+  'class/keys/Data.Key/Indexable': [
     'reads a value at a known key',
     'List indices start at 0. Reading beyond the last element can fail.',
   ],
-  Inplicative: [
+  'class/functor-combinators/Data.Functor.Invariant.Inplicative/Inplicative': [
     'can supply a constant',
     'A wrapped Applicative can use pure to supply a value without taking an input.',
   ],
-  Inplus: [
+  'class/functor-combinators/Data.Functor.Invariant.Internative/Inplus': [
     'adds an empty choice to Inalt',
     'The empty alternative produces no value. On the input side, the empty type Void rules out that branch.',
   ],
-  Inply: [
+  'class/functor-combinators/Data.Functor.Invariant.Inplicative/Inply': [
     'pairs values in both directions',
     'A producer can build a pair while a consumer can split it into its 2 fields.',
   ],
-  Internative: [
+  'class/functor-combinators/Data.Functor.Invariant.Internative/Internative': [
     'combines pairing with choice',
     'The class inherits pairing, choice and their units. It introduces no further methods.',
   ],
-  Invariant: [
+  'class/invariant/Data.Functor.Invariant/Invariant': [
     'allows a parameter to be read and written',
     'A type that both reads and writes a value needs conversions in both directions.',
   ],
-  Join: [
+  'Join': [
     'flattens 2 layers into 1',
     'Flattening a list of lists concatenates the inner lists in order.',
   ],
-  'Key.Zip': [
+  'class/keys/Data.Key/Zip': [
     'pairs values at matching positions',
     'With lists, the shorter input determines how many pairs survive.',
   ],
-  Keyed: [
+  'class/keys/Data.Key/Keyed': [
     'maps with access to each key',
     'A list supplies an offset while a map supplies the key used when storing each value.',
   ],
-  Lookup: [
+  'class/keys/Data.Key/Lookup': [
     'reports when a key is missing',
     'List lookup returns Nothing for an index beyond the end.',
   ],
-  Mapping: [
+  'class/profunctors/Data.Profunctor.Mapping/Mapping': [
     'lifts a process through any functor',
     'A function on numbers can act inside Maybe while leaving a missing value alone.',
   ],
-  Monad: [
+  'class/base/Control.Monad/Monad': [
     'lets 1 result determine what runs next',
     'A computation can read a number and decide whether to return half of it or fail.',
   ],
-  MonadFail: [
+  'class/base/Control.Monad.Fail/MonadFail': [
     'handles failed pattern matches in do',
     'When a pattern match fails in a Maybe computation, the whole computation can return Nothing.',
   ],
-  MonadFix: [
+  'class/base/Control.Monad.Fix/MonadFix': [
     'lets an effect refer to its own result',
     'A lazy computation can produce the start of an infinite list and use its own result for the tail.',
   ],
-  MonadPlus: [
+  'class/base/Control.Monad/MonadPlus': [
     'combines sequencing with choice',
     'A list computation can reject the odd numbers by returning no results for each odd number.',
   ],
-  MonadZip: [
+  'class/base/Control.Monad.Zip/MonadZip': [
     'pairs matching positions in a monad',
     'With lists, mzip stops at the shorter input. Applicative pairing would produce every combination.',
   ],
-  Monoid: [
+  'class/base/Data.Monoid/Monoid': [
     'gives an empty fold a result',
     'The empty string is the identity for concatenation. Appending it changes neither side.',
   ],
-  Monoidal: [
+  'Monoidal': [
     'expresses Applicative with pairs and a unit',
     'A single effect carrying the unit value can supply any constant. Pairing combines 2 effects.',
   ],
-  Plus: [
+  'class/semigroupoids/Data.Functor.Plus/Plus': [
     'adds an empty choice to Alt',
     'Choosing the empty list on either side of another list leaves that list unchanged.',
   ],
-  ProductProfunctor: [
+  'class/product-profunctors/Data.Profunctor.Product/ProductProfunctor': [
     'runs 2 processes on a pair',
     '2 functions can transform the 2 components of a pair independently.',
   ],
-  Profunctor: [
+  'class/profunctors/Data.Profunctor/Profunctor': [
     'adapts inputs and outputs in opposite directions',
     'A numeric function can take a string’s length as input and return its result as text.',
   ],
-  Repeat: [
+  'class/semialign/Data.Zip/Repeat': [
     'fills every position with the same value',
     'On lists, repetition gives an infinite list. Taking a finite prefix lets you inspect it.',
   ],
-  RepeatWithIndex: [
+  'class/semialign/Data.Semialign.Indexed/RepeatWithIndex': [
     'computes a value for each position',
     'A list can hold the square of each successive index, starting at 0.',
   ],
-  Representable: [
+  'class/adjunctions/Data.Functor.Rep/Representable': [
     'expresses a functor as a lookup table',
     'A fixed index selects a value. For a function, that index is its argument.',
   ],
-  Semialign: [
+  'class/semialign/Data.Align/Semialign': [
     'keeps positions from either input',
     'A list alignment keeps the tail of the longer list. A tag records whether a position came from the left, the right or both.',
   ],
-  SemialignWithIndex: [
+  'class/semialign/Data.Semialign.Indexed/SemialignWithIndex': [
     'labels each position in a union',
     'The combining function sees the output index and which inputs contributed values there.',
   ],
-  Semigroup: [
+  'class/base/Data.Semigroup/Semigroup': [
     'requires associativity of combination',
     'Appending 3 strings gives the same result whichever 2 neighbours you join first.',
   ],
-  Semigroupal: [
+  'Semigroupal': [
     'expresses Apply by pairing results',
     'A pair of optional values yields an optional pair when both values are present.',
   ],
-  Semigroupoid: [
+  'class/semigroupoids/Data.Semigroupoid/Semigroupoid': [
     'composes arrows without requiring identities',
     '2 arrows compose when the first output type matches the second input type.',
   ],
-  Strong: [
+  'class/profunctors/Data.Profunctor.Strong/Strong': [
     'passes 1 part of a pair through unchanged',
     'A process on numbers can act on a number paired with a Boolean and leave the Boolean alone.',
   ],
@@ -329,35 +329,35 @@ const capabilities = {
     'adds a branch that cannot produce a value',
     'The type Void has no defined values. It can stand for the missing side of a choice.',
   ],
-  SumProfunctor: [
+  'class/product-profunctors/Data.Profunctor.Product/SumProfunctor': [
     'runs a different process on each branch',
     'The Either tag chooses the process and marks the corresponding output.',
   ],
-  Traversable: [
+  'class/base/Data.Traversable/Traversable': [
     'runs effects and rebuilds the same shape',
     'Validating each value in a list can return the whole list on success or a single failure.',
   ],
-  Traversable1: [
+  'class/semigroupoids/Data.Semigroup.Traversable/Traversable1': [
     'needs only Apply for its effects',
     'A nonempty input supplies the first effect. The traversal never needs pure to rebuild an empty structure.',
   ],
-  TraversableWithIndex: [
+  'class/indexed-traversable/Data.Traversable.WithIndex/TraversableWithIndex': [
     'lets each effect see its position',
     'A traversal can add each element’s original offset to its value while running an effect.',
   ],
-  TraversableWithKey: [
+  'class/keys/Data.Key/TraversableWithKey': [
     'lets each effect see its key',
     'On maps, each effect can inspect the original key. The rebuilt map retains those keys.',
   ],
-  TraversableWithKey1: [
+  'class/keys/Data.Key/TraversableWithKey1': [
     'visits at least 1 key',
     'The first key supplies an effect. Apply can combine it with the effects at further keys.',
   ],
-  Traversing: [
+  'class/profunctors/Data.Profunctor.Traversing/Traversing': [
     'lifts a process through a traversal',
     'A process that increments 1 number can act on every number in a list.',
   ],
-  Unalign: [
+  'class/semialign/Data.Align/Unalign': [
     'splits tagged values by their source',
     'A shared key returns to both maps. A key from just the left or right returns only to that side.',
   ],
@@ -365,27 +365,27 @@ const capabilities = {
     'expresses Monad by injection and flattening',
     'The unit puts a value into a context. Flattening removes 1 layer of nesting.',
   ],
-  Unzip: [
+  'class/semialign/Data.Zip/Unzip': [
     'separates pairs without losing positions',
     'A list of pairs yields 2 lists, each as long as the original.',
   ],
-  Witherable: [
+  'class/witherable/Witherable/Witherable': [
     'can drop values during a traversal',
     'A traversal can succeed overall while dropping selected elements. An inner Maybe decides which values survive.',
   ],
-  WitherableWithIndex: [
+  'class/witherable/Witherable/WitherableWithIndex': [
     'can filter by position during a traversal',
     'A traversal can remove the second character of a string by testing its original index.',
   ],
-  Zip: [
+  'class/semialign/Data.Zip/Zip': [
     'keeps positions shared by both inputs',
     '2 lists yield as many pairs as the shorter list has elements.',
   ],
-  ZipWithIndex: [
+  'class/semialign/Data.Semialign.Indexed/ZipWithIndex': [
     'uses the index at each shared position',
     'A combining function can add 2 list elements and their shared offset.',
   ],
-  ZipWithKey: [
+  'class/keys/Data.Key/ZipWithKey': [
     'uses the key at each shared position',
     'A combining function can use the key as well as both values stored there.',
   ],
@@ -393,36 +393,43 @@ const capabilities = {
 
 function capability(d) {
   const [action,...rest] = d.description.split(' ')
-  return capabilities[d.id]?.[0] ?? 'lets you '+[action.toLowerCase(),...rest].join(' ').split('. ')[0].replace(/\.$/,'')
+  return capabilities[d.key]?.[0] ?? 'lets you '+[action.toLowerCase(),...rest].join(' ').split('. ')[0].replace(/\.$/,'')
 }
 function heading(name,claim) {
   return '<h1><span class="subject">'+classLabel(name)+'</span><span class="claim"> '+esc(claim)+'</span></h1>'
 }
 
 function introduction(d) {
-  return '<p class="lead">'+esc(capabilities[d.id]?.[1] ?? d.description)+'</p>'
+  return '<p class="lead">'+esc(capabilities[d.key]?.[1] ?? d.description)+'</p>'
 }
 
 // The expressions come from the declaration notes. Each caption should
 // still make sense when the code is read as a separate block.
 const reassociate = 'The function assoc regroups triples. Its inverse is unassoc.'
 const captions = {
-  Applicative: 'The computations are chosen in advance. Effects can still run in order. Application must agree with mapping.',
-  Arrow: reassociate, ArrowLoop: reassociate,
-  Bind: 'You can supply join instead of bind.',
-  Conclude: 'The laws use route and none. Since Void has no defined values, the other consumer handles every possible input.',
-  Decidable: 'The laws use route to combine consumers by the tag of an Either. The function assocSum moves the parentheses in a nested Either to the right.',
-  Divise: 'In these laws, both sends the same input to each consumer.',
-  Divisible: 'For predicates, both is conjunction and conquer always returns True.',
-  Join: 'Mapping a function and then flattening the result recovers bind.',
-  Monad: 'A variable binding in do notation uses bind. Binding to the identity function recovers join. The declaration in base does not mention Bind.',
-  MonadFail: 'A pattern in do notation can fail and require MonadFail. A plain variable always matches.',
-  Monoidal: 'Mapping a constant over the unit recovers pure. Regrouping pairs and mapping each side lets us recover application.',
-  Profunctor: 'For functions, dimap transforms the input and the output. A Bifunctor maps both arguments in the same direction.',
-  Semigroupal: 'Here assoc regroups pairs and the second function maps each component. Evaluating the paired function and argument recovers application.',
+  'class/base/Control.Applicative/Applicative': 'The computations are chosen in advance. Effects can still run in order. Application must agree with mapping.',
+  'class/base/Control.Arrow/Arrow': reassociate, 'class/base/Control.Arrow/ArrowLoop': reassociate,
+  'class/semigroupoids/Data.Functor.Bind/Bind': 'You can supply join instead of bind.',
+  'class/semigroupoids/Data.Functor.Contravariant.Conclude/Conclude': 'The laws use route and none. Since Void has no defined values, the other consumer handles every possible input.',
+  'class/contravariant/Data.Functor.Contravariant.Divisible/Decidable': 'The laws use route to combine consumers by the tag of an Either. The function assocSum moves the parentheses in a nested Either to the right.',
+  'class/semigroupoids/Data.Functor.Contravariant.Divise/Divise': 'In these laws, both sends the same input to each consumer.',
+  'class/contravariant/Data.Functor.Contravariant.Divisible/Divisible': 'For predicates, both is conjunction and conquer always returns True.',
+  'Join': 'Mapping a function and then flattening the result recovers bind.',
+  'class/base/Control.Monad/Monad': 'A variable binding in do notation uses bind. Binding to the identity function recovers join. The declaration in base does not mention Bind.',
+  'class/base/Control.Monad.Fail/MonadFail': 'A pattern in do notation can fail and require MonadFail. A plain variable always matches.',
+  'Monoidal': 'Mapping a constant over the unit recovers pure. Regrouping pairs and mapping each side lets us recover application.',
+  'class/profunctors/Data.Profunctor/Profunctor': 'For functions, dimap transforms the input and the output. A Bifunctor maps both arguments in the same direction.',
+  'Semigroupal': 'Here assoc regroups pairs and the second function maps each component. Evaluating the paired function and argument recovers application.',
   'Sum pairing': 'Removing the tags recovers choice.',
   'Sum unit': 'Void has no defined values. Its elimination function changes the result type of the empty branch, recovering zero. This assumes natural choice and zero.',
   'Unit & join': 'Mapping a function and then flattening the result recovers bind.',
+}
+export function checkArticles(keys) {
+  const ids = new Set(keys)
+  for (const key of [...Object.keys(capabilities),...Object.keys(captions)])
+    if (!ids.has(key)) throw Error('Unknown article key '+key)
+  for (const key of ids)
+    if (!Object.hasOwn(capabilities,key)) throw Error('Missing article '+key)
 }
 function annotation(id,text) {
   const code = [...text.matchAll(/`([^`]+)`/g)].map(m=>m[1]).filter(x=>x.includes(' ') && x!=='f a')
@@ -472,7 +479,7 @@ function defText(d){
  const notes=[d.alt,d.detail,d.paper&&d.mod].filter(Boolean)
  const scope=d.inferred?.length
    ? '<p class="note">Inferred kind scope <code>forall '+d.inferred.map(k=>'{'+esc(k)+'}').join(' ')+'.</code></p>' : ''
- return scope+codeBlock(d.def, 'definition')+notes.map(note=>annotation(d.id,note)).join('')
+ return scope+codeBlock(d.def, 'definition')+notes.map(note=>annotation(d.key,note)).join('')
 }
 // A presentation can share a graph slot with a class, but it has no
 // declaration or instances of its own. Keep that distinction in Gemini.

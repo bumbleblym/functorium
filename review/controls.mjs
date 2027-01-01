@@ -57,11 +57,11 @@ assert.deepStrictEqual(laws(book([[{name:'A'}],[sym]],1)),one)
 assert.notDeepStrictEqual(laws(book([[{...sym,name:'B'}]],0)),one)
 
 // An older dictionary used display labels. Only the typed reference moves.
-// Keep an identical spelling in the law name and signed trial identifier.
+// Keep an identical spelling in the law name and the payload of the trial.
 const label='Key.Zip', id='class/keys/Data.Key/Zip'
 const labelEdition = cls => [{passage:'abc',statements:[{kind:'assertion',contents:[
   {kind:'lawAt',contents:[{lawOwner:{class:cls},lawName:label}]},
-  {witness:'search/Key.Zip/Key.Zip/sample'}]}]}]
+  {witness:'search/'+cls+'/Key.Zip/sample'}]}]}]
 const prior = [{...ledger[0],judgements:labelEdition(label)}]
 const migrated = [{...ledger[0],judgements:labelEdition(id)}]
 const dictionary = {concepts:{[id]:{kind:'class',anchor:label}}}
@@ -131,3 +131,12 @@ assert.equal(claimAddress('edge/Band/'+id,resolve,aliases),'edge/'+band+'/'+id)
 assert.equal(claimAddress('class/Band/M/N',resolve,aliases),band+'/M/N')
 assert.throws(()=>storedJudgements([{...ledger[0],judgements:[
   ...labelEdition(label),...labelEdition(id)]}],dictionary),/Irreversible class/)
+
+// The source window keeps its historical spelling when routes change.
+const moduleSource = {readings:[{package:'keys',version:'1',module:{name:'Data.Key',
+  classes:[{name:label,methods:[],doc:[{...p,quotationText:label}]}],
+  header:null,functions:[],sections:[],instances:[],additional:[]}}],archive:[],unread:[]}
+const renamedRoute = {concepts:{[id]:{kind:'class',anchor:'Another.Zip'}}}
+const lines=stored(moduleSource,[],renamedRoute).record
+assert(lines.includes('"classes","'+id+'"') && lines.includes('"quotationText":"Key.Zip"'))
+assert.throws(()=>stored(moduleSource,[],{concepts:{}}),/Unknown class in source slot/)

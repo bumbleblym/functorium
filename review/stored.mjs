@@ -109,10 +109,33 @@ function unorderedRecord(data) {
   return copy
 }
 
+// The name in a historical window participates in its address. Project it
+// through the package and module of that window and verify the inverse
+// without rewriting either the archived source or the quoted text.
+function readingKeys(record, wire) {
+  const slots = structuredClone(record)
+  const names = new Map()
+  const classes = r => [...r.readings,...r.archive].flatMap(source =>
+    (source.module?.classes ?? []).map(c=>[source,c]))
+  if (wire) for (const [r,c] of classes(slots)) {
+    const owner = ['class',r.package,r.module.name,c.name.split('.').at(-1)].join('/')
+    assert(wire.concepts[owner]?.kind==='class','Unknown class in source slot '+owner)
+    const slot = json([...moduleId(r),owner])
+    assert(!names.has(slot),'Duplicate class in source slot '+owner)
+    names.set(slot,c.name)
+    c.name=owner
+  }
+  return {slots, restore(data) {
+    if (wire) for (const [r,c] of classes(data)) c.name=names.get(json([...moduleId(r),c.name]))
+    return data
+  }}
+}
+
 export function stored(record, ledger, wire) {
   if (wire) ledger = storedJudgements(ledger, wire)
-  const readings = checked(recordFacts(record))
-  assert.deepStrictEqual(unorderedRecord(restoreRecord(parse(readings))), unorderedRecord(record),
+  const {slots,restore}=readingKeys(record,wire)
+  const readings = checked(recordFacts(slots))
+  assert.deepStrictEqual(unorderedRecord(restore(restoreRecord(parse(readings)))), unorderedRecord(record),
     'Reading lost data in print')
   const facts = []
   for (const {judgements, ...batch} of ledger) {

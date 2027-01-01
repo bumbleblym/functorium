@@ -4,7 +4,7 @@ import qualified Data.Map.Strict as Map
 import qualified Functorium.Ty as T
 import qualified Functorium.Identifiers as I
 import Functorium.Constructors (reifiedConstructor)
-import Functorium.Reification (validClosure)
+import Functorium.Reification (validClosure, exposedClass)
 import qualified Language.Haskell.TH as TH
 import Language.Haskell.TH.Syntax (mkNameG_tc)
 import qualified Functorium.Experiments as E
@@ -30,6 +30,10 @@ main = do
           not (validClosure [home] []) && not (validClosure [home] (units ++ units)) &&
           not (validClosure [home] [("opaque","p")]))
     (fail "Package closure lost identity or accepted duplicate import aliases")
+  let resolve = exposedClass [("p-3d","Data.Internal.A","A"),home] (Map.fromList units)
+  unless (resolve "opaque" "Data.Internal.A" == Just "p-3d" &&
+          resolve "opaque" "Data.Hidden" == Nothing && resolve "other" "Data.X" == Nothing)
+    (fail "Public class import must be exposed by its own unit, regardless of spelling")
   -- A homonym has one route for each declaration, and an import can
   -- intentionally name a re-export instead of its defining module.
   let functor = declaration I.Functor

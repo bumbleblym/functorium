@@ -2,7 +2,7 @@
 
 -- | One account of class declarations, instance contexts and witness types.
 module Functorium.Reify
-  ( readCatalogue, validClosure, inClosure, Names, variables, names, split, variable, binder, predicate, reifyTy, readType, named ) where
+  ( readCatalogue, validClosure, exposedClass, inClosure, Names, variables, names, split, variable, binder, predicate, reifyTy, readType, named ) where
 
 import Control.Monad (forM, unless)
 import Data.Data (Data, cast, gmapQ)
@@ -331,11 +331,18 @@ validClosure modules packages = distinct ids && distinct aliases &&
     aliases = [alias | (_,_,alias) <- modules]
     distinct xs = not (null xs) && length xs == Set.size (Set.fromList xs)
 
+-- The public import may be a re-export. Its unit, not the unit
+-- defining the name, must expose that particular module.
+exposedClass :: [Export] -> Homes -> String -> String -> Maybe String
+exposedClass modules homes unit modul = do
+  pkg <- Map.lookup unit homes
+  if any (\(p,m,_) -> p == pkg && m == modul) modules then Just pkg else Nothing
+
 readCatalogue :: [Export] -> [(String,String)] -> [(C.ClassId,String,String,Name)] -> Q Exp
 readCatalogue exposed packages quoted = do
   let homes = Map.fromList packages
-  sources <- forM quoted $ \(cls,unit,modul,n) -> case Map.lookup unit homes of
-    Nothing -> fail ("Class import outside the evidence closure: " ++ modul ++ " " ++ unit)
+  sources <- forM quoted $ \(cls,unit,modul,n) -> case exposedClass exposed homes unit modul of
+    Nothing -> fail ("Class import not exposed in the evidence closure: " ++ modul ++ " " ++ unit)
     Just pkg -> pure (cls,C.knownPackage (Text.pack pkg),modul,n)
   unless (validClosure exposed packages) (fail "Empty package closure or ambiguous public import alias")
   -- Both passes read every declaration independently. Resolve exports
@@ -349,7 +356,7 @@ readCatalogue exposed packages quoted = do
   -- Every exposed module contributed to the reading above. Only apply
   -- the portable address policy when choosing homes for publication.
   let modules = [e | e@(p,m,_) <- exposed, C.publicAddress (Text.pack (p ++ ":" ++ m ++ "."))]
-      require n = publicHome homes modules n >>= maybe (fail ("No public export for " ++ show n)) pure
+      require n = publicHome homes exposed n >>= maybe (fail ("No public export for " ++ show n)) pure
   keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> (Text.pack p,Text.pack m,Text.pack (nameBase n))) <$> publicHome homes modules n
   predicates <- forM contexts $ \n -> do
     (p,m) <- require n

@@ -3,6 +3,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import sys
+from subprocess import check_output
 from unittest import TestCase
 
 sys.path.insert(0, "nix")
@@ -98,6 +99,22 @@ def preserve(old, prior, new, batches):
             raise ValueError(f"Lost unread target {name}")
 
 
+def qualify(record, batches):
+    # The address commits to the name in the original source slot. Read
+    # that edition's dictionary, never today's choice of display prefixes.
+    classes = {}
+    for r in record["readings"] + record["archive"]:
+        module = r.get("module", {})
+        for cls in module.get("classes", []):
+            label = cls["name"]
+            occurrence = label.split(".")[-1]
+            key = "/".join(("class", r["package"], module["name"], occurrence))
+            if classes.setdefault(label, key) != key:
+                raise ValueError("Ambiguous historical dictionary " + label)
+    data = json.dumps(dict(ledger=batches, classes=classes)).encode()
+    return json.loads(check_output(["node", "review/references.mjs"], input=data))
+
+
 def check_layers(git):
     def read(rev, path):
         return json.loads(git("show", rev + ":" + path))
@@ -144,6 +161,16 @@ def check_layers(git):
                 preserve(record, ledger, record, altered)
             with TestCase().assertRaisesRegex(ValueError, "New judgements"):
                 preserve(record, ledger, record, ledger * 2)
+        if batches[:len(ledger)] != ledger:
+            # Permit only the lossless transition. Even one unrelated
+            # edit to a signed decision remains an amendment.
+            qualified = qualify(record, ledger)
+            if qualified != ledger:
+                altered = deepcopy(qualified)
+                altered[0]["judgements"][0]["statements"].clear()
+                with TestCase().assertRaisesRegex(ValueError, "Edited judgement"):
+                    preserve(record, qualified, current, altered)
+                ledger = qualified
         preserve(record, ledger, current, batches)
         join(current, batches)
         record, ledger = current, batches

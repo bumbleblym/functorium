@@ -4,7 +4,12 @@ import { ownerId, projectCatalogue as readWire, projectViews as projectCatalogue
 import compact from '../dist/views.json' with { type: 'json' }
 import publishedWire from '../dist/catalogue.json' with { type: 'json' }
 import { anchoredCatalogue, mapClassIds } from '../dist/identities.js'
+import { checkArticles } from '../dist/articles.js'
 const wire = anchoredCatalogue(publishedWire)
+const addresses = Object.keys(publishedWire.concepts)
+checkArticles(addresses)
+assert.throws(()=>checkArticles(addresses.slice(1)), /Unknown article/)
+assert.throws(()=>checkArticles([...addresses,'unknown']), /Missing article/)
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
@@ -292,23 +297,28 @@ for (const [id, entry] of Object.entries(entries)) {
   // Changing every dictionary id in lockstep must preserve every route.
   // Changing only the table leaves dangling references and must fail.
   const keys = Object.keys(publishedWire.concepts).filter(k=>publishedWire.concepts[k].kind==='class')
-  const rename = k => keys.includes(k) ? 'opaque-'+k : k
+  const rename = k => keys.includes(k) ? 'class/opaque/'+k : k
   const concepts = Object.fromEntries(Object.entries(publishedWire.concepts).map(([k,c])=>[rename(k),c]))
   assert.throws(()=>readWire({...publishedWire,concepts}))
-  const changed = mapClassIds(publishedWire,rename)
+  const changed = mapClassIds(publishedWire,rename,true)
   assert.deepEqual(readWire({...changed,concepts}).concepts,catalogue.concepts,'article links should follow dictionary ids')
   // A quotation can literally contain an identity. Only typed links move.
   assert.equal(mapClassIds({quotationTextAt:keys[0]},rename).quotationTextAt,keys[0])
+  const text = keys[0]
+  const fresh = {newField:[{$class:text}],class:text,contents:text, untouched: {name:text,methods:[],doc:[]}}
+  assert.deepEqual(mapClassIds(fresh,rename),{...fresh,newField:[rename(text)]})
+  assert.throws(()=>mapClassIds({$class:text,extra:4},rename),/Invalid class/)
+  assert.throws(()=>mapClassIds({['$'+text]:1,['$'+keys[1]]:2},()=>text),/Duplicate class/)
   const owners = new Set(keys)
   const requirements = publishedWire.atlas.provisions.flatMap(p=>p.term.context)
-    .filter(p=>p.tag==='Requires').map(p=>p.contents[0])
+    .filter(p=>p.tag==='Requires').map(p=>p.contents[0].$class)
   assert(requirements.some(k=>owners.has(k)))
   assert(requirements.every(k=>k.startsWith('class/')||k.startsWith('local/')))
-  assert(publishedWire.atlas.provisions.every(p=>owners.has(p.class)))
+  assert(publishedWire.atlas.provisions.every(p=>owners.has(p.class.$class)))
 }
 for(const [symbol,c] of Object.entries(raw.concepts)) if(c.kind==='class'){
   const id=c.anchor
-  const origin = publishedWire.lawBook.facts.readings.find(r=>r.module?.classes.some(c=>c.name===symbol))
+  const origin = publishedWire.lawBook.facts.readings.find(r=>r.module?.classes.some(c=>c.name.$class===symbol))
   assert.equal(symbol,['class',origin.package,origin.module.name,c.occurrence].join('/'))
   assert(c.occurrence && !c.occurrence.includes('.'),id)
   assert(entries[id].url.endsWith('#t:'+c.occurrence),id)

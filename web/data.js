@@ -161,10 +161,11 @@ function moduleUrl(id) {
   )
 }
 
+const keys = new Map(Object.entries(views.concepts).map(([key,c]) => [c.anchor,key]))
 for (const [id, c] of Object.entries(concepts)) {
   const source = c.source
   entries[id] = {
-    id,
+    id, key: keys.get(id),
     paper: source?.kind === 'paper',
     op: c.operations.join(' · '),
     kind: c.kind,

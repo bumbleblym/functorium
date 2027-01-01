@@ -4,7 +4,6 @@
 module Functorium.Parallel (report, displaySignature, displayTerm, measurements, memberKey, pairing, links, slots) where
 
 import Functorium.Signature (signatureTerm)
-import Functorium.Identifiers (classKey)
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -12,7 +11,7 @@ import qualified Functorium.Variance as V
 import Data.Foldable (toList)
 import Data.List (nub,tails)
 import qualified Data.List.NonEmpty as NE
-import Data.Aeson (Value,object,(.=))
+import Data.Aeson (Value,object,toJSON,(.=))
 import qualified Functorium.Slots as S
 import qualified Functorium.SlotTrials as Tests
 import Functorium.FillerTests (evaluateTrials)
@@ -241,8 +240,8 @@ report key = object ["bags" .= map bag (M.toAscList groups),
       Nothing -> source m
     count m = supplier m >>= (`M.lookup` measurements) >>= S.classify
     symbol k = case k of S.Times -> "×"; S.Plus -> "+"; S.Minimum -> "min"; S.Maximum -> "max" :: Text
-    owners = M.fromList [(D.classLabel c,classKey c) | d <- D.declarations, let c = D.classId d]
-    describe m = object $ ["class" .= M.findWithDefault (owner m) (owner m) owners, "name" .= method m, "operation" .= operation m,
+    owners = M.fromList [(D.classLabel c,toJSON c) | d <- D.declarations, let c = D.classId d]
+    describe m = object $ ["class" .= M.findWithDefault (toJSON (owner m)) (owner m) owners, "name" .= method m, "operation" .= operation m,
       "composition" .= composition (snd (shape m)),
       "basis" .= (case (original m,source m) of
            (Just _,_) -> "declared"; (_,Just _) -> "slot"; _ -> "derived" :: Text)] ++

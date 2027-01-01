@@ -9,6 +9,7 @@ import { findingFacts } from '../web/facts.js'
 import { projectCatalogue } from '../web/laws.js'
 import { stored } from './stored.mjs'
 import { interpretation } from './interpretation.mjs'
+import { mapClassIds } from '../web/identities.js'
 import { migrate } from './migrate.mjs'
 import { checkRange } from './commits.mjs'
 import './commit-controls.mjs'
@@ -53,7 +54,8 @@ function editions(head) {
       const wire = next ? migrate(publication(exec('nix','build','--no-update-lock-file',
         '--no-link','--print-out-paths',ref+'#previousArchive'),hash),current) : current
       const findings = findingFacts(projectCatalogue(structuredClone(wire)))
-      releases.set(hash,{wire,interpretation:interpretation(wire,findings)})
+      const data = mapClassIds(wire, key=>key)
+      releases.set(hash,{wire:data,interpretation:interpretation(data,findings)})
     }
     return releases.get(hash)
   }

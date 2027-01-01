@@ -28,7 +28,7 @@ def introductions(data):
         for row in reading.get('functorium', []):
             for p, _ in row['entry']['attributions']:
                 if p['kind'] == 'hierarchy' and p['contents']['kind'] == 'introduce':
-                    yield p['contents']['contents'][0], row
+                    yield p['contents']['contents'][0].removeprefix('class/functorium/Functorium.Hierarchy/'), row
 
 
 @lru_cache(maxsize=None)

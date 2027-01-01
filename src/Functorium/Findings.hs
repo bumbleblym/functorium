@@ -6,6 +6,9 @@ module Functorium.Findings (research, audit, certificates, verifies, infer, Clai
 import Control.Monad (guard, unless, forM_)
 import Data.Aeson
 import Data.Aeson.Types (parseEither)
+import qualified Data.Aeson.KeyMap as KM
+import qualified Data.Aeson.Key as K
+import Functorium.Identifiers (classRoute)
 import Data.List (intercalate,nub,sort,stripPrefix,subsequences)
 import qualified Data.ByteString as BS
 import qualified Data.Map.Strict as M
@@ -142,20 +145,53 @@ instance FromJSON Note
 instance ToJSON Note
 
 notes :: [Note]
-notes = either error id (eitherDecodeStrict' $(do
+notes = map local (either error id (eitherDecodeStrict' $(do
   let file = "src/Functorium/findings.json"
   addDependentFile file
-  lift =<< runIO (BS.readFile file)))
+  lift =<< runIO (BS.readFile file))))
+  where
+    local n = n { subject = route (subject n), cites = map citation (cites n) }
+
+-- Only the existing reader uses short route segments. Keep their
+-- translation at the input boundary, out of the signed claim keys.
+route :: Text -> Text
+route key = case T.splitOn "/" key of
+  ["class","functorium","Functorium.Hierarchy",name] -> name
+  ["class",_,_,_] | key /= classRoute key -> classRoute key
+  _ -> error ("Unknown class key " ++ T.unpack key)
+
+citation :: Text -> Text
+citation key = case T.splitOn "/" key of
+  ["class",_,_,_] -> "class/" <> route key
+  ["explains",a,b,c,d] -> "explains/" <> owner a b c d
+  "law":a:b:c:d:n -> T.intercalate "/" ("law":owner a b c d:n)
+  ["method",a,b,c,d,m] -> "method/" <> owner a b c d <> "." <> m
+  ["edge",a,b,c,d,e,f,g,h] -> "edge/" <> owner a b c d <> "/" <> owner e f g h
+  _ -> key
+  where owner a b c d = route (T.intercalate "/" [a,b,c,d])
 
 derivations :: M.Map Text [Text]
 derivations = M.fromList [(slug r,concatMap display ps) | r <- notes,
   Just cs <- [statements r], Just ps <- [M.lookup (slug r) certificates], verifies cs ps]
 
 review :: Value
-review = either error id (eitherDecodeStrict' $(do
+review = local (either error id (eitherDecodeStrict' $(do
   let file = "src/Functorium/review.json"
   addDependentFile file
-  lift =<< runIO (BS.readFile file)))
+  lift =<< runIO (BS.readFile file))))
+  where
+    local (String t) = String (link t)
+    local (Array xs) = Array (fmap local xs)
+    local (Object o) = Object $ KM.fromList
+      [(K.fromText (link (K.toText k)),case (k,v) of
+          ("modelsFor",String t) -> String (citation t)
+          _ -> local v) | (k,v) <- KM.toList o]
+    local v = v
+    link t = case T.splitOn "/" t of
+      ["class",_,_,_] -> route t
+      ["class",p,m,n,member] -> route (T.intercalate "/" ["class",p,m,n]) <> "/" <> member
+      ["method",_,_,_,_,_] -> T.drop (T.length "method/") (citation t)
+      _ -> t
 
 journey :: Value
 journey = either error id (eitherDecodeStrict' $(do

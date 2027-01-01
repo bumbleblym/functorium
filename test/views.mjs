@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { mapClassIds, anchoredCatalogue } from '../dist/identities.js'
+import { anchoredCatalogue } from '../dist/identities.js'
 import { unpackViews } from '../dist/columns.js'
 
 // Compare the actual assets to the independent full download. This also
@@ -15,8 +15,26 @@ const owners = Object.entries(catalogue.concepts).filter(([,c])=>c.kind==='class
 const identities = new Map(owners.map(([key,c])=>[c.anchor,key]))
 assert.equal(identities.size,owners.length)
 assert.deepEqual(unpacked.atlas.superclasses, anchoredCatalogue(catalogue).atlas.superclasses)
-const restored = mapClassIds(unpacked,key=>identities.get(key) ?? key)
-assert.deepStrictEqual({ ...restored, findings }, catalogue)
+// Independently put the public keys back at every tagged position in
+// the download. Resolve what actually travelled in the packed asset.
+// Leave any extra fields intact so the full comparison will catch them.
+function restore(x, type) {
+  if (!type || typeof type !== 'object') return x
+  if (Object.hasOwn(type,'$class')) return {$class:identities.get(x) ?? x}
+  if (Array.isArray(x)) return x.map((v,i)=>restore(v,type[i]))
+  const values = Object.entries(x).map(([k,v])=>{
+    const ref = '$'+identities.get(k)
+    const key = Object.hasOwn(type,ref) ? ref : k
+    return [key,restore(v,type[key])]
+  })
+  const out=Object.fromEntries(values)
+  assert.equal(values.length,Object.keys(out).length)
+  return out
+}
+assert.deepStrictEqual(restore({ ...unpacked, findings },catalogue), catalogue)
+const mistaken = {newField:owners[0][1].anchor}
+assert.notDeepStrictEqual(restore(mistaken,{newField:{$class:owners[1][0]}}),
+  {newField:{$class:owners[1][0]}})
 // A signature can occur on more than one operation, slice or provision.
 // Store its complete type once, even if the printed labels happen to agree.
 const signatures = new Set(views.signatures.map(t => JSON.stringify(t)))

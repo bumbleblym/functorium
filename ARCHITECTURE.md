@@ -439,7 +439,16 @@ the published identities. It relies on the producer for the validity of
 trials and certificates. The build also renders the [Philosophy](PHILOSOPHY.md)
 tree directly into the standalone Polaris article.
 
-The site build resolves dictionary links to their public anchors once.
+A class key names the package, exposed import module and occurrence.
+The package database decides module exposure, including re-exports.
+A proposal uses the hierarchy’s namespace until it has a declaration.
+A signed judgement, article or review addresses the class by key.
+A bare label cannot introduce an external dictionary. A newer publication
+may supply a qualified dictionary unknown to the local compiler.
+
+The ClassId and ConceptId encoders mark class references, including map
+keys. This is the sole distinction between a class reference and identical
+text in a quotation. The site build resolves references to public anchors once.
 The startup data keeps the identity for every anchor. Replacing each
 anchor with that identity must recover the complete catalogue, even
 for classes that share a name. A carrier label comes from the exported
