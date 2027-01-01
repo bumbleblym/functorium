@@ -113,15 +113,23 @@ for (const pair of pairs.values()) {
     checkComparison(pair,html)
   }
 }
-assert.deepEqual(difference('f a', 'f a'), ['f a', 'f a'])
-assert(difference('f a', 'f b').every((s) => s.includes('<mark>')))
+const variable = (variable,...args) => ({ head:{ variable }, args })
+const applied = x => variable('f',variable(x))
+const arrow = (a,b) => ({ head:{ former:'Fun' }, args:[a,b] })
+assert.deepEqual(difference(applied('a'), applied('a')), ['f a', 'f a'])
+assert(difference(applied('a'), applied('b')).every((s) => s.includes('<mark>')))
 const higherOrder = ['(a -> b) -> f a -> f b', '(a -> b) -> f b -> f a']
-const compared = difference(...higherOrder)
+const higher = (a,b) => arrow(arrow(variable('a'),variable('b')),arrow(applied(a),applied(b)))
+const compared = difference(higher('a','b'), higher('b','a'))
 assert.deepEqual(compared.map(s => s.replaceAll(/<\/?mark>/g, '').replaceAll('&gt;', '>')), higherOrder)
 assert(compared.every(s => s.includes('f <mark>') && s.startsWith('(a -&gt; b) -> ')))
 
 for (const pair of pairs.values()) {
   const html=describe(pair,'operational')
+  const stale = {...pair,a:{...pair.a,signature:'stale -> display',unitSignature:'forged'}}
+  checkComparison(pair,describe(stale,'operational'))
+  stale.a.term={body:arrow(applied('changed'),applied('result'))}
+  assert.throws(()=>checkComparison(pair,describe(stale,'operational')),/mislabelled comparison/)
   const title=html.match(/<h1>(.*?)<\/h1>/)[1]
   assert(title.includes(pair.a.className) && title.includes(pair.b.className),title)
   assert.doesNotMatch(html,/ · <strong>|<p><code>|Take f = | · [^<]* ≠ /)

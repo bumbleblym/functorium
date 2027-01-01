@@ -23,29 +23,33 @@ function changes(pair, system) {
     <tbody>${rows.join('')}</tbody></table>`
 }
 
-// The first arrow outside parentheses separates the input from the result.
-// A further arrow in the result belongs to that result.
-function splitArrow(type) {
-  let depth = 0
-  for (let i = 0; i < type.length; i++) {
-    if (type[i] === '(') depth++
-    else if (type[i] === ')') depth--
-    else if (!depth && type.startsWith(' -> ', i)) return [type.slice(0, i), type.slice(i + 4)]
-  }
+// Preserve application and arrow grouping from the type tree. Token
+// alignment compares names and punctuation, never a parsed label.
+const arrow = t => t.head.former === 'Fun' && t.args.length === 2
+function tokens(t, precedence) {
+  const {head, args} = t
+  const group = (p, parts) => precedence > p ? ['(',...parts,')'] : parts
+  if (arrow(t))
+    return group(0,[...tokens(args[0],1),' ','->',' ',...tokens(args[1],0)])
+  if (head.former === 'Tensor Product' && args.length === 2)
+    return ['(',...tokens(args[0],0),',',' ',...tokens(args[1],0),')']
+  const name = head.variable ?? head.parameter ?? ({
+    'Unit Product':'()', 'Unit Sum':'Void', 'Tensor Sum':'Either', 'Tensor Product':'(,)', Fun:'(->)',
+  })[head.former] ?? head.constructor
+  if (typeof name !== 'string') throw Error('Missing signature head')
+  return args.length ? group(1,[name,...args.flatMap(arg => [' ',...tokens(arg,2)])]) : [name]
 }
 
-// Align lexical tokens by longest common subsequence so repeated f, a and b
-// don't turn an inserted Either into a highlight of the whole remaining type.
-export function difference(a, b) {
-  const left = splitArrow(a), right = splitArrow(b)
-  if (left && right) {
-    const input = difference(left[0], right[0]),
-      output = difference(left[1], right[1])
-    return [0, 1].map((i) => input[i] + ' -> ' + output[i])
+// Compare corresponding inputs and results before aligning repeated
+// occurrences within each side by longest common subsequence.
+export function difference(a, b, precedence=0) {
+  if (!precedence && arrow(a) && arrow(b)) {
+    const input = difference(a.args[0], b.args[0], 1)
+    const output = difference(a.args[1], b.args[1])
+    return [0, 1].map(i => input[i] + ' -> ' + output[i])
   }
-  const tokens = (s) => s.match(/->|\w+|[^\s]/g)
-  const x = tokens(a),
-    y = tokens(b)
+  const rows = [a,b].map(t => tokens(t,precedence))
+  const [x,y] = rows.map(parts => parts.filter(token => token !== ' '))
   const m = Array.from({ length: x.length + 1 }, () => Array(y.length + 1).fill(0))
   for (let i = x.length - 1; i >= 0; i--)
     for (let j = y.length - 1; j >= 0; j--)
@@ -60,17 +64,15 @@ export function difference(a, b) {
     } else if (m[i + 1][j] >= m[i][j + 1]) i++
     else j++
   }
-  return [a, b].map((s, k) => {
+  return rows.map((parts, k) => {
     let pos = 0
-    return s.replace(/->|\w+|[^\s]/g, (token) =>
-      common[k].has(pos++) ? esc(token) : '<mark>' + esc(token) + '</mark>',
-    )
+    return parts.map(token => token === ' ' || common[k].has(pos++) ? esc(token) : '<mark>'+esc(token)+'</mark>').join('')
   })
 }
 
 function signatures(pair, binary) {
-  const key = binary ? 'signature' : 'unitSignature'
-  const values = difference(pair.a[key], pair.b[key])
+  const key = binary ? 'term' : 'unitTerm'
+  const values = difference(pair.a[key].body, pair.b[key].body)
   return (
     '<h4>' +
     (binary ? 'Operation' : pair.a.direction === pair.b.direction ? unitLabel(pair.a) : 'Unit and counit') +
