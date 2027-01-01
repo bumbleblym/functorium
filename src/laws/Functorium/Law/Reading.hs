@@ -10,7 +10,7 @@ module Functorium.Law.Reading
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
-  , opts, validPin, validDate, namedKey, validateReview, pinKinds
+  , opts, validPin, validDate, validTime, namedKey, validateReview, pinKinds
   , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), Binding (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , checkHistory, publicAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
@@ -461,16 +461,19 @@ checkHistory entries' = do
     forM_ (concatMap names cs) $ \n -> case Map.lookup n starts of
       Just d | day < d -> Left ("Statement on " <> day <> " predates " <> n <> " (" <> d <> ")")
       _ -> Right ()
-  where
-    -- A later release can correct a statement on its publication day.
-    -- UTC timestamps sort after the day and preserve strict ordering.
-    validObservation t = case Text.splitOn "T" t of
-      [day] -> validDate day
-      [day,time] | Just clock <- Text.stripSuffix "Z" time,
-                   [h,m,s] <- Text.splitOn ":" clock ->
-        validDate day && all (\x -> Text.length x == 2 && digits x) [h,m,s] &&
-        h < "24" && m < "60" && s < "60"
-      _ -> False
+
+-- A later release can correct a statement on its publication day.
+-- UTC timestamps sort after the day and preserve strict ordering.
+validObservation :: Text -> Bool
+validObservation t = validDate t || validTime t
+
+validTime :: Text -> Bool
+validTime t = case Text.splitOn "T" t of
+  [day,time] | Just clock <- Text.stripSuffix "Z" time,
+               [h,m,s] <- Text.splitOn ":" clock ->
+    validDate day && all (\x -> Text.length x == 2 && digits x) [h,m,s] &&
+    h < "24" && m < "60" && s < "60"
+  _ -> False
 
 portableInventory :: LawRecord -> Either Text ()
 portableInventory record = do

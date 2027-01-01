@@ -7,6 +7,7 @@ from unittest import TestCase
 
 sys.path.insert(0, "nix")
 from record import join, migrate, passages
+from reviews import migrate_reviews
 
 RECORD = "src/laws/readings.json"
 LEDGER = "src/laws/judgements.json"
@@ -71,6 +72,8 @@ def extends(before, after):
 
 
 def preserve(old, prior, new, batches):
+    if any("inheritedFrom" in b for b in batches[len(prior):]):
+        raise ValueError("New judgements need a judge and time")
     if batches[:len(prior)] != prior:
         raise ValueError("Edited judgement history. Append a superseding revision.")
     # Compare the actual authored trees including empty and pending slots.
@@ -124,6 +127,18 @@ def check_layers(git):
             for row in log:
                 if isinstance(row.get("supersedes"), int):
                     row["supersedes"] = log[row["supersedes"] - 1]["entry"]["address"]
+        # Only the representation changes. Replay the signed decisions
+        # and derive their commit receipts from the original repository.
+        if ("recorded" not in ledger[0]["judgements"][0] and batches and
+                batches[0]["judgements"] and "recorded" in batches[0]["judgements"][0]):
+            from judgement_dates import dates
+            ledger = migrate_reviews(record, ledger, dates(git, source, record))
+            altered = deepcopy(ledger)
+            altered[0]["judgements"][0]["recorded"]["contents"][1] = "1900-01-01T00:00:00Z"
+            with TestCase().assertRaisesRegex(ValueError, "Edited judgement"):
+                preserve(record, ledger, record, altered)
+            with TestCase().assertRaisesRegex(ValueError, "New judgements"):
+                preserve(record, ledger, record, ledger * 2)
         preserve(record, ledger, current, batches)
         join(current, batches)
         record, ledger = current, batches

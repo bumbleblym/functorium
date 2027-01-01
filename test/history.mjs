@@ -17,6 +17,28 @@ function log({lawBook:{facts:{readings,propositions}}}) {
   for (const {proposition,attributions} of propositions) {
     for (const [i,credit] of attributions) entries[ordinals.get(i)]?.claims.push([proposition,credit])
   }
+  // An older verdict was represented as a signed credit in a proposition
+  // row. Compare the same verdict, law and head including multiplicity.
+  for (const row of entries) {
+    const verdicts=[]
+    row.claims=row.claims.filter(([p,c])=>{
+      if (!c.disposition) return true
+      const [law,heads,precision]=p.contents
+      assert.deepEqual(c,{attitude:'States',polarity:'Fails',disposition:c.disposition})
+      assert.equal(p.kind,'lawAt')
+      assert.equal(precision,'Strictly')
+      assert.equal(heads.kind,'heads')
+      assert.equal(heads.contents.length,1)
+      verdicts.push([law,heads.contents[0],c.disposition])
+      return false
+    })
+    row.entry.coverageNotes=row.entry.coverageNotes.filter(n=>{
+      if (n.kind!=='judges') return true
+      verdicts.push(n.contents)
+      return false
+    })
+    row.verdicts=verdicts.toSorted((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  }
   return entries
 }
 function verify(previous,next) {
@@ -45,6 +67,7 @@ function reject(change) {
   assert.throws(()=>verify(previous,copy),/Published entry|Truncated/)
 }
 reject(xs=>xs.shift())
+reject(xs=>xs.find(x=>x.verdicts.length).verdicts.pop())
 reject(xs=>xs.find(x=>x.basis?.kind==='designNotes').basis={kind:'firstCommit',contents:'0'.repeat(40)})
 reject(xs=>xs.find(x=>x.basis?.kind==='designNotes').date='1900-01-01')
 reject(xs=>xs[0].entry.quotationTextAt+=' changed')

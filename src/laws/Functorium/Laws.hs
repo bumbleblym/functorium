@@ -46,7 +46,7 @@ audited =
              either fail pure (eitherDecodeStrict' bytes)
        recordLayer <- readLayer "readings.json"
        reviews <- readLayer "judgements.json"
-       authored <- either fail pure (parseEither (interpretRecord recordLayer) reviews)
+       authored <- either fail pure (parseEither (interpretRecord bookClaims recordLayer) reviews)
        curated <- runIO observeBook
        positions <- runIO runShapes
        trials <- runIO runSearch

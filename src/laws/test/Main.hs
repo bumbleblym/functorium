@@ -1,6 +1,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Main where
 import Control.Monad (unless)
+import qualified Data.Text as Text
 import Data.Either (isLeft)
 import Functorium.Law
 import Functorium.Identifiers (ClassId(Functor,Alt,Plus,Inalt,Inplus,Alternative), packageName)
@@ -10,6 +11,7 @@ import Functorium.Laws
 import qualified Functorium.Law.Facts as F
 import qualified Functorium.Law.Record as R
 import qualified Data.Map.Strict as M
+import Data.Aeson (parseJSON, object, (.=))
 import Data.Aeson.Types (parseEither)
 
 main :: IO ()
@@ -18,17 +20,23 @@ main = do
       window = R.Window key "verbatim" Nothing
       tree = R.Record [LocalReading [Dated "2026-01-01" Nothing Nothing window]] [] []
       entry = R.Coverage (Summary Functor)
-      judge previous body = R.Judgement key previous body
-      batch day row = R.Batch "reader" day "reviewed the source" Nothing (row :| [])
+      receipt day = R.Judged "record reader" (day <> "T10:30:00Z")
+      judge previous body = R.Judgement key previous body (receipt "2026-01-01")
+      batch day row = R.Batch "reader" day "reviewed the source" Nothing
+                        (row {R.recorded=receipt day} :| [])
       begin = batch "2026-01-01" (judge Nothing (entry :| []))
       revise n = batch "2026-01-02" (judge (Just n) (R.Coverage (Explains Functor) :| []))
-      audit t = parseEither (F.interpretRecord t)
+      audit t = parseEither (F.interpretRecord [] t)
       invalidReview = isLeft . audit tree
       empty = R.Record [] [] []
-      history :: [R.Batch (F.Proposition,F.Credit)]
+      withReceipt r = begin {R.judgements=fmap (\x -> x {R.recorded = r}) (R.judgements begin)}
+      history :: [R.Batch (F.Proposition,F.CreditF F.Selection)]
       history = [begin,revise 1]
   unless (all invalidReview [[],[begin,begin],[revise 1],[begin,revise 2],history ++ [revise 1],
           [begin,(revise 1) {R.date="2025-01-01"}],[begin {R.reviewer=""}],[begin {R.reason=""}],
+          [withReceipt (R.Judged "" "2026-01-01T01:02:03Z")],
+          [withReceipt (R.Judged "reader" "2026-01-01")],
+          [withReceipt (R.Repository "unknown" "2026-01-01T01:02:03Z")],
           [batch "2026-01-01" (judge Nothing (entry :| [entry]))],
           [batch "2026-01-01" (judge Nothing (R.Coverage (Proposes (Retire "X" [])) :| []))]] &&
           isLeft (audit empty [begin]) && isLeft (audit tree {R.archive=R.readings tree} [begin]))
@@ -148,9 +156,22 @@ main = do
   unless (named [["Z","A"],["B"]] == named [["B"],["Z","A"]] &&
           named [["Z","A"]] /= named [["A","Z"]]) (fail "Carrier order changed identity")
   unless (isLeft (check (drop 1 claims))) (fail "An incomplete book passed")
+  let draft fields extras = parseEither parseJSON (object
+        (["attitude" .= F.Requires, "polarity" .= F.Holds, "review" .= object
+          (["reasons" .= ([] :: [Reason]), "excerpt" .= [0,1 :: Int]] ++ fields)] ++ extras))
+        :: Either String (F.CreditF F.Selection)
+  unless (not (isLeft (draft [] [])) &&
+          all (\k -> isLeft (draft [k .= ("stale" :: String)] [])) ["raw","rendered","printed"] &&
+          isLeft (draft [] ["disposition" .= NotRequired]))
+    (fail "A computed text or a duplicate disposition entered credit")
   let quoted = "@'fmap' 'id'@ = 'id'"
       reviewed = Review [] quoted "fmap id = id" "fmap id ≡ id"
       review = validateReview (ModuleHeader "X") quoted "fmap id ≡ id"
+  let select = parseEither (F.excerptReview renderHaddock ("🪐" <> quoted <> "…") "fmap id ≡ id")
+      excerptAt offset size = select (F.Selection [] (offset,size))
+  unless (excerptAt 1 (Text.length quoted) == Right reviewed &&
+          all isLeft [excerptAt (-1) 1,excerptAt 0 0,excerptAt 1 (Text.length quoted + 2)])
+    (fail "Excerpt address lost its exact window, markup or book rendering")
   unless (review reviewed == Right () && isLeft (review reviewed { rendered = quoted }))
     (fail "Invalid rendering check")
   let publication = Publication (Citation "Paper" [] Nothing "url") (Page 2)

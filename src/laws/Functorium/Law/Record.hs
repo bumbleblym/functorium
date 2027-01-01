@@ -6,7 +6,7 @@
 -- passage key commits to its pinned subject, site and verbatim window.
 module Functorium.Law.Record
   ( Address(..), Window(..), Record(..), Batch(..), Judgement(..), Statement(..)
-  , Revision(..), current, resolve ) where
+  , Recorded(..), Revision(..), current, resolve ) where
 
 import Control.Monad (foldM, unless)
 import Data.Aeson
@@ -18,7 +18,7 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
-import Functorium.Law.Reading (Dated(..), Pin, Reading(..), ReadingItem, Site, Target, opts, validDate)
+import Functorium.Law.Reading (Dated(..), Pin, Reading(..), ReadingItem, Site, Target, opts, validDate, validTime)
 
 newtype Address = Address Text deriving (Eq,Ord,Show)
 instance FromJSON Address where
@@ -40,8 +40,13 @@ data Statement a = Assertion a | Reference Target Text | Coverage ReadingItem
   deriving (Eq,Show,Generic)
 instance FromJSON a => FromJSON (Statement a) where parseJSON = genericParseJSON opts
 
+-- The first Git attestation dates an inherited judgement but cannot
+-- establish who made it. New reviews name their judge and UTC instant.
+data Recorded = Repository Text Text | Judged Text Text deriving (Eq,Show,Generic)
+instance FromJSON Recorded where parseJSON = genericParseJSON opts
+
 data Judgement a = Judgement
-  { passage :: Address, supersedes :: Maybe Int, statements :: NonEmpty (Statement a) }
+  { passage :: Address, supersedes :: Maybe Int, statements :: NonEmpty (Statement a), recorded :: Recorded }
   deriving (Eq,Show,Generic)
 instance FromJSON a => FromJSON (Judgement a) where parseJSON = genericParseJSON opts
 
@@ -59,17 +64,24 @@ data Revision a = Revision Int Text (NonEmpty (Statement a)) deriving (Eq,Show)
 current :: [Batch a] -> Parser (M.Map Address (Revision a))
 current = foldM append M.empty
   where
+    sha k = T.length k == 40 && T.all isHexDigit k
     append prior (Batch who day why origin js) = do
       unless (all (not . T.null . T.strip) [who,why] && validDate day &&
-              all (\k -> T.length k == 40 && T.all isHexDigit k) origin)
+              all sha origin)
         (fail "Incomplete judgement provenance")
-      foldM (update day) prior js
-    update day prior (Judgement key replaces body) = do
+      foldM (update day origin) prior js
+    update day origin prior (Judgement key replaces body receipt) = do
+      moment <- case (origin,receipt) of
+        (Just _,Repository rev time)
+          | sha rev && validTime time && T.take 10 time <= day -> pure time
+        (Nothing,Judged who time)
+          | not (T.null (T.strip who)) && validTime time && T.take 10 time == day -> pure time
+        _ -> fail ("Incomplete or inconsistent review receipt for " ++ show key)
       n <- case (M.lookup key prior,replaces) of
         (Nothing,Nothing) -> pure 1
-        (Just (Revision k earlier _),Just i) | k == i && earlier <= day -> pure (k+1)
+        (Just (Revision k earlier _),Just i) | k == i && earlier < moment -> pure (k+1)
         _ -> fail ("Forked, missing or backdated revision for " ++ show key)
-      pure (M.insert key (Revision n day body) prior)
+      pure (M.insert key (Revision n moment body) prior)
 
 resolve :: Record -> [Batch a] -> Parser [Reading (Window, Revision a)]
 resolve (Record active old _) batches = do

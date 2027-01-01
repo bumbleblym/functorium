@@ -97,7 +97,6 @@ export function sourceViews(data) {
       else if (model) {
         items.push(tagged('models',[owner,extent,positive?'Witness':'Contrast']))
       } else if (p.kind!=='lawAt') throw Error('Unknown proposition')
-      else if (local && c.disposition) items.push(tagged('judges',[owner,head,c.disposition]))
       else if (local && original) items.push(tagged('original',[owner,...original]))
       else if (local && witness) items.push(tagged('supports',[witness,owner,positive?'Agrees':'Differs']))
       else if (!local && review) {
@@ -123,7 +122,7 @@ export function sourceViews(data) {
   const ids = new Map()
   for (const {items,local,p,superseded} of sources.values()) {
     if (superseded) continue
-    if (p.coverageNotes.some(n=>!['omitted','outside','summary','explains'].includes(n.kind)))
+    if (p.coverageNotes.some(n=>!(local && n.kind==='judges') && !['omitted','outside','summary','explains'].includes(n.kind)))
       throw Error('Invalid coverage note')
     items.push(...p.references.map(pair=>tagged('refers',pair)),...p.coverageNotes)
     if (!items.length) throw Error('Empty passage')

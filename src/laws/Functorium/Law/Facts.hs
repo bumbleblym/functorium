@@ -1,8 +1,8 @@
-{-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
+{-# LANGUAGE DeriveGeneric, DeriveFunctor, DeriveFoldable, DeriveTraversable, OverloadedStrings #-}
 -- These generic interchange codecs run once per build. Avoid specialising Aeson.
 {-# OPTIONS_GHC -O0 #-}
 module Functorium.Law.Facts
-  ( Authored, interpretRecord, Normal(..), Proposition(..), Row(..), Credit(..), Attitude(..), Polarity(..)
+  ( Authored, interpretRecord, Normal(..), Proposition(..), Row(..), Credit, CreditF(..), Selection(..), excerptReview, Attitude(..), Polarity(..)
   , compile, intern, project, indexRecord, conflict, agreement, Agreement(..) ) where
 
 import Control.Monad (unless,forM_)
@@ -26,10 +26,21 @@ import GHC.Generics (Generic)
 data Proposition = LawAt LawRef Extent Precision | Hierarchy Proposal | ModelAt Text Text
                  | MethodType ClassId Text | InstanceAt ClassId [Text]
   deriving (Eq,Ord,Show,Generic)
-data Credit = Credit
-  { attitude :: Attitude, polarity :: Polarity, review :: Maybe Review
+-- The judgement selects a span by Unicode code points. Only the public
+-- review includes the three texts obtained from the source and law.
+data Selection = Selection { selectedReasons :: [Reason], excerpt :: (Int,Int) }
+  deriving (Eq,Show,Generic)
+instance FromJSON Selection where
+  parseJSON = genericParseJSON opts { fieldLabelModifier = rename }
+    where rename "selectedReasons" = "reasons"
+          rename x = x
+
+type Credit = CreditF Review
+data CreditF a = Credit
+  { attitude :: Attitude, polarity :: Polarity, review :: Maybe a
   , witness :: Maybe Text, original :: Maybe (Provenance,LawKind)
-  , about :: Maybe (M.Map Text Text), disposition :: Maybe Disposition } deriving (Eq,Show,Generic)
+  , about :: Maybe (M.Map Text Text) }
+  deriving (Eq,Show,Generic,Functor,Foldable,Traversable)
 
 -- These are derived projections. No inline passage is accepted as input.
 data WordsAt = WordsAt { sourceRef :: (Text, Int), quotationTextAt :: Text, position :: Maybe Site
@@ -46,10 +57,10 @@ data Normal = Normal { readings :: [Reading WordsAt], propositions :: [Row], pen
 -- Resolve provenance before interning propositions. In particular, a
 -- reference, coverage note or judgement on a rejected instance cannot be
 -- silently dropped by an assertion-only join.
-interpretRecord :: R.Record -> [R.Batch (Proposition,Credit)] -> Parser Authored
-interpretRecord record batches = do
+interpretRecord :: [(LawRef,Text)] -> R.Record -> [R.Batch (Proposition,CreditF Selection)] -> Parser Authored
+interpretRecord book record batches = do
   resolved <- R.resolve record batches
-  rs <- traverse (traverse interpretWindow) resolved
+  rs <- traverse interpretReading resolved
   let refs = [fst (sourceRef w) | r <- rs, Inline w _ <- toList r]
       shorten (LocalReading xs) = LocalReading [x {obsSupersedes = shortenKey <$> obsSupersedes x} | x <- xs]
       shorten x = x
@@ -59,13 +70,25 @@ interpretRecord record batches = do
     -- Public addresses abbreviate the SHA-256 keys. Reject collisions
     -- before export and check full correction targets in the stored tree.
     shortenKey = T.take 16
-    interpretWindow (w,R.Revision revision _ claimsAt) = do
+    laws = M.fromList book
+    interpretReading r = traverse (interpretWindow renderer) r
+      where renderer = case r of
+              ModuleReading{} -> Just renderHaddock
+              DocumentReading{} -> Just id
+              LocalReading{} -> Nothing
+    interpretWindow renderer (w,R.Revision revision _ claimsAt) = do
       let key@(R.Address full) = R.address w
           add s (claims,refs,notes) = case s of
             R.Assertion a -> (a:claims,refs,notes)
             R.Reference target why -> (claims,(target,why):refs,notes)
             R.Coverage note -> (claims,refs,note:notes)
-          (cs,links,ns) = foldr add ([],[],[]) claimsAt
+          (claimsHere,links,ns) = foldr add ([],[],[]) claimsAt
+          derive p selection = case (renderer,p) of
+            (Just render, LawAt ref _ _) | Just equation <- M.lookup ref laws ->
+              excerptReview render (R.quotationText w) equation selection
+            _ -> fail ("Missing source or law for excerpt at " ++ show key)
+          materialise (p,c) = (,) p <$> traverse (derive p) c
+      cs <- traverse materialise claimsHere
       -- Validate the inverse at the judgement address, before any
       -- experiments can add evidence to a proposition.
       entities <- mapM interpret cs
@@ -74,7 +97,17 @@ interpretRecord record batches = do
         (fail ("Lost or duplicate statement at " ++ show key))
       pure (Inline (WordsAt (shortenKey full,revision) (R.quotationText w) (R.site w) links ns) cs)
 
+excerptReview :: (Text -> Text) -> Text -> Text -> Selection -> Parser Review
+excerptReview render passage law (Selection why (start,count)) = do
+  let quote = T.take count (T.drop start passage)
+  unless (start >= 0 && count > 0 && T.length quote == count)
+    (fail "Excerpt outside passage")
+  pure (Review why quote (render quote) law)
+
+-- A disposition classifies a probe failure whose witness is already
+-- credited. It does not constitute a second report of the failure.
 coverage :: ReadingItem -> Bool
+coverage Judges{} = True
 coverage Outside{} = True
 coverage Omitted{} = True
 coverage Summary{} = True
@@ -83,8 +116,8 @@ coverage _ = False
 
 instance ToJSON Proposition where toJSON = genericToJSON opts
 instance FromJSON Proposition where parseJSON = genericParseJSON opts
-instance ToJSON Credit where toJSON = genericToJSON opts
-instance FromJSON Credit where parseJSON = genericParseJSON opts
+instance ToJSON a => ToJSON (CreditF a) where toJSON = genericToJSON opts
+instance FromJSON a => FromJSON (CreditF a) where parseJSON = genericParseJSON opts
 instance ToJSON WordsAt where toJSON = genericToJSON opts
 instance FromJSON WordsAt where parseJSON = genericParseJSON opts
 instance ToJSON Result where toJSON = genericToJSON opts
@@ -203,7 +236,7 @@ project index = do
 -- These are views for the article, hierarchy and audit queries. None is
 -- accepted as an authored assertion or published as an independent fact.
 interpret :: (Proposition,Credit) -> Parser ReadingItem
-interpret (p,Credit mode sign reviewed link own versions verdict) = case p of
+interpret (p,Credit mode sign reviewed link own versions) = case p of
   MethodType c k -> pure (StatedType c k)
   InstanceAt c h -> pure (StatedInstance c h)
   Hierarchy UsesWitness{} -> fail "A witness belongs to an attribution"
@@ -211,7 +244,6 @@ interpret (p,Credit mode sign reviewed link own versions verdict) = case p of
   ModelAt k m | Just w <- link, w /= modelId k m ->
     pure (Proposes (UsesWitness k w (if sign == Holds then Witness else Contrast)))
   ModelAt k m -> pure (Models k m (if sign == Holds then Witness else Contrast))
-  LawAt r (Heads [h]) Strictly | Just v <- verdict -> pure (Judges r h v)
   LawAt r extent precision -> case (own,reviewed,link) of
     (Just (o,k),Nothing,Nothing) -> pure (Original r o k)
     -- Superseded observations retain their historical heads even after
@@ -246,7 +278,7 @@ indexRecord record cases = indexFrom (Authored (map source (recordReadings recor
     heads = Heads . sort . map namedKey . toList
     carriers = M.fromList [(caseSupport t,caseInstance t) | t <- cases]
     carrier w = Heads [M.findWithDefault [] w carriers]
-    plain = Credit States Holds Nothing Nothing Nothing Nothing Nothing
+    plain = Credit States Holds Nothing Nothing Nothing Nothing
     attribute d = case d of
       StatedType c k -> Just (MethodType c k,plain)
       StatedInstance c h -> Just (InstanceAt c h,plain)
@@ -255,7 +287,6 @@ indexRecord record cases = indexFrom (Authored (map source (recordReadings recor
       Proposes x -> Just (Hierarchy x,plain)
       Models k m role -> Just (ModelAt k m,plain { polarity = if role == Witness then Holds else Fails,
                                                     witness = Just (modelId k m) })
-      Judges r h v -> Just (LawAt r (Heads [h]) Strictly,plain { polarity = Fails, disposition = Just v })
       Original r o k -> Just (LawAt r Every Strictly,plain { original = Just (o,k) })
       ExpectationFor w (LawSubject r) result h -> Just (LawAt r (Heads [h]) Strictly,
         plain { witness = Just w, polarity = if result == Agrees then Holds else Fails })
