@@ -849,18 +849,37 @@ function reviewed(records){
 reviewed(rows)
 // Each evidence selector must make a visible difference to the reading.
 // A selector that has lost its target should not survive as unused data.
-for(const [id,relation] of Object.entries(relations)){
-  for(const field of ['model','axes','positions','modelsFor']){
-    if(!Object.hasOwn(relation,field))continue
-    const original=relation[field]
-    try{
-      delete relation[field]
-      const changed=renderInventory()
-      assert.throws(()=>reviewed(changed),/Missing (novel|upstream) finding|Changed finding text/,
-        'Unused '+field+' at '+id)
-    }finally{
-      relation[field]=original
+function evidenceSelectors(data){
+  const used=new Set()
+  const tracked=Object.fromEntries(Object.entries(data).map(([id,row])=>[id,new Proxy(row,{
+    get(target,key){
+      used.add(key)
+      return target[key]
     }
+  })]))
+  findingFacts(c,{...findings,review:{...findings.review,relations:tracked}})
+  assert(used.size,'No relation selectors observed')
+  return [...used].flatMap(field=>{
+    const matches=Object.entries(data).filter(([,row])=>Object.hasOwn(row,field))
+    assert(matches.length,'No relation carries '+field)
+    return matches.map(([id,row])=>[id,row,field])
+  })
+}
+const selectors=evidenceSelectors(relations)
+const absent=selectors[0][2]
+const incomplete=structuredClone(relations)
+for(const row of Object.values(incomplete))delete row[absent]
+assert.throws(()=>evidenceSelectors(incomplete),/No relation carries/)
+for(const [id,relation,field] of selectors){
+  assert(Object.hasOwn(relation,field),id+' lacks '+field)
+  const original=relation[field]
+  try{
+    delete relation[field]
+    const changed=renderInventory()
+    assert.throws(()=>reviewed(changed),/Missing (novel|upstream) finding|Changed finding text/,
+      'Unused '+field+' at '+id)
+  }finally{
+    relation[field]=original
   }
 }
 // Lose one placement at the source. Re-run the actual producer and
