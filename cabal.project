@@ -1,4 +1,4 @@
-packages: . src/core src/evidence src/laws review
+packages: . src/core src/evidence src/laws review test
 jobs: 2
 
 -- Keep the same plan for the exporter and both development test runs.

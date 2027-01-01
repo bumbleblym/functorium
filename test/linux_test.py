@@ -138,6 +138,9 @@ def native(path, arch, failures, component="native"):
             assert list(calls).index(name) < list(calls).index(rebuild)
             package = checks[name]["rebuild"]
             assert calls[rebuild] == (*prefix, "--rebuild", "--no-link", "-L", ".#" + package)
+            if name == "catalogue":
+                expected.append("tests-rebuild")
+                assert calls["tests-rebuild"] == (*prefix, "--rebuild", "--no-link", "-L", ".#tests")
     assert set(calls) == set(expected), calls
 
 
@@ -179,6 +182,7 @@ def check_local_plan(path):
                 assert counts[check + "-rebuild"] == 1
         for name in ("site-rebuild", "wrapper-revision", "wrapper-compare"):
             assert counts[name] == 2, name
+        assert counts["tests-rebuild"] == 1
         assert counts["site_controls"] == 1
         assert counts["catalogue-review"] == 1
         command, = (cmd for name, cmd in actual if name == "catalogue-review")
@@ -218,7 +222,7 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     checks["extra"] = extra
     native(root, "ARM64", {"extra-rebuild": 1})
     del checks["extra"]
-    native(root, "ARM64", {"core-rebuild": 7, "evidence": 3, "catalogue-rebuild": 8, "combined": 2})
+    native(root, "ARM64", {"core-rebuild": 7, "evidence": 3, "catalogue-rebuild": 8, "tests-rebuild": 4, "combined": 2})
     native(root, "ARM64", {}, component="laws")
     # The forward evidence tests can all pass and its installed bytes
     # still disagree. Keep this failure on the rebuild in both schedules.

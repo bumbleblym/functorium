@@ -1,0 +1,48 @@
+cabal-version: 3.0
+name:          functorium-tests
+version:       0.1.0.0
+synopsis:      Checks against the installed Functorium libraries
+license:       MIT
+build-type:    Simple
+
+test-suite catalogue-test
+  default-language: Haskell2010
+  ghc-options: -Wall
+  type: exitcode-stdio-1.0
+  hs-source-dirs: . common
+  main-is: Main.hs
+  other-modules: Timing, Checked, Duality, Finite, Kinds, Laws, Printer, Reduction, Signatures
+  build-depends:
+    base >=4.16 && <5, aeson >=2.0 && <2.3,
+    functorium, text, template-haskell,
+    containers >=0.6 && <0.9
+
+test-suite evidence
+  type: exitcode-stdio-1.0
+  default-language: Haskell2010
+  ghc-options: -Wall
+  hs-source-dirs: evidence common
+  main-is: Main.hs
+  other-modules: Timing, Check, Atlas, ConstructorWitnesses, Derivation, Methods, Prism
+  build-depends:
+    functorium, functorium-evidence,
+    aeson, bytestring,
+    base >=4.16 && <5,
+    containers,
+    text,
+    template-haskell,
+    adjunctions,
+    comonad,
+    contravariant,
+    distributive,
+    functor-combinators,
+    indexed-traversable,
+    invariant,
+    keys,
+    profunctors,
+    semialign,
+    semigroupoids,
+    these,
+    witherable
+  if impl(ghc < 9.6)
+    build-depends: foldable1-classes-compat

@@ -13,6 +13,15 @@
         ghc = pkgs.haskellPackages.ghc.version;
         text = builtins.readFile file;
       };
+      # The suites are compiled against Cabal's installed dependencies.
+      # Their execution depends on the edition, independently of compilation.
+      installSuites = file: ''
+        mkdir -p "$out/libexec"
+        for suite in $(awk '$1=="test-suite" {print $2}' ${file}); do
+          install -m755 "dist/build/$suite/$suite" "$out/libexec/$suite"
+        done
+        test -n "$(ls "$out/libexec")"
+      '';
       library = pkgs: { pname, src, file, exporter ? false, serial ? exporter }:
         let
           deps = dependencies pkgs file;
@@ -27,7 +36,7 @@
         inherit pname src;
         version = "0.1.0.0";
         # Linux supplies shared libraries already. Link the temporary Cabal
-        # driver, the two test executables and the exporter against them.
+        # driver and the exporter against them.
         preCompileBuildDriver = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
           setupCompileFlags="$setupCompileFlags -dynamic"
         '';
@@ -69,9 +78,7 @@
                 done ;;
             esac
             ${pkgs.lib.optionalString exporter ''
-              # Cabal gives each suite its own -outputdir. Parallel GHC
-              # linked their modules in completion order, making the two
-              # installed test executables differ on an identical rebuild.
+              # Keep the exporter's link order deterministic too.
               case " $* " in
                 *" -outputdir dist/build/"*) set -- "$@" -j1 ;;
               esac
@@ -136,17 +143,8 @@
         testHaskellDepends = resolve "test-suite";
         doCheck = true;
         license = pkgs.lib.licenses.mit;
-      }).overrideAttrs (prev: pkgs.lib.optionalAttrs runtime {
-        # Cabal builds the tests with the libraries. Install all of them
-        # for the mandatory runtime checks, so changing a passage never
-        # requires a new compiler invocation or changes Haddock's inputs.
-        checkPhase = assert prev.doCheck; ''
-          mkdir -p "$out/libexec"
-          for suite in $(awk '$1=="test-suite" {print $2}' ${file}); do
-            install -m755 "dist/build/$suite/$suite" "$out/libexec/$suite"
-          done
-          test -n "$(ls "$out/libexec")"
-        '';
+      }).overrideAttrs (prev: pkgs.lib.optionalAttrs (runtime && !exporter) {
+        checkPhase = assert prev.doCheck; installSuites file;
       });
     in {
       packages = forSystem (pkgs:
@@ -161,6 +159,12 @@
           downloadToTemp = true;
           postFetch = ''${pkgs.gzip}/bin/gzip -dc "$downloadedFile" > "$out"'';
         };
+        resolve = name:
+          let local = self.packages.${pkgs.stdenv.hostPlatform.system};
+          in if name == "functorium" then local.functorium
+            else if pkgs.lib.hasPrefix "functorium-" name
+            then local.${pkgs.lib.removePrefix "functorium-" name}
+            else pkgs.haskellPackages.${name};
         fs = pkgs.lib.fileset;
         source = root: fileset: fs.toSource { inherit root fileset; };
       in rec {
@@ -220,11 +224,40 @@
           src = source ./. (fs.unions [
             ./functorium.cabal ./app ./src/Functorium.hs
             (fs.fileFilter (f: f.hasExt "hs") ./src/Functorium)
-            (fs.fileFilter (file: file.hasExt "hs") ./test)
-            ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
+            ./LICENSE
           ]);
           file = ./functorium.cabal;
         };
+        tests = let
+          file = ./test/functorium-tests.cabal;
+          deps = dependencies pkgs file;
+        in (pkgs.haskellPackages.mkDerivation {
+          pname = "functorium-tests";
+          version = "0.1.0.0";
+          src = source ./test (fs.unions [ file (fs.fileFilter (f: f.hasExt "hs") ./test) ]);
+          isLibrary = false;
+          isExecutable = true;
+          enableSharedExecutables = pkgs.stdenv.hostPlatform.isLinux;
+          preCompileBuildDriver = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+            setupCompileFlags="$setupCompileFlags -dynamic"
+          '';
+          # Parallel GHC linked test modules in completion order on ARM64.
+          configureFlags = pkgs.lib.optional (!pkgs.stdenv.hostPlatform.isLinux)
+            "--ghc-option=-fexternal-interpreter" ++ [
+            "--with-ghc=${pkgs.writeShellScript "suite-ghc" ''
+              case " $* " in
+                *" -outputdir dist/build/"*) set -- "$@" -j1 ;;
+              esac
+              exec ghc "$@"
+            ''}"
+          ];
+          testHaskellDepends = map resolve deps.test-suite;
+          doCheck = true;
+          passthru.cabalFile = file;
+          license = pkgs.lib.licenses.mit;
+        }).overrideAttrs (prev: {
+          checkPhase = assert prev.doCheck; installSuites file;
+        });
         catalogue = pkgs.runCommand "functorium-catalogue-json" {
           LC_ALL = "C.UTF-8";
           FUNCTORIUM_DATA = inputs;
@@ -232,11 +265,20 @@
           FUNCTORIUM_PREVIOUS = previous;
           nativeBuildInputs = [ pkgs.nodejs_24 ];
         } ''
-          bash ${./nix/catalogue-check.sh} ${functorium}
-          bash ${./test/runtime.sh} ${functorium}/bin/functorium-catalogue
           node ${./catalogue.mjs} ${functorium}/bin/functorium-catalogue ${./src/evidence/Functorium/Constructions.hs}
-          FUNCTORIUM_IDENTITIES=${./web/identities.js} node ${./test/history.mjs} ${previousArchive} dist/catalogue.json
           mv dist "$out"
+        '';
+        testedCatalogue = pkgs.runCommand "functorium-testedCatalogue" {
+          LC_ALL = "C.UTF-8";
+          FUNCTORIUM_DATA = inputs;
+          FUNCTORIUM_LOCATE = sources.locate;
+          FUNCTORIUM_PREVIOUS = previous;
+          nativeBuildInputs = [ pkgs.nodejs_24 ];
+        } ''
+          bash ${./nix/catalogue-check.sh} ${tests}
+          bash ${./test/runtime.sh} ${functorium}/bin/functorium-catalogue
+          FUNCTORIUM_IDENTITIES=${./web/identities.js} node ${./test/history.mjs} ${previousArchive} ${catalogue}/catalogue.json
+          ln -s ${catalogue} "$out"
         '';
         sources = import ./nix/sources.nix {
           inherit pkgs;
@@ -248,10 +290,6 @@
         review = let
           file = ./review/functorium-review.cabal;
           deps = dependencies pkgs file;
-          resolve = name: if name == "functorium" then functorium else
-            if pkgs.lib.hasPrefix "functorium-" name
-            then self.packages.${pkgs.stdenv.hostPlatform.system}.${pkgs.lib.removePrefix "functorium-" name}
-            else pkgs.haskellPackages.${name};
         in pkgs.haskellPackages.mkDerivation {
           pname = "functorium-review";
           version = "0.1.0.0";
@@ -352,6 +390,10 @@
             );
           };
           haskell = compiler // {
+            # Cabal runs each suite from its own package directory.
+            shellHook = ''
+              export FUNCTORIUM_DATA="''${FUNCTORIUM_DATA:-$PWD}"
+            '';
             FUNCTORIUM_LOCATE = local.sources.locate;
             FUNCTORIUM_PREVIOUS = local.previous;
             packages = [
@@ -387,7 +429,7 @@
             packages = haskell.packages ++ frontend;
             # Cabal caches configurations by PATH. Keep the Haskell shell's
             # tool search path when running the same tests in this shell.
-            shellHook = ''
+            shellHook = haskell.shellHook + ''
               webBins="${pkgs.lib.makeBinPath frontend}:"
               export FUNCTORIUM_CABAL_PATH="''${PATH/$webBins/}"
               unset webBins
@@ -398,10 +440,7 @@
       checks = forSystem (pkgs:
         let
           packages = self.packages.${pkgs.stdenv.hostPlatform.system};
-          # Drafts are expectations for the producer only. The site and
-          # its shell always use the independently published download.
-          expected = if builtins.pathExists ./review/draft.json
-            then ./review/draft.json else ./published/export.json;
+          expected = ./published/export.json;
         in {
           inherit (packages) core evidence;
           laws = (pkgs.runCommand "functorium-laws-check" {
@@ -420,14 +459,14 @@
             node -e 'const {tag,sha256}=require("${./published/previous.json}");
               if ([tag,sha256].includes(require("${expected}").sha256))
                 throw Error("The current publication cannot be its own predecessor")'
-            node -e 'require("node:assert/strict").equal(require("${packages.catalogue}/catalogue.json").nixpkgs,
+            node -e 'require("node:assert/strict").equal(require("${packages.testedCatalogue}/catalogue.json").nixpkgs,
               "${nixpkgs.rev}")'
             node ${./test/previous.mjs} ${./review/class-keys.mjs} ${packages.previousArchive} \
-              ${packages.previous} ${packages.catalogue}/catalogue.json
-            ${packages.review}/bin/functorium-review semantic < ${packages.catalogue}/catalogue.json > "$out"
+              ${packages.previous} ${packages.testedCatalogue}/catalogue.json
+            ${packages.review}/bin/functorium-review semantic < ${packages.testedCatalogue}/catalogue.json > "$out"
             node -p 'require("${expected}").semantic' | diff -u "$out" -
             diff -u ${expected} ${packages.publication}/export.json
-          '') // { rebuild = "functorium"; inherit (packages.functorium) requires; };
+          '') // { rebuild = "functorium"; alsoRebuild = [ "tests" ]; inherit (packages.functorium) requires; };
         });
     };
 }

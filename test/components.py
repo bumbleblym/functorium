@@ -20,7 +20,10 @@ def expected_edges(checks):
     # Both consumers run the same packaged decoder and test binaries.
     edges["laws-check"] = {"laws"}
     edges["sources"] = {"laws"}
-    edges["catalogue-check"].add("review")
+    edges["tests"] = {"functorium", "evidence"}
+    edges["testedCatalogue"] = {"catalogue", "functorium", "tests"}
+    edges["publication"] = {"catalogue", "review"}
+    edges["catalogue-check"] = {"testedCatalogue", "publication", "review"}
     edges["review"] = {"laws", "functorium"}
     return edges
 
@@ -72,47 +75,42 @@ def apple_workflow():
     workflow_targets(workflow, shells)
 
 
-def draft_control(system, drvs):
-    # Alter just the expected hashes in a disposable checkout. The native
-    # check must notice, but neither producer nor web download can change.
-    def inputs(graph):
-        check, = [key for key, drv in graph.items() if drv["name"] == "functorium-catalogue-check"]
-        web, = [drv for drv in graph.values() if drv["name"].startswith("functorium-web-")]
-        archive, = [d for d in web["inputs"]["drvs"] if d.endswith("-functorium-export.json.drv")]
-        publication, = [d for d in graph[check]["inputs"]["drvs"] if d.endswith("-functorium-publication.drv")]
-        return check, (publication, archive)
-
-    with TemporaryDirectory() as root:
-        subprocess.run(["git", "checkout-index", "--all", "--prefix=" + root + "/"], check=True)
-        draft = Path(root, "review/draft.json")
-        draft.write_text(json.dumps(dict(sha256="1"*64, semantic="2"*64)))
+def input_controls(system, edges):
+    # Mutate the actual files in an unstamped checkout. Compare Nix's
+    # derivation identities, including the publication and the site download.
+    def inputs():
+        rows = [f".#checks.{system}.{k.removesuffix('-check')}" if k.endswith("-check")
+                else ".#" + k for k in edges]
         raw = subprocess.check_output(["nix", "derivation", "show", "--no-update-lock-file",
-                                      ".#web", f".#checks.{system}.catalogue"], cwd=root)
-    before, dependencies = inputs(drvs)
-    after, amended = inputs(json.loads(raw)["derivations"])
-    assert before != after, "The native check ignored a draft"
-    assert dependencies == amended, "A draft pin changed a build input or the site download"
+                                       *rows], cwd=root)
+        graph = json.loads(raw)["derivations"]
+        keys = {package(d["name"], edges): k for k, d in graph.items()}
+        web = graph[keys["web"]]
+        keys["download"], = (k for k in web["inputs"]["drvs"] if k.endswith("-functorium-export.json.drv"))
+        assert set(keys) == set(edges) | {"download"}, keys
+        return keys
 
-
-def runtime_control(system):
-    # Change a real reading without changing its schema. Both checks and
-    # the actual export must change inputs, neither compiler may do so.
-    def inputs(root):
-        rows = [".#laws", ".#functorium", ".#catalogue", ".#sources",
-                f".#checks.{system}.laws"]
-        raw = subprocess.check_output(["nix", "derivation", "show",
-                                       "--no-update-lock-file", *rows], cwd=root)
-        return {d["name"]: k for k, d in json.loads(raw)["derivations"].items()}
+    def expect(file, changed, replacement=None):
+        path = Path(root, file)
+        original = path.read_bytes()
+        path.write_bytes(replacement or original + b"\n")
+        after = inputs()
+        path.write_bytes(original)
+        actual = {k for k in before if before[k] != after[k]}
+        assert actual == changed, (file, actual, changed)
 
     with TemporaryDirectory() as root:
         subprocess.run(["git", "checkout-index", "--all", "--prefix=" + root + "/"], check=True)
-        before = inputs(root)
-        with Path(root, "src/laws/readings.json").open("a") as out:
-            out.write("\n")
-        after = inputs(root)
-    expected = {"functorium-laws-check", "functorium-source-check", "functorium-catalogue-json"}
-    changed = {k for k, v in before.items() if after.get(k) != v}
-    assert changed == expected and len(before) == 5, changed
+        before = inputs()
+        checked = {"testedCatalogue", "catalogue-check"}
+        produced = {"catalogue", "publication"} | checked
+        expect("README.md", set())
+        expect("test/Checked.hs", {"tests"} | checked)
+        expect("test/runtime.sh", checked)
+        expect("src/laws/readings.json", {"laws-check", "sources"} | produced)
+        expect("app/Main.hs", {"functorium", "tests", "review"} | produced)
+        expect("published/export.json", {"catalogue-check", "web", "download"},
+               json.dumps(dict(sha256="1"*64, semantic="2"*64)).encode())
 
 
 def main():
@@ -127,8 +125,7 @@ def main():
     raw = subprocess.check_output(["nix", "derivation", "show", "--no-update-lock-file", *packages, *checks])
     drvs = json.loads(raw)["derivations"]
     check_derivations(drvs, edges)
-    draft_control(system, drvs)
-    runtime_control(system)
+    input_controls(system, edges)
     print("Shared native derivations, independent source and web checks and catalogue pin verified")
 
 

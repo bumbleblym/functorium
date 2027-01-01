@@ -76,6 +76,7 @@ def inventory(system):
     project = """checks: builtins.mapAttrs (name: c: {
       lane = c.lane or "native";
       rebuild = c.rebuild or name;
+      alsoRebuild = c.alsoRebuild or [];
       requires = c.requires or [];
     }) checks"""
     return json.loads(subprocess.check_output(
@@ -126,8 +127,10 @@ def verify(run, arch, component, checks=None):
             for name in names:
                 passed = build(name)
                 if passed and arch == "ARM64":
-                    comparisons.append(pool.submit(nix, name + "-rebuild", "build",
-                                                   "--rebuild", "--no-link", "-L", ".#" + native_targets[name]))
+                    targets = [(name, native_targets[name])] + [(k, k) for k in checks[name].get("alsoRebuild", [])]
+                    for label, target in targets:
+                        comparisons.append(pool.submit(nix, label + "-rebuild", "build",
+                                                       "--rebuild", "--no-link", "-L", ".#" + target))
             # Resolve each revision in the same store as the native checks.
             # Locally the full schedule runs here alongside the comparisons.
             if component is None or (component == "native" and arch == "X64"):

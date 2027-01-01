@@ -31,6 +31,7 @@ jobs:
           python3 -B test/reservations.py
           python3 -B test/documents.py
           nix run --no-update-lock-file .#history
+          nix build --no-update-lock-file -L --no-link .#testedCatalogue
           nix build --no-update-lock-file -L .#publication
           diff -u published/export.json result/export.json
           test "$GITHUB_REF_NAME" = "catalogue-$(gzip -dc result/export.json.gz | sha256sum | cut -d' ' -f1)"
