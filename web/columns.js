@@ -112,7 +112,7 @@ export function unpackViews({ instances, concepts, signatures, lawRefs, ...data 
     [id, { ...c, instances: [] }]))
   for (const { owner, type, ...row } of unpack(instances)) {
     if (!Object.hasOwn(classes, owner)) throw Error('Unknown instance owner ' + owner)
-    classes[owner].instances.push({ ...row, type: type.join(owner) })
+    classes[owner].instances.push({ ...row, type: type.join(classes[owner].anchor) })
   }
   for (const [id, c] of Object.entries(classes)) {
     if (c.instances.length !== concepts[id].instances) throw Error('Wrong instance count for ' + id)

@@ -30,11 +30,12 @@ function pack(rows) {
 export function buildViews() {
   const { findings, ...shared } = JSON.parse(readFileSync('dist/catalogue.json', 'utf8'))
   // Adjacent classes share heads, contexts and descriptions. Factor out
-  // the owner's spelling reversibly, including repetitions and no match.
+  // the public spelling reversibly, including repetitions and no match.
+  // Keep dictionary addresses separate from the displayed spelling.
   const rows = []
   const concepts = Object.fromEntries(Object.entries(shared.concepts).map(([owner, concept]) => {
     for (const instance of concept.instances) {
-      rows.push({ ...instance, owner, type: instance.type.split(owner) })
+      rows.push({ ...instance, owner, type: instance.type.split(concept.anchor) })
     }
     return [owner, { ...concept, instances: concept.instances.length }]
   }))

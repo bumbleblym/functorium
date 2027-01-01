@@ -53,3 +53,9 @@ assert.throws(() => unpackViews(claims), /Unknown proposition/)
 const wrongLaw = structuredClone(views)
 wrongLaw.atlas.parallel.mixed[0].laws[0] = views.lawRefs.length
 assert.throws(() => unpackViews(wrongLaw), /Unknown law reference/)
+
+// Independent of the opaque owner keys, classes share argument text.
+// The full round trip above checks every occurrence, including zero or
+// repeated mentions of the class in the same instance type.
+const labels = Object.values(catalogue.concepts).flatMap(c=>c.instances.map(i=>i.type))
+assert(views.instances.columns.type.values.length < new Set(labels).size)
