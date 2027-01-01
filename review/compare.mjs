@@ -1,9 +1,8 @@
 // Run in the web shell. Both publications are fixed by their decompressed
 // hashes, even when different gzip implementations produced the archives.
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, appendFileSync } from 'node:fs'
 import { sha256 } from '../publication.mjs'
 import { findingFacts } from '../web/facts.js'
 import { projectCatalogue } from '../web/laws.js'
@@ -12,6 +11,7 @@ import { interpretation } from './interpretation.mjs'
 import { mapClassIds } from '../web/identities.js'
 import { migrate } from './migrate.mjs'
 import { checkRange } from './commits.mjs'
+import { writeReview } from './report.mjs'
 import './commit-controls.mjs'
 import './controls.mjs'
 
@@ -78,37 +78,12 @@ function compare(output, revision) {
   const commits = revisions.map(rev=>({rev,trailers:git('show','-s',
     '--format=%(trailers:key=Catalogue-Change,valueonly)',rev)}))
   assert.equal(git('rev-parse',revisions[0]+'^'),base,'Review requires a first-parent base')
-  const {before,after,lines,errors} = checkRange(base,commits,editions(head))
-  const filename=(side,layer)=>join(output,side,layer+'.txt')
-  for (const side of ['base','candidate']) mkdirSync(join(output,side),{recursive:true})
-  const summary=['## Catalogue review','', 'Comparing `'+base+'` with `'+head+'`.', '', ...lines,
-    '', 'The **catalogue-review** artifact contains both readings and `catalogue.diff`.', '']
-  const changes=[]
-  for (const layer of Object.keys(before)) {
-    const a=filename('base',layer), b=filename('candidate',layer)
-    writeFileSync(a,before[layer])
-    writeFileSync(b,after[layer])
-    const result=spawnSync('diff',['-U0','--label','base/'+layer,'--label','candidate/'+layer,a,b],
-      {encoding:'utf8',maxBuffer:64<<20,env:{...process.env,LC_ALL:'C'}})
-    if (result.error) throw result.error
-    assert.equal(result.status,Number(before[layer]!==after[layer]),result.stderr || 'Incorrect diff status')
-    const text=result.stdout
-    assert.equal(text.length===0,before[layer]===after[layer],'Diff lost changes')
-    changes.push(text)
-    const added = text.match(/^\+\[/gm)?.length ?? 0
-    const removed = text.match(/^-\[/gm)?.length ?? 0
-    summary.push('- '+layer+' (+'+added+', −'+removed+')')
-  }
-  const patch=changes.join('')
-  writeFileSync(join(output,'catalogue.diff'),patch)
-  if (patch) summary.push('', 'Review each changed interpretation against the new passages and judgements or the declared computation change.')
-  else summary.push('','The text diff is empty.')
-  const report=summary.join('\n')+'\n'
-  writeFileSync(join(output,'review.md'),report)
-  console.log(report)
-  if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,report)
+  const review = checkRange(base,commits,editions(head))
+  const summary = writeReview(output,review)
+  console.log(summary)
+  if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY,summary)
   // Leave the complete review available even when a policy gate rejects it.
-  if (errors.length) throw Error(errors.join('\n'))
+  if (review.errors.length) throw Error(review.errors.join('\n'))
 }
 
 compare(process.argv[2] ?? 'result-review',process.argv[3])

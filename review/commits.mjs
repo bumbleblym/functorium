@@ -16,17 +16,20 @@ export function assess(before, after, trailers) {
 
 export function checkRange(base, commits, edition) {
   const first = edition(base)
-  let before = first
-  const lines = [], errors = []
+  let before = first, parent = base
+  const steps = [], errors = []
   for (const {rev,trailers} of commits) {
     const after = edition(rev)
+    let verdict
     try {
-      lines.push('- `'+rev+'` '+assess(before,after,trailers))
+      verdict = assess(before,after,trailers)
     } catch (error) {
-      lines.push('- `'+rev+'` **Rejected** '+error.message)
+      verdict = (trailers || 'content')+' **Rejected** '+error.message
       errors.push(rev+' '+error.message)
     }
+    steps.push({parent,rev,before,after,verdict})
+    parent = rev
     before = after
   }
-  return {before:first, after:before, lines, errors}
+  return {base,head:parent,before:first,after:before,steps,errors}
 }

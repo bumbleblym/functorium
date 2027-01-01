@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Compare the next edition on stdin with its parent on disk. The labels
+// carry the revision, never an absolute path or a build timestamp.
+function unified(layer, path, change, destination) {
+  const before = change.before[layer], after = change.after[layer]
+  const from = destination ? 'base' : change.parent
+  const to = destination ? 'candidate' : change.rev
+  const result = spawnSync('diff',['-U0','--label',from+'/'+layer,'--label',to+'/'+layer,path,destination ?? '-'],
+    {input:destination ? undefined : after,encoding:'utf8',maxBuffer:64<<20,env:{...process.env,LC_ALL:'C'}})
+  if (result.error) throw result.error
+  assert.equal(result.status,Number(before!==after),result.stderr || 'Incorrect diff status')
+  assert.equal(result.stdout.length===0,before===after,'Diff lost changes')
+  return result.stdout
+}
+
+export function writeReview(output,range) {
+  const {base,head,before,after,steps} = range
+  for (const side of ['base','candidate']) mkdirSync(join(output,side),{recursive:true})
+  const title = ['## Catalogue review','', 'Comparing `'+base+'` with `'+head+'`.','',
+    'The **catalogue-review** artifact contains every commit diff in `review.md`, both readings and the range diff in `catalogue.diff`.','']
+  const totals = ['### Range','']
+  const patches = steps.map(()=>'')
+  let patch = ''
+  for (const layer of Object.keys(before)) {
+    const a=join(output,'base',layer+'.txt'), b=join(output,'candidate',layer+'.txt')
+    writeFileSync(a,before[layer])
+    // Keep only the latest image per layer. An unchanged commit needs
+    // neither a new file nor a diff process, even in a long refactor.
+    let parent = a
+    for (const [i,step] of steps.entries()) {
+      if (step.before[layer]===step.after[layer]) continue
+      patches[i] += unified(layer,parent,step)
+      writeFileSync(b,step.after[layer])
+      parent = b
+    }
+    if (parent===a) writeFileSync(b,after[layer])
+    const text = unified(layer,a,range,b)
+    patch += text
+    const added = text.match(/^\+\[/gm)?.length ?? 0
+    const removed = text.match(/^-\[/gm)?.length ?? 0
+    totals.push('- '+layer+' (+'+added+', −'+removed+')')
+  }
+  writeFileSync(join(output,'catalogue.diff'),patch)
+  if (patch) totals.push('', 'Review each changed interpretation against the new passages and judgements or the declared computation change.')
+  else totals.push('','The range diff is empty.')
+
+  const commits = steps.map(({rev,verdict},i) => {
+    const diff = patches[i] ? '```diff\n'+patches[i]+'```' : 'The commit diff is empty.'
+    return '### `'+rev+'` '+verdict+'\n\n'+diff+'\n'
+  })
+  const report = [...title,...commits,...totals].join('\n')+'\n'
+  writeFileSync(join(output,'review.md'),report)
+  // Actions limits each step summary to 1 MiB. Keep large patches in the artifact.
+  const limit = 1<<20
+  if (Buffer.byteLength(report) <= limit) return report
+  const index = steps.map(({rev,verdict})=>'- `'+rev+'` '+verdict)
+  const brief = [...title,...index,'',...totals].join('\n')+'\n'
+  return Buffer.byteLength(brief) <= limit ? brief : [...title,...totals].join('\n')+'\n'
+}

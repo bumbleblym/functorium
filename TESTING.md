@@ -136,12 +136,20 @@ as a second argument.
 
 ```sh
 nix develop .#web -c node review/compare.mjs result-review
+cat result-review/review.md
 cat result-review/catalogue.diff
 ```
 
-CI publishes **catalogue-review** with the base and candidate texts and
-their unified diff. The [candidate printer](review/compare.mjs) reads
-both releases, verifies the decompressed hashes and first
+CI publishes **catalogue-review**. In `review.md` each commit’s declaration
+and verdict appear above its unified diff against its parent. Empty
+diffs are marked explicitly. The artifact also contains the base
+and candidate texts and their range diff in `catalogue.diff`. A
+[control](review/commit-controls.mjs) checks that both sides of a
+reverted change remain visible beside an empty range diff. If the
+review exceeds the Actions summary limit, read it in the artifact.
+
+The [candidate printer](review/compare.mjs) reads the pinned
+publications, verifies the decompressed hashes and first
 [migrates](review/migrate.mjs) earlier formats. Run the same migration
 for a stored format change and check it against the old reading.
 The [controls](review/controls.mjs) omit a field, renumber symbols,

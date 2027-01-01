@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { checkRange } from './commits.mjs'
-const base = {record:'',judgements:'',interpretation:'a'}
-const content = {...base,record:'fact\n',interpretation:'b'}
-const changed = {...base,interpretation:'b'}
+const base = {record:'',judgements:'',interpretation:'a\n'}
+const content = {...base,record:'fact\n',interpretation:'b\n'}
+const changed = {...base,interpretation:'b\n'}
 function review(...steps) {
   return checkRange(0,steps.map(([,trailers],i)=>({rev:i+1,trailers})),rev=>rev?steps[rev-1][0]:base)
 }
@@ -13,9 +13,9 @@ const wrong = review([changed,''],[base,'interpretation'])
 assert.equal(wrong.errors.length,1)
 assert.match(wrong.errors[0],/^1 .*without new sources/)
 assert.match(review([content,'refactor'],[content,'']).errors[0],/Refactor changed/)
-assert.match(review([base,'interpretation']).lines[0],/unused declaration/)
-assert.match(review([content,'interpretation']).lines[0],/unused declaration/)
-assert.doesNotMatch(review([changed,'interpretation']).lines[0],/unused/)
+assert.match(review([base,'interpretation']).steps[0].verdict,/unused declaration/)
+assert.match(review([content,'interpretation']).steps[0].verdict,/unused declaration/)
+assert.doesNotMatch(review([changed,'interpretation']).steps[0].verdict,/unused/)
 
 import { predicateName, markReferences } from './migrate.mjs'
 assert.equal(predicateName('class/pkg/Public.Example/C'),'C')
@@ -31,3 +31,42 @@ const key = 'class/p/M/Zip'
 assert.equal(witnessAddress('search/M.Zip/Law/M.Zip','M.Zip',key),'search/'+key+'/Law/M.Zip')
 assert.equal(witnessAddress('positions/ClassOwner MZip/Law/x','M.Zip',key),'positions/'+key+'/Law/x')
 assert.equal(witnessAddress('search/Other/Law/x','M.Zip',key),'search/Other/Law/x')
+
+// Read the published Markdown. A range diff alone loses both changes.
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { writeReview } from './report.mjs'
+const output = mkdtempSync(join(tmpdir(),'functorium-review-'))
+const read = path => readFileSync(join(output,path),'utf8')
+try {
+  const roundTrip = review([changed,'interpretation'],[changed,'refactor'],[base,'interpretation'])
+  const summary = writeReview(output,roundTrip)
+  assert.equal(read('catalogue.diff'),'')
+  const report = read('review.md')
+  assert.equal(summary,report)
+  const [,forward,empty,back] = report.split(/^### /m)
+  assert.match(forward,/^`1` interpretation.*\n\n```diff\n--- 0\/interpretation\n\+\+\+ 1\/interpretation\n@@.*\n-a\n\+b\n/)
+  assert.match(empty,/^`2` refactor\s+The commit diff is empty\./)
+  assert.match(back,/^`3` interpretation.*\n\n```diff\n--- 2\/interpretation\n\+\+\+ 3\/interpretation\n@@.*\n-b\n\+a\n/)
+  writeReview(output,wrong)
+  assert.match(read('review.md'),/^### `1` content \*\*Rejected\*\*.*\n\n```diff\n--- 0\/interpretation/m)
+
+  const added = {...content,judgements:'["judgement","new",1]\t{"decision":{}}\n'}
+  writeReview(output,review([added,'']))
+  for (const [layer,text] of Object.entries(added)) {
+    assert(read('review.md').includes('--- 0/'+layer+'\n+++ 1/'+layer+'\n'))
+    assert(read('catalogue.diff').includes('--- base/'+layer+'\n+++ candidate/'+layer+'\n'))
+    assert.equal(read('candidate/'+layer+'.txt'),text)
+  }
+
+  // The Actions summary has a byte budget. The downloadable review stays complete.
+  const large = 'Δ'.repeat(1<<19)+'\n'
+  const brief = writeReview(output,review([{...base,interpretation:large},'interpretation']))
+  assert(Buffer.byteLength(brief) < (1<<20) && brief.includes('review.md'))
+  assert(read('review.md').includes('+'+large))
+  assert(read('catalogue.diff').includes('+'+large))
+  assert.equal(read('candidate/interpretation.txt'),large)
+} finally {
+  rmSync(output,{recursive:true})
+}
