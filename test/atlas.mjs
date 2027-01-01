@@ -180,6 +180,12 @@ const raw = sourceViews(wire)
   }
 }
 assert.equal(operations.size, atlas.operations.length)
+function checkOperationOrder(rows) {
+  const ids=rows.map(o=>o.id)
+  assert.deepEqual(ids,[...ids].sort(),'unstable catalogue order')
+}
+checkOperationOrder(wire.atlas.operations)
+assert.throws(()=>checkOperationOrder(wire.atlas.operations.toReversed()),/unstable catalogue order/)
 assert(!catalogue.relationships.some(r => r.kind === 'superclass'))
 // Orion reads the compact views file. Compare it with the full download
 // so a dropped declaration or a changed argument cannot hide behind an alias.

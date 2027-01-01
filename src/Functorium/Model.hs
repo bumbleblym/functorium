@@ -279,6 +279,7 @@ checkedExport c = do
   -- The decoder also checks the hierarchy against its stored projection.
   decoded <- either (Left . Text.pack) Right (eitherDecode bytes)
   unless (decoded == c) (Left "Catalogue changed during the JSON round trip")
+  unless (encode decoded == bytes) (Left "Catalogue encoding changed during the JSON round trip")
   pure bytes
 
 lawAssessment :: Catalogue -> Either Text (Map LawRef Decision)

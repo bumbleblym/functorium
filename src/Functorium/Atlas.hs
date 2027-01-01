@@ -5,7 +5,7 @@
 module Functorium.Atlas (atlas) where
 
 import Data.Aeson (Value, object, toJSON, (.=))
-import Data.List (nub, nubBy)
+import Data.List (nub, nubBy, sortOn)
 import Data.Foldable (toList)
 import qualified Functorium.Laws as Book
 import qualified Data.Map.Strict as Map
@@ -96,8 +96,10 @@ data Priority = Direct | Conversion | Structural | BaseMapping | Coordinate
               | UnitLabel | Introductory | Other deriving (Eq,Ord)
 
 nodes :: Docs -> [Value]
+-- Component numbers depend on the ordering of the internal type constructors.
+-- Public operation addresses survive changes in that representation.
 nodes docs = [object ["id" .= k,"name" .= name,"signature" .= text,"term" .= signatureTerm ty]
-             | (i,k) <- Map.toList keys, let (_,name,ty,text) = names Map.! i]
+             | (i,k) <- sortOn snd (Map.toList keys), let (_,name,ty,text) = names Map.! i]
   where
     names = Map.fromListWith min $
       concatMap binary binaryOperations ++
