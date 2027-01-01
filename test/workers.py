@@ -2,7 +2,6 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
-from math import ceil
 from pathlib import Path
 import os
 import subprocess
@@ -198,8 +197,7 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
 
 
 def check_watchdogs(render):
-    # A single aggregate deadline killed an active worker. Simulate
-    # separate gestures without starting a browser or a real timer.
+    # Exercise the actual timer boundaries without launching a browser.
     group = 'frontier_controls'
     armed, visited = [], []
     page = SimpleNamespace(emulate_media=lambda **opts: None, close=lambda: None)
@@ -211,20 +209,56 @@ def check_watchdogs(render):
         visit.__name__ = action.__name__
         return visit
 
+    # Fresh four-worker runs of the same site. Keys are Actions run IDs.
+    # See TESTING.md for the sample selection and spread calculation.
+    cases = ('corners', 'mobile_globe', 'flight_search', 'wheel_header')
+    samples = {
+        'webkit': {
+            53154397905: (63.4, 19.9, 17.2, 13.8),
+            53159665500: (40.2, 11.9,  8.9,  8.8),
+            53162661599: (54.0, 16.4, 14.2, 13.1),
+            53168992373: (39.3, 12.1,  8.8,  9.2),
+            53180556815: (40.4, 12.6, 10.1, 10.3),
+            53181480089: (50.2, 14.9, 12.7, 11.5),
+        },
+        'firefox': {
+            53154397905: (39.4,  8.1,  8.6, 10.0),
+            53159665500: (55.2, 11.5, 12.7, 16.0),
+            53162661599: (47.7,  9.4, 10.8, 15.1),
+            53164866765: (41.2,  8.2,  9.3, 10.6),
+            53165639688: (44.9,  9.4, 10.2, 12.4),
+            53180556815: (39.9,  7.9,  8.6, 10.9),
+            53181480089: (50.0,  9.2, 11.0, 12.9),
+        },
+        'chromium': {
+            53154397905: (33.6,  7.3,  7.2,  7.9),
+            53159665500: (27.9,  6.4,  5.9,  6.6),
+            53162661599: (31.8,  7.3,  7.5,  7.8),
+            53168992373: (22.4,  5.0,  4.2,  5.1),
+            53180556815: (32.6,  7.3,  6.9,  7.8),
+            53181480089: (28.3,  6.0,  5.8,  6.1),
+        },
+    }
+    assert samples.keys() == set(render.PLAYWRIGHT)
     actions = render.GROUPS[group]
-    with patch.object(render, 'frontier_page', return_value=page), \
-         patch.dict(render.GROUPS, {group: tuple(map(probe, actions))}), \
-         patch('browser.faulthandler.dump_traceback_later', lambda delay, exit: armed.append((delay, exit))), \
-         redirect_stdout(StringIO()):
-        render.run_group(SimpleNamespace(browser_type='webkit', version='fixture'), '', 'webkit', group, [], None)
-    assert tuple(visited) == actions and len(visited) > 1
-    # The longest observed completed cases across the three engines,
-    # in seconds. A stalled case cannot take the other cases’ allowance.
-    slowest = dict(corners=63.4, mobile_globe=19.9, flight_search=17.2, wheel_header=16.0)
-    assert [action.__name__.removeprefix("check_") for action in visited] == list(slowest)
-    for (deadline, kills), elapsed in zip(armed, slowest.values(), strict=True):
-        assert kills and deadline == 5 * ceil(elapsed * 1.25 / 5), (deadline, elapsed)
-    assert sum(deadline for deadline, _ in armed) <= 150
+    for engine, runs in samples.items():
+        armed.clear()
+        visited.clear()
+        browser = SimpleNamespace(browser_type=engine, version='fixture')
+        with patch.object(render, 'frontier_page', return_value=page), \
+             patch.dict(render.GROUPS, {group: tuple(map(probe, actions))}), \
+             patch('browser.faulthandler.dump_traceback_later', lambda delay, exit: armed.append((delay, exit))), \
+             redirect_stdout(StringIO()):
+            render.run_group(browser, '', engine, group, [], None)
+        assert tuple(visited) == actions
+        assert tuple(action.__name__.removeprefix('check_') for action in visited) == cases
+        assert len(runs) >= 6
+        # Require enough headroom for the observed ratio at the slow end,
+        # including the half-tenth lost to logging. Reject loose timers too.
+        for case, (deadline, kills), elapsed in zip(cases, armed, zip(*runs.values(), strict=True), strict=True):
+            slow, fast = max(elapsed) + 0.05, min(elapsed) - 0.05
+            assert kills and deadline % 5 == 0
+            assert (deadline - 5) / slow < slow / fast <= deadline / slow, (engine, case, deadline, elapsed)
 
 
 def check_focus(render):

@@ -271,36 +271,40 @@ own visibility rules. For a wheel preview, observe the pending selection
 and committed destination separately through confirmation, cancellation
 and focus restoration. Include keyboard, touch and reduced motion.
 
-Each Frontier control case has its own hang watchdog. The
-[baseline WebKit run](https://github.com/bumbleblym/functorium/actions/runs/53146041437/job/164574686420)
-finished the group in 79.8 s on a Xeon 8573C. The
-[EPYC 7763 run](https://github.com/bumbleblym/functorium/actions/runs/53152974634/job/164596496939)
-hit the group limit at 120 s. It gives no completion time or case
-breakdown. The 56% increase was measured on the count walk and branch
-check. All 11 completed checks took longer on identical site
-bytes, with the same four workers. Shaped transfers differed by at most
-1 ms, while cold WebKit process CPU per submitted launch frame rose from
-38 to 54 ms on Mondrian and 47 to 70 ms on Bifrost. The slowdown spans
-the runner’s rendering workload. These samples cannot separate processor
-speed from contention.
+**WebKit finding.** The 56% increase was in the count walk and branch
+check. Frontier timed out before it reported a duration. The samples
+cannot separate processor speed from contention. Comparing the
+[Xeon 8573C](https://github.com/bumbleblym/functorium/actions/runs/53146041437/job/164574686420)
+and [EPYC 7763](https://github.com/bumbleblym/functorium/actions/runs/53152974634/job/164596496939)
+jobs, Frontier took 79.8 s on the first and hit the 120 s group limit
+on the second. All 11 completed checks took longer on identical site
+bytes with four workers. Shaped transfers differed by at most 1 ms,
+while cold WebKit process CPU per submitted launch frame rose from 38
+to 54 ms on Mondrian and 47 to 70 ms on Bifrost.
 
-With [individual timings on EPYC](https://github.com/bumbleblym/functorium/actions/runs/53154397905/job/164600928019)
-the group took 114.3 s, versus [69.8 s on Xeon 6975P-C](https://github.com/bumbleblym/functorium/actions/runs/53159665500/job/164617436032).
-For each case allow 25% above the slowest completed sample across the
-three Playwright engines, rounded up to 5 s. The first three maxima
-came from that EPYC run and the last from
-[Firefox](https://github.com/bumbleblym/functorium/actions/runs/53159665500/job/164617435993).
+**Frontier hang limits.** Measure each case separately within an engine.
+We used all fresh candidate runs with per-case timings on site digest
+`0132248b…`, through [7f6ad77](https://github.com/bumbleblym/functorium/actions/runs/53181480089).
+The [worker controls](test/workers.py) record 19 four-worker samples by
+Actions run ID, excluding reused results. WebKit corners alone ranged
+from [39.3 s](https://github.com/bumbleblym/functorium/actions/runs/53168992373/job/164646899993)
+to [63.4 s](https://github.com/bumbleblym/functorium/actions/runs/53154397905/job/164600928019),
+a 61% swing across six-viewport checks.
 
-| Case | Longest sample | Hang limit |
-|---|---:|---:|
-| Corners across six viewports | 63.4 s | 80 s |
-| Mobile globe | 19.9 s | 25 s |
-| Flight search | 17.2 s | 25 s |
-| Wheel header | 16.0 s | 20 s |
+Allow the same proportional slowdown again from the slowest run.
+For each observed range `fast–slow`, widen both ends by 0.05 s for
+log rounding, then round `slow × (slow / fast)` up to the next multiple
+of five seconds. Each cell shows the range and watchdog in seconds.
 
-The limits total 150 s. Each case keeps its own deadline even if earlier
-ones finish early. [Worker controls](test/workers.py) check the timers
-the harness actually arms.
+| Engine | Jobs | Corners | Mobile globe | Flight search | Wheel header |
+|---|---:|---:|---:|---:|---:|
+| Chromium | 6 | 22.4–33.6 → 55 | 5.0–7.3 → 15 | 4.2–7.5 → 15 | 5.1–7.9 → 15 |
+| Firefox | 7 | 39.4–55.2 → 80 | 7.9–11.5 → 20 | 8.6–12.7 → 20 | 10.0–16.0 → 30 |
+| WebKit | 6 | 39.3–63.4 → 105 | 11.9–19.9 → 35 | 8.8–17.2 → 35 | 8.8–13.8 → 25 |
+
+Check that the harness arms the smallest qualifying five-second limit
+for every case. No case can borrow another’s time. The separate
+[performance budgets](#browser-performance-budgets) still apply.
 
 ### Browser performance budgets
 
