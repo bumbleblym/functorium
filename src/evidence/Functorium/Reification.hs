@@ -84,8 +84,7 @@ qualifiedSignature cls owner ty = do
         case lookup n params of
           -- The instance fixes a Type index such as i in RepeatWithIndex i f.
           Just (T.Binder param T.Type) ->
-            let key = D.classLabel cls <> Text.pack "." <> T.nameText param
-            in pure ((n,T.Con (T.Constructor key T.Type [])),[])
+            pure ((n,T.ClassParameter (D.className cls) param),[])
           _ -> pure ((n,T.Var x),[T.Binder x (directional n k)])
       let scope = map fst bindings
       ownerArgs <- either fail pure $ traverse (reifyTy byGHC False scope) args

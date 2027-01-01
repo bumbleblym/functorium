@@ -28,6 +28,7 @@ name = TH.mkName . Text.unpack . T.nameText
 toTH :: T.Ty -> TH.Type
 toTH (T.App h xs) = foldl TH.AppT (headType h) (map toTH xs)
   where
+    headType T.ClassParameter{} = error "A projected index is not a surface type"
     headType (T.Var n) = TH.VarT (name n)
     headType (T.Former T.Fun) = TH.ArrowT
     headType (T.Former (T.Tensor T.Product)) = TH.TupleT 2

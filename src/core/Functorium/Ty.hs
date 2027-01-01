@@ -57,7 +57,10 @@ data Constructor = Constructor
   , constructorRoles :: [Role]
   } deriving (Data, Eq, Ord, Show)
 
-data Head = Var Name | Former Former | Con Constructor deriving (Data, Eq, Ord, Show)
+-- | A rigid dictionary index is scoped by its class, never a type
+-- constructor looked up by a made-up spelling.
+data Head = Var Name | Former Former | Con Constructor | ClassParameter Name Name
+  deriving (Data, Eq, Ord, Show)
 
 -- Unknown applications keep the existing assumption of iso transport.
 -- Explicit nominal roles override it, including during factorisation.
@@ -165,6 +168,7 @@ inferKindWith classes binders ty = do
       k <- case h of
         Former f -> Right (formerKind f)
         Con c -> Right (constructorKind c)
+        ClassParameter _ _ -> Right Type
         Var n -> maybe (Left (KTVar, UnboundName n)) Right (Map.lookup n scope)
       foldM apply k args
       where
@@ -200,6 +204,7 @@ data TyPrec = TopPrec | FunPrec | AppPrec deriving (Data, Eq, Ord)
 renderHead :: Head -> Text
 renderHead (Var n) = nameText n
 renderHead (Con c) = constructorName c
+renderHead (ClassParameter owner x) = nameText owner <> "." <> nameText x
 renderHead (Former (Unit Product)) = "()"
 renderHead (Former (Unit Sum)) = "Void"
 renderHead (Former (Tensor Product)) = "(,)"

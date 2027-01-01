@@ -48,6 +48,7 @@ respects slots (Normal ps) = all factor ps
       Parameter k -> arguments k xs
     result (AApp (Var _) xs) = all (arg Invariant) xs
     result (AApp (Former h) xs) = arguments (formerKind h) xs
+    result (AApp ClassParameter{} xs) = null xs
     result (AApp (Con c) xs) = arguments (constructorKind c) xs &&
       and [independentOf required t | (Nominal,t) <- zip (constructorRoles c) xs]
       where

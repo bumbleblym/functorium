@@ -23,6 +23,17 @@ main = do
   unless (sort variances == sort table && faithful index &&
           not (faithful (\v -> index v . dual)))
     (fail "Variance must preserve both directions exactly once")
+  -- A dictionary index stays rigid through local quantification and a
+  -- genuine constructor with the same printed spelling cannot capture it.
+  let owner = singletonName 'F'
+      indexName = singletonName 'i'
+      indexTy = App (ClassParameter owner indexName) []
+      literal = App (Con (Constructor "F.i" Type [])) []
+  unless (indexTy /= literal && renderTy indexTy == renderTy literal &&
+          indexTy /= App (ClassParameter (singletonName 'G') indexName) [] &&
+          kindOf [] indexTy == Right Type &&
+          isLeft (kindOf [] (App (ClassParameter owner indexName) [literal])))
+    (fail "Class parameter conflated with a type constructor or another class")
   let x = Variable "x"
       a = singletonName 'a'
       v = App (Var a) []

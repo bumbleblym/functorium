@@ -73,6 +73,7 @@ coordinates owners (Quant Universal bs cs body) =
         fixed (Fix Least n rhs) = rhs == tensor Sum (unit Product) (tensor Product a (App (Var n) []))
         fixed (App (Former Fun) [k,b]) = b == a && index k
         fixed k = constant k
+        constant (App ClassParameter{} []) = True
         constant (App (Con _) args) = null args || args == [App (Var t) []]
         constant _ = False
         index (App (Former Fun) [l,r]) = index l && index r

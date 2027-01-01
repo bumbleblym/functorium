@@ -45,7 +45,7 @@ displaySignature owners args ty = T.renderTy . snd . T.splitUniversal $ go True 
     go _ env (App h xs) =
       let mapped = case h of
             Var v -> M.lookup (T.nameText v) env
-            Con c -> M.lookup (T.constructorName c) fixed
+            ClassParameter _ param -> Just param
             _ -> Nothing
       in App (maybe h Var mapped) (map (go False env) xs)
     go _ env (Fix k n body) =

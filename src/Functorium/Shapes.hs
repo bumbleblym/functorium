@@ -94,6 +94,7 @@ classify graph owner source@(Quant Universal bs cs body) =
       where
         tys = nub (parts body)
         constants = filter rigid tys
+        rigid (App ClassParameter{} []) = True
         rigid (App (Con _) xs) = null xs || xs == [App (Var f) []]
         rigid _ = False
         indices = filter index tys
