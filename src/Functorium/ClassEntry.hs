@@ -12,6 +12,7 @@ import Functorium.Reification (term)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
+import Functorium.Constructors (reifiedConstructor)
 import Functorium.Contexts (notCompared)
 import Functorium.Declarations
 import Functorium.Law.Author
@@ -92,7 +93,7 @@ attachDescriptions d notes = do
 classEntry :: C.ClassId -> [Note] -> ([C.Law] -> C.Documentation) -> (C.ConceptId,C.Concept)
 classEntry = classEntryWith [] []
 
-data Layout = WrapContext | AlignMethods | WrapMethods | TightCommas deriving Eq
+data Layout = WrapContext | AlignMethods | WrapMethods | TightCommas | LocalFamilies deriving Eq
 
 classEntryWith :: [Layout] -> [(TH.Name,TH.Exp)] -> C.ClassId -> [Note]
                -> ([C.Law] -> C.Documentation) -> (C.ConceptId,C.Concept)
@@ -132,9 +133,17 @@ classEntryWith options defaults key notes make =
     pad label | AlignMethods `elem` options = Text.justifyLeft width ' ' label
               | otherwise = label
     width = maximum [Text.length label | (_,label,_) <- selected]
-    pretty (Quant Universal _ cs t) = layout (renderTy (Quant Universal [] cs t))
-    pretty t = layout (renderTy t)
-    layout = wrap . commas . Text.replace "Contra.Rep" "Rep"
+    pretty (Quant Universal _ cs t) = prettyBody (Quant Universal [] cs t)
+    pretty t = prettyBody t
+    prettyBody = wrap . commas . renderTy . localise
+    -- Select only this declaration's associated families by GHC identity.
+    locals = [(c,occurrence n) | LocalFamilies `elem` options, Associated n _ _ <- associatedTypes d,
+                                 Just c <- [reifiedConstructor n]]
+    localise (App (Con c) ts) | Just label <- lookup c locals =
+      App (Con c { constructorName = label }) (map localise ts)
+    localise (App h ts) = App h (map localise ts)
+    localise (Quant q bs cs t) = Quant q bs (map (fmap localise) cs) (localise t)
+    localise (Fix q n t) = Fix q n (localise t)
     wrap | WrapMethods `elem` options =
              Text.replace " => " " =>\n    "
          | otherwise = id

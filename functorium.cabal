@@ -72,7 +72,7 @@ test-suite catalogue-test
   main-is: Main.hs
   other-modules: Timing, Checked, Duality, Finite, Kinds, Laws, Printer, Reduction, Signatures
   build-depends:
-    functorium, text,
+    functorium, text, template-haskell,
     containers >=0.6 && <0.9
 
 test-suite evidence

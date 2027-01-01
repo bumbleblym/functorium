@@ -1,17 +1,19 @@
-{-# LANGUAGE GADTs, OverloadedStrings #-}
+{-# LANGUAGE GADTs, OverloadedStrings, TemplateHaskell #-}
 -- Signature fixtures use the shared compiled index. Avoid inlining each expected type.
 {-# OPTIONS_GHC -O0 #-}
 
 module Signatures (checkSignatures) where
 
-import Control.Monad (forM_)
+import Control.Monad (forM_, mzero, mplus)
+import Control.Applicative (empty, (<|>))
+import qualified Language.Haskell.TH as TH
 import Data.Either (isLeft)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Functorium as C
 import Functorium.Constructors (known, origin, directionalWitnesses)
-import Functorium.ClassEntry (Note (..), classEntry, attachDescriptions, resolveIdentifier, resolveLaw, Reference (..), method, fnId, (.:.))
+import Functorium.ClassEntry (Note (..), classEntry, classEntryWith, attachDescriptions, resolveIdentifier, resolveLaw, Reference (..), method, fnId, (.:.))
 import Functorium.Law (LawF (Law), Conclusion (..), Term (..), Premise (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Functorium.Declarations as D
@@ -270,12 +272,22 @@ checkInstances = do
   let article c = C.documentation (C.concepts C.catalogue Map.! C.Class c)
       regenerate c = C.definition . C.documentation . snd $
         classEntry c [] (const (article c) { C.definition = "  type Forged f\n  mzero = forged" })
-  check "defaults and associated families cannot be supplied by documentation prose" $
+  check "defaults follow the quoted method and function, independently of documentation prose" $
     let bare = regenerate C.MonadPlus
         full = C.definition (article C.MonadPlus)
-    in not ("mzero =" `Text.isInfixOf` bare || "Forged" `Text.isInfixOf` bare) &&
-       all (`Text.isInfixOf` full) ["mzero = empty","mplus = (<|>)"] &&
-       all (Text.isInfixOf "type Rep f" . regenerate) [C.Representable,C.ContraRepresentable]
+        altered = C.definition . C.documentation . snd $
+          classEntryWith [] [('mzero,TH.VarE 'mempty)] C.MonadPlus [] (const (article C.MonadPlus))
+        defaultsOf text = [ (Text.filter (`notElem` ("()"::String)) lhs, Text.filter (`notElem` ("()"::String)) rhs)
+                          | line <- Text.lines text, [lhs,"=",rhs] <- [Text.words line] ]
+        relation pairs = [(Text.pack (TH.nameBase l),Text.pack (TH.nameBase r)) | (l,r) <- pairs]
+    in null (defaultsOf bare) && not ("Forged" `Text.isInfixOf` bare) &&
+       defaultsOf full == relation [('mzero,'empty),('mplus,'(<|>))] &&
+       defaultsOf altered == relation [('mzero,'mempty)]
+  check "only the local rendering option shortens a qualified associated type" $
+    let family = C.ContraRepresentable
+        long = regenerate family
+        short = C.definition (article family)
+    in long /= short && all (Text.isInfixOf "type Rep f") [long,short,regenerate C.Representable]
   let pairRows c = [i | i <- rows c,D.headKey i == Just ["(,) a"]]
       req c x = D.Requires [] [] (Class (D.className c) [v x])
       sample args cs = D.InstanceDecl cs C.Apply [App (Former (Tensor Product)) (map v args)]

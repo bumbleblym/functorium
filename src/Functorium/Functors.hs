@@ -13,7 +13,7 @@ import Data.List.NonEmpty (NonEmpty)
 import Language.Haskell.TH (Type (..))
 import Data.Monoid (Endo)
 import Functorium.Reification (StoreT, WrappedFunctor)
-import Functorium.ClassEntry (note, var, classEntry)
+import Functorium.ClassEntry (note, var, classEntry, Layout (LocalFamilies), classEntryWith)
 
 entries :: [(ConceptId, Concept)]
 entries =
@@ -532,7 +532,7 @@ entries =
         , detail = "The 2 constraints use different functors. The adjunction for products and functions gives currying with the arguments exchanged."
         })
     )
-  , ( classEntry ContraRepresentable
+  , ( classEntryWith [LocalFamilies] [] ContraRepresentable
         [ note [ConT ''Predicate] "A predicate sends each input to a Boolean."
         , note [ConT ''Op `AppT` var 'a'] "Each input produces a result of type r."
         ] (\canonical -> Documentation
