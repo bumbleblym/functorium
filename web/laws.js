@@ -236,7 +236,7 @@ export function projectViews(data) {
           axes:t.scope?.axes,domain:t.domain ?? 'The test uses the following input.',code:t.code,result:t.result})
     }
   }
-  const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources,lawSets,lawCredits)
+  const atlas = projectInteractions(data.atlas,concepts,lawCases,lawSources,lawSets,lawCredits,data.origins)
   const slots = instantiate(data,byOwner,env,methods)
   return {...data,reports,atlas,concepts,lawSources,lawCredits,lawSets,lawCases,proposalCases,slots,
     lawRecord:{packages:[...packages.values()],documents,unread:data.lawBook.pending}}
@@ -386,7 +386,7 @@ export function witnessResult({left,right,scope}) {
   return scope.kind === 'proof' ? 'Proved' : 'Checked'
 }
 
-function projectInteractions(source,concepts,observations,sources,sets,credits) {
+function projectInteractions(source,concepts,observations,sources,sets,credits,origins) {
   const resolve = (id,name) => (concepts[id]?.laws ?? sets.find(s=>s.id===id)?.conditions)?.find(l=>l.name===name)
   const participants = law => law.identifiers.filter(r=>r.kind==='method' && !r.instance).map(r=>r.class)
   const at = (head,ref) => {
@@ -403,7 +403,8 @@ function projectInteractions(source,concepts,observations,sources,sets,credits) 
     const status = carrier ? statuses[carrier.finding] :
       ['Counterexample','Proved','Checked','Sampled','Vacuous'].find(s=>rows.some(t=>t.result===s)) ?? 'Open'
     const best = rows.find(t=>t.result===status)
-    return {law:ref,claim:law.equation,witness:best,status,instance:instance.type}
+    return {law:ref,claim:law.equation,witness:best,status,instance:instance.type,
+      sourceRefs:carrierSources(origins,ref,head)}
   }
   const interactions = source.interactions.map(i => {
     const read = ref => at(i.instance,ref)

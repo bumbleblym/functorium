@@ -1,6 +1,6 @@
 import { catalogue, entries, lawAddress, atlas, operations, operationsOf, providersOf, slices } from './data.js'
 import { byId, charts } from './space.js'
-import { prose, testDomain, classLabel, esc, highlight, lawMarkup, list } from './markup.js'
+import { prose, judgementLinks, testDomain, classLabel, esc, highlight, lawMarkup, list } from './markup.js'
 import { icon } from './icons.js'
 
 const link = id => `<button class="tag" data-go="${esc(id)}">${classLabel(id)}</button>`
@@ -34,7 +34,7 @@ export function restatements(id) {
 
 // Keep the tested input and both results separate all the way from the
 // observation. A counterexample has no bearing on an unrelated instance.
-export function lawEvidence({law, claim, witness, status, instance}) {
+export function lawEvidence({law, claim, witness, status, instance, sourceRefs}) {
   const assessment = {
     Checked: 'holds on all tested inputs',
     Counterexample: 'fails in the following example',
@@ -52,7 +52,7 @@ export function lawEvidence({law, claim, witness, status, instance}) {
     (code ? '<pre>'+esc(code)+'</pre>' : '')
   return `<div class="opEvidence"><p>For <b class="typ">${esc(instance)}</b>, the law “${esc(law.lawName.replaceAll(' · ',' — '))}” ${assessment}.</p>
     <pre class="law">${esc(claim)}</pre>${result}
-    ${witness?.support?.contents ? '<blockquote>'+esc(witness.support.contents)+'</blockquote>' : ''}</div>`
+    ${witness?.support?.contents ? '<blockquote>'+esc(witness.support.contents)+'</blockquote>' : ''}${judgementLinks(sourceRefs)}</div>`
 }
 
 const failures = operation => atlas.disagreements.filter(d => d.operation === operation)

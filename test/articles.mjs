@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { orionArticle, geminiArticle, guideArticle } from '../dist/articles.js'
 import { catalogue, entries, contrasts, lawLocations, lawAddress } from '../dist/data.js'
-import { candidates } from '../dist/hierarchy.js'
+import { candidates, proposalClaims } from '../dist/hierarchy.js'
 import { esc } from '../dist/markup.js'
 
 const page = (selected,layer='current') =>
@@ -110,3 +110,24 @@ function checkDescription(description) {
 for(const {instances} of Object.values(entries))
   for(const [,description] of instances)if(description)checkDescription(description)
 assert.throws(()=>checkDescription('Maps over each element.'),/fragmentary instance note/)
+
+// A carrier verdict, model result and interaction must all be able to
+// disclose the exact judgement without loading a journey.
+{
+  const {lawEvidence} = await import('../dist/atlas.js')
+  const check = (html,refs) => {
+    assert(refs.length)
+    for(const [address,revision] of refs)
+      assert(html.includes(esc(JSON.stringify([address,revision]))),'Unlinked judgement '+address)
+  }
+  const trials = catalogue.atlas.interactions.flatMap(i=>[
+    ...i.laws,...[i.binary,i.unit].filter(Boolean).flatMap(t=>[t.section,t.retraction])])
+  for(const t of trials) check(lawEvidence(t),t.witness?.sourceRefs??t.sourceRefs)
+  const proposal = catalogue.proposalCases.find(t=>t.key.startsWith('class/'))
+  const claim = [...proposalClaims()].find(p=>p.key===proposal.key)
+  check(page(claim.ids[0],'proposed'),proposal.sourceRefs)
+  const evidence = catalogue.lawCases.find(t=>t.law.lawOwner.class)
+  const html=page(evidence.law.lawOwner.class)
+  check(html,evidence.sourceRefs)
+  assert.throws(()=>check(html.replaceAll(evidence.sourceRefs[0][0],'wrong'),evidence.sourceRefs),/Unlinked judgement/)
+}

@@ -1,6 +1,6 @@
 // The page renderers are independent of the browser's interaction state.
 import { icon } from './icons.js'
-import { prose, numerals, sentence, list, evidenceText, shapeRow, classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
+import { prose, numerals, sentence, list, evidenceText, shapeRow, judgementLinks, classLabel, codeBlock, esc, fmt, lawMarkup, domainDetails, referenceText } from './markup.js'
 import { operationTitle, compareMethods, operationDetails, provisionGraph } from './atlas.js'
 import { catalogue, separators, operations, entries, pairings, structuralLinks, contrasts, sourceRoots, papers, lawCredits, lawAddress, citationTitle, edition, targetLink, pinLink, quotesFor } from './data.js'
 import { modelLabel, proposalClaim, supportLabels, proposalDetails, adjunctionDetails } from './hierarchy.js'
@@ -673,7 +673,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
           'describes this common definition.</p><pre>fail _ = mzero</pre><p>')+'</p>' : '') +
         (reason ? '<p>'+reason+'</p>' : '')+'</li>'
     }
-    const results = carriers.map(({instance,level,finding}) => {
+    const results = carriers.map(({instance,level,finding,sourceRefs}) => {
       const label = {
         Falsified:'Fails',LazyOnly:'Agrees only up to laziness',SampleOnly:'Agrees in the sample',
         GenericAgreement:'Agrees on the tested shapes',Vacuous:'Has no distinct test inputs',
@@ -681,7 +681,7 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
       }[finding]
       const detail = rows.find(t=>t.instance===instance && t.result===level)
       return `<li data-finding="${esc(finding)}">The verdict for <code>${esc(instance)}</code> is “<b>${esc(label)}</b>”.` +
-        (detail ? inputMarkup(detail) : '') + '</li>'
+        (detail ? inputMarkup(detail) : '') + judgementLinks(sourceRefs) + '</li>'
     })
     const failures = rows.filter(r => r.outcome === 'Differs')
     const matches = rows.filter(r => r.outcome === 'Agrees')

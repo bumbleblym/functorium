@@ -1,9 +1,9 @@
 import { glide, prepareWheel, stopWheel } from './transit.js'
 import { questions } from './questions.js'
-import { catalogue, pinLink } from './data.js'
-import { inventory, findingPassage, citation, journey, levelKinds } from './findings.js'
+import { catalogue, judgedPassage } from './data.js'
+import { inventory, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
-import { prose, esc, numerals } from './markup.js'
+import { prose, esc, numerals, judgementList } from './markup.js'
 import { icon } from './icons.js'
 import { statuses, dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, vessel, navigate, constellation, horizon, duration, ease } from './stations.js'
 
@@ -111,16 +111,8 @@ function fold(r,byId){
 // Populate source text only when requested. It may include the same
 // law under several pins and a separate judgement at each publication.
 export function sourcePassages(row) {
-  function render(ref) {
-    const {pin,firstLine,passage,rationale,date}=findingPassage(ref)
-    const link=pin&&pinLink(pin,undefined,firstLine,passage)
-    const origin=link?'<a class="findingSource" href="'+esc(link[1])+'">'+esc(link[0])+' ↗︎</a>':'Functorium · '+esc(date)
-    const [address,revision]=ref
-    return '<li>'+origin+'<small>Passage <code>'+esc(address)+'</code> · Judgement '+revision+
-      '</small><blockquote>'+esc(passage??rationale)+'</blockquote></li>'
-  }
   return [row,...row.children].map(r=>{
-    const list='<ul>'+r.sourceRefs.map(render).join('')+'</ul>'
+    const list=judgementList(r.sourceRefs,judgedPassage)
     return row.children.length?'<details><summary>'+esc(r.heading)+'</summary>'+list+'</details>':list
   }).join('')
 }

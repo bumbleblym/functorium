@@ -1,8 +1,8 @@
 import { catalogue, classParents, operations, pinLink } from './data.js'
-import { prose, numerals, sentence, list, trialDomain, codeBlock, esc, testDomain, domainDetails, referenceText } from './markup.js'
+import { prose, judgementLinks, numerals, sentence, list, trialDomain, codeBlock, esc, testDomain, domainDetails, referenceText } from './markup.js'
 import guide from './guide.json' with { type: 'json' }
 
-import { proposalIndex, edgeKey } from './facts.js'
+import { proposalIndex, edgeKey, uniqueRefs } from './facts.js'
 const { hierarchy } = catalogue
 const { bases, candidates, retired, adjunctions, familySources, claims, rationales, optics, proposedOn } = proposalIndex(catalogue,pinLink)
 export { bases, candidates, retired }
@@ -125,7 +125,7 @@ const modelNames = {
   'Annihilating Maybe':'Annihilating Maybe keeps the first value only when both are present.',
   Exclusive:'Exclusive discards 2 successes and keeps a single success.',
 }
-function modelDetails(heads,tests) {
+function modelDetails(heads,tests,sources) {
   if (!heads) return tests.map(({scope,ok,result,domain,code,model})=>'<p>The result for <code>'+
     esc(modelLabel(model))+'</code> is <strong>'+esc(result ?? (ok?'Sampled':'Counterexample'))+'</strong>. '+
     explanation(scope)+'</p>'+testDomain(domain,code)).join('')
@@ -148,7 +148,7 @@ function modelDetails(heads,tests) {
         const scope = t.law ? 'The test uses the “'+esc(t.scope.replaceAll(' · ',' — '))+'” law.' : explanation(t.scope)
         return '<p>'+scope+'</p>'+(rows.length>1?'<p>The result was “'+esc(t.result)+'”.</p>':'')+
           testDomain(t.domain,t.code)+domainDetails(t.axes)
-      }).join('')+'</div>'
+      }).join('')+judgementLinks(uniqueRefs([...sources.map(s=>s.sourceRef),...rows.flatMap(t=>t.sourceRefs)]))+'</div>'
   }).join('')
 }
 
@@ -243,7 +243,7 @@ export function proposalDetails(id,article) {
         ${ops.length ? derived ? '<p>The proposal derives the following operation.</p>'+ops.map(op=>'<pre>'+op+'</pre>').join('') :
           '<p>The 2 classes share '+list(ops)+'.</p>' : ''}
         ${[...terms].map(eq=>'<pre>'+esc(eq)+'</pre>').join('')}
-        ${modelDetails(assessment[3],tests)}
+        ${modelDetails(assessment[3],tests,sources)}
         ${sources.map(source).join('')}
         ${other ? button(other) : ''}
       </div></details>`

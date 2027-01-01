@@ -129,3 +129,21 @@ export function lawMarkup({ spans, identifiers, equation }) {
     return `<span class="${style}" data-ref="${esc(ref.kind)}" title="${esc(label)}">${esc(text)}</span>`
   }).join('')
 }
+
+// Store only the links in a folded result. The quotations themselves
+// stay in the common reading until the reader opens the disclosure.
+export function judgementLinks(refs) {
+  if (!refs?.length) return ''
+  return '<details data-judgements="'+esc(JSON.stringify(refs))+'"><summary>Source passages</summary></details>'
+}
+
+export function judgementList(refs,resolve) {
+  function render(ref) {
+    const {link,passage,rationale,date}=resolve(ref)
+    const origin=link?'<a class="findingSource" href="'+esc(link[1])+'">'+esc(link[0])+' ↗︎</a>':'Functorium · '+esc(date)
+    const [address,revision]=ref
+    return '<li>'+origin+'<small>Passage <code>'+esc(address)+'</code> · Judgement '+revision+
+      '</small><blockquote>'+esc(passage??rationale)+'</blockquote></li>'
+  }
+  return '<ul>'+refs.map(render).join('')+'</ul>'
+}

@@ -66,6 +66,10 @@ export function findingPassage([address,revision]){
   if(!source||source.sourceRef[1]!==revision)throw Error('Unknown finding judgement '+address)
   return source
 }
+export function judgedPassage(ref) {
+  const p=findingPassage(ref)
+  return {...p,link:p.pin&&pinLink(p.pin,undefined,p.firstLine,p.passage)}
+}
 // Inverse of the Written relation. Deduplicate source locations, retaining
 // every independent quotation in the source itself.
 export const lawLocations = new Map()

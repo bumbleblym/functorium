@@ -1,9 +1,9 @@
 import { findingViews, childrenOf } from './model.js'
 import { icon } from './icons.js'
-import { esc } from './markup.js'
+import { esc, judgementList } from './markup.js'
 import { bindSheetGestures } from './sheet.js'
 import { byId, pairFor, vertices } from './space.js'
-import { separators, operations, providersOf, slices, entries, contrasts, pinLink, quotesFor } from './data.js'
+import { separators, operations, providersOf, slices, entries, contrasts, pinLink, quotesFor, judgedPassage } from './data.js'
 import { compactLayout, nodeW, nodeH, branchesFor, branchFrame, nearbyFrame } from './branches.js'
 import { candidates, hasLayers, retired } from './hierarchy.js'
 import { pages, pageById, libraries, slotOf, locate, unionOf, graphLayer, readRoute, writeRoute } from './model.js'
@@ -155,6 +155,11 @@ window.addEventListener('resize',hideQuote)
 // Graph changes and comparisons rebuild many collapsed panels. Materialise
 // the quotations once per panel, including on keyboard and scripted opens.
 document.addEventListener('toggle', ({ target }) => {
+  const refs=target.dataset.judgements
+  if (refs && target.open) {
+    target.insertAdjacentHTML('beforeend',judgementList(JSON.parse(refs),judgedPassage))
+    delete target.dataset.judgements
+  }
   const id = target.dataset.readings
   if (!id || !target.open) return
   target.insertAdjacentHTML('beforeend', workspace.readingBody(entries[id].readings))
