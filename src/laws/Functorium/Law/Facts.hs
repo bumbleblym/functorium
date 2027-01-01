@@ -2,7 +2,7 @@
 -- These generic interchange codecs run once per build. Avoid specialising Aeson.
 {-# OPTIONS_GHC -O0 #-}
 module Functorium.Law.Facts
-  ( Authored, Normal(..), Proposition(..), Row(..), Credit(..), Attitude(..), Polarity(..)
+  ( Authored, interpretRecord, Normal(..), Proposition(..), Row(..), Credit(..), Attitude(..), Polarity(..)
   , compile, intern, project, indexRecord, conflict, agreement, Agreement(..) ) where
 
 import Control.Monad (unless,forM_)
@@ -15,21 +15,24 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
 import Data.Traversable (mapAccumL)
+import qualified Functorium.Law.Record as R
 import Functorium.Law.Reading
 import Functorium.Declarations (classLabel)
+import Functorium.Identifiers (ClassId)
 import qualified Functorium.ProposalEvidence as P
 import GHC.Generics (Generic)
 
 -- A signed proposition is (polarity, proposition). Intern the unsigned
 -- part, so contradictory testimony and failed trials meet in one row.
 data Proposition = LawAt LawRef Extent Precision | Hierarchy Proposal | ModelAt Text Text
+                 | MethodType ClassId Text | InstanceAt ClassId [Text]
   deriving (Eq,Ord,Show,Generic)
 data Credit = Credit
   { attitude :: Attitude, polarity :: Polarity, review :: Maybe Review
   , witness :: Maybe Text, original :: Maybe (Provenance,LawKind)
   , about :: Maybe (M.Map Text Text), disposition :: Maybe Disposition } deriving (Eq,Show,Generic)
 
--- The source owns the words, locations, references and coverage notes.
+-- These are derived projections. No inline passage is accepted as input.
 data WordsAt = WordsAt { quotationTextAt :: Text, position :: Maybe Site
                        , references :: [(Target,Text)], coverageNotes :: [ReadingItem] }
   deriving (Eq,Show,Generic)
@@ -41,16 +44,36 @@ data Row = Row { proposition :: Proposition, attributions :: [(Int,Credit)], evi
 data Normal = Normal { readings :: [Reading WordsAt], propositions :: [Row], pending :: [(Text,Pin)] }
   deriving (Eq,Show,Generic)
 
-instance FromJSON Authored where
-  parseJSON = withObject "reading" $ \o -> do
-    unless (length o == 2) (fail "Only readings and pending pins may be authored")
-    Authored <$> o .: "readings" <*> o .: "unread"
-instance FromJSON Inline where
-  parseJSON = withObject "passage" $ \o -> do
-    loc <- o .:? "site"
-    unless (length o == maybe 4 (const 5) loc) (fail "Unknown passage field")
-    Inline <$> (WordsAt <$> o .: "quotationText" <*> pure loc <*> o .: "references" <*> o .: "notes")
-           <*> o .: "attributions"
+-- Resolve provenance before interning propositions. In particular, a
+-- reference, coverage note or judgement on a rejected instance cannot be
+-- silently dropped by an assertion-only join.
+interpretRecord :: R.Record -> [R.Batch (Proposition,Credit)] -> Parser Authored
+interpretRecord record batches = do
+  resolved <- R.resolve record batches
+  rs <- traverse (traverse interpretWindow) resolved
+  pure (Authored rs (R.unread record))
+  where
+    interpretWindow (w,R.Revision _ _ claimsAt) = do
+      let key = R.address w
+          add s (claims,refs,notes) = case s of
+            R.Assertion a -> (a:claims,refs,notes)
+            R.Reference target why -> (claims,(target,why):refs,notes)
+            R.Coverage note -> (claims,refs,note:notes)
+          (cs,links,ns) = foldr add ([],[],[]) claimsAt
+      -- Validate the inverse at the judgement address, before any
+      -- experiments can add evidence to a proposition.
+      entities <- mapM interpret cs
+      let allItems = entities ++ map (uncurry Refers) links ++ ns
+      unless (length (nub allItems) == length claimsAt && all coverage ns)
+        (fail ("Lost or duplicate statement at " ++ show key))
+      pure (Inline (WordsAt (R.quotationText w) (R.site w) links ns) cs)
+
+coverage :: ReadingItem -> Bool
+coverage Outside{} = True
+coverage Omitted{} = True
+coverage Summary{} = True
+coverage Explains{} = True
+coverage _ = False
 
 instance ToJSON Proposition where toJSON = genericToJSON opts
 instance FromJSON Proposition where parseJSON = genericParseJSON opts
@@ -120,15 +143,10 @@ project index = do
       bySource = M.fromListWith (flip (++))
         [(i,[(p,c)]) | Row p cs _ _ <- rows, (i,c) <- cs]
       items (i,WordsAt t loc refs notes) = do
-        unless (all note notes) (fail "Only coverage notes belong here")
+        unless (all coverage notes) (fail "Only coverage notes belong here")
         cs <- mapM interpret (M.findWithDefault [] i bySource)
         xs <- maybe (fail "Empty passage") pure (NE.nonEmpty (cs ++ map (uncurry Refers) refs ++ notes))
         pure (t,loc,xs)
-      note Outside{} = True
-      note Omitted{} = True
-      note Summary{} = True
-      note Explains{} = True
-      note _ = False
       external x = do
         (t,at,xs) <- items x
         maybe (fail "Missing quotation site") (\l -> pure (Passage t l xs)) at
@@ -182,6 +200,8 @@ project index = do
 -- accepted as an authored assertion or published as an independent fact.
 interpret :: (Proposition,Credit) -> Parser ReadingItem
 interpret (p,Credit mode sign reviewed link own versions verdict) = case p of
+  MethodType c k -> pure (StatedType c k)
+  InstanceAt c h -> pure (StatedInstance c h)
   Hierarchy UsesWitness{} -> fail "A witness belongs to an attribution"
   Hierarchy claim -> pure (Proposes claim)
   ModelAt k m | Just w <- link, w /= modelId k m ->
@@ -217,15 +237,15 @@ indexRecord record cases = indexFrom (Authored (map source (recordReadings recor
     source (LocalReading _) = LocalReading
       [inline t Nothing (toList ds) <$ stamp | EditorialStatement t ds stamp <- ourStatements record]
     source r = fmap (\(Passage t l ds) -> inline t (Just l) (toList ds)) r
-    inline t loc ds = Inline (WordsAt t loc [(k,v) | Refers k v <- ds] (filter note ds))
+    inline t loc ds = Inline (WordsAt t loc [(k,v) | Refers k v <- ds] (filter coverage ds))
                              [a | d <- ds, Just a <- [attribute d]]
-    note Refers{} = False
-    note d = case attribute d of Nothing -> True; _ -> False
     heads = Heads . sort . map namedKey . toList
     carriers = M.fromList [(caseSupport t,caseInstance t) | t <- cases]
     carrier w = Heads [M.findWithDefault [] w carriers]
     plain = Credit States Holds Nothing Nothing Nothing Nothing Nothing
     attribute d = case d of
+      StatedType c k -> Just (MethodType c k,plain)
+      StatedInstance c h -> Just (InstanceAt c h,plain)
       Proposes (UsesWitness k w role) -> Just (ModelAt k (T.unwords (M.findWithDefault [] w carriers)),
         plain { polarity = if role == Witness then Holds else Fails, witness = Just w })
       Proposes x -> Just (Hierarchy x,plain)

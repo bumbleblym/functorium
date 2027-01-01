@@ -541,6 +541,8 @@ export function readingBody(readings) {
   function detail({ kind, contents }) {
     if (kind === 'written') return lawAddress(contents).join(' — ').replaceAll(' · ',' — ')
     if (kind === 'proposes') return 'Hierarchy proposal'
+    if (kind === 'statedType') return 'Type of '+contents.join('.')
+    if (kind === 'statedInstance') return 'Instance of '+contents[0]+' for '+contents[1].join(' ')
     const [who, why] = contents
     if (kind === 'refers') return 'See ' + address(who) + '. ' + why
     return (kind === 'outside' ? 'Outside the logic' : 'Omitted') + ' — ' +

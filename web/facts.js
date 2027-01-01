@@ -89,6 +89,8 @@ export function sourceViews(data) {
       if (p.kind==='hierarchy') {
         items.push(tagged('proposes',p.contents))
       }
+      else if (p.kind==='methodType') items.push(tagged('statedType',p.contents))
+      else if (p.kind==='instanceAt') items.push(tagged('statedInstance',p.contents))
       else if (model) {
         items.push(tagged('models',[owner,extent,positive?'Witness':'Contrast']))
       } else if (p.kind!=='lawAt') throw Error('Unknown proposition')

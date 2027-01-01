@@ -34,12 +34,12 @@ import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as Text
 import GHC.Generics (Generic)
-import Functorium.Declarations (ClassDecl (..), declarations, methodLabel, packageVersions, sourceVersions)
+import Functorium.Declarations (ClassDecl (..), headKey, declarations, methodLabel, packageVersions, sourceVersions)
 import Functorium.Law.Syntax (LawSetId (..), LawF (premises, terms), Premise (Assuming), Term ((:@)))
 import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, parseName)
 
--- The authoring unit is one reading. Package groups and the flat index are
--- projections. Only the publisher supplies versions for release-relative pins.
+-- This tree is the interpreted projection. Each stored reading and its
+-- re-export pins carry the edition actually reviewed.
 -- A design date is a terminus ante quem. A repository date is the
 -- author date of the linked first statement, even after a rename.
 data IntroductionBasis = FirstCommit Text | DesignNotes deriving (Eq,Ord,Show,Generic)
@@ -103,7 +103,7 @@ pinKinds :: [Text]
 pinKinds = [Text.pack (constructorTagModifier opts (showConstr c)) |
             c <- dataTypeConstrs (dataTypeOf (undefined :: Pin))]
 
-data DocumentLocation = Section Text | Page Int | Equation Text
+data DocumentLocation = Section Text | Page Int | Equation Text | File Text
   deriving (Eq,Ord,Show,Generic)
 data Citation = Citation { title :: Text, authors :: [Text], year :: Maybe Int, url :: Text }
   deriving (Eq,Ord,Show,Generic)
@@ -162,6 +162,7 @@ data ReadingItem = Proposes Proposal | Written LawRef Wording Review | Refers Ta
                  | Original LawRef Provenance LawKind | Explains ClassId
                  | Models Text Text Expectation | ExpectationFor Text Subject Outcome [Text] | Summary ClassId
                  | Judges LawRef [Text] Disposition
+                 | StatedType ClassId Text | StatedInstance ClassId [Text]
   deriving (Eq,Ord,Show,Generic)
 data Reason = Notation Text | Restated Text | Formalised Text | Erratum Text | Interpretation Text
   deriving (Eq,Ord,Show,Generic)
@@ -379,6 +380,17 @@ inventory record = do
     Release p v -> checkPin p v
     _ -> pure ()
   check "modules" (map (modName . snd) ms) (Set.toList (moduleClosure record roots))
+  -- Resolve a declaration address to its one Ty or instance dictionary.
+  -- The compiler inventory owns the actual type and quantified context.
+  let sourcesOf = concatMap readingEntries (lawReadings record) ++ editorial record
+  forM_ sourcesOf $ \e -> case docDisposition e of
+    StatedType c name -> case [m | d <- declarations, classId d == c, m <- methods d, methodLabel m == name] of
+      [_] -> pure ()
+      _ -> Left ("Unknown or ambiguous method type: " <> name)
+    StatedInstance c h -> case [i | d <- declarations, classId d == c, i <- instanceDecls d, headKey i == Just h] of
+      [_] -> pure ()
+      _ -> Left ("Unknown or ambiguous instance: " <> Text.unwords h)
+    _ -> pure ()
   check "declarations"
     [(pkg,modName m,clsName c,sort (map fst (clsMethods c))) | (pkg,m) <- ms, c <- modClasses m]
     [(classPackage d,classModule d,classId d,sort (map methodLabel (methods d))) | d <- declarations]
@@ -492,6 +504,7 @@ portableInventory record = do
       valid (Page n) = n > 0
       valid (Section s) = nonblank s
       valid (Equation s) = nonblank s
+      valid (File path) = validPath path
   unless (all nonblank ids && ids == nub ids && nub (map pin ds) == map pin ds) (Left "Duplicate document")
   forM_ ds $ \d -> do
     let c = citation d
@@ -623,6 +636,8 @@ validateContent record book = do
           Judges r _ _ -> Map.member r bookIndex
           Explains{} -> True
           Summary{} -> True
+          StatedType _ k -> nonblank k
+          StatedInstance _ h -> not (null h) && all publicAddress h
           ExpectationFor k (LawSubject r) _ _ -> nonblank k && Map.member r bookIndex
           Models k j _ -> nonblank k && nonblank j
           _ -> False
@@ -649,6 +664,8 @@ validateContent record book = do
       unless (nonblank quote) (problem "Empty passage")
       case docDisposition e of
         Proposes{} -> pure ()
+        StatedType _ k -> unless (nonblank k) (problem "Missing method")
+        StatedInstance _ h -> unless (not (null h) && all publicAddress h) (problem "Missing instance")
         Omitted _ why q -> do
           reason why
           unless (all (\t -> nonblank t && t `Text.isInfixOf` quote) q) (problem "Missing omitted quotation")
@@ -660,6 +677,7 @@ validateContent record book = do
                 Page n -> n > 0
                 Section t -> nonblank t
                 Equation t -> nonblank t
+                File path -> validPath path
               valid dest = Map.member dest refs || Set.member dest unresolved
           unless (valid k) (problem "Unknown or imprecise reference")
         Written r force review -> do

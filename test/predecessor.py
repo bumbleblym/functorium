@@ -19,7 +19,7 @@ def check(pin, current, prior):
         raise ValueError(f"Expected the immediately preceding publication {prior}, got {pin}")
 
 
-READING = 'src/laws/readings.json'
+from record_history import check_layers, edition
 
 
 def introductions(data):
@@ -35,7 +35,7 @@ def introduced_at(commit):
     git('merge-base', '--is-ancestor', commit, 'HEAD')
 
     def names(at):
-        return set(dict(introductions(json.loads(git('show', at + ':' + READING)))))
+        return set(dict(introductions(edition(lambda path: json.loads(git('show', at + ':' + path))))))
 
     return git('show', '-s', '--format=%as', commit), names(commit) - names(commit + '^')
 
@@ -53,7 +53,7 @@ def verify_basis(name, date, basis, aliases):
 
 def check_bases():
     aliases = dict(json.loads(Path('web/renames.json').read_text()))
-    for name, row in introductions(json.loads(Path(READING).read_text())):
+    for name, row in introductions(edition(lambda path: json.loads(Path(path).read_text()))):
         verify_basis(name, row['date'], row['basis'], aliases)
 
 
@@ -371,6 +371,7 @@ if __name__ == '__main__':
         sys.exit()
     import documents
     documents.verify()
+    check_layers(git)
     check_bases()
     verify_planets(planet_editions())
     check_modules()

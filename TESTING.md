@@ -116,6 +116,9 @@ fixed while testing the other.
 In [Component checks](#component-checks) · Previous [Declarations and provisions](#declarations-and-provisions) · Next [Published views](#published-views)
 
 [Verify the changes](LAW.md#verify-the-changes) covers the source review.
+The [record history check](test/record_history.py) migrates the original
+reading from Git, reverses the migration and checks both layers for
+edits. Controls change a quote, delete a statement and fork a revision.
 The separate [source check](test/sources.py) can identify a moved passage
 at a new package version even when the library builds. Vary the passage,
 its quoted span, the rendering and the printed law independently. Check

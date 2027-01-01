@@ -1,6 +1,18 @@
 """Independent bad readings, never substitute a window authored with the quote."""
 from runpy import run_path
-check = run_path("nix/source-check.py")["check"]
+import sys
+sys.path.insert(0, "nix")
+from record import address, locations
+verify = run_path("nix/source-check.py")["check"]
+
+
+def check(record, packages):
+    for reading in record["readings"]:
+        for key, rows in locations(reading):
+            for row in rows or []:
+                row["address"] = address(key, row["site"], row["quotationText"])
+    return verify(record, packages)
+
 def package(name, root):
     return f"name: {name}\nversion: 1\nlibrary\n hs-source-dirs: {root}\n".encode()
 
@@ -8,14 +20,17 @@ def package(name, root):
 inputs = {"a": ("2", {"lib/A.hs": b"-- | new source\n-- other\ninstance C T where\n  f = id\n", "src/A.hs": b"-- | wrong root",
                       "a.cabal": package("a", "lib"), "README.md": b"intro"}),
           "owner": ("3", {"Module.hs": b"-- | theorem\n", "owner.cabal": package("owner", ".")})}
-via = {"kind": "moduleSource", "contents": ["owner", "Module"]}
-module = {"name": "A", "header": []}
-data = {"readings": [{"package": "a", "module": module}],
-        "unread": [["pkg", {"kind": "release", "contents": ["a"]}],
-                   ["manual", {"kind": "releaseFile", "contents": ["a", "README.md"]}]]}
+via = {"kind": "moduleSource", "contents": ["owner", "3", "Module"]}
+module = {"name": "A", "header": [], "sections": [], "classes": [], "functions": [], "instances": [], "additional": []}
+data = {"readings": [{"package": "a", "version": "2", "module": module}],
+        "unread": [["pkg", {"kind": "release", "contents": ["a", "2"]}],
+                   ["manual", {"kind": "releaseFile", "contents": ["a", "2", "README.md"]}]]}
 p = {"quotationText": "theorem", "site": {"firstLine": 1, "via": via}}
 module["header"].append(p)
 assert check(data, inputs) == (1, [])
+original = p["address"]
+p["quotationText"] = "theo"  # Still present, on exactly the pinned line.
+assert any(original in problem and "Review judgements" in problem for problem in verify(data, inputs)[1])
 p["quotationText"] = "new source"
 module["header"].append({"quotationText": "other", "site": {"firstLine": 1}})
 count, errors = check(data, inputs)

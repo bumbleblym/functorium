@@ -6,6 +6,7 @@ import subprocess
 import re
 import sys
 import tarfile
+from record import address, locations
 
 
 def files(path):
@@ -66,10 +67,10 @@ def check(record, packages):
         kind, args = pin["kind"], pin["contents"]
         if kind not in ("moduleSource", "release", "releaseFile"):
             return None
-        name, *rest = args
+        name, expected, *rest = args
         version, fs = packages[name]
-        if len(rest) != int(kind != "release"):
-            raise ValueError(f"{name} must follow the package set's version")
+        if version != expected or len(rest) != int(kind != "release"):
+            raise ValueError(f"{name}-{expected} must follow the package set's version {version}")
         if kind == "moduleSource":
             suffix = rest[0].replace(".", "/") + ".hs"
             if name not in directories:
@@ -99,10 +100,14 @@ def check(record, packages):
         except (KeyError, ValueError) as e:
             failures.append(f"Unread target {pin}: {e}")
     for reading in record["readings"]:
+        slots = {id(p): key for key, rows in locations(reading) for p in rows or []}
+        for p in passages(reading):
+            if p["address"] != address(slots[id(p)], p.get("site"), p["quotationText"]):
+                failures.append(f"Review judgements for {p['address']}: changed passage or subject at {slots[id(p)]}")
         if "functorium" in reading:
             continue
         if "module" in reading:
-            default = dict(kind="moduleSource", contents=[reading["package"], reading["module"]["name"]])
+            default = dict(kind="moduleSource", contents=[reading["package"], reading["version"], reading["module"]["name"]])
         else:
             default = reading["document"]["pin"]
         try:
@@ -116,16 +121,18 @@ def check(record, packages):
             try:
                 target = resolve(site.get("via", default), p in implementations)
             except (KeyError, ValueError) as e:
-                failures.append(f"{e} at line {line}: {text!r}")
+                failures.append(f"Review judgements for {p['address']}: {e} at line {line}: {text!r}")
                 continue
             if target is None:  # Reviewed at a non-package pin, including papers.
                 continue
             path, bodies = target
-            where = [start + source.count("\n", 0, m.start()) for start, source in bodies
-                     for m in re.finditer(re.escape(text), source)] if text.strip() else []
-            if line not in where:
-                reason = f"moved to line(s) {where}" if where else "missing"
-                failures.append(f"{path}:{line} {reason}: {text!r}")
+            windows = [(start + source.count("\n", 0, m.start()), m.group()) for start, source in bodies
+                       for m in re.finditer(re.escape(text), source)] if text.strip() else []
+            where = [n for n, _ in windows]
+            if not any(n == line and address(slots[id(p)], site, window) == p["address"]
+                       for n, window in windows):
+                reason = "changed" if line in where else f"moved to line(s) {where}" if where else "missing"
+                failures.append(f"{path}:{line} {reason}: {text!r}. Review judgements for {p['address']}")
             checked += 1
     for name, path in sorted(roots - seen):
         failures.append(f"Unrecorded package root {name}/{path}")

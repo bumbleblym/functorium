@@ -87,6 +87,17 @@ Does the source require it, recommend it, or simply report it? A popular
 definition can be a report. A counterexample to a required equation can
 be real without changing the obligation.
 
+Keep the [record](ARCHITECTURE.md#record) and
+[judgements](ARCHITECTURE.md#judgements) separate. For a new source,
+preserve the edition and place each quote under its subject. Use
+`locations` and `address` in the [addressing code](nix/record.py) to
+identify the quote at its site. Retain the earlier edition in the archive
+when upgrading a source. Append a review in the
+[judgement log](src/laws/judgements.json) with your name, date and
+reason. To revise an interpretation, cite the passage address and set
+`supersedes` to its current revision. Supply the complete replacement
+judgement, including the statements you intend to keep.
+
 Separate attributions from references and coverage notes. State every
 expressible part of a claim, even if the rest needs a stronger logic.
 For instance, fixed-point equations can describe solutions for `some` and

@@ -40,10 +40,13 @@ projection = either error id (eitherDecodeStrict' (fst audited) >>= parseEither 
 
 audited :: (BS.ByteString,BS.ByteString)
 audited =
-  $(do let path = "readings.json"
-       addDependentFile path
-       bytes <- runIO (BS.readFile path)
-       authored <- either fail pure (eitherDecodeStrict' bytes)
+  $(do let readLayer path = do
+             addDependentFile path
+             bytes <- runIO (BS.readFile path)
+             either fail pure (eitherDecodeStrict' bytes)
+       recordLayer <- readLayer "readings.json"
+       reviews <- readLayer "judgements.json"
+       authored <- either fail pure (parseEither (interpretRecord recordLayer) reviews)
        curated <- runIO observeBook
        positions <- runIO runShapes
        trials <- runIO runSearch

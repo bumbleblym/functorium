@@ -8,11 +8,35 @@ import Functorium.Declarations (declaration,instanceDecls,headLabel,headKey)
 import Data.List.NonEmpty (NonEmpty(..))
 import Functorium.Laws
 import qualified Functorium.Law.Facts as F
+import qualified Functorium.Law.Record as R
 import qualified Data.Map.Strict as M
 import Data.Aeson.Types (parseEither)
 
 main :: IO ()
 main = do
+  let key = R.Address "passage"
+      window = R.Window key "verbatim" Nothing
+      tree = R.Record [LocalReading [Dated "2026-01-01" Nothing Nothing window]] [] []
+      entry = R.Coverage (Summary Functor)
+      judge previous body = R.Judgement key previous body
+      batch day row = R.Batch "reader" day "reviewed the source" Nothing (row :| [])
+      begin = batch "2026-01-01" (judge Nothing (entry :| []))
+      revise n = batch "2026-01-02" (judge (Just n) (R.Coverage (Explains Functor) :| []))
+      audit t = parseEither (F.interpretRecord t)
+      bad = isLeft . audit tree
+      empty = R.Record [] [] []
+      history :: [R.Batch (F.Proposition,F.Credit)]
+      history = [begin,revise 1]
+  unless (all bad [[],[begin,begin],[revise 1],[begin,revise 2],history ++ [revise 1],
+          [begin,(revise 1) {R.date="2025-01-01"}],[begin {R.reviewer=""}],[begin {R.reason=""}],
+          [batch "2026-01-01" (judge Nothing (entry :| [entry]))],
+          [batch "2026-01-01" (judge Nothing (R.Coverage (Proposes (Retire "X" [])) :| []))]] &&
+          isLeft (audit empty [begin]) && isLeft (audit tree {R.archive=R.readings tree} [begin]))
+    (fail "Invalid revision or lost statement passed the reading audit")
+  case parseEither (R.resolve tree) history of
+    Right [LocalReading [Dated _ _ _ (w,R.Revision 2 _ (R.Coverage (Explains Functor) :| []))]]
+      | w == window -> pure ()
+    _ -> fail "The latest judgement must resolve to the original verbatim passage"
   unless shapeControl (fail "Count, position and dependent family controls failed")
   -- Resolve the coherence equations by the methods related, then check
   -- coverage by full owner and name. Two sets can have the same title.
@@ -38,6 +62,18 @@ main = do
   let claims = [(LawRef who (name l),equation l) | (who,_,ls) <- book, l <- ls]
       check = validateReadings bookRecord
   either (fail . show) pure (check claims)
+  let accepts fact = validateReadings bookRecord
+        {ourStatements=ourStatements bookRecord ++
+          [EditorialStatement "Declaration test" (fact :| []) (Dated "2026-12-31" Nothing Nothing ())]} claims
+  unless (accepts (StatedType Functor "fmap") == Right () &&
+          isLeft (accepts (StatedType Functor "pure")) &&
+          isLeft (accepts (StatedInstance Functor ["Missing.Instance"])))
+    (fail "Statement did not resolve uniquely at its declaring class")
+  let atFile file = validateReadings bookRecord {recordReadings=map place (recordReadings bookRecord)} claims
+        where place (DocumentReading d@Document{pin=ReleaseFile{}}) = DocumentReading d
+                {entries=[(File file,ps) | (_,ps) <- entries d]}
+              place r = r
+  unless (isLeft (atFile "../other")) (fail "A file location must stay inside its source")
   (subject,_):_ <- pure claims
   let expected = [(subject,[h],1,Nothing) | h <- ["A","B"]]
       at n = [(subject,["A"],1),(subject,["B"],n)]

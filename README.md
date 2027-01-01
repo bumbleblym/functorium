@@ -118,7 +118,8 @@ ghc-pkg list
 cabal repl lib:functorium-laws
 ```
 
-After saving a change to [the readings](src/laws/readings.json), reload
+After changing the [record](src/laws/readings.json) or
+[judgements](src/laws/judgements.json), reload
 the dependent module in GHCi. Check that `Functorium.Laws` recompiles
 and its reading audit passes. Force the projection and inspect the
 observation count.

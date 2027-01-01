@@ -10,7 +10,7 @@ maintainer:    bumbleblym@users.noreply.github.com
 homepage:      https://bumbleblym.github.io/functorium/
 bug-reports:   https://github.com/bumbleblym/functorium/issues
 build-type:    Simple
-extra-source-files: readings.json
+extra-source-files: readings.json, judgements.json
 
 source-repository head
   type: git
@@ -30,6 +30,7 @@ library
     Functorium.Law
     Functorium.Laws
     Functorium.Law.Facts
+    Functorium.Law.Record
     Functorium.Law.Author
   other-modules:
     Functorium.Law.Book

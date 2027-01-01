@@ -1,0 +1,132 @@
+"""Replay the split from Git and protect both authored layers between releases."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+from unittest import TestCase
+
+sys.path.insert(0, "nix")
+from record import join, migrate, passages
+
+RECORD = "src/laws/readings.json"
+LEDGER = "src/laws/judgements.json"
+
+
+def edition(read):
+    record = read(RECORD)
+    return join(record, read(LEDGER)) if "archive" in record else record
+
+
+def release_versions(record):
+    versions = {}
+
+    def collect(x):
+        if isinstance(x, dict):
+            if "module" in x and "package" in x:
+                versions[x["package"]] = x["version"]
+            if x.get("kind") in ("release", "moduleSource", "releaseFile"):
+                package, version, *_ = x["contents"]
+                versions[package] = version
+            collect(list(x.values()))
+        elif isinstance(x, list):
+            for item in x:
+                collect(item)
+    collect(record)
+    return versions
+
+
+def relative(record):
+    # Erase only the version fields that did not exist in the old syntax.
+    def unpin(x):
+        if isinstance(x, dict):
+            if x.get("kind") in ("release", "moduleSource", "releaseFile"):
+                del x["contents"][1]
+            unpin(list(x.values()))
+        elif isinstance(x, list):
+            for item in x:
+                unpin(item)
+    data = deepcopy(record)
+    if data.pop("archive"):
+        raise ValueError("Unexpected archive in first migration")
+    for r in data["readings"]:
+        if "module" in r:
+            del r["version"]
+    unpin(data)
+    return data
+
+
+def preserve(old, prior, new, batches):
+    if batches[:len(prior)] != prior:
+        raise ValueError("Edited judgement history. Append a superseding revision.")
+    # Compare the actual authored trees including empty and pending slots.
+    # An old edition may move intact into the archive.
+    successors = new["readings"] + new["archive"]
+    for before in old["readings"] + old["archive"]:
+        if "functorium" in before:
+            entries = before["functorium"]
+            if any(r.get("functorium", [])[:len(entries)] == entries for r in new["readings"]):
+                continue
+        elif before in successors:
+            continue
+        raise ValueError("Edited or removed source reading. Retain the earlier edition.")
+    documents = [(r["document"]["documentId"], r["document"]["pin"]) for r in successors if "document" in r]
+    for name, pin in old["unread"]:
+        if [name, pin] not in new["unread"] and (name, pin) not in documents:
+            raise ValueError(f"Lost unread target {name}")
+
+
+def check_layers(git):
+    def read(rev, path):
+        return json.loads(git("show", rev + ":" + path))
+
+    # Start from the introducing commit, so even deleting an entire batch
+    # between two releases cannot evade the comparison to the old record.
+    history = git("log", "--first-parent", "--reverse", "--format=%H", "--", RECORD, LEDGER).splitlines()
+    start = git("log", "--first-parent", "--reverse", "--diff-filter=A", "--format=%H", "--", LEDGER).splitlines()
+    if start:
+        first = start[0]
+        old = read(first + "^", RECORD)
+        record, ledger = read(first, RECORD), read(first, LEDGER)
+        revisions = history[history.index(first)+1:]
+    else:  # Reviewing the staged migration before its first commit.
+        old = read("HEAD", RECORD)
+        record, ledger = (json.loads(Path(p).read_text()) for p in (RECORD, LEDGER))
+        revisions = []
+    review = {k: v for k, v in ledger[0].items() if k != "judgements"}
+    source = review["inheritedFrom"]
+    git("merge-base", "--is-ancestor", source, "HEAD")
+    if read(source, RECORD) != old or migrate(old, release_versions(record), review) != (record, ledger):
+        raise ValueError("Migration does not reproduce the authored layers")
+    if relative(join(record, ledger)) != old:
+        raise ValueError("Lost a verbatim field or disposition in migration")
+    controls(record, ledger)
+    for rev in revisions + [None]:
+        current, batches = (read(rev, p) if rev else json.loads(Path(p).read_text()) for p in (RECORD, LEDGER))
+        preserve(record, ledger, current, batches)
+        join(current, batches)
+        record, ledger = current, batches
+    print(f"Verified {sum(1 for _ in passages(record))} passage addresses and judgement histories")
+
+
+def controls(record, ledger):
+    rejects = TestCase().assertRaisesRegex
+    changed = deepcopy(record)
+    _, p = next(passages(changed))
+    p["quotationText"] += " "
+    with rejects(ValueError, "Review judgements"):
+        join(changed, ledger)
+    with rejects(ValueError, "Edited or removed"):
+        preserve(record, ledger, changed, ledger)
+    revised = deepcopy(ledger)
+    latest = revised[0]["judgements"]
+    latest[0]["statements"].pop()
+    with rejects(ValueError, "Edited judgement"):
+        preserve(record, ledger, record, revised)
+    with rejects(ValueError, "unjudged"):
+        join(record, [])
+    with rejects(ValueError, "supersede"):
+        join(record, ledger * 2)
+    duplicate = deepcopy(record)
+    duplicate["readings"].append(record["readings"][0])
+    with rejects(ValueError, "Duplicate"):
+        join(duplicate, ledger)

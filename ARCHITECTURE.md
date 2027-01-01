@@ -35,22 +35,49 @@ the same words.
 
 In [Pipeline](#pipeline) · Previous [Sources](#sources) · Next [Judgements](#judgements)
 
-Reading preserves a passage verbatim at its location in a
-pinned source. A reference can identify a target before anyone has read
-it. A declaration has a compiler identity independent of its spelling at
-a use site. Neither a quotation nor a declaration needs to be entered
-again for each claim that cites it.
+The [record](src/laws/readings.json) preserves what was read. Each
+passage belongs to a pinned edition, a location and a subject. A module
+can contain a header, named sections, class, method, function and
+instance documentation. A document can be a package description,
+README, repository file, issue, page or paper. A file can be located
+by path. An unread reference retains its target and pin. An empty
+reading records a visit even when the source states no law.
+
+A passage address commits to its subject and site, including any
+re-export, and the exact UTF-8 window. Equal words at different sites
+remain distinguishable. A new edition gets a new record. Retain earlier
+editions in the archive with their original addresses. A changed window
+invalidates the link and identifies the judgements needing review.
+The [source check](nix/source-check.py) verifies package windows against
+the locked sources. External quotations are reviewed at their pins.
 
 ### Judgements
 
 In [Pipeline](#pipeline) · Previous [Record](#record) · Next [Interpretation](#interpretation)
 
-A judgement links a passage to a proposition and retains
-the grounds for the reading. Several judgements can cite one passage.
-Several sources can disagree about one proposition. An experiment adds
-its outcome at the scope it actually observed. A correction in
-Functorium's own published log adds a later entry and leaves the earlier
-judgement recoverable.
+The [judgement log](src/laws/judgements.json) preserves what a reader
+understood. Each judgement names one passage by address and contains
+one or more statements. The review supplies the reviewer, date and
+reason. Its statements can assert a proposition, follow a reference or
+explain a coverage decision. A law reference reaches its typed term in
+the book. A type or instance fact addresses a compiler declaration.
+An edge retains its source through the same judgement.
+
+Each passage has exactly one current judgement. The first is revision
+1. A later judgement must name the current revision it supersedes.
+The chain belongs to the passage, independently of the order in which
+other passages were reviewed. Retain superseded judgements. The local
+observation log has its own chronology. Correct a published observation
+by appending a dated entry.
+
+Each current statement in the selected edition yields exactly one
+interpreted item. Each item must lead back to its judgement. Several
+items may credit the same proposition. The inverse projection must
+recover every attribution, reference and coverage note. The
+[migration](nix/record.py) preserves even empty source slots. Its inverse
+recovers the original inline reading, including all verbatim fields and
+dispositions. The migration date identifies the transfer of custody.
+Individual reviewers of the original judgements were unrecorded.
 
 ### Interpretation
 
@@ -126,7 +153,12 @@ GHC determines which class a method belongs to, the scope of its
 parameters and the prerequisites of the dictionary. Re-exports preserve
 identity. Unrelated declarations can share a short name.
 
-Each direct superclass constraint retains its binders and arguments.
+Superclass and instance constraints share a scope of local binders and
+premises. Class identities distinguish homonyms. GHC supplies the
+kinds of predicates outside the catalogue, inferred kind binders and
+associated families. A note on an instance matches its quoted head.
+Method defaults use quoted names and expressions. Wrapping and
+alignment belong to the renderer.
 Only unquantified links on variables admit ordinary inheritance for
 method lookup. For example, knowing `Functor (p a)` for every `a`
 does not give a `Functor p` dictionary.
@@ -141,7 +173,8 @@ whole last parameter only when generally available without conditions.
 In [Evidence](#evidence) · Previous [Declarations](#declarations) · Next [Signature index](#signature-index)
 
 Discovery includes the exposed modules of the selected packages and
-their dependency closure. Its result must be independent of import
+their dependency closure, identified by structured unit and module
+records. Its result must be independent of import
 order. Completeness is relative to that environment.
 
 Public heads identify constructors by exported names and preserve
@@ -217,7 +250,7 @@ a separate question.
 
 In [Laws](#laws) · Previous [The book](#the-book) · Next [Observations](#observations)
 
-Authors group assertions by source. The exchange groups them by
+Authors group judgements by review. The exchange groups assertions by
 proposition. The address of each assertion's passage connects the two.
 A law proposition fixes its extent and precision. Reordering a set of
 heads preserves it. Reordering arguments inside a head can change it.
@@ -345,7 +378,9 @@ In [Publication](#publication) · Previous [Release comparison](#release-compari
 The producer must be able to read back what it writes. References in
 the exchange resolve within the edition, independently of the exporting
 compiler's private names. Standalone downloads are projections of the
-same catalogue. Guide examples come from compiled constructions.
+same catalogue. Signature terms retain their binders, constraints and
+application structure. Slot comparisons use these fields independently
+of the rendered signature. Guide examples come from compiled constructions.
 
 The uncompressed publication has a content digest and its catalogue
 has a semantic digest. The site builds from that pinned publication

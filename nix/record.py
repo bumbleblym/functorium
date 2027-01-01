@@ -1,0 +1,104 @@
+"""Stable passage addresses and the one-time split of the inline reading."""
+from copy import deepcopy
+from hashlib import sha256
+import json
+
+
+def locations(reading):
+    """A slot's subject is independent of its neighbours and their order."""
+    if "functorium" in reading:
+        # The published local log already has immutable, one-based addresses.
+        for n, row in enumerate(reading["functorium"], 1):
+            yield ["functorium", n, row["date"]], [row["entry"]]
+    elif "document" in reading:
+        d = reading["document"]
+        for where, ps in d["entries"]:
+            yield [d["pin"], d["documentId"], where], ps
+    else:
+        m = reading["module"]
+        home = [reading["package"], reading["version"], m["name"]]
+        yield home + ["header"], m["header"]
+        for kind in ("sections", "instances", "functions"):
+            for subject, ps in m[kind]:
+                yield home + [kind, subject], ps
+        for cls in m["classes"]:
+            who = home + ["class", cls["name"]]
+            yield who, cls["doc"]
+            for name, ps in cls["methods"]:
+                yield who + [name], ps
+        for name, docs, methods in m["additional"]:
+            who = home + ["additional", name]
+            yield who, docs
+            for method, ps in methods:
+                yield who + [method], ps
+
+
+def address(slot, site, window):
+    coordinates = json.dumps([slot, site], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return sha256((coordinates + "\0" + window).encode()).hexdigest()
+
+
+def passages(record):
+    for reading in record["readings"] + record["archive"]:
+        for slot, ps in locations(reading):
+            for p in ps or ():
+                yield slot, p
+
+
+def migrate(inline, versions, review):
+    """Move every disposition, including references and coverage, without parsing prose."""
+    record = deepcopy(inline)
+    record["archive"] = []
+    decisions = []
+
+    def pin(value):
+        if isinstance(value, dict):
+            if value.get("kind") in ("moduleSource", "releaseFile", "release"):
+                args = value["contents"]
+                args.insert(1, versions[args[0]])
+            for part in value.values():
+                pin(part)
+        elif isinstance(value, list):
+            for part in value:
+                pin(part)
+
+    pin(record)
+    for r in record["readings"]:
+        if "module" in r:
+            r["version"] = versions[r["package"]]
+    for slot, p in passages(record):
+        key = address(slot, p.get("site"), p["quotationText"])
+        p["address"] = key
+        statements = [{"kind": tag, "contents": value}
+                      for field, tag in KINDS.items() for value in p.pop(field)]
+        decisions.append({"passage": key, "statements": statements})
+    return record, [dict(review, judgements=decisions)]
+
+
+KINDS = {"attributions": "assertion", "references": "reference", "notes": "coverage"}
+
+
+def join(record, ledger):
+    """Independent inverse for migration and provenance checks, never a writer."""
+    result = deepcopy(record)
+    current = {}
+    for batch in ledger:
+        for row in batch["judgements"]:
+            key = row["passage"]
+            if row.get("supersedes") != current.get(key, (None,))[0]:
+                raise ValueError(f"Judgement does not supersede the current revision for {key}")
+            current[key] = (row.get("supersedes", 0) + 1, row["statements"])
+    for slot, p in passages(result):
+        key = p.pop("address")
+        if address(slot, p.get("site"), p["quotationText"]) != key:
+            raise ValueError(f"Changed window at {slot}. Review judgements for {key}")
+        if key not in current:
+            raise ValueError(f"Duplicate or unjudged passage at {slot}: {key}")
+        _, statements = current.pop(key)
+        for field, tag in KINDS.items():
+            p[field] = [s["contents"] for s in statements if s["kind"] == tag]
+        if not statements or sum(len(p[f]) for f in KINDS) != len(statements):
+            raise ValueError(f"Lost statement at {slot}")
+    if current:
+        raise ValueError(f"Orphan judgements: {list(current)}")
+    return result
