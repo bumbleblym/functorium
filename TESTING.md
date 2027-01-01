@@ -414,7 +414,9 @@ clear a failure.
 **On GitHub Actions**, also enforce load and action deadlines, page CPU
 limits and the severe stall limit on every live sample, including press
 feedback. These measurements are diagnostic locally. The full browser
-suite is authoritative on Actions. Each browser job fetches the new
+suite on Actions, or a verified reuse of one, is authoritative through
+promotion. Reuse carries the original run’s timing samples and verdict.
+It takes no new live sample. Each browser job fetches the new
 Pages archive and checks the exact bytes of `revision.txt` against the
 candidate commit. A wrong stamp fails the job.
 
