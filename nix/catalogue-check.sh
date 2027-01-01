@@ -1,28 +1,11 @@
-# Setup haddock resets dist/package.conf.inplace before invoking our
-# renderer. Snapshot the completed tree before either phase starts. Tests
-# run from that snapshot, documentation and installation in the original.
-catalogueTestRoot=$(mktemp -d)
-cp -a --reflink=auto . "$catalogueTestRoot"
-
-# Each runs outside a conditional so errexit also applies inside the phase.
-(
-  set -e
-  cd "$catalogueTestRoot"
-  TIMEFORMAT='Catalogue tests took %3R seconds'
-  time eval "$catalogueTests"
-) &
-testPid=$!
-(
-  set -e
-  TIMEFORMAT='Catalogue Haddock took %3R seconds'
-  time runPhase haddockPhase
-) &
-docPid=$!
-
-# Reap both even if the first failed. Report both statuses before install.
-testStatus=0
-docStatus=0
-wait "$testPid" || testStatus=$?
-wait "$docPid" || docStatus=$?
-echo "Catalogue tests exit=$testStatus, Haddock exit=$docStatus"
-(( testStatus == 0 && docStatus == 0 ))
+# All Cabal suites are installed together. Attempt each one even if a
+# sibling fails. An absent suite directory also fails the derivation.
+set -eu
+status=0
+for suite in "$1"/libexec/*; do
+  code=0
+  "$suite" || code=$?
+  echo "${suite##*/} exit=$code"
+  if (( code )); then status=1; fi
+done
+exit "$status"

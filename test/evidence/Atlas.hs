@@ -1,4 +1,4 @@
-{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 -- The independent atlas audit runs once. Avoid specialising each JSON projection.
 {-# OPTIONS_GHC -O0 #-}
 
@@ -8,7 +8,9 @@
 module Atlas (checkAtlas) where
 
 import Control.Monad (forM, unless)
-import Data.Aeson (Value, toJSON, withObject, (.:))
+import qualified Data.ByteString as BS
+import qualified Data.ByteString.Lazy as BL
+import Data.Aeson (encode, eitherDecodeStrict', Value, toJSON, withObject, (.:))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.List (sort, (\\))
 import qualified Data.Map.Strict as Map
@@ -27,6 +29,7 @@ import qualified Functorium.Shapes as S
 import Functorium.Universe (universe)
 import Functorium.Ty
 import qualified Language.Haskell.TH as TH
+import Language.Haskell.TH.Syntax (lift)
 
 type Edge = (C.ClassId,Text,Text,Text,Text,Map.Map Text Text)
 type Coordinate = (Text,Text,Text,Text,Text)
@@ -83,17 +86,12 @@ coordinates owners (Quant Universal bs cs body) =
     element _ = False
 coordinates _ _ = []
 
-expect :: (Ord a,Show a) => String -> [a] -> [a] -> TH.Q ()
+expect :: (MonadFail m,Ord a,Show a) => String -> [a] -> [a] -> m ()
 expect label wanted got = unless (sort wanted == sort got) $
-  TH.reportError (label ++ " missing " ++ show (take 3 (wanted \\ got)) ++ ", unexpected " ++ show (take 3 (got \\ wanted)))
+  fail (label ++ " missing " ++ show (take 3 (wanted \\ got)) ++ ", unexpected " ++ show (take 3 (got \\ wanted)))
 
-checkAtlas :: [Provision] -> TH.Q ()
+checkAtlas :: [Provision] -> TH.Q TH.Exp
 checkAtlas witnesses = do
-  (nodes,edges,tables,parents) <- either fail pure (parseEither readAtlas (toJSON (C.atlas C.catalogue)))
-  let rows = concatMap snd tables
-      ids = map fst tables
-  expect "slice routes" (map S.sliceId universe) ids
-  unless (Set.size (Set.fromList ids) == length ids) (fail "Duplicate slice route")
   -- D.declarations and the atlas share the original reading. Reify the
   -- inventory separately so that losing a whole method or a quantified
   -- parent in that reading cannot make both projections agree.
@@ -149,26 +147,42 @@ checkAtlas witnesses = do
       route t = Set.findMin (anchors Map.! component t)
       display = renderTy . snd . splitUniversal
       parameterNames c = [nameText x | Binder x _ <- D.parameters (D.declaration c)]
+      declared :: [Edge]
       declared = [(c,label n,"declared",route t,display t,Map.fromList (zip (parameterNames c) (map renderTy args)))
                  | ((c,n),t,args) <- methods]
       supplied c t = any (\((d,_),u,_) -> c == d && N.connected graph t u) methods
-      identity (c,_,_,k,_,_) = (c,k)
+      derived :: [Edge]
       derived =
         [(c,n,"derived",route t,display t,args)
         | (c,n,t,args) <- constructions, not (supplied c t)]
       readings = [((t,m),(s,dir,form)) | (m,t,owners) <- methods,
                   (s,dir,form) <- coordinates owners t, N.connected graph t form]
+      candidates :: [Coordinate]
       candidates = [(s,route t,label n,dir,display form)
                    | ((t,(_,n)),(s,dir,form)) <- readings]
-      place (s,k,_,_,_) = (s,k)
   expect "all components have one anchor" (Set.toList (Set.fromList (Map.elems (N.componentIds graph)))) (Map.keys anchors)
-  expect "public keys" (map Set.findMin (Map.elems anchors)) nodes
+  expect "method coordinates before merging rows" readings methodCoordinates
+  let models = (map Set.findMin (Map.elems anchors),declared,derived,candidates)
+  [| checkProjection $(lift (BL.toStrict (encode models))) |]
+
+-- Reification still takes place at compile time. Test GHC's expected rows
+-- against the actual exported edition after its articles have been loaded.
+checkProjection :: BS.ByteString -> C.Atlas -> IO ()
+checkProjection bytes atlas = do
+  (keys,declared,derived,candidates) <- either fail pure (eitherDecodeStrict' bytes)
+  (nodes,edges,tables,parents) <- either fail pure (parseEither readAtlas (toJSON atlas))
+  let rows = concatMap snd tables
+      ids = map fst tables
+  expect "slice routes" (map S.sliceId universe) ids
+  unless (Set.size (Set.fromList ids) == length ids) (fail "Duplicate slice route")
+  let identity (c,_,_,k,_,_) = (c,k)
+      place (s,k,_,_,_) = (s,k)
+  expect "public keys" keys nodes
   let provided = [e | e@(_,_,"derived",_,_,_) <- edges]
   expect "declared edges" (declared ++ provided) edges
   expect "one checked witness per independent provision"
     (Set.toList (Set.fromList (map identity derived))) (map identity provided)
   expect "unverified witness edges" [] (provided \\ derived)
-  expect "method coordinates before merging rows" readings methodCoordinates
   expect "discovered coordinates" (Set.toList (Set.fromList (map place candidates))) (map place rows)
   expect "invalid coordinates" [] (rows \\ candidates)
   let direct = [(D.classId d,c,renderTy (Quant Universal locals [] (App (Var name) args)),

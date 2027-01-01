@@ -180,8 +180,8 @@ checkComparison = do
     graph <- either (fail . show) pure (N.reductionGraph [s,t])
     checkCase ("two-root comparison " ++ show (s,t)) (N.matches s t == Right (N.connected graph s t))
 
-checkDeclarations :: IO ()
-checkDeclarations = do
+checkDeclarations :: C.Catalogue -> IO ()
+checkDeclarations catalogue = do
   let isRightType = (== Right Type) . inferKindWith (Just D.classKinds) []
       c = LocalClass (name 'C')
       x = name 'x'
@@ -195,7 +195,7 @@ checkDeclarations = do
     any (not . null . D.inferredKinds) D.declarations &&
     and [C.occurrence entry == Text.pack (TH.nameBase (D.classNameGHC d)) &&
          C.inferredBinders entry == [nameText n | Binder n _ <- D.inferredKinds d]
-        | d <- D.declarations, let entry = C.concepts C.catalogue Map.! C.Class (D.classId d)]
+        | d <- D.declarations, let entry = C.concepts catalogue Map.! C.Class (D.classId d)]
   check "quantified and applied constraints stop ancestor traversal" $
     null (D.ancestors C.Bifunctor) && C.Functor `notElem` D.ancestors C.Bitraversable &&
     not (D.plainParent (D.Super [] C.Functor [apply (v 'x')])) &&
@@ -265,10 +265,10 @@ checkConstructors = do
     N.matches (app "Endo" t) (app "Endo" x) == Right True &&
     N.matches (app "Endo" split) (app "Endo" cases) == Right True
 
-checkInstances :: IO ()
-checkInstances = do
+checkInstances :: C.Catalogue -> IO ()
+checkInstances catalogue = do
   let rows = D.instanceDecls . D.declaration
-      exported c = C.instances . C.documentation $ C.concepts C.catalogue Map.! C.Class c
+      exported c = C.instances . C.documentation $ C.concepts catalogue Map.! C.Class c
       asConstructor (App (Con c) xs) = Just (constructorName c,xs)
       asConstructor _ = Nothing
       headIs label i = case D.instanceArguments i of
@@ -278,7 +278,7 @@ checkInstances = do
       ctor n = maybe (error "missing constructor") id (known n)
       kleisli x = App (Con (ctor "Kleisli")) [v x]
       notes = [Note [kleisli 'y'] "Maybe",Note [kleisli 'x'] "List"]
-  let article c = C.documentation (C.concepts C.catalogue Map.! C.Class c)
+  let article c = C.documentation (C.concepts catalogue Map.! C.Class c)
       regenerate c = C.definition . C.documentation . snd $
         classEntry c [] (const (article c) { C.definition = "  type Forged f\n  mzero = forged" })
   check "defaults follow the quoted method and function, independently of documentation prose" $
@@ -427,8 +427,8 @@ checkShapes = do
     contextOf (Quant _ bs cs _) = (bs,cs)
     contextOf _ = ([],[])
 
-checkSignatures :: IO ()
-checkSignatures = do
+checkSignatures :: C.Catalogue -> IO ()
+checkSignatures catalogue = do
   let x = [ForAll ("x" :| [])]
       quoted = C.builtin
       equal a b = Conclusion a b []
@@ -469,8 +469,8 @@ checkSignatures = do
                (App (Var (name 'u')) [tensor Product (v 'a') (v 'b')])
   check "derived owner uses the catalogue binder, independent of both source spellings" $
     derivedOwner C.Representable "zip'Representable" ty == "u"
-  timed "reified declarations" checkDeclarations
-  timed "instances and annotations" checkInstances
+  timed "reified declarations" (checkDeclarations catalogue)
+  timed "instances and annotations" (checkInstances catalogue)
   timed "constructor evidence" checkConstructors
   timed "slice shapes" checkShapes
   timed "search grammar" checkGrammar

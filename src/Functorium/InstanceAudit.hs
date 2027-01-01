@@ -1,9 +1,10 @@
-{-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
+{-# LANGUAGE OverloadedStrings #-}
 
 -- | A build-side register, separate from the public catalogue. The reason
 -- identifies the unexported GHC names without inventing public keys.
-module Functorium.InstanceAudit (exclusions, checkInventory, writeExclusions) where
+module Functorium.InstanceAudit (exclusions, checkInventory, checkRegister, writeExclusions) where
 
+import System.FilePath ((</>))
 import Control.Monad (unless, forM_)
 import Data.Aeson (encode, object, (.=))
 import qualified Data.ByteString as BS
@@ -15,7 +16,6 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Functorium.Declarations as D
 import Functorium.Identifiers (ClassId)
-import Language.Haskell.TH.Syntax (addDependentFile, lift, runIO)
 
 type Exclusions = Map.Map ClassId [([Text],[Text])]
 
@@ -30,11 +30,13 @@ report table = B.unlines $ sort
   | (c,rows) <- Map.toList table, (args,names) <- rows]
 
 register :: FilePath
-reviewed :: BS.ByteString
-(register,reviewed) = $(do
-  let file = "src/evidence/exclusions.jsonl"
-  addDependentFile file
-  lift . (,) file =<< runIO (BS.readFile file))
+register = "src/evidence/exclusions.jsonl"
+
+checkRegister :: FilePath -> IO ()
+checkRegister root = do
+  reviewed <- BS.readFile (root </> register)
+  unless (report exclusions == reviewed)
+    (fail "Instance exclusions changed. Review src/evidence/exclusions.jsonl against the current GHC reading.")
 
 -- Regenerate explicitly for review when updating the dependency closure.
 writeExclusions :: IO ()
@@ -42,8 +44,6 @@ writeExclusions = BS.writeFile register (report exclusions)
 
 checkInventory :: Exclusions -> (ClassId -> Maybe [[Text]]) -> Either Text ()
 checkInventory omitted published = do
-  unless (report omitted == reviewed)
-    (Left "Instance exclusions changed. Review src/evidence/exclusions.jsonl against the current GHC reading.")
   forM_ D.declarations $ \d -> do
     let c = D.classId d
         rows = D.instanceDecls d

@@ -6,11 +6,11 @@ module Printer (checkPrinter) where
 import Control.Monad (forM_)
 import Data.Either (isLeft)
 import Data.List.NonEmpty (NonEmpty (..))
-import Functorium
+import Functorium hiding (catalogue)
 import Laws (check)
 
-checkPrinter :: IO ()
-checkPrinter = do
+checkPrinter :: Catalogue -> IO ()
+checkPrinter catalogue = do
   let quoted = Ref . builtin
       dot = quoted QDot
       apply = Ref (MethodRef Applicative "<*>")

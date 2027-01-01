@@ -1,4 +1,4 @@
--- The audit traverses the source tree once per splice. Keep the many generic codecs cheap to build.
+-- The audit traverses the source tree once per edition. Keep the many generic codecs cheap to build.
 {-# OPTIONS_GHC -O0 #-}
 {-# LANGUAGE DeriveDataTypeable, DeriveTraversable, DeriveGeneric, OverloadedStrings #-}
 
@@ -10,7 +10,7 @@ module Functorium.Law.Reading
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
-  , opts, validPin, validDate, validTime, namedKey, validateReview, pinKinds
+  , opts, closedTag, validPin, validDate, validTime, namedKey, validateReview, pinKinds
   , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), Binding (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , checkHistory, portableAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
@@ -44,7 +44,7 @@ import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, pa
 -- author date of the linked first statement, even after a rename.
 data IntroductionBasis = FirstCommit Text | DesignNotes deriving (Eq,Ord,Show,Generic)
 instance ToJSON IntroductionBasis where toJSON = genericToJSON opts
-instance FromJSON IntroductionBasis where parseJSON = genericParseJSON opts
+instance FromJSON IntroductionBasis where parseJSON = closedShape (genericParseJSON opts)
 data Dated p = Dated { obsDate :: Text, obsBasis :: Maybe IntroductionBasis, obsSupersedes :: Maybe Text, obsEntry :: p }
   deriving (Eq,Ord,Show,Generic,Functor,Foldable,Traversable)
 instance ToJSON p => ToJSON (Dated p) where toJSON = genericToJSON (fields "obs")
@@ -139,7 +139,7 @@ data Gap = Leastness | Operational | Totality | Complexity | QuantifiedHypothesi
 data Binding = ViaMethod ClassId Text | ViaZip Text | ViaEffect Text
   deriving (Eq,Ord,Show,Generic)
 instance ToJSON Binding where toJSON = genericToJSON opts
-instance FromJSON Binding where parseJSON = genericParseJSON opts
+instance FromJSON Binding where parseJSON = closedTag (genericParseJSON opts)
 
 -- A replacement list is complete. A published prerequisite may be
 -- inherited in the proposed graph, even when its source draws an arrow.
@@ -889,6 +889,21 @@ opts :: Options
 opts = defaultOptions { sumEncoding = TaggedObject "kind" "contents", constructorTagModifier = lower
                       , rejectUnknownFields = True, omitNothingFields = True }
 
+-- Aeson's rejectUnknownFields covers records only. Tagged sums with
+-- positional payloads need the same check on their outer envelope.
+closedTag :: (Value -> Parser a) -> Value -> Parser a
+closedTag parse = withObject "tagged value" $ \o -> do
+  unless (all (`elem` ["kind","contents"]) (KeyMap.keys o)) (fail "Unknown tagged field")
+  parse (Object o)
+
+-- Constructors without arguments do not have a contents field.
+closedShape :: ToJSON a => (Value -> Parser a) -> Value -> Parser a
+closedShape parse v = do
+  x <- parse v
+  case (v,toJSON x) of
+    (Object o,Object allowed) | all (`KeyMap.member` allowed) (KeyMap.keys o) -> pure x
+    _ -> fail "Unexpected field on constructor"
+
 fields :: String -> Options
 fields prefix = opts { fieldLabelModifier = lower . drop (length prefix) }
 
@@ -938,9 +953,9 @@ instance FromJSON p => FromJSON (DocumentF p) where
 instance ToJSON Citation where toJSON = genericToJSON opts
 instance FromJSON Citation where parseJSON = genericParseJSON opts
 instance ToJSON Target where toJSON = genericToJSON opts
-instance FromJSON Target where parseJSON = genericParseJSON opts
+instance FromJSON Target where parseJSON = closedTag (genericParseJSON opts)
 instance ToJSON DocumentLocation where toJSON = genericToJSON opts
-instance FromJSON DocumentLocation where parseJSON = genericParseJSON opts
+instance FromJSON DocumentLocation where parseJSON = closedTag (genericParseJSON opts)
 parseSetId :: Text -> Parser LawSetId
 parseSetId = parseName (Text.pack . show) ExternalSet
 
@@ -956,7 +971,7 @@ instance FromJSON Pin where
       ("releaseFile",[String p,String path]) -> ReleaseFile p <$> built p <*> pure path
       _ -> genericParseJSON opts v) v
 instance ToJSON Extent where toJSON = genericToJSON opts
-instance FromJSON Extent where parseJSON = genericParseJSON opts
+instance FromJSON Extent where parseJSON = closedShape (genericParseJSON opts)
 instance ToJSON Precision
 instance FromJSON Precision
 instance ToJSON Polarity
@@ -964,7 +979,7 @@ instance FromJSON Polarity
 instance ToJSON Attitude
 instance FromJSON Attitude
 instance ToJSON Wording where toJSON = genericToJSON opts
-instance FromJSON Wording where parseJSON = genericParseJSON opts
+instance FromJSON Wording where parseJSON = closedShape (genericParseJSON opts)
 instance ToJSON NamedHead
 instance FromJSON NamedHead
 instance ToJSON Owner where
@@ -986,7 +1001,7 @@ instance FromJSON Passage where parseJSON = genericParseJSON opts
 instance ToJSON EditorialStatement where toJSON = genericToJSON opts
 instance FromJSON EditorialStatement where parseJSON = genericParseJSON opts
 instance ToJSON Reason where toJSON = genericToJSON opts
-instance FromJSON Reason where parseJSON = genericParseJSON opts
+instance FromJSON Reason where parseJSON = closedTag (genericParseJSON opts)
 instance ToJSON Review where toJSON = genericToJSON opts
 instance FromJSON Review where parseJSON = genericParseJSON opts
 instance ToJSON Site where toJSON = genericToJSON opts
@@ -994,12 +1009,9 @@ instance FromJSON Site where parseJSON = genericParseJSON opts
 instance ToJSON Location where toJSON = genericToJSON opts
 instance FromJSON Location where parseJSON = genericParseJSON opts
 instance ToJSON Proposal where toJSON = genericToJSON opts
-instance FromJSON Proposal where parseJSON = genericParseJSON opts
+instance FromJSON Proposal where parseJSON = closedTag (genericParseJSON opts)
 instance ToJSON ReadingItem where toJSON = genericToJSON opts
-instance FromJSON ReadingItem where
-  parseJSON v = withObject "assertion" (\o -> do
-    unless (all (`elem` ["kind","contents"]) (KeyMap.keys o)) (fail "Unexpected assertion field")
-    genericParseJSON opts v) v
+instance FromJSON ReadingItem where parseJSON = closedTag (genericParseJSON opts)
 instance ToJSON Omission
 instance FromJSON Omission
 instance ToJSON Gap

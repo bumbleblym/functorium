@@ -17,6 +17,9 @@ def expected_edges(checks):
         if target != name:
             edges[name] = {target}
             edges[name + "-check"] = {name}
+    # Both consumers run the same packaged decoder and test binaries.
+    edges["laws-check"] = {"laws"}
+    edges["sources"] = {"laws"}
     return edges
 
 
@@ -27,8 +30,8 @@ def verify(graph, edges):
 
 
 def package(name, edges):
-    if name == "functorium-catalogue-check":
-        return "catalogue-check"
+    if name in {"functorium-catalogue-check", "functorium-laws-check"}:
+        return name.removeprefix("functorium-")
     tail = name.removeprefix("functorium-").split("-")[0]
     return {"source": "sources"}.get(tail, tail if tail in edges else "functorium")
 
@@ -89,6 +92,27 @@ def draft_control(system, drvs):
     assert dependencies == amended, "A draft pin changed a build input or the site download"
 
 
+def runtime_control(system):
+    # Change a real reading without changing its schema. Both checks and
+    # the actual export must change inputs, neither compiler may do so.
+    def inputs(root):
+        rows = [".#laws", ".#functorium", ".#catalogue", ".#sources",
+                f".#checks.{system}.laws"]
+        raw = subprocess.check_output(["nix", "derivation", "show",
+                                       "--no-update-lock-file", *rows], cwd=root)
+        return {d["name"]: k for k, d in json.loads(raw)["derivations"].items()}
+
+    with TemporaryDirectory() as root:
+        subprocess.run(["git", "checkout-index", "--all", "--prefix=" + root + "/"], check=True)
+        before = inputs(root)
+        with Path(root, "src/laws/readings.json").open("a") as out:
+            out.write("\n")
+        after = inputs(root)
+    expected = {"functorium-laws-check", "functorium-source-check", "functorium-catalogue-json"}
+    changed = {k for k, v in before.items() if after.get(k) != v}
+    assert changed == expected and len(before) == 5, changed
+
+
 def main():
     apple_workflow()
     # Nix deduplicates identical derivations. Asking for both the packages and
@@ -102,6 +126,7 @@ def main():
     drvs = json.loads(raw)["derivations"]
     check_derivations(drvs, edges)
     draft_control(system, drvs)
+    runtime_control(system)
     print("Shared native derivations, independent source and web checks and catalogue pin verified")
 
 

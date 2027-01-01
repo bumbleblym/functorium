@@ -1,18 +1,18 @@
 {-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
--- Each codec runs only in the audit splice. Avoid specialising Aeson.
+-- Avoid specialising generic codecs used only during record loading.
 {-# OPTIONS_GHC -O0 #-}
 
 -- | Persistent inputs. Only a judgement can supply a statement. The
--- passage key commits to its pinned subject, site and verbatim window.
+-- passage key commits to its pinned slot, site (including its first line) and verbatim text.
 module Functorium.Law.Record
   ( Address(..), Window(..), Record(..), Batch(..), Judgement(..), Statement(..)
-  , Recorded(..), Revision(..), current, resolve ) where
+  , Recorded(..), Revision(..), current, resolve, parseSource ) where
 
 import Control.Monad (foldM, unless)
 import Data.Aeson
 import Data.Aeson.Types (Parser)
 import qualified Data.Aeson.KeyMap as KM
-import Functorium.Identifiers (packageName, classKey)
+import Functorium.Identifiers (ClassId, packageName, classKey)
 import Functorium.Declarations (ClassDecl(..), declarations)
 import Data.Char (isHexDigit)
 import Data.Foldable (toList)
@@ -21,15 +21,17 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
-import Functorium.Law.Reading (Dated(..), Pin, Reading(..), ReadingItem, Site, Target, opts, validDate, validTime)
+import Functorium.Law.Reading (Dated(..), Pin, Reading(..), ReadingItem, Site, Target, opts, closedTag, validDate, validTime)
 
 newtype Address = Address Text deriving (Eq,Ord,Show)
+instance ToJSON Address where toJSON (Address k) = String k
 instance FromJSON Address where
   parseJSON = withText "passage address" $ \s ->
     if T.length s == 64 && T.all isHexDigit s then pure (Address s) else fail "Invalid passage address"
 
 data Window = Window { address :: Address, quotationText :: Text, site :: Maybe Site }
   deriving (Eq,Show,Generic)
+instance ToJSON Window where toJSON = genericToJSON opts
 instance FromJSON Window where parseJSON = genericParseJSON opts
 
 data Record = Record { readings :: [Reading Window], archive :: [Reading Window], unread :: [(Text,Pin)] }
@@ -37,44 +39,57 @@ data Record = Record { readings :: [Reading Window], archive :: [Reading Window]
 -- The original module slots are part of SHA-addressed quotations.
 -- Resolve their source occurrences within the recorded public import,
 -- independent of the display prefix a later edition chooses.
-instance FromJSON Record where
-  parseJSON = withObject "record" $ \o -> do
+instance ToJSON Record where toJSON = genericToJSON opts
+instance FromJSON Record where parseJSON = genericParseJSON opts
+
+-- A label in an authored source slot is part of the address. Keep it
+-- across dictionary renames and resolve the identity independently.
+parseSource :: FromJSON p => Value -> Parser ([Reading p],[Reading p],[(Text,Pin)],M.Map (ClassId,Text) Text)
+parseSource = withObject "record" $ \o -> do
+    unless (KM.size o == 3) (fail "Unknown record field")
     let layer k = traverse source =<< o .: k
         source (Object r) | Just (Object m) <- KM.lookup "module" r = do
           p <- r .: "package"
           home <- m .: "name"
           let slot = withObject "class slot" $ \c -> do
-                name <- c .: "name"
+                label <- c .: "name"
                 let matches d = classPackage d == p && classModule d == home &&
                       case T.splitOn "/" (classKey (classId d)) of
                         ["class",pkg,modul,n] -> pkg == packageName p && modul == home &&
-                          (name == n || ("." <> n) `T.isSuffixOf` name)
+                          (label == n || ("." <> n) `T.isSuffixOf` label)
                         _ -> False
                 case filter matches declarations of
-                  [d] -> pure (Object (KM.insert "name" (toJSON (classId d)) c))
-                  _ -> fail ("Unknown class in source slot " ++ T.unpack name)
+                  [d] -> pure ((classId d,label),Object (KM.insert "name" (toJSON (classId d)) c))
+                  _ -> fail ("Unknown class in source slot " ++ T.unpack label)
           cs <- traverse slot =<< m .: "classes"
-          pure (Object (KM.insert "module" (Object (KM.insert "classes" (Array cs) m)) r))
-        source other = pure other
-    rs <- layer "readings"
-    old <- layer "archive"
-    genericParseJSON opts (Object (KM.insert "readings" (Array rs) (KM.insert "archive" (Array old) o)))
+          item <- parseJSON (Object (KM.insert "module" (Object (KM.insert "classes" (Array (fmap snd cs)) m)) r))
+          case item of
+            ModuleReading _ v _ -> pure (item,[((k,v),name) | ((k,name),_) <- toList cs])
+            _ -> fail "Expected a module reading"
+        source other = do item <- parseJSON other; pure (item,[])
+    (rs,labels) <- unzip <$> layer "readings"
+    (old,prior) <- unzip <$> layer "archive"
+    waiting <- o .: "unread"
+    pure (rs,old,waiting,M.fromList (concat (prior ++ labels)))
 
 -- An assertion refers to a typed term, instance or hierarchy proposition
 -- through the book's own vocabulary. References and coverage decisions
 -- are reviewed statements too. A quotation may have all three.
 data Statement a = Assertion a | Reference Target Text | Coverage ReadingItem
   deriving (Eq,Show,Generic)
-instance FromJSON a => FromJSON (Statement a) where parseJSON = genericParseJSON opts
+instance ToJSON a => ToJSON (Statement a) where toJSON = genericToJSON opts
+instance FromJSON a => FromJSON (Statement a) where parseJSON = closedTag (genericParseJSON opts)
 
 -- The first Git attestation dates an inherited judgement but cannot
 -- establish who made it. New reviews name their judge and UTC instant.
 data Recorded = Repository Text Text | Judged Text Text deriving (Eq,Show,Generic)
-instance FromJSON Recorded where parseJSON = genericParseJSON opts
+instance ToJSON Recorded where toJSON = genericToJSON opts
+instance FromJSON Recorded where parseJSON = closedTag (genericParseJSON opts)
 
 data Judgement a = Judgement
   { passage :: Address, supersedes :: Maybe Int, statements :: NonEmpty (Statement a), recorded :: Recorded }
   deriving (Eq,Show,Generic)
+instance ToJSON a => ToJSON (Judgement a) where toJSON = genericToJSON opts
 instance FromJSON a => FromJSON (Judgement a) where parseJSON = genericParseJSON opts
 
 -- Share the provenance of a review session, including the migration.
@@ -82,6 +97,7 @@ data Batch a = Batch
   { reviewer :: Text, date :: Text, reason :: Text
   , judgements :: NonEmpty (Judgement a) }
   deriving (Eq,Show,Generic)
+instance ToJSON a => ToJSON (Batch a) where toJSON = genericToJSON opts
 instance FromJSON a => FromJSON (Batch a) where parseJSON = genericParseJSON opts
 
 -- Revisions start at 1 independently for each passage. There is no

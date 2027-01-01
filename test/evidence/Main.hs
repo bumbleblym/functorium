@@ -2,7 +2,7 @@
 {-# LANGUAGE TemplateHaskell #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
--- Each splice checks the evidence during compilation. Only test reporting remains at runtime.
+-- Run each assertion once. Avoid inlining the generated test fixtures.
 {-# OPTIONS_GHC -O0 #-}
 
 -- Declared witnesses name imported class methods. Only derived witnesses
@@ -11,7 +11,7 @@ module Main where
 
 import Check (checkProvisions)
 import Prism (checkReading)
-import Timing (report, timed)
+import Timing (timed)
 import Derivation (derivations)
 import qualified Control.Applicative
 import Control.Comonad (Comonad (..), ComonadApply (..))
@@ -33,6 +33,7 @@ import qualified Data.Semialign.Indexed
 import qualified Data.Zip
 import Data.Void (Void)
 import qualified Functorium.Constructions as C
+import qualified Functorium as F
 import Functorium.Evidence (provisions)
 import Functorium.Universe (universe)
 import qualified Witherable
@@ -112,15 +113,15 @@ unquotedZero = Control.Monad.mzero
 
 $(pure [])
 
-spliceTimes :: [(String,Double)]
-spliceTimes = $(checkProvisions)
+checkEdition :: F.Atlas -> IO ()
+checkEdition = $(checkProvisions)
 
 main :: IO ()
 main = do
-  -- With f = (->) Bool and identity inputs, the outputs reveal both positions.
-  putStrLn "Evidence checks at compile time (last build)"
-  mapM_ (uncurry report) spliceTimes
+  inputs <- F.load
+  timed "atlas against GHC" (checkEdition (F.atlas (F.catalogue inputs)))
   timed "TH reading prism" checkReading
+  -- With f = (->) Bool and identity inputs, the outputs reveal both positions.
   timed "representable positions (runtime)" (mapM_ checkPosition universe)
   putStrLn ("Checked " ++ show (length provisions) ++ " class witnesses")
   where

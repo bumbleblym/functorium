@@ -113,10 +113,9 @@ links :: S.Method -> S.Method -> [LawRef]
 links a b = M.keys (M.intersection (at a) (at b))
   where at m = M.findWithDefault M.empty m mentions
 
-claims :: [Proposal]
-claims = [p | e <- editorial r ++ concatMap readingEntries (lawReadings r),
+proposals :: LawRecord -> [Proposal]
+proposals r = [p | e <- editorial r ++ concatMap readingEntries (lawReadings r),
               Proposes p <- [docDisposition e]]
-  where r = Book.bookRecord
 
 -- A traversal effect is a predicate on the method's own quantified
 -- constructor. Compare the underlying operations without that predicate.
@@ -164,11 +163,12 @@ composition = go []
 -- A slot has incidences with methods and observations, never instances.
 -- Its prototype determines the signature family. Tagged choices and
 -- refutations have explicit adapters, as do application and lifting.
-slots :: M.Map Text Value
-slots = M.fromList [(key,describeSlot n role p v methods)
+slots :: LawRecord -> M.Map Text Value
+slots record = M.fromList [(key,describeSlot n role p v methods)
   | OperationSlot n role <- claims, ProvidesSlot k c m <- claims, n==k,
     let p=(c,m), (v,methods) <- M.toList (variants p), let key = slotName n p v]
   where
+    claims = proposals record
     trials = either error id (eitherDecodeStrict' $(lift . BL.toStrict . encode =<< runIO evaluateTrials))
     family t
       | t `elem` [Tests.Ap,Tests.Lift] = Tests.Pair
@@ -197,12 +197,13 @@ slots = M.fromList [(key,describeSlot n role p v methods)
       where
         refs = [r | v == Tests.variance p, r@(LawRef (SetOwner (ExternalSet target)) _) <- M.keys book,target==n]
 
-report :: (Ty -> Text) -> Value
-report key = object ["bags" .= map bag (M.toAscList groups),
+report :: LawRecord -> (Ty -> Text) -> Value
+report record key = object ["bags" .= map bag (M.toAscList groups),
   "subjects" .= universes, "members" .= M.map describe members,
-  "slots" .= slots, "lengths" .= S.axis,
+  "slots" .= slots record, "lengths" .= S.axis,
   "mixed" .= mixed, "effects" .= effects]
   where
+    claims = proposals record
     operations = M.fromList [((c,D.methodLabel (D.MethodDecl n t)),key t) | ((t,(c,n)),_) <- methodOwners]
     native = [Member (D.classLabel c) n ty (operations M.! m) (Just m) Nothing
              | (m@(c,n),ty) <- M.toList S.signatures]
@@ -277,7 +278,7 @@ report key = object ["bags" .= map bag (M.toAscList groups),
       "laws" .= [r | Just x <- [original a], Just y <- [original b], r <- links x y],
       "instances" .= [j | shape a == signature,j <- instances a b ++ instances b a],
       "runs" .= nub [n | (m,k) <- [(a,b),(b,a)], let n = owner m,
-                       M.member n (slotRuns Book.bookRecord), source m == original k, source m /= Nothing]]
+                       M.member n (slotRuns record), source m == original k, source m /= Nothing]]
     instances a b =
       [object ["from" .= identity a, "to" .= identity b,"law" .= ref,
                "printed" .= equation (fmap replace law)]

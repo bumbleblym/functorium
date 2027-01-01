@@ -10,7 +10,6 @@ maintainer:    bumbleblym@users.noreply.github.com
 homepage:      https://bumbleblym.github.io/functorium/
 bug-reports:   https://github.com/bumbleblym/functorium/issues
 build-type:    Simple
-extra-source-files: readings.json, judgements.json
 
 source-repository head
   type: git
@@ -31,19 +30,24 @@ library
     Functorium.Laws
     Functorium.Law.Facts
     Functorium.Law.Record
+    Functorium.Law.Reading
+    Functorium.Law.Locate
+    Functorium.Law.Source
+    Functorium.Law.Inventory
+    Functorium.Law.Versions
     Functorium.Law.Author
   other-modules:
     Functorium.Law.Book
     Functorium.Law.Check
     Functorium.Law.Signatures
     Functorium.Law.Haddock
-    Functorium.Law.Reading
     Functorium.Law.Typed
     Functorium.Law.Examples
     Functorium.Law.Search
     Functorium.Law.Probes
     Functorium.Law.Shapes
-  build-depends: functorium-core, functorium-evidence, haddock-library >=1.11 && <1.12, bytestring >=0.11.2, containers, process, text, template-haskell
+  build-depends: functorium-core, functorium-evidence, haddock-library >=1.11 && <1.12, bytestring >=0.11.2, containers,
+    process, text, template-haskell, cryptohash-sha256, directory, filepath
 
 test-suite laws-test
   type: exitcode-stdio-1.0
@@ -52,3 +56,10 @@ test-suite laws-test
   hs-source-dirs: test
   main-is: Main.hs
   build-depends: base, aeson, functorium-laws, containers, text, functorium-evidence
+
+executable functorium-sources
+  default-language: Haskell2010
+  ghc-options: -Wall
+  hs-source-dirs: source
+  main-is: Main.hs
+  build-depends: base, functorium-laws

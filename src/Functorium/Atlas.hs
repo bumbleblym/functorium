@@ -7,7 +7,6 @@ module Functorium.Atlas (atlas) where
 import Data.Aeson (Value, object, toJSON, (.=))
 import Data.List (nub, nubBy, sortOn)
 import Data.Foldable (toList)
-import qualified Functorium.Laws as Book
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as Text
@@ -210,10 +209,10 @@ slices docs = object
 
 -- A documented carrier can lack an instance in this build. Keep the
 -- cited key even in that case and use the producer's occurrence when known.
-namedHeads :: Map.Map Text Value
-namedHeads = Map.fromList
+namedHeads :: M.LawRecord -> Map.Map Text Value
+namedHeads record = Map.fromList
   [ (k,object ["key" .= n,"base" .= Map.findWithDefault n n bases,"arguments" .= args])
-  | r <- M.recordReadings Book.bookRecord, p <- toList r
+  | r <- M.recordReadings record, p <- toList r
   , M.Written _ w _ <- toList (M.assertions p), h@(M.NamedHead n args) <- mentioned w, [k] <- [M.namedKey h] ]
   where
     bases = Map.fromList [(D.constructorKey c,n) | c@(_,_,n) <- Map.elems D.publicConstructors]
@@ -224,18 +223,18 @@ namedHeads = Map.fromList
 
 -- Preserve the argument boundary from the instance declaration. The
 -- reader must not cut the class name out of the full constraint.
-failedHeads :: [[Text]]
-failedHeads = [M.caseInstance t | t <- Book.lawCases, M.caseOutcome t == M.Differs,
+failedHeads :: [M.Observation] -> [[Text]]
+failedHeads cases = [M.caseInstance t | t <- cases, M.caseOutcome t == M.Differs,
                                   M.LawSubject{} <- [M.caseSubject t]]
 
-atlas :: [M.Relationship] -> Map.Map M.ConceptId M.Concept -> M.Atlas
-atlas links concepts = M.Atlas
+atlas :: M.LawRecord -> [M.Observation] -> [M.Relationship] -> Map.Map M.ConceptId M.Concept -> M.Atlas
+atlas record cases links concepts = M.Atlas
   { M.atlasSuperclasses = superclassEdges
-  , M.atlasNamedHeads = namedHeads
+  , M.atlasNamedHeads = namedHeads record
   , M.atlasCounterexampleHeads = Map.toList $ Map.fromList
       [(k,map (renderTy . D.publicArgument) (D.instanceArguments i))
       | d <- D.declarations, i <- D.instanceDecls d, Just k <- [D.headKey i],
-        k `elem` failedHeads]
+        k `elem` failedHeads cases]
   , M.atlasOperations = nodes docs
   , M.atlasProvisions = provisionEdges
   , M.atlasDerivedCoverage = "Curated lower bound. Other constructions may exist."
@@ -243,7 +242,7 @@ atlas links concepts = M.Atlas
   , M.atlasPairs = toJSON E.comparisons
   , M.atlasInteractions = toJSON (map (I.interactionJSON key) I.interactions)
   , M.atlasRoundTripCases = toJSON I.roundTripCases
-  , M.atlasContextGaps = M.contextReport superclassEdges links
-  , M.atlasParallel = Parallel.report key
+  , M.atlasContextGaps = M.contextReport cases superclassEdges links
+  , M.atlasParallel = Parallel.report record key
   }
   where docs c = M.documentation (concepts Map.! M.Class c)

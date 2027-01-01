@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 module Main where
+import System.Environment (lookupEnv)
 import Control.Monad (unless)
 import qualified Data.Text as Text
 import Data.Either (isLeft)
@@ -11,11 +12,14 @@ import Functorium.Laws
 import qualified Functorium.Law.Facts as F
 import qualified Functorium.Law.Record as R
 import qualified Data.Map.Strict as M
-import Data.Aeson (parseJSON, object, (.=))
+import qualified Data.Aeson.KeyMap as KM
+import Data.Aeson (Value(..), ToJSON(..), FromJSON(..), fromJSON, Result(..), object, (.=))
 import Data.Aeson.Types (parseEither)
 
 main :: IO ()
 main = do
+  directory <- maybe "." (++ "/src/laws") <$> lookupEnv "FUNCTORIUM_DATA"
+  (bookRecord,lawCases) <- loadBook directory
   let key = R.Address "passage"
       window = R.Window key "verbatim" Nothing
       tree = R.Record [LocalReading [Dated "2026-01-01" Nothing Nothing window]] [] []
@@ -32,6 +36,19 @@ main = do
       withReceipt r = begin {R.judgements=fmap (\x -> x {R.recorded = r}) (R.judgements begin)}
       history :: [R.Batch (F.Proposition,F.CreditF F.Selection)]
       history = [begin,revise 1]
+  let rejects :: (FromJSON a, ToJSON a) => a -> Bool
+      rejects row = case toJSON row of
+        Object fields ->
+          let accepts x = case fromJSON (Object x) `asTypeOf` Success row of
+                Success _ -> True
+                Error _ -> False
+          in accepts fields && not (accepts (KM.insert "unknown" Null fields))
+        _ -> False
+  unless (and [rejects (R.Judged "reviewer" "now"),rejects (R.Assertion (1 :: Int)),
+               rejects (F.ModelAt "proposal" "carrier"),rejects DesignNotes,
+               rejects (Within (DocumentTarget "paper") (Section "law")),
+               rejects (Restated "review")])
+    (fail "Unknown field accepted on an authored constructor")
   unless (all invalidReview [[],[begin,begin],[revise 1],[begin,revise 2],history ++ [revise 1],
           [begin,(revise 1) {R.date="2025-01-01"}],[begin {R.reviewer=""}],[begin {R.reason=""}],
           [withReceipt (R.Judged "" "2026-01-01T01:02:03Z")],

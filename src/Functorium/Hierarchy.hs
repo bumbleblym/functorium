@@ -1,4 +1,4 @@
-{-# LANGUAGE DeriveGeneric, OverloadedStrings, TemplateHaskell #-}
+{-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
 -- Project two small graphs once per export. Avoid specialising the graph and JSON traversals.
 {-# OPTIONS_GHC -O0 #-}
 -- | A second reading of prerequisites. No proposed constraint participates
@@ -24,17 +24,14 @@ import Functorium.Signature (Signature, effectOf)
 import qualified Functorium.Identifiers as C
 import Functorium.Identifiers (ClassId)
 import Functorium.Law hiding (Proposed, Release)
-import Language.Haskell.TH.Syntax (lift, runIO, addDependentFile)
-import qualified Data.ByteString as BS
 import Functorium.Ty (Binder(..), nameText)
-import System.Environment (getEnv)
 import GHC.Generics (Generic)
 
 data Release = Release { introducedOn :: Map Text Text, revision :: Text, catalogueHash :: Text, levels :: Map Text Text
                        , aliases :: [(Text,Text)], passedModels :: [(Text,[Text])], mappedFailures :: [(Text,LawRef,[Text])] }
   deriving (Eq,Show,Generic)
 instance ToJSON Release
-instance FromJSON Release
+instance FromJSON Release where parseJSON = genericParseJSON defaultOptions {rejectUnknownFields = True}
 
 -- The decoder uses the publishing catalogue's binder order and pinned release.
 data Evidence = Evidence
@@ -43,18 +40,9 @@ data Evidence = Evidence
 instance ToJSON Evidence
 instance FromJSON Evidence
 
-currentEvidence :: Evidence
+currentEvidence :: Release -> [(Text,Text)] -> Evidence
 currentEvidence = Evidence
   (M.fromList [(D.classLabel (D.classId d),[nameText x | Binder x _ <- D.parameters d]) | d <- D.declarations])
-  (either error id (eitherDecodeStrict' $(do
-    addDependentFile "published/previous.json"
-    file <- runIO (getEnv "FUNCTORIUM_PREVIOUS")
-    addDependentFile file
-    lift =<< runIO (BS.readFile file))))
-  (either error id (eitherDecodeStrict' $(do
-    let file = "web/renames.json"
-    addDependentFile file
-    lift =<< runIO (BS.readFile file))))
 
 type MethodIndex = Map (ClassId,Text) Text
 type SignatureIndex = Map (ClassId,Text) Signature

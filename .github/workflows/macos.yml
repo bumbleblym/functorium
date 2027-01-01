@@ -41,7 +41,7 @@ jobs:
         run: nix develop --no-update-lock-file .#web -c bash -euc 'npm test && python3 -B test/publication.py && python3 -B test/dev.py'
       - name: Exercise the combined shell and packaged launcher
         run: |
-          nix develop --no-update-lock-file -c bash -euc 'python3 -B test/module-inventory.py && python3 -B test/public_homes.py && PATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct && npm test'
+          nix develop --no-update-lock-file -c bash -euc '"$FUNCTORIUM_SOURCES" --inventory && python3 -B test/public_homes.py && PATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct && npm test'
           nix develop --no-update-lock-file -c python3 test/serve.py
           git diff --exit-code -- flake.lock
       - name: Check actual Chrome typography on Apple Silicon

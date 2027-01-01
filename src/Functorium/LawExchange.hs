@@ -4,7 +4,7 @@
 
 -- | The wire vocabulary. No TH names, quotation lookups, alternative law terms,
 -- reverse links, class verdicts or hierarchy entries cross this boundary.
-module Functorium.LawExchange (Exchange, Language, genericHeads, pairParametersOf, setContext, localLanguage, encodeBook, readBook) where
+module Functorium.LawExchange (Exchange(..), Language(..), Block(..), Role(..), Selection(..), genericHeads, pairParametersOf, setContext, localLanguage, encodeBook, readBook) where
 
 import Control.Monad (unless,forM_)
 import Data.Aeson

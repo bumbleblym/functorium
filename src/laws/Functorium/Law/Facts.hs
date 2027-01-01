@@ -2,7 +2,7 @@
 -- These generic interchange codecs run once per build. Avoid specialising Aeson.
 {-# OPTIONS_GHC -O0 #-}
 module Functorium.Law.Facts
-  ( Authored, interpretRecord, Normal(..), Proposition(..), Row(..), Credit, CreditF(..), Selection(..), excerptReview, Attitude(..), Polarity(..)
+  ( Authored, Result(..), WordsAt(..), interpretRecord, Normal(..), Proposition(..), Row(..), Credit, CreditF(..), Selection(..), excerptReview, Attitude(..), Polarity(..)
   , compile, intern, project, indexRecord, conflict, agreement, Agreement(..) ) where
 
 import Control.Monad (unless,forM_)
@@ -31,10 +31,12 @@ data Proposition = LawAt LawRef Extent Precision | Hierarchy Proposal | ModelAt 
 -- review includes the three texts obtained from the source and law.
 data Selection = Selection { selectedReasons :: [Reason], excerpt :: (Int,Int) }
   deriving (Eq,Show,Generic)
-instance FromJSON Selection where
-  parseJSON = genericParseJSON opts { fieldLabelModifier = rename }
+selectionFields :: Options
+selectionFields = opts { fieldLabelModifier = rename }
     where rename "selectedReasons" = "reasons"
           rename x = x
+instance FromJSON Selection where parseJSON = genericParseJSON selectionFields
+instance ToJSON Selection where toJSON = genericToJSON selectionFields
 
 type Credit = CreditF Review
 data CreditF a = Credit
@@ -144,7 +146,7 @@ trialRoute _ w = w
 instance ToJSON Proposition where toJSON = genericToJSON opts
 instance FromJSON Proposition where
   parseJSON v = do
-    p <- genericParseJSON opts v
+    p <- closedTag (genericParseJSON opts) v
     pure $ case p of
       Hierarchy x -> Hierarchy (routes x)
       ModelAt key m -> ModelAt (claimRoute key) m

@@ -14,6 +14,7 @@ module Functorium.Model
   , Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
   ) where
 
+import Functorium.Inputs (Inputs(..))
 import Functorium.Universe (localIds)
 import Control.Monad (unless, forM_)
 import Data.Aeson
@@ -105,8 +106,8 @@ data Atlas = Atlas
   , atlasParallel :: Value
   } deriving (Eq, Show, Generic)
 
-contextReport :: [Superclass] -> [Relationship] -> [Value]
-contextReport supers links =
+contextReport :: [Observation] -> [Superclass] -> [Relationship] -> [Value]
+contextReport cases supers links =
   [object (["head" .= k, "from" .= a, "to" .= b, "fromIndex" .= i, "toIndex" .= j] ++
            either (\r -> ["notCompared" .= r]) (\xs -> ["missing" .= xs]) result ++
            ["evidence" .= map (support a b) models | not (null models)])
@@ -118,7 +119,7 @@ contextReport supers links =
     support a b m =
       let key = H.requirement (conceptName (Class a)) (conceptName (Class b))
           ident = modelId key m
-      in case [t | t <- Book.lawCases, caseSupport t == ident, caseSubject t == ProposalSubject key] of
+      in case [t | t <- cases, caseSupport t == ident, caseSubject t == ProposalSubject key] of
            [t] | caseOutcome t == Differs -> ident
            _ -> error ("Missing separator counterexample: " ++ show ident)
 
@@ -219,13 +220,14 @@ headComparisons c = Map.fromList
     not (Set.null xs), xs `Set.isSubsetOf` ys]
   where keys = Map.map (\x -> Set.fromList [k | DeclaredInstance k _ _ <- instances (documentation x)]) (concepts c)
 
-checkBuild :: Catalogue -> Either Text ()
-checkBuild = fmap (const ()) . checkedExport
+checkBuild :: Inputs -> Catalogue -> Either Text ()
+checkBuild inputs = fmap (const ()) . checkedExport inputs
 
 -- | Return the exact bytes accepted by the public reader. Comparing its
 -- reconstruction also checks attributes projected out of the wire format.
-checkedExport :: Catalogue -> Either Text BL.ByteString
-checkedExport c = do
+checkedExport :: Inputs -> Catalogue -> Either Text BL.ByteString
+checkedExport inputs c = do
+  let (record,cases) = inputBook inputs
   -- Check the edges against the terms themselves, independently of
   -- grouping, adapters and the per-method reverse index.
   let row = withObject "mixed law" $ \o -> (,,) <$> o .: "left" <*> o .: "right" <*> o .: "laws"
@@ -233,15 +235,16 @@ checkedExport c = do
       uses r = [conceptName (Class cls) <> "." <> n | Just t <- [Map.lookup r bookTerms], MethodRef cls n <- toList t]
   published <- either (Left . Text.pack) Right $ parseEither
     (withObject "parallel report" (.: "slots")) (atlasParallel (atlas c))
-  unless (published == Parallel.slots && not (Map.null published)) (Left "Changed operation slots")
+  unless (published == Parallel.slots record && not (Map.null published)) (Left "Changed operation slots")
   mixed <- either (Left . Text.pack) Right $ parseEither
     (withObject "parallel report" $ \o -> o .: "mixed" >>= mapM row) (atlasParallel (atlas c))
   forM_ (mixed :: [(Text,Text,[LawRef])]) $ \(a,b,refs) ->
     unless (a /= b && not (null refs) && all (\r -> all (`elem` uses r) [a,b]) refs)
       (Left ("Unsupported method link " <> a <> " / " <> b))
 
-  unless (atlasContextGaps (atlas c) == contextReport (atlasSuperclasses (atlas c)) (relationships c)) (Left "Changed context comparisons")
-  unless (proposalEvidence c == H.currentEvidence) (Left "Changed hierarchy evidence")
+  unless (atlasContextGaps (atlas c) == contextReport cases (atlasSuperclasses (atlas c)) (relationships c)) (Left "Changed context comparisons")
+  unless (proposalEvidence c == inputHierarchy inputs) (Left "Changed hierarchy evidence")
+  unless (nixpkgs c == inputRevision inputs) (Left "Unexpected nixpkgs revision")
   unless (packages c == Map.fromList packageVersions) (Left "Unexpected package versions")
   let instanceId (DeclaredInstance key _ _) = Just key
       instanceId _ = Nothing
@@ -251,8 +254,8 @@ checkedExport c = do
   unless (language c == localLanguage Book.book) (Left "Unexpected vocabulary")
   unless (trialCoverage c == Map.fromListWith (flip (++)) [(r,[(h,n,failure)]) | (r,h,n,failure) <- Book.probeCoverage])
     (Left "Changed generated coverage")
-  unless (lawCases c == Book.lawCases && lawRecord c == Book.bookRecord) (Left "Changed evidence")
-  unless (lawSources c == Map.fromList [(Class k,Book.classSource k) | k <- localIds])
+  unless (lawCases c == cases && lawRecord c == record) (Left "Changed evidence")
+  unless (lawSources c == Map.fromList [(Class k,Book.articleSource record k) | k <- localIds])
     (Left "Changed article")
   let declared (ClassOwner k) = laws . documentation <$> Map.lookup (Class k) (concepts c)
       declared (PresentationOwner k) = laws . documentation <$> Map.lookup (Form k) (concepts c)
@@ -275,7 +278,7 @@ checkedExport c = do
                              not (null (notes article))],
                Set.fromList ["method/" <> conceptName (Class cls) <> "." <> n
                             | (Class cls,x) <- Map.toList (concepts c), n <- operations (documentation x)]]
-  Research.audit (headComparisons c) names claims (findings c)
+  Research.audit (inputResearch inputs) (headComparisons c) names claims (findings c)
   let bytes = encode c
   -- The decoder also checks the hierarchy against its stored projection.
   decoded <- either (Left . Text.pack) Right (eitherDecode bytes)

@@ -126,7 +126,7 @@ def native(path, arch, failures, component="native"):
                      "browser-input-controls", "haddock-controls", "dependency-controls", "versions-controls", "predecessor"]
     if "sources" in expected:
         expected.append("external-sources")
-        assert calls["external-sources"][-4:] == ("-c", "python3", "-B", "nix/external.py")
+        assert calls["external-sources"][-3:] == ("-c", "functorium-sources", "--external")
     prefix = ("nix", "build", "--no-update-lock-file")
     for name in names:
         target = f".#checks.{platform.machine()}-linux.{name}"
@@ -191,7 +191,7 @@ def check_local_plan(path):
         assert combined[:-1] == (*develop, "-c", "bash", "-euc")
         assert 'PATH="$FUNCTORIUM_CABAL_PATH" ' + " ".join(cabal) in combined[-1].splitlines()
         assert "npm test" in combined[-1].splitlines()
-        assert "python3 -B test/module-inventory.py" in combined[-1].splitlines()
+        assert '"$FUNCTORIUM_SOURCES" --inventory' in combined[-1].splitlines()
         assert "python3 -B test/public_homes.py" in combined[-1].splitlines()
         for line in ("npm test", "python3 test/dev.py"):
             assert actual["web-shell", (*develop, ".#web", "-c", "bash", "-euc", line)] == 1

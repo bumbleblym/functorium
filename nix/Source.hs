@@ -6,6 +6,7 @@ import Distribution.PackageDescription
 import Distribution.PackageDescription.Configuration (flattenPackageDescription)
 import Distribution.PackageDescription.Parsec (parseGenericPackageDescriptionMaybe)
 import Distribution.Utils.Path (getSymbolicPath)
+import Distribution.Pretty (prettyShow)
 import GHC.Data.FastString (fsLit)
 import GHC.Data.StringBuffer (stringToStringBuffer)
 import GHC.Hs.DocString (renderHsDocString)
@@ -13,13 +14,20 @@ import GHC.Parser.Lexer
 import GHC.Types.SrcLoc
 import GHC.Utils.Error (emptyDiagOpts)
 import System.Environment (getArgs)
+import System.IO (stdin,stdout,hSetEncoding,utf8)
 
 main :: IO ()
-main = getArgs >>= \args -> case args of
+main = do
+  mapM_ (flip hSetEncoding utf8) [stdin,stdout]
+  getArgs >>= run
+
+run :: [String] -> IO ()
+run args = case args of
   ["directories"] -> do
     Just pkg <- parseGenericPackageDescriptionMaybe <$> BS.getContents
     let desc = flattenPackageDescription pkg
         dirs = [getSymbolicPath d | lib <- allLibraries desc, d <- hsSourceDirs (libBuildInfo lib)]
+    putStrLn (prettyShow (pkgVersion (package desc)))
     mapM_ putStrLn (if null dirs then ["."] else nub dirs)
   ["comments"] -> do
     raw <- getContents

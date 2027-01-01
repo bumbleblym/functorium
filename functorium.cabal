@@ -12,7 +12,6 @@ maintainer:    bumbleblym@users.noreply.github.com
 homepage:      https://bumbleblym.github.io/functorium/
 bug-reports:   https://github.com/bumbleblym/functorium/issues
 build-type:    Simple
-extra-source-files: src/Functorium/findings.json, src/Functorium/review.json, src/Functorium/journey.json, flake.lock, src/evidence/exclusions.jsonl, published/previous.json, web/renames.json
 extra-doc-files: README.md, THIRD_PARTY_NOTICES.txt
 
 source-repository head
@@ -32,6 +31,7 @@ library
   exposed-modules:
     Functorium
     Functorium.Model
+    Functorium.LawExchange
     Functorium.ClassEntry
     Functorium.Operations
     Functorium.Evidence
@@ -52,9 +52,9 @@ library
     Functorium.Ty, Functorium.Normal, Functorium.Law.Syntax, Functorium.Law.Typing,
     Functorium.Constructors, Functorium.Contexts, Functorium.Declarations, Functorium.Reification,
     Functorium.Constructions
-  other-modules: Functorium.Signature, Functorium.Functors, Functorium.LawExchange, Functorium.SlotTrials, Functorium.FillerTests
+  other-modules: Functorium.Inputs, Functorium.Signature, Functorium.Functors, Functorium.SlotTrials, Functorium.FillerTests
   build-depends:
-    functorium-core, functorium-evidence, functorium-laws, template-haskell, bytestring,
+    functorium-core, functorium-evidence, functorium-laws, template-haskell, bytestring, filepath,
     containers >=0.6 && <0.9,
     text >=1.2 && <2.2
 
@@ -85,7 +85,7 @@ test-suite evidence
   other-modules: Timing, Check, Atlas, ConstructorWitnesses, Derivation, Methods, Prism
   build-depends:
     functorium, functorium-evidence,
-    aeson,
+    aeson, bytestring,
     base >=4.16 && <5,
     containers,
     text,

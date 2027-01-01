@@ -114,7 +114,7 @@ def verify(run, arch, component, checks=None):
         # A live edition may move. Its review report stays outside the
         # reproducible derivation and never modifies the package set.
         if name == "sources":
-            nix("external-sources", "develop", ".#sources", "-c", "python3", "-B", "nix/external.py")
+            nix("external-sources", "develop", ".#sources", "-c", "functorium-sources", "--external")
         return passed
 
     def libraries(names):
@@ -164,13 +164,13 @@ def verify(run, arch, component, checks=None):
                  "-s", "test", "-p", "browser_*_test.py")
         run.task("haddock-controls", "python3", "-B", "test/haddock.py")
         run.task("dependency-controls", "python3", "-B", "test/components.py")
-        run.task("versions-controls", "python3", "-B", "test/versions.py")
+        nix("versions-controls", "develop", ".#sources", "-c", "functorium-sources", "--version-controls")
         run.task("predecessor", "python3", "-B", "test/predecessor.py")
         # The component checks already build every check target.
         run.task("flake", "nix", "flake", "check", "--no-build", "--no-update-lock-file", "-L")
         nix("haskell", "develop", ".#haskell", "-c", "cabal", "test", "all", "--test-show-details=direct")
         nix("combined", "develop", "-c", "bash", "-euc",
-            'python3 -B test/module-inventory.py\npython3 -B test/public_homes.py\nPATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct\nnpm test')
+            '"$FUNCTORIUM_SOURCES" --inventory\npython3 -B test/public_homes.py\nPATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct\nnpm test')
 
     def independent():
         for name in lanes["independent"]:

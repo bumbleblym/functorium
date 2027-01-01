@@ -1,22 +1,18 @@
-{-# LANGUAGE DeriveGeneric, OverloadedStrings, TemplateHaskell #-}
+{-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
 -- | Project research notes, never upstream quotations. A note can cite
 -- an existing proposition, a method, another note or a checked experiment.
-module Functorium.Findings (research, audit, certificates, verifies, infer, Claim(..), Rule(..), Proof(..), Choice(..), Note(..), Place(..)) where
+module Functorium.Findings (research, audit, certificates, verifies, infer, Claim(..), Rule(..), Proof(..), Choice(..), Note(..), Place(..), Research(..)) where
 
 import Control.Monad (guard, unless, forM_)
 import Data.Aeson
 import Data.Aeson.Types (parseEither)
-import qualified Data.Aeson.KeyMap as KM
-import qualified Data.Aeson.Key as K
 import Functorium.Identifiers (classRoute)
 import Data.List (intercalate,nub,sort,stripPrefix,subsequences)
-import qualified Data.ByteString as BS
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
-import Language.Haskell.TH.Syntax (addDependentFile, runIO, lift)
 import qualified Functorium.Research as R
 import qualified Functorium.Experiments as E
 
@@ -147,13 +143,10 @@ data Note = Note { slug :: Text, subject :: Text, headline :: Text, argument :: 
 instance FromJSON Note where parseJSON = genericParseJSON defaultOptions {rejectUnknownFields = True}
 instance ToJSON Note
 
-notes :: [Note]
-notes = map local (either error id (eitherDecodeStrict' $(do
-  let file = "src/Functorium/findings.json"
-  addDependentFile file
-  lift =<< runIO (BS.readFile file))))
-  where
-    local n = n { subject = route (subject n), cites = map citation (cites n) }
+data Research = Research [Note] R.Review R.Journey
+
+localNote :: Note -> Note
+localNote n = n { subject = route (subject n), cites = map citation (cites n) }
 
 -- Only the existing reader uses short route segments. Keep their
 -- translation at the input boundary, out of the signed claim keys.
@@ -173,44 +166,44 @@ citation key = case T.splitOn "/" key of
   _ -> key
   where owner a b c d = route (T.intercalate "/" [a,b,c,d])
 
-derivations :: M.Map Text [Text]
-derivations = M.fromList [(slug r,concatMap display ps) | r <- notes,
+derivations :: [Note] -> M.Map Text [Text]
+derivations notes = M.fromList [(slug r,concatMap display ps) | r <- notes,
   Just cs <- [statements r], Just ps <- [M.lookup (slug r) certificates], verifies cs ps]
 
-review :: Value
-review = local (toJSON reviewed)
+-- Translate identities at typed reference positions only. A remark
+-- resembling a class address is still a verbatim piece of prose.
+localReview :: R.Review -> R.Review
+localReview (R.Review refs rels examples fixes) = R.Review
+  (M.mapKeys link (fmap reference refs)) (M.mapKeys link (fmap relation rels))
+  (M.mapKeys link examples) (M.mapKeys link fixes)
   where
-    reviewed :: R.Review
-    reviewed = either error id (eitherDecodeStrict' $(do
-      let file = "src/Functorium/review.json"
-      addDependentFile file
-      lift =<< runIO (BS.readFile file)))
-    local (String t) = String (link t)
-    local (Array xs) = Array (fmap local xs)
-    local (Object o) = Object $ KM.fromList
-      [(K.fromText (link (K.toText k)),case (k,v) of
-          ("modelsFor",String t) -> String (citation t)
-          _ -> local v) | (k,v) <- KM.toList o]
-    local v = v
+    reference (R.Reference a b) = R.Reference a (link b)
+    reference (R.Symbol a b c) = R.Symbol a (link b) c
+    reference (R.InModule a b c d) = R.InModule a (link b) c d
+    trial (R.Single a b c) = R.Single a b (link c)
+    trial (R.Paired a b c d) = R.Paired a b (link c) (link d)
+    refsAt = fmap (map (\(c,n) -> (link c,n)))
+    relation r = r
+      { R.reproduces = map link <$> R.reproduces r
+      , R.related = map link <$> R.related r
+      , R.laws = refsAt (R.laws r), R.positions = refsAt (R.positions r)
+      , R.trials = map trial <$> R.trials r
+      , R.modelsFor = citation <$> R.modelsFor r }
     link t = case T.splitOn "/" t of
       ["class",_,_,_] -> route t
       ["class",p,m,n,member] -> route (T.intercalate "/" ["class",p,m,n]) <> "/" <> member
       ["method",_,_,_,_,_] -> T.drop (T.length "method/") (citation t)
       _ -> t
 
-journey :: R.Journey
-journey = either error id (eitherDecodeStrict' $(do
-  let file = "src/Functorium/journey.json"
-  addDependentFile file
-  lift =<< runIO (BS.readFile file)))
-
-research :: M.Map Text Int -> Value
-research comparisons = object ["review" .= review, "journey" .= journey, "headComparisons" .= comparisons, "notes" .= notes, "derivations" .= derivations,
+research :: Research -> M.Map Text Int -> Value
+research (Research items review journey) comparisons = object
+  ["review" .= localReview review, "journey" .= journey, "headComparisons" .= comparisons,
+   "notes" .= map localNote items, "derivations" .= derivations items,
   "experiments" .= M.fromList [(k, object ["domain" .= d, "cases" .= n, "counterexample" .= f])
                              | E.Experiment k d n f _ <- E.trials]]
 
-audit :: M.Map Text Int -> S.Set Text -> S.Set Text -> Value -> Either Text ()
-audit comparisons subjects claims value = do
+audit :: Research -> M.Map Text Int -> S.Set Text -> S.Set Text -> Value -> Either Text ()
+audit inputs@(Research items _ journey) comparisons subjects claims value = do
   rows <- either (Left . T.pack) Right $ parseEither (withObject "research" (.: "notes")) value
   let keys = map slug rows
       ids = S.union claims (S.fromList (map ("note/"<>) keys))
@@ -218,7 +211,7 @@ audit comparisons subjects claims value = do
       allUses = concatMap evidence rows
   unless (length keys == length (nub keys)) (Left "Duplicate finding")
   unless (E.validate E.trials) (Left "Invalid research experiment")
-  forM_ (M.keys certificates) $ \k -> unless (M.member k derivations)
+  forM_ (M.keys certificates) $ \k -> unless (M.member k (derivations items))
     (Left ("Invalid derivation for " <> k))
   let stops = [(R.milestoneId m,R.milestoneRequires m) | m <- R.milestones journey]
       valid _ [] = True
@@ -244,5 +237,5 @@ audit comparisons subjects claims value = do
               "Experiment" -> linked trials
               b -> null grounds && b `elem` ["Argument","Conjecture","Question","Proposal","Withdrawn","Sketch","Criterion"])
       (Left ("Missing claim or unsupported finding " <> slug r))
-  unless (all (`elem` allUses) trials && value == research comparisons)
+  unless (all (`elem` allUses) trials && value == research inputs comparisons)
     (Left "Unpublished or substituted research evidence")

@@ -22,7 +22,8 @@ import qualified Kinds
 import qualified Reduction
 import qualified Printer
 import qualified Signatures
-import Functorium hiding (Operational, Contravariant, left, right)
+import qualified Functorium as F
+import Functorium hiding (catalogue, Operational, Contravariant, left, right)
 import qualified Data.Set as Set
 import Functorium.Evidence (Provision (..), provisions)
 import qualified Functorium.Atlas as Atlas
@@ -512,12 +513,14 @@ checkStructuralLaws = do
 
 main :: IO ()
 main = do
+  inputs <- load
+  let catalogue = F.catalogue inputs
   checkControls
   timed "Duality.checkDuality" Duality.checkDuality
   timed "Kinds.checkKinds" Kinds.checkKinds
   timed "checkBinders" checkBinders
   timed "checkBindingSyntax" checkBindingSyntax
-  timed "Signatures.checkSignatures" Signatures.checkSignatures
+  timed "Signatures.checkSignatures" (Signatures.checkSignatures catalogue)
   timed "Reduction.checkSteps" Reduction.checkSteps
   timed "checkYoneda" checkYoneda
   timed "checkQuantifiers" checkQuantifiers
@@ -526,21 +529,21 @@ main = do
   timed "checkApplications" checkApplications
   timed "checkReductionOrders" checkReductionOrders
   timed "checkNormalSoundness" checkNormalSoundness
-  timed "law printer and scope" Printer.checkPrinter
-  timed "catalogue and codecs" checkCatalogue
-  timed "operation coordinates" checkOperations
+  timed "law printer and scope" (Printer.checkPrinter catalogue)
+  timed "catalogue and codecs" (checkCatalogue inputs catalogue)
+  timed "operation coordinates" (checkOperations catalogue)
 
-exampleEdition :: Dated (Text.Text, Int)
-exampleEdition = case ourStatements (lawRecord catalogue) of
+exampleEdition :: Catalogue -> Dated (Text.Text, Int)
+exampleEdition catalogue = case ourStatements (lawRecord catalogue) of
   s:_ -> ("new-test-observation",1) <$ observed s
   [] -> error "Missing dated editorial reading"
 
-checkHierarchy :: IO ()
-checkHierarchy = do
+checkHierarchy :: Catalogue -> IO ()
+checkHierarchy catalogue = do
   let ev = proposalEvidence catalogue
       record = lawRecord catalogue
       own = ourStatements record
-      extra q a = own ++ [EditorialStatement q (Proposes a :| []) exampleEdition]
+      extra q a = own ++ [EditorialStatement q (Proposes a :| []) (exampleEdition catalogue)]
       reject xs = isLeft (hierarchy catalogue { lawRecord = record { ourStatements = xs } })
       -- Replacing a claim preserves the address used by later corrections.
       replacing a d = [p { conclusions = fmap (\x -> if x == Proposes a then d else x) (conclusions p) } | p <- own]
@@ -753,9 +756,9 @@ checkHierarchy = do
     Right (covers,_) -> ("F","Adj",["f"]) `elem` covers && ("F","Adj",["u"]) `notElem` covers
     _ -> False
 
-checkCatalogue :: IO ()
-checkCatalogue = do
-  checkHierarchy
+checkCatalogue :: Inputs -> Catalogue -> IO ()
+checkCatalogue inputs catalogue = do
+  checkHierarchy catalogue
   check "proofs must derive the actual quantified sequent under exactly the given hypotheses" $
     not (null Research.certificates) && all (\ps -> case traverse Research.infer ps of
       Just cs@(c:rest) -> Research.verifies cs ps && not (Research.verifies cs (drop 1 ps)) &&
@@ -796,6 +799,8 @@ checkCatalogue = do
           all strict (R.milestones j) && all strict (R.corners j) &&
           all strict (R.relations r) && all strict (R.counterexamples r)
       _ -> False
+  check "a substituted release lock is rejected by the exporter" $
+    checkBuild inputs catalogue { nixpkgs = Text.replicate 40 "0" } == Left "Unexpected nixpkgs revision"
   check "a finding must cite an existing claim" $
     let bad (JSON.Object o) = JSON.Object (KeyMap.insert "cites" (toJSON ["class/Absent"::Text.Text]) o)
         bad v = v
@@ -804,7 +809,7 @@ checkCatalogue = do
             Success (x:xs) -> toJSON (bad x:xs)
             _ -> JSON.Null) o)
           v -> v
-    in case checkBuild catalogue { findings=broken } of
+    in case checkBuild inputs catalogue { findings=broken } of
          Left err -> "Missing claim" `Text.isInfixOf` err
          _ -> False
   check "a slot without its published filler trials is rejected" $
@@ -812,7 +817,7 @@ checkCatalogue = do
         wire = case atlasParallel a of
           JSON.Object o -> JSON.Object (KeyMap.insert "slots" (JSON.object []) o)
           v -> v
-    in isLeft (checkBuild catalogue { atlas = a { atlasParallel = wire } })
+    in isLeft (checkBuild inputs catalogue { atlas = a { atlasParallel = wire } })
   check "an unrelated law cannot link extract and bind across slots" $
     let bad = JSON.object ["left" JSON..= ("Comonad.extract" :: Text.Text), "right" JSON..= ("Monad.>>=" :: Text.Text),
                            "laws" JSON..= [LawRef (ClassOwner Alt) "Associativity"]]
@@ -820,8 +825,8 @@ checkCatalogue = do
         wire = case atlasParallel a of
           JSON.Object o -> JSON.Object (KeyMap.insert "mixed" (toJSON [bad]) o)
           v -> v
-    in isLeft (checkBuild catalogue { atlas = a { atlasParallel = wire } })
-  bytes <- either (fail . Text.unpack) pure (checkedExport catalogue)
+    in isLeft (checkBuild inputs catalogue { atlas = a { atlasParallel = wire } })
+  bytes <- either (fail . Text.unpack) pure (checkedExport inputs catalogue)
   let encoded = toJSON catalogue
       sources = lawSources catalogue
       invalid key value = case encoded of
@@ -832,13 +837,13 @@ checkCatalogue = do
       broken other = case fromJSON (toJSON other) :: Result Catalogue of
         Error _ -> True
         Success _ -> False
-      rejects src = isLeft (checkBuild catalogue { lawSources = src })
+      rejects src = isLeft (checkBuild inputs catalogue { lawSources = src })
       rejectReading record = broken catalogue { lawRecord = record }
       classRefs c = concatMap identifiers (laws (documentation (concepts catalogue Map.! Class c)))
       erase (MethodRef Category "id") = builtin QId
       erase ref = ref
   check "the exported separators come from the GHC reading" $
-    isLeft (checkBuild catalogue { atlas = (atlas catalogue) { atlasContextGaps = [] } })
+    isLeft (checkBuild inputs catalogue { atlas = (atlas catalogue) { atlasContextGaps = [] } })
   check "an interaction references a book law on the named carrier" $
     let orphan = JSON.object ["instance" JSON..= (["base:Data.List.List"] :: [Text.Text]),
           "laws" JSON..= [LawRef (ClassOwner Alt) "not in the book"]]
@@ -867,13 +872,13 @@ checkCatalogue = do
     in case fromJSON (toJSON hidden) :: Result LawIdentifier of
       Error _ ->
         let private = catalogue { concepts = Map.adjust alter (Class Functor) (concepts catalogue) }
-        in broken private && isLeft (checkBuild private)
+        in broken private && isLeft (checkBuild inputs private)
       Success _ -> False
   check "publication rejects a model that decodes to a different declaration" $
     let change entry@Typeclass{} = entry { moduleName = "Another.Module" }
         change entry = entry
         altered = catalogue { concepts = Map.adjust change (Class Functor) (concepts catalogue) }
-    in encode altered == bytes && checkBuild altered == Left "Catalogue changed during the JSON round trip"
+    in encode altered == bytes && checkBuild inputs altered == Left "Catalogue changed during the JSON round trip"
   check "a builtin cannot cover a method of the same name" $
     methodCoverage Category (classRefs Category) Map.empty == Right () &&
     isLeft (methodCoverage Category (map erase (classRefs Category)) Map.empty)
@@ -933,7 +938,7 @@ checkCatalogue = do
       lawIndex = Map.fromList [(LawRef (ClassOwner c) (M.name l),l)
                            | (Class c,t) <- Map.toList (concepts catalogue), l <- laws (documentation t)]
       ref = LawRef (ClassOwner Functor) "Identity"
-      statement d = EditorialStatement "An independent argument." (d :| []) exampleEdition
+      statement d = EditorialStatement "An independent argument." (d :| []) (exampleEdition catalogue)
       expected = equation (Law "Identity" [] (Conclusion (Ref (MethodRef Functor "fmap") :@ Ref (builtin QId)) (Ref (builtin QId)) []))
       review q = Review [] q q expected
       claim q = Claim q (Written ref Required (review q))
@@ -1084,10 +1089,10 @@ checkCatalogue = do
   check "a different release round-trips, but cannot be published as this build" $
     let note = "An observation from a later edition."
         release = (edit wrongVersion audit) { ourStatements = ourStatements audit ++
-          [EditorialStatement note (Explains Functor :| []) exampleEdition] }
+          [EditorialStatement note (Explains Functor :| []) (exampleEdition catalogue)] }
         future = catalogue { packages = Map.map (const "0") (packages catalogue), lawRecord = release,
           lawSources = Map.adjust (\s -> s { notes = notes s ++ [note] }) (Class Functor) sources }
-    in checkBuild future == Left "Unexpected package versions" &&
+    in checkBuild inputs future == Left "Unexpected package versions" &&
        eitherDecode (encode future) == Right future &&
        invalid "lawAssessment" (toJSON ([] :: [Int]))
   check "every class has an article and a valid selection" $
@@ -1259,7 +1264,7 @@ checkCatalogue = do
           ProposalSubject _ -> Left "not a law"
     in any (\t -> found t && (obligation <$> verdict t) == Right Desirable) (lawCases catalogue) &&
        any (\t -> found t && (elem (caseInstance t) . violations <$> verdict t) == Right True) (lawCases catalogue) &&
-       isLeft (checkBuild catalogue { trialCoverage = Map.empty })
+       isLeft (checkBuild inputs catalogue { trialCoverage = Map.empty })
   check "a generic counterexample needs a unique disposition consistent with its scope" $
     let changeVerdicts f = audit { ourStatements = [s { conclusions = ds } | s <- ourStatements audit,
                         Just ds <- [NE.nonEmpty (concatMap f (NE.toList (conclusions s)))]] }
@@ -1281,7 +1286,7 @@ checkCatalogue = do
     let witnesses = [t | t <- results, LawReading _ es <- lawReadings audit, e <- es,
                          Written _ (Counterexample k) _ <- [docDisposition e], caseSupport t == k]
         rejectsChange t changed =
-          checkBuild catalogue { lawCases = replaceCase t changed } == Left "Changed evidence"
+          checkBuild inputs catalogue { lawCases = replaceCase t changed } == Left "Changed evidence"
         guarded t =
           verifyCases (filter (/=t) results) == Left "Unevaluated witness or unused evidence" &&
           all (rejectsChange t)
@@ -1304,7 +1309,7 @@ checkCatalogue = do
   forM_ inverses $ \target -> do
     let replace alt = Map.adjust (\c -> c { documentation = docs
           { laws = [if l == target then alt else l | l <- laws docs] } }) (Class Representable) (concepts catalogue)
-        losesPair alt = atlasSlices (Atlas.atlas (relationships catalogue) (replace alt)) /= atlasSlices (atlas catalogue)
+        losesPair alt = atlasSlices (Atlas.atlas (lawRecord catalogue) (lawCases catalogue) (relationships catalogue) (replace alt)) /= atlasSlices (atlas catalogue)
         sameText = target { terms = case terms target of
           Conclusion lhs _ [] -> Conclusion lhs (Variable "id") []
           _ -> error "expected equality" }
@@ -1362,7 +1367,7 @@ checkCatalogue = do
         future v = v
         wire = future (toJSON catalogue)
     in case fromJSON wire of
-      Success c -> toJSON c == wire && isLeft (checkBuild c) &&
+      Success c -> toJSON c == wire && isLeft (checkBuild inputs c) &&
         Map.member (Class (ExternalClass futureKey)) (concepts c) &&
         Map.member (Form (ExternalForm "Updated presentation")) (concepts c) &&
         Map.member (ExternalPackage "young-package-internal") (packages c) &&
@@ -1375,8 +1380,8 @@ checkCatalogue = do
   check "a form cannot be a superclass" $
     isLeft (eitherDecode "{\"kind\":\"superclass\",\"superclass\":\"Monoidal\",\"subclass\":\"Monad\",\"constraint\":\"Monoidal m\"}" :: Either String Relationship)
 
-checkOperations :: IO ()
-checkOperations = do
+checkOperations :: Catalogue -> IO ()
+checkOperations catalogue = do
   -- Categorical order has one row per codomain. This table is independent
   -- of the operational chart used to construct the names.
   let sides = [Side Id Product, Side Id Sum, Side Dual Product, Side Dual Sum]

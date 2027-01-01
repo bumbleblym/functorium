@@ -21,27 +21,23 @@ import Functorium.Normal (ReductionGraph, connected, graphEdges, componentIds, g
 import Functorium.Operations (Operation (..), Orientation (..), Side (..), binaryOperations, operationTy, unitTy, polarity)
 import qualified Functorium.Ty as T
 import Language.Haskell.TH
-import Language.Haskell.TH.Syntax (getQ, putQ, lift)
-import Timing (elapsed)
+import qualified Timing
 import Methods
 import qualified Functorium.Normal as N
 import Functorium.Normal (Rule (Yoneda))
 import qualified Functorium.Variance as V
 
--- Run after the witness declaration group, so reify sees GHC's checked types.
-newtype Samples = Samples [(String,Double)]
-
+-- Timings belong in the compiler log. Embedding the wall clock in the
+-- installed test binary would make identical inputs build differently.
 timedQ :: String -> Q a -> Q a
 timedQ label check = do
-  (result,ms) <- elapsed check
-  Just (Samples times) <- getQ
-  putQ (Samples ((label,ms):times))
+  (result,ms) <- Timing.elapsed check
+  runIO (Timing.report label ms)
   pure result
 
--- Keep compile-time timings visible even when Cabal reuses the binary.
+-- Run after the witness declaration group, so reify sees GHC's checked types.
 checkProvisions :: Q Exp
 checkProvisions = do
-  putQ (Samples [])
   timedQ "constructor roles and instance evidence" checkConstructors
   let index = catalogueIndex
       entries = indexedMethods index
@@ -84,7 +80,7 @@ checkProvisions = do
           show rule ++ " failed for " ++ Text.unpack label ++ " (" ++ show cls ++ ") at "
           ++ Text.unpack (T.renderTy t) ++ ": " ++ reason
         pure (cls,t,Nothing)
-  timedQ "atlas against GHC" $
+  checkEdition <- timedQ "derive atlas from GHC" $
     checkAtlas [p | (p,(_,_,Nothing)) <- zip allProvisions checked]
   timedQ "unique provisions" (unique "provision" checked)
   let declared = [(t,(c,n)) | (c,t,Just n) <- checked]
@@ -100,8 +96,7 @@ checkProvisions = do
     show (Set.size (restatements index)) ++ " method groups"
 
   timedQ "negative controls and graph projections" (checkControls index resolve expected actual)
-  Just (Samples times) <- getQ
-  lift (reverse times)
+  pure checkEdition
 
 -- Inspect the predicates before testing the graph so a rejected witness
 -- cannot mask a missing or mistranslated constraint.

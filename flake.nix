@@ -16,6 +16,7 @@
       library = pkgs: { pname, src, file, exporter ? false, serial ? exporter }:
         let
           deps = dependencies pkgs file;
+          runtime = exporter || pname == "functorium-laws";
           locals = self.packages.${pkgs.stdenv.hostPlatform.system};
           lookup = name: if pkgs.lib.hasPrefix "functorium-" name
             then locals.${pkgs.lib.removePrefix "functorium-" name}
@@ -46,8 +47,6 @@
         '';
         # The preprocessor reads the same package cache as Cabal.
         preConfigure = ''
-          ${if pname == "functorium-laws" then "export FUNCTORIUM_LOCATE=${locals.sources.locate}"
-            else pkgs.lib.optionalString exporter "export FUNCTORIUM_PREVIOUS=${locals.previous}"}
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
         '';
         configureFlags = pkgs.lib.optional (!pkgs.stdenv.hostPlatform.isLinux)
@@ -58,7 +57,7 @@
               # workers. The TH-heavy libraries benefit from fewer GC threads.
               *" -outputdir dist/build "*)
                 set -- "$@" ${if serial then "-j1" else "-j2"}${pkgs.lib.optionalString (!exporter) " +RTS -A8m -O128m -F4 -RTS"} ;;
-              *" -o dist/build/functorium-catalogue/functorium-catalogue "*)
+              *" -o dist/build/"*)
                 # Keep Cabal's installed library path only. Temporary paths
                 # leave runpath padding dependent on the build directory.
                 for arg do
@@ -121,7 +120,7 @@
           ${pkgs.python3}/bin/python3 ${./nix/haddock.py} dist/doc/html
         '';
         isLibrary = true;
-        isExecutable = exporter;
+        isExecutable = runtime;
         passthru.cabalFile = file;
         passthru.requires = map (pkgs.lib.removePrefix "functorium-")
           (builtins.filter (pkgs.lib.hasPrefix "functorium-") deps.library);
@@ -130,12 +129,17 @@
         testHaskellDepends = resolve "test-suite";
         doCheck = true;
         license = pkgs.lib.licenses.mit;
-      }).overrideAttrs (prev: pkgs.lib.optionalAttrs (exporter && pkgs.stdenv.hostPlatform.isLinux) {
-        # Only the catalogue has long-running tests. Join both complete
-        # phases before install, including during the byte comparison.
-        catalogueTests = prev.checkPhase;
-        checkPhase = builtins.readFile ./nix/catalogue-check.sh;
-        preInstallPhases = assert prev.doCheck && prev.preInstallPhases == [ "haddockPhase" ]; [];
+      }).overrideAttrs (prev: pkgs.lib.optionalAttrs runtime {
+        # Cabal builds the tests with the libraries. Install all of them
+        # for the mandatory runtime checks, so changing a passage never
+        # requires a new compiler invocation or changes Haddock's inputs.
+        checkPhase = assert prev.doCheck; ''
+          mkdir -p "$out/libexec"
+          for suite in $(awk '$1=="test-suite" {print $2}' ${file}); do
+            install -m755 "dist/build/$suite/$suite" "$out/libexec/$suite"
+          done
+          test -n "$(ls "$out/libexec")"
+        '';
       });
     in {
       packages = forSystem (pkgs:
@@ -175,6 +179,12 @@
         } ''
           node ${./test/release.mjs} ${./test/semantic-hash.mjs} ${./published/previous.json} ${archive} ${ref} > "$out"
         '';
+        lawData = pkgs.runCommand "record-input" { src = source ./. (fs.fileFilter (f: f.hasExt "json") ./src/laws); } ''ln -s "$src" "$out"'';
+        inputs = pkgs.runCommand "catalogue-input" { src = source ./. (fs.unions [
+          ./flake.lock ./src/evidence/exclusions.jsonl ./web/renames.json
+          (fs.fileFilter (f: f.hasExt "json") ./src/Functorium)
+          (fs.fileFilter (f: f.hasExt "json") ./src/laws)
+        ]); } ''ln -s "$src" "$out"'';
         core = library pkgs {
           pname = "functorium-core";
           src = source ./src/core ./src/core;
@@ -193,28 +203,41 @@
           # The installed law objects differed between parallel builds
           # of the same derivation after adding the slot splices.
           serial = true;
-          src = source ./src/laws ./src/laws;
+          src = source ./src/laws (fs.difference ./src/laws
+            (fs.fileFilter (f: f.hasExt "json") ./src/laws));
           file = ./src/laws/functorium-laws.cabal;
         };
         functorium = library pkgs {
           pname = "functorium";
           exporter = true;
           src = source ./. (fs.unions [
-            ./functorium.cabal ./flake.lock ./app ./src/Functorium.hs ./src/Functorium
-            ./published/previous.json ./src/evidence/exclusions.jsonl ./web/renames.json
+            ./functorium.cabal ./app ./src/Functorium.hs
+            (fs.fileFilter (f: f.hasExt "hs") ./src/Functorium)
             (fs.fileFilter (file: file.hasExt "hs") ./test)
             ./LICENSE ./README.md ./THIRD_PARTY_NOTICES.txt
           ]);
           file = ./functorium.cabal;
         };
         catalogue = pkgs.runCommand "functorium-catalogue-json" {
+          LC_ALL = "C.UTF-8";
+          FUNCTORIUM_DATA = inputs;
+          FUNCTORIUM_LOCATE = sources.locate;
+          FUNCTORIUM_PREVIOUS = previous;
           nativeBuildInputs = [ pkgs.nodejs_24 ];
         } ''
+          bash ${./nix/catalogue-check.sh} ${functorium}
+          bash ${./test/runtime.sh} ${functorium}/bin/functorium-catalogue
           node ${./catalogue.mjs} ${functorium}/bin/functorium-catalogue ${./src/evidence/Functorium/Constructions.hs}
           FUNCTORIUM_IDENTITIES=${./web/identities.js} node ${./test/history.mjs} ${previousArchive} dist/catalogue.json
           mv dist "$out"
         '';
-        sources = import ./nix/sources.nix { inherit pkgs; readings = ./src/laws/readings.json; };
+        sources = import ./nix/sources.nix {
+          inherit pkgs;
+          data = lawData;
+          exporter = "${laws}/bin/functorium-sources";
+          packages = builtins.filter (n: (pkgs.haskellPackages.${n}.src or null) != null)
+            (dependencies pkgs evidence.cabalFile).ecosystem;
+        };
         publication = pkgs.runCommand "functorium-publication" {
           src = source ./. (fs.unions [ ./publish.mjs ./publication.mjs ./test/semantic-hash.mjs ]);
           nativeBuildInputs = [ pkgs.nodejs_24 ];
@@ -319,12 +342,14 @@
             packages = haskell.packages ++ [ pkgs.nodejs_24 ];
           });
           sources = pkgs.mkShellNoCC {
-            packages = [ (pkgs.python3.withPackages (p: [ p.pymupdf ])) local.sources.reader ];
+            packages = [ local.laws local.sources.reader ];
+            FUNCTORIUM_FETCH = local.sources.transport;
             inherit (local.sources) projectVersion;
             FUNCTORIUM_LOCATE = local.sources.locate;
           };
           web = pkgs.mkShellNoCC (webInputs // { packages = frontend; });
           default = pkgs.mkShellNoCC (haskell // webInputs // {
+            FUNCTORIUM_SOURCES = "${local.laws}/bin/functorium-sources";
             packages = haskell.packages ++ frontend;
             # Cabal caches configurations by PATH. Keep the Haskell shell's
             # tool search path when running the same tests in this shell.
@@ -344,7 +369,15 @@
           expected = if builtins.pathExists ./review/draft.json
             then ./review/draft.json else ./published/export.json;
         in {
-          inherit (packages) core evidence laws;
+          inherit (packages) core evidence;
+          laws = (pkgs.runCommand "functorium-laws-check" {
+            LC_ALL = "C.UTF-8";
+            FUNCTORIUM_DATA = packages.lawData;
+            FUNCTORIUM_LOCATE = packages.sources.locate;
+          } ''
+            bash ${./nix/catalogue-check.sh} ${packages.laws}
+            touch "$out"
+          '') // { inherit (packages.laws) requires; };
           sources = packages.sources // { lane = "independent"; };
           web = packages.web // { lane = "site"; };
           catalogue = (pkgs.runCommand "functorium-catalogue-check" {
