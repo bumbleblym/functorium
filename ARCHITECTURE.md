@@ -417,8 +417,14 @@ its readers need.
 
 [Architecture](#architecture) › [Publication](#publication) › Release comparison
 
-The predecessor is the last distinct publication on the release line.
-Its tag, revision and content identify the comparison input. The
+Review follows commits. Release comparison follows publications.
+All drafts of a new catalogue share the last published edition as their
+predecessor. Each draft is reviewable at its own revision, including
+a draft whose changes disappear before release. Only the final edition
+can advance the web pin. A fully reverted change leaves the release
+line intact.
+
+The predecessor’s tag, revision and content identify the comparison input. The
 published prefix of Functorium's observation log must survive, including
 the claims credited to each entry, independently of passage numbering.
 Only active conclusions contribute to today's proposals.

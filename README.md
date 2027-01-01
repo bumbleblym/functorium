@@ -141,9 +141,9 @@ nix build .#catalogue -o result-catalogue
 git diff -- src/laws src/evidence/Functorium/LawNames.hs
 ```
 
-For a changed catalogue, prepare the pin in
-[Catalogue publication](#catalogue-publication) before testing the new
-edition in the site.
+For a changed catalogue, review each draft as described in
+[Catalogue publication](#catalogue-publication). The web uses the
+released edition until the final pin advances.
 
 ### Journeys
 
@@ -286,25 +286,56 @@ linux_pid=$!
 [Functorium](#functorium) › [Commands](#commands) › [Publication](#publication) › Catalogue publication
 
 Use a checkout with complete history and tags, GitHub CLI access,
-Node and Nix. Keep the same shell for the commands in this section. Before changing the current pin, verify the public release
-and record it as the predecessor. Generate the new pin and seed the
-local store with the uncompressed payload.
+Node and Nix. Publish once if the iteration changes the catalogue. If
+it leaves the catalogue unchanged, keep both release pins and go straight
+to [Pages publication](#pages-publication) after the [review](TESTING.md#laws-and-observations).
+
+Before the first catalogue change, verify the live release and record it
+as the predecessor. Keep this comparison fixed across the drafts.
 
 ```sh
+git fetch origin main --tags
 node pin-previous.mjs
-nix build .#publication -o result-publication
-cp result-publication/export.json published/export.json
+```
+
+For each change, stage the source files so Nix sees new files too. Build
+the draft and include its expected hashes in the same commit as the change.
+
+```sh
+nix build --no-update-lock-file .#publication -o result-publication
+cp result-publication/export.json review/draft.json
+git add published/previous.json review/draft.json
+git diff --cached
+```
+
+After committing, inspect both the commit and range diffs with
+`nix develop .#web -c node review/compare.mjs result-review --draft`.
+The web shell still reads the published download. If you revert all
+drafts, restore the original predecessor and remove the draft pin in
+the reverting commit. The review still checks the intervening changes.
+
+When the catalogue is settled, build the same edition once more from
+the locked inputs. Check it against the reviewed draft, stage the release
+pin and seed the local store so the web can verify its bytes before upload.
+Keep the same shell for the remaining commands.
+
+```sh
+nix build --no-update-lock-file .#publication -o result-publication
+cmp review/draft.json result-publication/export.json
+git mv -f review/draft.json published/export.json
 payload=$(mktemp -d)/functorium-export.json
 gzip -dc result-publication/export.json.gz > "$payload"
 nix-store --add-fixed sha256 "$payload"
-git diff -- published
+git diff --cached
+git commit -m "Prepare the reviewed catalogue for publication" -m "Catalogue-Change: refactor"
+python3 -B test/predecessor.py --publish
+nix develop .#web -c node review/compare.mjs result-review
 ```
 
-On the commit containing the catalogue change and its pins, check the
-predecessor and publish the lightweight tag with
+Inspect `result-review/review.md` before tagging this one commit. The
+publication job independently rebuilds it and checks both hashes.
 
 ```sh
-python3 -B test/predecessor.py
 digest=$(node -p "require('./published/export.json').sha256")
 tag="catalogue-$digest"
 git tag "$tag" HEAD
