@@ -11,6 +11,7 @@ import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import qualified Functorium.Findings as N
+import qualified Functorium.Hierarchy as H
 import qualified Functorium.Law.Facts as F
 import qualified Functorium.Law.Record as R
 import qualified Functorium.LawExchange as X
@@ -20,6 +21,7 @@ import System.IO.Error (tryIOError)
 import qualified Functorium.Research as E
 import Review.Addresses
 import Review.Atlas
+import Review.Findings (carrierFacts, backings)
 import Review.Hash
 import Review.Interpretation
 import Review.Policy
@@ -142,6 +144,19 @@ check = do
   expect (one == lawFacts [symbol "A",symbol "C"] [block 1]) "Renumbering symbols changed the law"
   expect (one /= lawFacts [symbol "B"] [block 0]) "Renaming a symbol did not change the law"
   invalid "Unknown law symbol" (lawFacts [symbol "C"] [block 1])
+  let graph = H.Projection [] [] [] M.empty [] M.empty M.empty M.empty M.empty M.empty M.empty
+      law = C.LawRef (C.SetOwner C.ApplyTransformation) "test"
+      reference = ("source" :: T.Text,2 :: Int)
+      reading = C.LocalReading [C.Dated "2026-12-01" Nothing Nothing
+                  (F.WordsAt reference "claim" Nothing [] [])]
+      statement = F.Credit C.States C.Fails Nothing Nothing Nothing Nothing
+      traces = backings graph (F.Normal [reading]
+        [F.Row (F.LawAt law (C.Heads [["x"]]) C.Strictly) [(fst reference,statement)] [] Nothing] [])
+      carrier h = carrierFacts traces [(law,C.AllInstances,[],C.ByType,[([h],C.ByType,C.Falsified)])]
+  expect (carrier "x" == Right [object ["id" .= (law,["x" :: T.Text]),"sourceRefs" .= [reference],
+                 "level" .= String "ByType","status" .= String "Falsified"]])
+     "Lost a carrier finding, verdict or judgement revision"
+  rejected "No judgement" (carrier "y")
   let atlas = C.Atlas [] M.empty [] [] [] "" [] (toJSON ([]::[Value])) (toJSON ([]::[Value]))
               Null [] (object ["members" .= object [],"mixed" .= ([]::[Value]),"slots" .= object []])
       extra = object ["futureFact" .= True]

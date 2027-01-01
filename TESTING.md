@@ -170,6 +170,13 @@ preserves empty containers, array order and display data outside the
 semantic comparison. The [projection controls](review/Review/Controls.hs)
 exercise the printer and the append-only rules independently.
 
+The guard reads both revisions through the exporter’s decoders. The
+[edition hash](review/Review/Hash.hs) uses the catalogue encoder and
+includes every superclass pair. The guard derives [findings](review/Review/Findings.hs)
+from typed propositions, observations and selectors independently of
+the web reader. A report confined to one head cannot supply the source
+for another head’s verdict.
+
 Hosted x64 always compares the locked build with the pinned publication,
 checks the content and semantic hashes and produces the review. The
 [release checks](test/release_range.py) require a new publication for a

@@ -2,8 +2,6 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { editions, projections } from './editions.mjs'
-import { findingFacts } from '../web/facts.js'
-import { projectCatalogue } from '../web/laws.js'
 import { guard } from './guard.mjs'
 import { writeReview } from './report.mjs'
 import './build-controls.mjs'
@@ -14,8 +12,7 @@ function git(...args) {
 
 function project({revision},bytes) {
   const catalogue = JSON.parse(bytes)['catalogue.json']
-  const findings = findingFacts(projectCatalogue(JSON.parse(catalogue)))
-  const inputs = [JSON.stringify(revision),catalogue,JSON.stringify(findings)]
+  const inputs = [JSON.stringify(revision),catalogue]
   return JSON.parse(guard('project','['+inputs.join(',')+']'))
 }
 

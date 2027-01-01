@@ -8,7 +8,6 @@ module Review.Interpretation (project, editorial, lawFacts, researchFacts) where
 import Data.Aeson
 import qualified Data.IntMap.Strict as I
 import qualified Data.Map.Strict as M
-import Data.Text (Text)
 import qualified Functorium.Findings as N
 import qualified Functorium.Hierarchy as H
 import qualified Functorium.Law.Facts as F
@@ -18,6 +17,7 @@ import qualified Functorium.Model as C
 import qualified Functorium.Research as R
 import Review.Addresses
 import Review.Atlas
+import Review.Findings (Verdict, findingFacts)
 import Review.Hash (decodeCatalogue)
 import Review.Print
 import Review.Stored (Snapshot, stored)
@@ -87,10 +87,10 @@ bookFacts ns address (X.Exchange _pinKinds symbols blocks contexts parameters
            F.Result key input l r scope <- evidence] ++
          [(["candidate",toJSON (prop,h)],trial (public t)) | table <- maybe [] pure candidates,(h,t) <- M.toList table]
 
-verdicts :: Value -> [Fact]
-verdicts x = concatMap (rows . decodeAs) (items x)
+verdicts :: [Verdict] -> [Fact]
+verdicts = concatMap rows
   where
-    rows :: (C.LawRef,C.ScopeRule,[[Text]],C.Level,[([Text],C.Level,C.Finding)]) -> [Fact]
+    rows :: Verdict -> [Fact]
     rows (r,scope,failed,level,carriers) =
       (["verdict",public r],object ["modality" .= scope,"level" .= level]) :
       [(["failure",toJSON (public r,h)],Bool True) | h <- failed] ++
@@ -149,14 +149,14 @@ reviewRows names method (R.Review refs relations examples repairs) =
           copy = [(["relation",String key,String field],value) | (field,value) <- fields (without keys (toJSON r))]
       in (selected,copy)
 
-project :: Snapshot -> Value -> Value -> Either String Layers
-project inputs wire findings = do
+project :: Snapshot -> Value -> Either String Layers
+project inputs wire = do
   catalogue <- decodeCatalogue wire
   let names = dictionary wire
       book = decodeAs (get wire "lawBook")
       h = get wire "hierarchy"
       graph = decodeAs (get h "projection") :: H.Projection
-      comparison = get wire "lawAssessment"
+      comparison = decodeAs (get wire "lawAssessment")
       counts rows = [(["count",k],toJSON n) | (k,n) <- M.toList (M.fromListWith (+) [(tag,1::Int) | (tag:_,_) <- rows])]
   layers <- stored inputs names (X.facts book)
   case catalogue of
@@ -165,8 +165,10 @@ project inputs wire findings = do
       let (address,method) = addresses names index'
           sections = requireFields ["notes","journey","review","experiments","derivations","headComparisons"] research
           notes = decodeAs (get sections "notes")
-          (selectors,copy) = reviewRows names method (decodeAs (get sections "review"))
-          records = [(["package",String (C.packageName k)],String v) | (k,v) <- M.toList packages] ++
+          review = decodeAs (get sections "review")
+          (selectors,copy) = reviewRows names method review
+      findings <- findingFacts catalogue book graph comparison notes review
+      let records = [(["package",String (C.packageName k)],String v) | (k,v) <- M.toList packages] ++
                     concatMap (uncurry conceptFacts) (M.toList concepts) ++ map relationship links ++
                     bookFacts names address book ++ verdicts comparison ++
                     atlasFacts names index' ++ arcFacts names address graph ++
