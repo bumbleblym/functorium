@@ -2,8 +2,9 @@
 
 module Functorium.Declarations
   ( module Functorium.Inventory
-  , publicConstructors, constructorKey, headKey, headVariables, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, externalClasses, externalHomes, checkDeclaration, classLabel, className, plainParent, ancestorPositions, ancestors, parameterKind ) where
+  , portableAddress, publicConstructors, constructorKey, headKey, headVariables, headLabel, unexported, publicArgument, publicPredicate, packageVersions, sourceVersions, declarations, declaration, classKinds, externalClasses, externalHomes, checkDeclaration, classLabel, className, plainParent, ancestorPositions, ancestors, parameterKind ) where
 
+import qualified Data.Set as Set
 import Data.List (elemIndex, nub)
 import Data.Functor.Const (Const(..))
 import Data.Functor.Identity (Identity(..))
@@ -122,6 +123,27 @@ sourceVersions = [(C.packageName p,v) | (p,v) <- packageVersions]
 #if MIN_VERSION_base(4,20,0)
   ++ [("ghc-internal", VERSION_ghc_internal)]
 #endif
+
+-- Reject a defining spelling displaced by an actual public import.
+-- Keep the wire open to names a newer reader knows. A word in a module
+-- name says nothing about its visibility.
+portableAddress :: Text -> Bool
+portableAddress t = not (Text.null (Text.strip t)) && all canonical parts
+  where
+    parts = Text.split (`elem` (" /()[]" :: String)) t
+    canonical token = let (pkg,suffix) = Text.breakOn ":" token
+                          qualified = not (Text.null pkg || Text.null suffix || Text.any (== '.') pkg)
+                          name = if qualified then Text.drop 1 suffix else token
+                      in (not qualified || Text.any (== '.') name) &&
+                         Set.notMember name displaced
+
+displaced :: Set.Set Text
+displaced = Set.fromList [Text.pack (show n) | (n,_) <- rows] `Set.difference`
+            Set.fromList [m <> "." <> Text.pack (TH.nameBase n) | (n,m) <- rows]
+  where
+    rows = [(n,m) | ((n,_,_),Just (_,m,_)) <- zip (constructorRows reading) (constructorKeys reading)]
+        ++ [(n,m) | (n,_,_,(_,m)) <- predicateHomes reading]
+        ++ valueModules reading
 
 -- No portable key exists when even one argument uses a private type.
 -- GHC's tuple and promoted list syntax are rigid literals, without

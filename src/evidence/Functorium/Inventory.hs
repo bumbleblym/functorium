@@ -11,12 +11,6 @@ import qualified Functorium.Identifiers as C
 import Functorium.Ty
 import qualified Language.Haskell.TH as TH
 
--- Instance heads and quoted values have an additional portability contract.
--- It applies to those spellings, never to the selection of a class home.
-portableAddress :: Text -> Bool
-portableAddress t = not (Text.null (Text.strip t)) && not (any (`Text.isInfixOf` t)
-  ["-internal:", "-internal-", ":Internal.", ".Internal."])
-
 data Reading = Reading
   { constructorRows :: [(TH.Name,Constructor,Origin)]
   , constructorKeys :: [Maybe (Text,Text,Text)]

@@ -226,9 +226,16 @@ exposed modules. Every exposed module participates in discovery,
 regardless of spelling. Discovery must be independent of import order.
 Completeness is relative to that environment.
 
-Instance heads and quoted values have an additional portability check
-on their exported spellings. It cannot exclude an import from class
-lookup. Public heads identify constructors by exported names and preserve
+An instance head, a quoted value and a data constructor all need an
+exposed import resolving to the exact GHC name in its own namespace.
+A name like `Internal` says nothing about exposure. Prefer the defining
+package and a direct definition in a package supplying catalogue classes.
+For compiler primitives prefer the standard library facade and a distinct
+module root. For dependencies minimise the length of the import and
+its final qualifier. Break ties lexically. A recognised defining path
+cannot displace the selected export in a wire address.
+
+Public heads identify constructors by exported names and preserve
 argument order and variable sharing. A head without a public spelling
 remains compiler evidence. Every such exclusion has a reviewed reason.
 The public rows and exclusions together account for every declaration,

@@ -837,10 +837,11 @@ checkCatalogue = do
              Error msg -> "Duplicate law in interaction" `Text.isInfixOf` Text.pack msg
              _ -> False
       _ -> False
-  check "private paths cannot enter keys or supporting statement addresses" $
+  check "only resolved exports determine public homes in keys and supporting statements" $
     all (not . portableAddress) ["ghc-internal:Max", "search/Alt/x/ghc-internal:Par1",
-      "containers:Data.Sequence.Internal.Seq", "search/Alt/x/p:Internal.T"] &&
-    portableAddress "base:GHC.Generics.Par1"
+      "containers:Data.Sequence.Internal.Seq", "search/Alt/x/containers:Data.Sequence.Internal.Seq"] &&
+    all portableAddress ["GHC.Types.:", "base:GHC.Generics.Par1", "containers:Data.Sequence.Internal.Digit",
+      "search/Alt/x/containers:Data.Sequence.Internal.Digit", "future-internal:Internal.T"]
   check "compiler-private prerequisite and builtin paths fail decoding" $
     let hidden = Builtin "id" (Global "GHC.Internal.Base" Nothing) :: LawIdentifier
         alter entry = entry { documentation = doc { instances = map rewrite (instances doc) } }

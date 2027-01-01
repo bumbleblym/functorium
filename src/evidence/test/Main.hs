@@ -1,10 +1,11 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 module Main where
 import qualified Data.Map.Strict as Map
+import qualified Data.Sequence.Internal as Exposed
 import qualified Functorium.Ty as T
 import qualified Functorium.Identifiers as I
 import Functorium.Constructors (reifiedConstructor)
-import Functorium.Reification (validClosure, exposedClass)
+import Functorium.Reification (validClosure, exposedClass, valueHome)
 import qualified Language.Haskell.TH as TH
 import Language.Haskell.TH.Syntax (mkNameG_tc)
 import qualified Functorium.Experiments as E
@@ -22,6 +23,16 @@ import qualified Functorium.Slots as S
 
 main :: IO ()
 main = do
+  -- No other import can supply the quoted constructor or function.
+  -- Resolve both namespaces against an exposed module with a name
+  -- that the old spelling filter discarded before asking GHC.
+  $(do
+      forM_ ['Exposed.One, 'Exposed.empty] $ \n -> do
+        Just unit <- pure (TH.namePackage n)
+        home <- valueHome (Map.singleton unit "containers")
+          [("containers","Data.Sequence.Internal","Exposed")] n
+        unless (home == "Data.Sequence.Internal") (fail ("Wrong public export for " ++ show n))
+      [| pure () |])
   -- The opaque installed ID is unrelated to the package name. A
   -- package with a numeric component must survive intact.
   let home = ("p-3d","Data.X","Alias")

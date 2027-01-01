@@ -1209,29 +1209,23 @@ function auditBook(classes) {
       {
         assert.equal(assessments.size,blocks.flatMap(b => b.definitions).length)
         {
-          const keys = Object.values(concepts).flatMap(c => c.instances?.map(i => i.key) ?? [])
-          assert(!JSON.stringify(keys).includes('GHC.Internal.'))
-          {
-            const addresses = [keys, ...reasons.keys(), ...observations.map(t => [t.support,t.instance]),
-              ...raw.lawBook.trials.map(([,heads]) => heads), ...raw.lawAssessment.map(([,scope,bad]) => [scope,bad])]
-            assert.doesNotMatch(JSON.stringify(addresses), /-internal[:-]|[:.]Internal\./)
-            const heads = concepts.Functor.instances.flatMap(i => i.key ?? [])
-            for (const key of ['base:GHC.Generics.Par1','base:GHC.Generics.:*: a b','base:GHC.Conc.STM',
-              'base:Data.Tuple.Solo','containers:Data.Sequence.Seq','nonempty-containers:Data.Sequence.NonEmpty.NESeq'])
-              assert(heads.includes(key), key)
-            const max = concepts.Monoid.instances.filter(i => /\bMax a\)$/.test(i.type))
-            assert.deepEqual(max.map(i => i.key),[['base:Data.Semigroup.Max a']])
-            for (const c of Object.values(concepts).filter(c => c.kind === 'class'))
-              for (const i of c.instances) {
-                assert(i.key.length > 0 && i.key.every(k => k.trim()))
-                const visible = i.type
-                assert.doesNotMatch(visible, /(?:^|\.)Internal\.|-internal[:-]/)
-              }
-          }
-          {
-            for (const [r] of symbols) if (r.kind === 'builtin')
-              assert.doesNotMatch(r.module+'.'+r.name, /(?:^|\.)Internal\.|-internal[:-]/)
-          }
+          // The splice checks each public occurrence against GHC. A module
+          // called Internal may be its only export. A homonym in such a
+          // module must not take a more familiar declaration's address.
+          const heads = concepts.Functor.instances.flatMap(i => i.key ?? [])
+          for (const key of ['base:GHC.Generics.Par1','base:GHC.Generics.:*: a b','base:GHC.Conc.STM',
+            'base:Data.Tuple.Solo','containers:Data.Sequence.Seq','nonempty-containers:Data.Sequence.NonEmpty.NESeq',
+            'containers:Data.Sequence.Internal.Digit'])
+            assert(heads.includes(key), key)
+          assert(!heads.includes('containers:Data.Sequence.Internal.Seq'))
+          const max = concepts.Monoid.instances.filter(i => /\bMax a\)$/.test(i.type))
+          assert.deepEqual(new Set(max.map(i => i.key[0])),new Set([
+            'base:Data.Semigroup.Max a','ghc-internal:GHC.Internal.Data.Functor.Utils.Max a']))
+          for (const c of Object.values(concepts).filter(c => c.kind === 'class'))
+            for (const i of c.instances)
+              assert(i.type.trim() && i.key.length > 0 && i.key.every(k => k.trim()))
+          for (const [r] of symbols) if (r.kind === 'builtin')
+            assert(r.module.trim() && r.name.trim())
           const last = concepts.Alt.instances.filter(i => /\bLast$/.test(i.type))
           assert(last.length >= 2)
           assert.equal(new Set(last.map(i => JSON.stringify(i.key))).size,last.length)
