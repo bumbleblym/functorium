@@ -21,7 +21,7 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
-import Functorium.Law.Reading (Dated(..), Pin, Reading(..), ReadingItem, Site, Target, opts, closedTag, validDate, validTime)
+import Functorium.Law.Reading (Dated(..), Pin, Reading(..), ReadingItem, Site, Target, opts, presentFields, closedTag, validDate, validTime)
 
 newtype Address = Address Text deriving (Eq,Ord,Show)
 instance ToJSON Address where toJSON (Address k) = String k
@@ -32,7 +32,7 @@ instance FromJSON Address where
 data Window = Window { address :: Address, quotationText :: Text, site :: Maybe Site }
   deriving (Eq,Show,Generic)
 instance ToJSON Window where toJSON = genericToJSON opts
-instance FromJSON Window where parseJSON = genericParseJSON opts
+instance FromJSON Window where parseJSON = presentFields $ genericParseJSON opts
 
 data Record = Record { readings :: [Reading Window], archive :: [Reading Window], unread :: [(Text,Pin)] }
   deriving (Eq,Show,Generic)
@@ -90,7 +90,7 @@ data Judgement a = Judgement
   { passage :: Address, supersedes :: Maybe Int, statements :: NonEmpty (Statement a), recorded :: Recorded }
   deriving (Eq,Show,Generic)
 instance ToJSON a => ToJSON (Judgement a) where toJSON = genericToJSON opts
-instance FromJSON a => FromJSON (Judgement a) where parseJSON = genericParseJSON opts
+instance FromJSON a => FromJSON (Judgement a) where parseJSON = presentFields $ genericParseJSON opts
 
 -- Share the provenance of a review session, including the migration.
 data Batch a = Batch

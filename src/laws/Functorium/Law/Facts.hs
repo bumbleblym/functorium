@@ -175,13 +175,13 @@ instance FromJSON Proposition where
       routes (DerivesOperation n a) = DerivesOperation (classRoute n) a
       routes (UsesWitness k a b) = UsesWitness (claimRoute k) a b
 instance ToJSON a => ToJSON (CreditF a) where toJSON = genericToJSON opts
-instance FromJSON a => FromJSON (CreditF a) where parseJSON = genericParseJSON opts
+instance FromJSON a => FromJSON (CreditF a) where parseJSON = presentFields $ genericParseJSON opts
 instance ToJSON WordsAt where toJSON = genericToJSON opts
-instance FromJSON WordsAt where parseJSON = genericParseJSON opts
+instance FromJSON WordsAt where parseJSON = presentFields $ genericParseJSON opts
 instance ToJSON Result where toJSON = genericToJSON opts
 instance FromJSON Result where parseJSON = genericParseJSON opts
 instance ToJSON Row where toJSON = genericToJSON opts
-instance FromJSON Row where parseJSON = genericParseJSON opts
+instance FromJSON Row where parseJSON = presentFields $ genericParseJSON opts
 instance ToJSON Normal where toJSON = genericToJSON opts
 instance FromJSON Normal where parseJSON = genericParseJSON opts
 

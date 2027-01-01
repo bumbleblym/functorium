@@ -10,7 +10,7 @@ module Functorium.Law.Reading
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
   , Document, DocumentF (..), DocumentLocation (..), Citation (..)
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
-  , opts, closedTag, validPin, validDate, validTime, namedKey, validateReview, pinKinds
+  , opts, presentFields, closedTag, validPin, validDate, validTime, namedKey, validateReview, pinKinds
   , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), Binding (..), Gap (..), Omission (..)
   , Documented (..), LawReading (..), Provenance (..), LawKind (..)
   , checkHistory, portableAddress, parseSetId, validatePortable, validateReadings, lawSections, lawReadings, location
@@ -48,7 +48,7 @@ instance FromJSON IntroductionBasis where parseJSON = closedShape (genericParseJ
 data Dated p = Dated { obsDate :: Text, obsBasis :: Maybe IntroductionBasis, obsSupersedes :: Maybe Text, obsEntry :: p }
   deriving (Eq,Ord,Show,Generic,Functor,Foldable,Traversable)
 instance ToJSON p => ToJSON (Dated p) where toJSON = genericToJSON (fields "obs")
-instance FromJSON p => FromJSON (Dated p) where parseJSON = genericParseJSON (fields "obs")
+instance FromJSON p => FromJSON (Dated p) where parseJSON = presentFields $ genericParseJSON (fields "obs")
 
 data Reading p = ModuleReading Package Text (ModuleF p) | DocumentReading (DocumentF p)
                | LocalReading [Dated p]
@@ -889,6 +889,14 @@ opts :: Options
 opts = defaultOptions { sumEncoding = TaggedObject "kind" "contents", constructorTagModifier = lower
                       , rejectUnknownFields = True, omitNothingFields = True }
 
+-- With omitNothingFields an absent optional field has just one spelling.
+-- A positional null in an array still denotes a missing tuple member.
+presentFields :: (Value -> Parser a) -> Value -> Parser a
+presentFields parse v@(Object o)
+  | field:_ <- [k | (k,Null) <- KeyMap.toList o] = fail ("Omit absent field " ++ show field)
+  | otherwise = parse v
+presentFields parse v = parse v
+
 -- Aeson's rejectUnknownFields covers records only. Tagged sums with
 -- positional payloads need the same check on their outer envelope.
 closedTag :: (Value -> Parser a) -> Value -> Parser a
@@ -913,7 +921,7 @@ instance ToJSON p => ToJSON (Reading p) where
   toJSON (DocumentReading d) = object ["document" .= d]
 
 instance FromJSON p => FromJSON (Reading p) where
-  parseJSON = withObject "reading" $ \o -> case KeyMap.lookup "document" o of
+  parseJSON = presentFields $ withObject "reading" $ \o -> case KeyMap.lookup "document" o of
     Nothing | KeyMap.member "functorium" o, KeyMap.size o == 1 ->
       LocalReading <$> o .: "functorium"
     Just d | KeyMap.size o == 1 -> DocumentReading <$> parseJSON d
@@ -951,7 +959,7 @@ instance FromJSON p => FromJSON (DocumentF p) where
         unless (maybe True (==String link) (KeyMap.lookup "url" c)) (fail "Stale source citation")
         genericParseJSON opts (Object (KeyMap.insert "citation" (Object (KeyMap.insert "url" (String link) c)) o))
 instance ToJSON Citation where toJSON = genericToJSON opts
-instance FromJSON Citation where parseJSON = genericParseJSON opts
+instance FromJSON Citation where parseJSON = presentFields $ genericParseJSON opts
 instance ToJSON Target where toJSON = genericToJSON opts
 instance FromJSON Target where parseJSON = closedTag (genericParseJSON opts)
 instance ToJSON DocumentLocation where toJSON = genericToJSON opts
@@ -1005,7 +1013,7 @@ instance FromJSON Reason where parseJSON = closedTag (genericParseJSON opts)
 instance ToJSON Review where toJSON = genericToJSON opts
 instance FromJSON Review where parseJSON = genericParseJSON opts
 instance ToJSON Site where toJSON = genericToJSON opts
-instance FromJSON Site where parseJSON = genericParseJSON opts
+instance FromJSON Site where parseJSON = presentFields $ genericParseJSON opts
 instance ToJSON Location where toJSON = genericToJSON opts
 instance FromJSON Location where parseJSON = genericParseJSON opts
 instance ToJSON Proposal where toJSON = genericToJSON opts

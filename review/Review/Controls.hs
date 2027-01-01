@@ -72,10 +72,16 @@ check = do
   _ <- L.readRecordFiles (files source "[]") "record"
   refused "readings.json" (files "{\"future\":true}" "[]")
   refused "judgements.json" (files source "[{\"future\":true}]")
+  let absent :: FromJSON a => T.Text -> a -> Value -> Bool
+      absent field witnessValue original =
+        case fromJSON (put field Null original) `asTypeOf` Success witnessValue of
+          Error msg -> "Omit absent field" `isInfixOf` msg
+          _ -> False
   let k = R.Address (T.replicate 64 "a")
       p = R.Window k "A\nquotation\twith \"escapes\"" (Just (C.Site 3 Nothing))
       d = C.DocumentReading (C.Document "id" (C.Citation "Title" [] Nothing "url")
                           (C.Doi "doi" "hash") [(C.Section "A",p:|[])])
+      pending :: C.Reading R.Window
       pending = C.ModuleReading C.Base "1" (C.ModuleDocs "M" [] [] [] [] [] [("unread",Nothing),("empty",Just [])])
       record = R.Record [d,pending] [] []
       rows = recordFacts record
@@ -85,7 +91,8 @@ check = do
   expect (unordered (restore rows) == unordered (restore (reverse rows))) "Source order changed the review"
   expect (restore rows /= restore (filter ((/= "visited") . headKey) rows)) "Lost a visit"
   expect (restore rows /= restore (filter ((/= "passage") . headKey) rows)) "Lost a passage"
-  let batch n why = R.Batch "Reader" "2027-01-01" "Review" (R.Judgement k n
+  let batch :: Maybe Int -> T.Text -> R.Batch (F.Proposition,F.CreditF F.Selection)
+      batch n why = R.Batch "Reader" "2027-01-01" "Review" (R.Judgement k n
                     (R.Reference (C.ModuleTarget "M") why :| []) (R.Judged "Reader" "2027-01-01T00:00:00Z") :| [])
       ledger = revisions [batch Nothing "first"]
       adjust n = ledger ++ drop 1 (revisions [batch (Just n) "second"])
@@ -147,6 +154,12 @@ check = do
       stop = E.Milestone "s" "Stop" "" [] [] Nothing Nothing (Just ["a"]) Nothing Nothing
       book n s = editorial [n] (E.Journey [s] M.empty)
       initial = book note stop
+  let decision :| _ = R.judgements (batch Nothing "first")
+      cite = C.Citation "Title" [] Nothing "url"
+  expect (absent "reading" stop (toJSON stop) && absent "year" cite (toJSON cite)
+          && absent "supersedes" decision (toJSON decision))
+    "An explicit null changed on re-encoding"
+  expect (fromJSON (toJSON pending) == Success pending) "Lost positional null in an unvisited slot"
   expect (initial /= book note stop{E.milestoneIntroduced=Nothing}) "Lost introduced files"
   expect (initial /= book note{N.headline="Why?"} stop) "Lost headline"
   expect (initial /= book note stop{E.milestoneExtensions=Just [E.Extension "rev" "Later"]}) "Lost extension"

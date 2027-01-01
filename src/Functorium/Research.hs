@@ -9,6 +9,7 @@ module Functorium.Research
   ,Reference(..), Counterexample(..), Definition(..), Table(..), Trial(..)) where
 
 import Data.Aeson
+import Functorium.Law (presentFields)
 import Data.Char (toLower)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
@@ -78,7 +79,7 @@ instance ToJSON Trial where
   toJSON (Paired a b c d) = toJSON (a,b,c,d)
 instance FromJSON Journey where parseJSON = genericParseJSON (options "")
 instance ToJSON Journey where toJSON = genericToJSON (options "")
-instance FromJSON Milestone where parseJSON = genericParseJSON (options "milestone")
+instance FromJSON Milestone where parseJSON = presentFields $ genericParseJSON (options "milestone")
 instance ToJSON Milestone where toJSON = genericToJSON (options "milestone")
 instance FromJSON Extension where parseJSON = genericParseJSON (options "")
 instance ToJSON Extension where toJSON = genericToJSON (options "")
@@ -86,7 +87,7 @@ instance FromJSON Corner where parseJSON = genericParseJSON (options "corner")
 instance ToJSON Corner where toJSON = genericToJSON (options "corner")
 instance FromJSON Review where parseJSON = genericParseJSON (options "")
 instance ToJSON Review where toJSON = genericToJSON (options "")
-instance FromJSON Relation where parseJSON = genericParseJSON (options "")
+instance FromJSON Relation where parseJSON = presentFields $ genericParseJSON (options "")
 instance ToJSON Relation where toJSON = genericToJSON (options "")
 instance FromJSON Counterexample where parseJSON = genericParseJSON (options "counter")
 instance ToJSON Counterexample where toJSON = genericToJSON (options "counter")
