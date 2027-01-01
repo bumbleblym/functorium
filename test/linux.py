@@ -170,7 +170,7 @@ def verify(run, arch, component, checks=None):
         run.task("flake", "nix", "flake", "check", "--no-build", "--no-update-lock-file", "-L")
         nix("haskell", "develop", ".#haskell", "-c", "cabal", "test", "all", "--test-show-details=direct")
         nix("combined", "develop", "-c", "bash", "-euc",
-            'python3 -B test/module-inventory.py\nPATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct\nnpm test')
+            'python3 -B test/module-inventory.py\npython3 -B test/public_homes.py\nPATH="$FUNCTORIUM_CABAL_PATH" cabal test all --test-show-details=direct\nnpm test')
 
     def independent():
         for name in lanes["independent"]:

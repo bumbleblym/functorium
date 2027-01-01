@@ -190,6 +190,7 @@ def check_local_plan(path):
         assert 'PATH="$FUNCTORIUM_CABAL_PATH" ' + " ".join(cabal) in combined[-1].splitlines()
         assert "npm test" in combined[-1].splitlines()
         assert "python3 -B test/module-inventory.py" in combined[-1].splitlines()
+        assert "python3 -B test/public_homes.py" in combined[-1].splitlines()
         for line in ("npm test", "python3 test/dev.py"):
             assert actual["web-shell", (*develop, ".#web", "-c", "bash", "-euc", line)] == 1
 
