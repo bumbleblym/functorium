@@ -276,6 +276,11 @@ def check_timing_policy():
     def late():
         check('chrome', 'Atlas', 9000, 1200, 400_000, True)
 
+    # The catalogue can wait for an HTTP connection behind scripts and
+    # still finish well inside both the transfer and total budgets.
+    def queued():
+        check('firefox', 'Errata', 2714, 972, 480301, True)
+
     # One missed deadline in an otherwise fast series is invisible at p90.
     def boundary(delay):
         draws = [(delay + i*17)*1000 for i in range(24)]
@@ -313,7 +318,7 @@ def check_timing_policy():
                 rejects(lambda: motion_samples("launch", 31, 40, 32, native=True))
                 rejects(lambda: motion_samples("launch", 1, 1, 32, native=True))
                 for overrun, reason in [
-                    (late, 'first byte'), (slow, 'worst gap'), (closing, 'severe wall stall'),
+                    (late, 'first byte'), (queued, 'first byte'), (slow, 'worst gap'), (closing, 'severe wall stall'),
                     (lambda: boundary(120), 'severe wall stall'),
                     (lambda: frame_work('test', [30]), 'stalled thread'),
                     (lambda: deadline('launch', 1601, 1600), 'launch'),

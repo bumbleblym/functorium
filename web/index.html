@@ -6,12 +6,13 @@
 <title>Functorium · Haskell</title>
 <meta name="description" content="Explore functor operations, follow Haskell typeclass hierarchies and compare laws and examples.">
 <link rel="modulepreload" as="json" href="views.json" fetchpriority="high">
-<!-- Discover the same module in engines that ignore as=json. Both
-     imports share the module map, even on a cold navigation. -->
-<script type="module">import './views.json' with { type: 'json' }</script>
-<link rel="modulepreload" href="app.js">
-<link rel="modulepreload" href="data.js">
 <script>
+// Firefox can skip JSON modulepreload. Start the same module here,
+// before the speculative parser can fill all six HTTP/1 connections
+// with script preloads and styles. The static import reuses it.
+import('./views.json', {with:{type:'json'}})
+for (const href of ['app.js','data.js'])
+  document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',href}))
 const reading = new URLSearchParams(location.hash.slice(1)).has('frontier')
 if (reading) {
   document.head.append(Object.assign(document.createElement('link'),{rel:'preload',as:'style',href:'findings.css'}))
