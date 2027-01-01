@@ -13,6 +13,14 @@
         ghc = pkgs.haskellPackages.ghc.version;
         text = builtins.readFile file;
       };
+      # A source proof runs the laws executable and its GHC lexer. The
+      # ordered set of their derivations has one identity on all hosts.
+      # Only the paths enter the hash. The host builds its own tools.
+      prover = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext
+        (builtins.toJSON (builtins.mapAttrs (_: outputs: {
+          executable = outputs.laws.drvPath;
+          lexer = outputs.sources.reader.drvPath;
+        }) self.packages)));
       # Sort the two scratch databases after nixpkgs has registered all
       # dependencies. Leave the compiler and user package databases alone.
       packageOrder = pkgs:
@@ -303,8 +311,7 @@
           ln -s ${catalogue} "$out"
         '';
         sources = import ./nix/sources.nix {
-          inherit pkgs;
-          local = self.packages.${pkgs.stdenv.hostPlatform.system};
+          inherit pkgs prover;
           data = lawData;
           exporter = "${laws}/bin/functorium-sources";
           packages = builtins.filter (n: (pkgs.haskellPackages.${n}.src or null) != null)

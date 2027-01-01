@@ -58,9 +58,10 @@ quotation in its pinned edition. The [reviewed windows](nix/windows.json)
 bind the surrounding lines. An absent or changed window blocks release.
 The catalogue gets only [line numbers](nix/positions.json) for links.
 CI checks the [source proof stamp](nix/source-proofs.json) against the
-current inputs without fetching publishers’ texts. The prover hash covers
-the lock, build scripts and every source tree in the prover’s local
-Cabal dependency closure. Reading data enters each proof separately.
+current inputs without fetching publishers’ texts. The prover hash
+combines the Nix derivation paths for the source executable and GHC
+lexer on every supported system. Each system builds its own tools and
+checks the same hash. Reading data enters each proof separately.
 A stamp records a proof run. Only a maintainer who has run the prover
 can vouch for it.
 The judgement log separately records what the reader concluded.

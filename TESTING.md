@@ -127,6 +127,9 @@ a wrong comment target and substituted PDF bytes. Release comparison
 requires [source proof stamps](nix/source-proofs.json) covering every
 quotation and window. The [controls](test/nix_source_proofs_test.py) alter
 the quotation, context, pin, edition digest, line and prover separately.
+Changing an imported module, the lexer or a platform’s compiler flags
+must invalidate every proof. Editing the flake description must leave
+them valid. All supported platforms must agree on the prover hash.
 Adding a passage to one source must change only its stamp and proof
 derivation. The hosted command plan and its derivation closures exclude
 edition downloads. CI can check the inputs of a proof without being

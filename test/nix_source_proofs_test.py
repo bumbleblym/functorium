@@ -32,15 +32,33 @@ class ProofInputs(TestCase):
         # in the planner must become stale even for unchanged quotations.
         with TemporaryDirectory() as tmp:
             run("git", "checkout-index", "--all", "--prefix=" + tmp + "/")
+
             def fingerprint():
-                return run("nix", "eval", "--no-update-lock-file", "--raw", ".#sources.prover", cwd=tmp)
-            before = fingerprint()
-            for name in ("laws/Functorium/Law/Record.hs", "evidence/Functorium/Identifiers.hs"):
-                source = Path(tmp, "src", name)
+                values = json.loads(run("nix", "eval", "--no-update-lock-file", "--json", ".#packages",
+                                        "--apply", "builtins.mapAttrs (_: p: p.sources.prover)", cwd=tmp))
+                self.assertEqual(len(set(values.values())), 1, values)
+                return next(iter(values.values()))
+
+            def edit(name, change):
+                source = Path(tmp, name)
                 original = source.read_bytes()
-                source.write_bytes(original + b"\n-- changed proof input\n")
-                after = fingerprint()
+                edited = change(original)
+                self.assertNotEqual(edited, original, name)
+                source.write_bytes(edited)
+                result = fingerprint()
                 source.write_bytes(original)
+                return result
+
+            before = fingerprint()
+            description = edit("flake.nix", lambda s: s.replace(b'description = "', b'description = "New '))
+            self.assertEqual(description, before, "unrelated flake edit")
+            # This changes only the Darwin compiler flags, even on a Linux runner.
+            darwin = edit("flake.nix", lambda s: s.replace(b"--ghc-option=-fexternal-interpreter",
+                                                          b"--ghc-option=-fno-external-interpreter"))
+            self.assertNotEqual(darwin, before, "changed prover derivation")
+            for name in ("src/laws/Functorium/Law/Record.hs", "src/evidence/Functorium/Identifiers.hs",
+                         "nix/Source.hs"):
+                after = edit(name, lambda s: s + b"\n-- changed proof input\n")
                 self.assertNotEqual(after, before, name)
                 parts = partition(self.subjects, dict(self.inputs, prover=before), self.windows)
                 recorded = {k: stamp(p, self.lines) for k, p in parts.items()}

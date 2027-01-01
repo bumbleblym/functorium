@@ -1,4 +1,4 @@
-{ pkgs, exporter, packages, data, local }:
+{ pkgs, exporter, packages, data, prover }:
 let
   inherit (pkgs) lib;
   hs = pkgs.haskellPackages;
@@ -39,21 +39,6 @@ let
     packages = lib.mapAttrs (_: src: src.outputHash or src.src.outputHash) packageSources;
     external = builtins.fromJSON (builtins.readFile ./editions.json);
   };
-  # Use the exact source trees Cabal builds, including local dependencies.
-  # Their Nix source paths are content hashes independent of the host.
-  closure = builtins.genericClosure {
-    startSet = [ { key = "laws"; } ];
-    operator = item: map (key: { inherit key; }) local.${item.key}.requires;
-  };
-  buildFiles = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ../flake.nix ../flake.lock
-      (lib.fileset.fileFilter (f: !(f.hasExt "json")) ./.)
-    ];
-  };
-  prover = builtins.hashString "sha256" (builtins.toJSON
-    ([ buildFiles ] ++ map (item: local.${item.key}.src) closure));
   transport = pkgs.writeShellScript "transport" ''
     export FUNCTORIUM_CA=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
     exec ${pkgs.python3.withPackages (p: [ p.pymupdf ])}/bin/python -B ${./transport.py} "$@"
