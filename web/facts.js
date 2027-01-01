@@ -25,11 +25,14 @@ export function sourceViews(data) {
   const {readings,propositions,pending} = facts
   const modules = [], works = [], statements = [], observations = [], quotations = [], claims = []
   const candidates = new Map()
-  const sources = [], conflicts = [], reports = []
+  const sources = new Map(), conflicts = [], reports = []
   const passage = (p,local=false)=>{
     if (!p.quotationTextAt.trim() || local===!!p.position) throw Error('Invalid source passage')
     const items = []
-    sources.push({p,items,local})
+    const [address, revision] = p.sourceRef
+    if (!address || sources.has(address) || !Number.isInteger(revision) || revision < 1)
+      throw Error('Invalid source reference')
+    sources.set(address,{p,items,local})
     if (local) return {rationale:p.quotationTextAt,conclusions:items}
     let i = quotations.indexOf(p.quotationTextAt)
     if (i<0) i=quotations.push(p.quotationTextAt)-1
@@ -39,7 +42,6 @@ export function sourceViews(data) {
   const pairs = xs=>xs.map(([k,x])=>[k,ps(x)])
   let localRead = false
   for (const {package:pkg,version,module:m,document:d,functorium} of readings) {
-    // This order is the Traversable instance of ModuleF and ClassF.
     if (m) {
       modules.push([pkg,{...m,header:ps(m.header),sections:pairs(m.sections),
         classes:m.classes.map(c=>({...c,doc:ps(c.doc),methods:pairs(c.methods)})),
@@ -50,10 +52,11 @@ export function sourceViews(data) {
       if (localRead || !functorium.length) throw Error('Empty or duplicate local reading')
       localRead=true
       const replaced=new Map(functorium.map(r=>[r.supersedes,r]))
-      for (const [i,{date,basis,entry}] of functorium.entries()) {
+      for (const {date,basis,entry} of functorium) {
         if (typeof date!=='string') throw Error('Missing observation date')
         const row = passage(entry,true)
-        if (replaced.has(i+1)) sources.at(-1).superseded=replaced.get(i+1)
+        const [id]=entry.sourceRef
+        if (replaced.has(id)) sources.get(id).superseded=replaced.get(id)
         statements.push({...row,date,basis})
       }
     }
@@ -63,7 +66,7 @@ export function sourceViews(data) {
     const {proposition:p,attributions,evidence:ts} = row
     const introduction=p.kind==='hierarchy' && p.contents.kind==='introduce'
     const as = attributions.filter(([i])=>{
-      const replacement=sources[i]?.superseded
+      const replacement=sources.get(i)?.superseded
       return !replacement || (introduction && !replacement.basis)
     })
     if (!as.length && attributions.length && !ts.length) continue
@@ -76,7 +79,7 @@ export function sourceViews(data) {
     const head = hs[0]
     const polarity = new Set()
     for (const [i,c] of as) {
-      const {items,local} = sources[i] ?? {}
+      const {items,local} = sources.get(i) ?? {}
       const {attitude,review,witness,original} = c
       const positive = c.polarity==='Holds'
       if (!items || !['Requires','Recommends','States'].includes(attitude) ||
@@ -118,7 +121,7 @@ export function sourceViews(data) {
     }
   }
   const ids = new Map()
-  for (const {items,local,p,superseded} of sources) {
+  for (const {items,local,p,superseded} of sources.values()) {
     if (superseded) continue
     if (p.coverageNotes.some(n=>!['omitted','outside','summary','explains'].includes(n.kind)))
       throw Error('Invalid coverage note')

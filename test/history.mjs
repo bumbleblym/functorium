@@ -1,5 +1,4 @@
-// Compare the actual publications. Passage indices move as external
-// readings grow. Recover each local entry's claims before comparison.
+// Compare publications including the transition from ordinal references.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
@@ -10,8 +9,13 @@ function log({lawBook:{facts:{readings,propositions}}}) {
   assert(at>=0)
   const offset=count(readings.slice(0,at))
   const entries=readings[at].functorium.map(({versions,...e})=>({...e,claims:[]}))
+  const ordinals = new Map(entries.map(({entry},i)=>[entry.sourceRef?.[0] ?? offset+i,i]))
+  for (const row of entries) {
+    if (typeof row.supersedes==='string') row.supersedes=ordinals.get(row.supersedes)+1
+    delete row.entry.sourceRef
+  }
   for (const {proposition,attributions} of propositions) {
-    for (const [i,credit] of attributions) entries[i-offset]?.claims.push([proposition,credit])
+    for (const [i,credit] of attributions) entries[ordinals.get(i)]?.claims.push([proposition,credit])
   }
   return entries
 }

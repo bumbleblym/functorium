@@ -18,7 +18,7 @@ import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
-import Functorium.Law.Reading (Pin, Reading, ReadingItem, Site, Target, opts, validDate)
+import Functorium.Law.Reading (Dated(..), Pin, Reading(..), ReadingItem, Site, Target, opts, validDate)
 
 newtype Address = Address Text deriving (Eq,Ord,Show)
 instance FromJSON Address where
@@ -79,6 +79,8 @@ resolve (Record active old _) batches = do
         Nothing -> fail ("Missing judgement for " ++ show (address p))
         Just j -> pure (p,j)
   unless (length keys == M.size (M.fromList [(k,()) | k <- keys])) (fail "Repeated passage address")
+  let targets = [Address k | LocalReading xs <- active, x <- xs, Just k <- [obsSupersedes x]]
+  unless (all (\k -> k `M.member` latest) targets) (fail "Missing full correction address")
   result <- traverse (traverse attach) active
   _ <- traverse (traverse attach) old
   unless (length keys == M.size latest) (fail "Judgement without a passage")

@@ -14,7 +14,6 @@ import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as M
 import Data.Text (Text)
 import qualified Data.Text as T
-import Data.Traversable (mapAccumL)
 import qualified Functorium.Law.Record as R
 import Functorium.Law.Reading
 import Functorium.Declarations (classLabel)
@@ -33,13 +32,13 @@ data Credit = Credit
   , about :: Maybe (M.Map Text Text), disposition :: Maybe Disposition } deriving (Eq,Show,Generic)
 
 -- These are derived projections. No inline passage is accepted as input.
-data WordsAt = WordsAt { quotationTextAt :: Text, position :: Maybe Site
+data WordsAt = WordsAt { sourceRef :: (Text, Int), quotationTextAt :: Text, position :: Maybe Site
                        , references :: [(Target,Text)], coverageNotes :: [ReadingItem] }
   deriving (Eq,Show,Generic)
 data Inline = Inline WordsAt [(Proposition,Credit)]
 data Authored = Authored [Reading Inline] [(Text,Pin)]
 data Result = Result Text Text Text Text WitnessScope deriving (Eq,Show,Generic)
-data Row = Row { proposition :: Proposition, attributions :: [(Int,Credit)], evidence :: [Result], candidates :: Maybe (M.Map Text SlotTrial) }
+data Row = Row { proposition :: Proposition, attributions :: [(Text,Credit)], evidence :: [Result], candidates :: Maybe (M.Map Text SlotTrial) }
   deriving (Eq,Show,Generic)
 data Normal = Normal { readings :: [Reading WordsAt], propositions :: [Row], pending :: [(Text,Pin)] }
   deriving (Eq,Show,Generic)
@@ -51,10 +50,17 @@ interpretRecord :: R.Record -> [R.Batch (Proposition,Credit)] -> Parser Authored
 interpretRecord record batches = do
   resolved <- R.resolve record batches
   rs <- traverse (traverse interpretWindow) resolved
-  pure (Authored rs (R.unread record))
+  let refs = [fst (sourceRef w) | r <- rs, Inline w _ <- toList r]
+      shorten (LocalReading xs) = LocalReading [x {obsSupersedes = shortenKey <$> obsSupersedes x} | x <- xs]
+      shorten x = x
+  unless (length refs == M.size (M.fromList [(k,()) | k <- refs])) (fail "Ambiguous passage address")
+  pure (Authored (map shorten rs) (R.unread record))
   where
-    interpretWindow (w,R.Revision _ _ claimsAt) = do
-      let key = R.address w
+    -- Public addresses abbreviate the SHA-256 keys. Reject collisions
+    -- before export and check full correction targets in the stored tree.
+    shortenKey = T.take 16
+    interpretWindow (w,R.Revision revision _ claimsAt) = do
+      let key@(R.Address full) = R.address w
           add s (claims,refs,notes) = case s of
             R.Assertion a -> (a:claims,refs,notes)
             R.Reference target why -> (claims,(target,why):refs,notes)
@@ -66,7 +72,7 @@ interpretRecord record batches = do
       let allItems = entities ++ map (uncurry Refers) links ++ ns
       unless (length (nub allItems) == length claimsAt && all coverage ns)
         (fail ("Lost or duplicate statement at " ++ show key))
-      pure (Inline (WordsAt (R.quotationText w) (R.site w) links ns) cs)
+      pure (Inline (WordsAt (shortenKey full,revision) (R.quotationText w) (R.site w) links ns) cs)
 
 coverage :: ReadingItem -> Bool
 coverage Outside{} = True
@@ -88,18 +94,13 @@ instance FromJSON Row where parseJSON = genericParseJSON opts
 instance ToJSON Normal where toJSON = genericToJSON opts
 instance FromJSON Normal where parseJSON = genericParseJSON opts
 
--- Number passages by a traversal of the tree, independently of the words
--- (identical passages at two pins are two different sources).
-number :: [Reading a] -> [Reading (Int,a)]
-number = snd . mapAccumL (mapAccumL (\i a -> (i+1,(i,a)))) 0
-
 -- Bind trials to the credited slot, independently of whether anyone
 -- proposed the carrier as a witness. A failed interpretation need not be a
 -- model. It remains evidence, with its full domain, on the slot itself.
 compile :: Authored -> [Observation] -> [(P.Operation,Text,Text,P.Trial)] -> Normal
 compile authored@(Authored rs _) direct trials = indexFrom authored (direct ++ models) runs
   where
-    active (LocalReading xs) = LocalReading (activeEntries id xs)
+    active (LocalReading xs) = LocalReading (activeEntries (fmap (\(Inline w _) -> sourceRef w)) xs)
     active r = r
     props = [p | r <- map active rs,Inline _ cs <- toList r,(p,_) <- cs]
     links = [(target,op,k) | Hierarchy (FillSlot target c b) <- props,
@@ -124,8 +125,8 @@ indexFrom :: Authored -> [Observation] -> M.Map Text (M.Map Text SlotTrial) -> N
 indexFrom (Authored rs waiting) cases runs = Normal (map (fmap wordsAt) rs) rows waiting
   where
     wordsAt (Inline w _) = w
-    credits = M.fromListWith (flip (++)) [(intern p,[(i,c)]) | r <- number rs,
-              (i,Inline _ cs) <- toList r,(p,c) <- cs]
+    credits = M.fromListWith (flip (++)) [(intern p,[(fst (sourceRef w),c)]) | r <- rs,
+              Inline w cs <- toList r,(p,c) <- cs]
     results = M.fromListWith (flip (++))
       [(subject t,[Result (caseSupport t) (caseInput t) (caseLeft t) (caseRight t) (caseScope t)]) | t <- cases]
     subject t = case caseSubject t of
@@ -139,21 +140,24 @@ indexFrom (Authored rs waiting) cases runs = Normal (map (fmap wordsAt) rs) rows
 project :: Normal -> Parser (LawRecord,[Observation])
 project index = do
   let rows = propositions index
-      sources = number (readings index)
+      sources = readings index
+      ids = [fst (sourceRef w) | r <- sources, w <- toList r]
       bySource = M.fromListWith (flip (++))
         [(i,[(p,c)]) | Row p cs _ _ <- rows, (i,c) <- cs]
-      items (i,WordsAt t loc refs notes) = do
+      items (WordsAt (i,rev) t loc refs notes) = do
+        unless (not (T.null i) && rev > 0) (fail "Missing judgement address")
         unless (all coverage notes) (fail "Only coverage notes belong here")
         cs <- mapM interpret (M.findWithDefault [] i bySource)
         xs <- maybe (fail "Empty passage") pure (NE.nonEmpty (cs ++ map (uncurry Refers) refs ++ notes))
         pure (t,loc,xs)
       external x = do
         (t,at,xs) <- items x
-        maybe (fail "Missing quotation site") (\l -> pure (Passage t l xs)) at
+        maybe (fail "Missing quotation site") (\l -> pure (Passage t l xs (sourceRef x))) at
       local stamp = do
         (t,at,xs) <- items (obsEntry stamp)
         unless (at == Nothing) (fail "Local claim marked as a quotation")
-        pure (EditorialStatement t xs (() <$ stamp))
+        pure (EditorialStatement t xs (sourceRef <$> stamp))
+  unless (length ids == M.size (M.fromList [(k,()) | k <- ids])) (fail "Duplicate source address")
   let keys = map proposition rows
   unless (keys == M.keys (M.fromList [(k,()) | k <- keys])) (fail "Duplicate or unordered proposition")
   forM_ rows $ \(Row p cs ts _) -> do
@@ -235,9 +239,9 @@ indexRecord :: LawRecord -> [Observation] -> Normal
 indexRecord record cases = indexFrom (Authored (map source (recordReadings record)) (unread record)) cases (slotRuns record)
   where
     source (LocalReading _) = LocalReading
-      [inline t Nothing (toList ds) <$ stamp | EditorialStatement t ds stamp <- ourStatements record]
-    source r = fmap (\(Passage t l ds) -> inline t (Just l) (toList ds)) r
-    inline t loc ds = Inline (WordsAt t loc [(k,v) | Refers k v <- ds] (filter coverage ds))
+      [inline (obsEntry stamp) t Nothing (toList ds) <$ stamp | EditorialStatement t ds stamp <- ourStatements record]
+    source r = fmap (\(Passage t l ds key) -> inline key t (Just l) (toList ds)) r
+    inline key t loc ds = Inline (WordsAt key t loc [(k,v) | Refers k v <- ds] (filter coverage ds))
                              [a | d <- ds, Just a <- [attribute d]]
     heads = Heads . sort . map namedKey . toList
     carriers = M.fromList [(caseSupport t,caseInstance t) | t <- cases]

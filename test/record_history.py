@@ -117,6 +117,13 @@ def check_layers(git):
     controls(record, ledger)
     for rev in revisions + [None]:
         current, batches = (read(rev, p) if rev else json.loads(Path(p).read_text()) for p in (RECORD, LEDGER))
+        # Address the same historical target before comparing append-only
+        # editions. Only this migration knows about ordinal references.
+        for r in record["readings"]:
+            log = r.get("functorium", [])
+            for row in log:
+                if isinstance(row.get("supersedes"), int):
+                    row["supersedes"] = log[row["supersedes"] - 1]["entry"]["address"]
         preserve(record, ledger, current, batches)
         join(current, batches)
         record, ledger = current, batches

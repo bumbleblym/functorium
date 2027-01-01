@@ -45,7 +45,7 @@ import Functorium.Identifiers (ClassId, PresentationId, Package, packageName, pa
 data IntroductionBasis = FirstCommit Text | DesignNotes deriving (Eq,Ord,Show,Generic)
 instance ToJSON IntroductionBasis where toJSON = genericToJSON opts
 instance FromJSON IntroductionBasis where parseJSON = genericParseJSON opts
-data Dated p = Dated { obsDate :: Text, obsBasis :: Maybe IntroductionBasis, obsSupersedes :: Maybe Int, obsEntry :: p }
+data Dated p = Dated { obsDate :: Text, obsBasis :: Maybe IntroductionBasis, obsSupersedes :: Maybe Text, obsEntry :: p }
   deriving (Eq,Ord,Show,Generic,Functor,Foldable,Traversable)
 instance ToJSON p => ToJSON (Dated p) where toJSON = genericToJSON (fields "obs")
 instance FromJSON p => FromJSON (Dated p) where parseJSON = genericParseJSON (fields "obs")
@@ -172,9 +172,9 @@ data Review = Review { reasons :: [Reason], raw :: Text, rendered :: Text, print
 -- The surrounding reading determines the pin. A re-export can point
 -- through to the release and module containing the actual comment.
 data Site = Site { firstLine :: Int, via :: Maybe Pin } deriving (Eq,Ord,Show,Generic)
-data Passage = Passage { quotationText :: Text, site :: Site, assertions :: NonEmpty ReadingItem }
+data Passage = Passage { quotationText :: Text, site :: Site, assertions :: NonEmpty ReadingItem, creditedBy :: (Text, Int) }
   deriving (Eq,Ord,Show,Generic)
-data EditorialStatement = EditorialStatement { rationale :: Text, conclusions :: NonEmpty ReadingItem, observed :: Dated () }
+data EditorialStatement = EditorialStatement { rationale :: Text, conclusions :: NonEmpty ReadingItem, observed :: Dated (Text, Int) }
   deriving (Eq,Ord,Show,Generic)
 
 -- A common projection for evidence, never a source quotation for our own laws.
@@ -182,23 +182,24 @@ data Documented = Claim { docPassage :: Text, docDisposition :: ReadingItem }
   deriving (Eq,Show,Generic)
 
 flatten :: [Passage] -> [Documented]
-flatten ps = [Claim t d | Passage t _ ds <- ps, d <- toList ds]
+flatten ps = [Claim t d | Passage t _ ds _ <- ps, d <- toList ds]
 
--- Entry numbers are one-based positions in the append-only local reading.
+-- A correction names the address of the passage it replaces.
 -- Keep the full reading in the interchange, but conclude only live claims.
 -- The fact of an introduction survives correction of the other
 -- conclusions originally printed alongside it, unless explicitly replaced
 -- by a new introduction.
-withStatus :: (a -> Dated p) -> [a] -> [(Bool,a)]
+withStatus :: (a -> Dated (Text, Int)) -> [a] -> [(Bool,a)]
 withStatus stamp xs =
   let old = Set.fromList [i | x <- xs, Just i <- [obsSupersedes (stamp x)]]
-  in [(Set.notMember i old,x) | (i,x) <- zip [1..] xs]
+  in [(Set.notMember (fst (obsEntry (stamp x))) old,x) | x <- xs]
 
-activeEntries :: (a -> Dated p) -> [a] -> [a]
+activeEntries :: (a -> Dated (Text, Int)) -> [a] -> [a]
 activeEntries stamp xs = [x | (True,x) <- withStatus stamp xs]
 
 editorial :: LawRecord -> [Documented]
-editorial r = [Claim t d | (i,(active,EditorialStatement t ds _)) <- zip [1..] (withStatus observed logRows),
+editorial r = [Claim t d | (active,EditorialStatement t ds d0) <- withStatus observed logRows,
+                           let i = fst (obsEntry d0),
                            d <- toList ds, active || (introduction d && Set.notMember i replaced)]
   where
     logRows = ourStatements r
@@ -408,13 +409,16 @@ moduleClosure record seeds = grow (seeds <> links (concatMap toList (documents r
 
 checkHistory :: [EditorialStatement] -> Either Text ()
 checkHistory entries' = do
-  let revisions = [(i,j,obsDate d) | (i,EditorialStatement _ _ d) <- zip [1..] entries',
+  let byAddress = Map.fromList [(fst (obsEntry d),(i,obsDate d))
+                               | (i,EditorialStatement _ _ d) <- zip [1::Int ..] entries']
+      revisions = [(i,j,obsDate d) | (i,EditorialStatement _ _ d) <- zip [1::Int ..] entries',
                    Just j <- [obsSupersedes d]]
       corrected = [j | (_,j,_) <- revisions]
   unless (nub corrected == corrected) (Left "Correction forks a superseded entry")
   forM_ revisions $ \(i,j,day) -> do
-    unless (j >= 1 && j < i) (Left "Correction must name an earlier entry")
-    unless (obsDate (observed (entries' !! (j-1))) < day)
+    (prior,earlier) <- maybe (Left "Missing correction target") Right (Map.lookup j byAddress)
+    unless (prior < i) (Left "Correction must name an earlier entry")
+    unless (earlier < day)
       (Left "Correction must postdate the observation")
   let starts = Map.fromList [(n,d) | EditorialStatement _ cs (Dated d _ _ _) <- entries',
                                       Proposes (Introduce n _) <- toList cs]

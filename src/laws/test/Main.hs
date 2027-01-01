@@ -64,7 +64,7 @@ main = do
   either (fail . show) pure (check claims)
   let accepts fact = validateReadings bookRecord
         {ourStatements=ourStatements bookRecord ++
-          [EditorialStatement "Declaration test" (fact :| []) (Dated "2026-12-31" Nothing Nothing ())]} claims
+          [EditorialStatement "Declaration test" (fact :| []) (Dated "2026-12-31" Nothing Nothing ("test",1))]} claims
   unless (accepts (StatedType Functor "fmap") == Right () &&
           isLeft (accepts (StatedType Functor "pure")) &&
           isLeft (accepts (StatedInstance Functor ["Missing.Instance"])))
@@ -128,7 +128,7 @@ main = do
   -- inspected. A generic probe is itself invalid on a proposal.
   let claim = "example"
       ident = modelId claim "M"
-      own = EditorialStatement "test" (Models claim "M" Witness :| []) (Dated "2000-01-01" Nothing Nothing ())
+      own = EditorialStatement "test" (Models claim "M" Witness :| []) (Dated "2000-01-01" Nothing Nothing ("test",1))
       model = Observation (ProposalSubject claim) ["M"] "input" ident "0" "0" Sampled
       modelRecord = assemble [] [] [own] []
       trial row = validateEvidence termsByRef (\_ _ -> True) modelRecord [row]
@@ -185,7 +185,7 @@ main = do
               change r = r
   unless (invalidStamp (\x -> x {obsDate="invalid"}))
     (fail "Each local entry needs its own observation pin")
-  let proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day Nothing Nothing ())
+  let proposal day q = EditorialStatement "An example" (Proposes q :| []) (Dated day Nothing Nothing (day,1))
       intro = proposal "2002-01-01" (Introduce "A" "first")
       first = intro { observed = (observed intro) { obsBasis = Just DesignNotes } }
       reference day = proposal day (ParentsOf "B" ["A"])
@@ -194,19 +194,21 @@ main = do
           isLeft (checkHistory [first,proposal "2001-12-31" (FillSlot "B" Functor (ViaEffect "A"))]))
     (fail "An assertion predates a named class")
   let correction j day = let s = reference day in s { observed = (observed s) {obsSupersedes=Just j} }
-      change = correction 1 "2002-01-02"
+      change = correction "2002-01-01" "2002-01-02"
       old = reference "2002-01-01"
       live = [old,change]
       mixed = first {conclusions = Proposes (Introduce "A" "first") :| [Proposes (ParentsOf "A" ["C"])]}
       replacement = change {conclusions = Proposes (ParentsOf "A" ["D"]) :| []}
       corrected = [mixed,replacement]
-  unless (checkHistory [old,correction 1 "2002-01-01T12:00:00Z"] == Right () &&
-          isLeft (checkHistory [old,correction 1 "2002-01-01T24:00:00Z"]) &&
+  unless (checkHistory [old,correction "2002-01-01" "2002-01-01T12:00:00Z"] == Right () &&
+          isLeft (checkHistory [old,correction "2002-01-01" "2002-01-01T24:00:00Z"]) &&
           checkHistory live == Right () && activeEntries observed live == [change] &&
+          activeEntries observed (reference "2003-01-01":live) == [reference "2003-01-01",change] &&
+          isLeft (checkHistory [old,correction "missing" "2003-01-01"]) &&
           checkHistory corrected == Right () &&
           editorialClaims bookRecord {ourStatements=corrected} ==
             [Proposes (Introduce "A" "first"),Proposes (ParentsOf "A" ["D"])] &&
-          all (isLeft . checkHistory) [[change],live ++ [change],[old,correction 1 "2002-01-01"]])
+          all (isLeft . checkHistory) [[change],live ++ [change],[old,correction "2002-01-01" "2002-01-01"]])
     (fail "Invalid correction history")
   (row, (i,c)) <- case [(r,a) | r <- rows, a@(_,v) <- F.attributions r, F.polarity v == Holds] of
     x:_ -> pure x

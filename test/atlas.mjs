@@ -74,6 +74,23 @@ const raw = sourceViews(wire)
     assert.throws(()=>readWire(data))
   }
   corrupt(f=>f.propositions[0].attributions[0][0]=-1)
+  corrupt(f=>{
+    const [a,b] = f.readings.find(r=>r.functorium).functorium
+    a.entry.sourceRef=b.entry.sourceRef
+  })
+  const reordered = structuredClone(wire)
+  const modules = reordered.lawBook.facts.readings.filter(x=>x.module)
+  // Moving a source past another must not reassign any of its claims.
+  const [x,y] = modules.filter(x=>x.module.header.length)
+  const swap = reordered.lawBook.facts.readings
+  const a=swap.indexOf(x), b=swap.indexOf(y)
+  swap[a]=y
+  swap[b]=x
+  const joined = data => {
+    const {modules,claims}=sourceViews(data).lawBook
+    return modules.find(([,m])=>m.name===x.module.name)[1].header.map(([,ids])=>ids.map(i=>claims[i]))
+  }
+  assert.deepEqual(joined(reordered),joined(wire))
   corrupt(f=>f.readings.find(r=>r.functorium).functorium[0].entry.coverageNotes.push({kind:'proposes'}))
   corrupt(f=>delete f.readings.find(r=>r.functorium).functorium[1].date)
   assert.throws(()=>readWire({...wire,nixpkgs:"missing"}),/locked package set/)
@@ -93,7 +110,8 @@ const raw = sourceViews(wire)
   const i=log.findIndex(x=>x.basis)
   const revised=structuredClone(log[i])
   revised.date='2099-01-01'
-  revised.supersedes=i+1
+  revised.supersedes=log[i].entry.sourceRef[0]
+  revised.entry.sourceRef=['d'.repeat(16),1]
   delete revised.basis
   revised.entry.quotationTextAt='Later correction'
   revised.entry.coverageNotes=[{kind:'explains',contents:'Functor'}]

@@ -53,13 +53,15 @@ function count(value) {
 const readings = lawBook.facts.readings
 const position = readings.findIndex(r=>r.functorium)
 const own = readings[position].functorium
+// The previous edition can predate address-based attribution.
 const localStart = count(readings.slice(0,position))
+const stamped = new Map(own.map(({entry,date},i)=>[entry.sourceRef?.[0] ?? localStart+i,date]))
 for (const {proposition:p,attributions} of lawBook.facts.propositions) {
   if (p.kind==='hierarchy' && p.contents.kind==='introduce') {
     assert.equal(attributions.length,1)
     const [[id]]=attributions
-    assert(own[id-localStart]?.date)
-    introduced[p.contents.contents[0]]=own[id-localStart].date
+    assert(stamped.has(id))
+    introduced[p.contents.contents[0]]=stamped.get(id)
   }
 }
 const prior = {introducedOn:introduced,revision,catalogueHash,levels,passedModels,mappedFailures,aliases:evidence.renames}

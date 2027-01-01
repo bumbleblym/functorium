@@ -529,7 +529,7 @@ main = do
   timed "catalogue and codecs" checkCatalogue
   timed "operation coordinates" checkOperations
 
-exampleEdition :: Dated ()
+exampleEdition :: Dated (Text.Text, Int)
 exampleEdition = case ourStatements (lawRecord catalogue) of
   s:_ -> observed s
   [] -> error "Missing dated editorial reading"
@@ -919,7 +919,7 @@ checkCatalogue = do
       expected = equation (Law "Identity" [] (Conclusion (Ref (MethodRef Functor "fmap") :@ Ref (builtin QId)) (Ref (builtin QId)) []))
       review q = Review [] q q expected
       claim q = Claim q (Written ref Required (review q))
-      passagesOf es = [Passage t (Site 3 Nothing) (d :| []) | Claim t d <- es]
+      passagesOf es = [Passage t (Site 3 Nothing) (d :| []) ("source",1) | Claim t d <- es]
       sample es = functorDocs (\c -> c { clsDoc = passagesOf es }) empty
       one = [(ref,expected)]
       readOne es = validateReadings (sample es) one
@@ -1028,7 +1028,7 @@ checkCatalogue = do
        explain "fmap id ≡ id" [why], explain "fmap id == id" [Notation " "],
        Claim "Explanation" (Written ref Required (Review [] "Explanation" "Explanation" expected))]
   check "follow module references transitively, including instance docs, and record all unread targets" $
-    let link k = Passage "See here" (Site 1 Nothing) (Refers k "Dependency" :| [])
+    let link k = Passage "See here" (Site 1 Nothing) (Refers k "Dependency" :| []) ("link",1)
         named n = ModuleTarget ("Data." <> n)
         add p | pkgName p == Base = p { pkgModules = pkgModules p ++
                     [ModuleDocs "Data.Linked" [] [] [] [("C []",[link (named "Last")])] [] [],
@@ -1053,7 +1053,7 @@ checkCatalogue = do
   check "one assertion per source and law, independent of the owner" $
     let other = functorDocs (\c -> c { clsMethods = [(n,passagesOf [good | n == "fmap"]) | (n,_) <- clsMethods c] }) (sample [good])
         split = Passage (docPassage good) (Site 3 Nothing)
-          (docDisposition good :| [Written ref Ideal (review (docPassage good))])
+          (docDisposition good :| [Written ref Ideal (review (docPassage good))]) ("split",1)
         again = functorDocs (\c -> c { clsDoc = [p { site = Site n Nothing } | n <- [3,7], p <- clsDoc c] }) (sample [good])
     in validateReadings other one == Right () && validateReadings again one == Right () &&
        isLeft (readOne [good,good]) &&

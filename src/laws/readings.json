@@ -7069,7 +7069,7 @@
         },
         {
           "date": "2026-12-28",
-          "supersedes": 206,
+          "supersedes": "c363b26cce13e054ee1f61e12e282a446bee3431e42aacb37666001ee5cd860a",
           "entry": {
             "quotationText": "Apply is an associative Product. It also gives invariant application.",
             "address": "20a006907757ab988e33f88cf60eee9852bda1fec918876c0e9f230fc366f045"
@@ -7077,7 +7077,7 @@
         },
         {
           "date": "2026-12-28",
-          "supersedes": 308,
+          "supersedes": "40c4f84ec5c0686bfdb5f357ce8164211180438800138e8dd4ace7e714a276cb",
           "entry": {
             "quotationText": "ZipPair refines Product by recovering the diagonal on two identical inputs. Pointwise zip does so on lists. Cartesian application duplicates positions. ZipRetract additionally recovers both inputs of the same shape.",
             "address": "8313c727d5cfbbb0a5dd0f774cbbd747586a9d0c2519a09f84f9b32ce97aef56"
@@ -7085,7 +7085,7 @@
         },
         {
           "date": "2026-12-28",
-          "supersedes": 230,
+          "supersedes": "b27e1dc267d2bc3225b19389b3f69b17e517853a74d1b5d41dc6854a007cc102",
           "entry": {
             "quotationText": "ComonadZip tests the two compatibility equations at the bare pairing. The equations require no diagonal law. The pointwise interpretation is described by Uustalu and Vene, The Essence of Dataflow Programming (https://doi.org/10.1007/11575467_2).",
             "address": "61ddc1c08f34cf1b16ac355a7802438e69d0b1da0a173dc60ecccfad82089d6a"
@@ -7093,7 +7093,7 @@
         },
         {
           "date": "2026-12-28",
-          "supersedes": 295,
+          "supersedes": "9db379760a89468b4edbe854e64394215707b8d2bfb68189ebc4f50952c83a57",
           "entry": {
             "quotationText": "Join preserving a pairing needs only Product. The optional pairing that always returns Nothing still qualifies without a diagonal law.",
             "address": "def4ef8ccbffe8e3d8b8c494aab2ff477fb0efb1af07da4cbd79c83ed1654ecf"
@@ -7129,7 +7129,7 @@
         },
         {
           "date": "2026-12-28T06:43:00Z",
-          "supersedes": 185,
+          "supersedes": "c6f480174d493b59cb7eb5e5d53adfccc8700daff33940a1f44de9424e8dcaab",
           "entry": {
             "quotationText": "Alt IO catches SomeException. Alternative IO catches only IO exceptions, so ErrorCall escapes. This is coherence between fillers of a slot.",
             "address": "6d537b33e6a2918e4a3aecd513e9bcc0307e4e6321db4dbcf709bee8ab6cca5e"
@@ -7137,7 +7137,7 @@
         },
         {
           "date": "2026-12-28T06:43:00Z",
-          "supersedes": 193,
+          "supersedes": "d2858ba8e9532d288bbe9abb69532c9cb14a71c8ad1e81cbe17bc60bf8633ca9",
           "entry": {
             "quotationText": "The two empty actions throw different exceptions. One throws ErrorCall and the other an IO error. This is coherence between fillers of a slot.",
             "address": "06fbe097f65de9c25ef137dd94aeb4b69f42db524e8db5517f2b352bd79cbfae"
@@ -7145,7 +7145,7 @@
         },
         {
           "date": "2026-12-28T06:43:00Z",
-          "supersedes": 320,
+          "supersedes": "209e16a8c7a835ac984b096a8a52175d7767cdd9b1cb6a1647da0203910043ef",
           "entry": {
             "quotationText": "A covariant choice must agree with invariant tagged choice after folding the tags. A covariant zero must agree with rejection at Void after eliminating the impossible result. These are coherence obligations where both dictionaries exist. This is coherence between fillers of a slot.",
             "address": "0ae6498167273fefc2d8bbd0cb914c94a492b3e26f95a3ece56e7b3a220735b1"
@@ -7160,7 +7160,7 @@
         },
         {
           "date": "2026-12-28T06:43:00Z",
-          "supersedes": 309,
+          "supersedes": "1054e395ab9343014a890f3858b2feacb398f562459e7adb58659254bc75948b",
           "entry": {
             "quotationText": "Sum is the choice slot. Its naturality test applies separately to each choice. The NOR model negates disjunction on the Boolean tag and keeps the first payload.",
             "address": "33cbe3620289dab0c7472730776da24acbaa6a8b7aab16e5ff7061bdb45852c1"
@@ -7168,7 +7168,7 @@
         },
         {
           "date": "2026-12-28T06:43:00Z",
-          "supersedes": 315,
+          "supersedes": "fd269972d72cc3cc787152bd0b296c0caa0852b6bc301ef6b61f19e7d24303d1",
           "entry": {
             "quotationText": "Product is the pairing slot. Apply and pointwise zip each fill it. Diagonal recovery distinguishes the latter on lists.",
             "address": "9be79cc5114cc2a7170834ea21685b0176b324aab5d6f341328ad701d5dd7b41"
@@ -7176,7 +7176,7 @@
         },
         {
           "date": "2026-12-28T06:43:00Z",
-          "supersedes": 294,
+          "supersedes": "2e6de5f2357deae5b1c7ba974735adc5f72b6ed74ea4f9ce2b7eb2fcebc68f5f",
           "entry": {
             "quotationText": "At the application supplied by Bind, preservation of pairing specialises to preservation of liftF2. For a monad this is commutativity.",
             "address": "7b89c461ba237e6601d4ed91649146bcf72a43122066d60ad84eeaf1d1fb4416"
@@ -7184,7 +7184,7 @@
         },
         {
           "date": "2026-12-28T06:43:00Z",
-          "supersedes": 319,
+          "supersedes": "def4ef8ccbffe8e3d8b8c494aab2ff477fb0efb1af07da4cbd79c83ed1654ecf",
           "entry": {
             "quotationText": "Bind × Zip specialises the join equation at a diagonal pairing. MonadZip mentions no monadic operation in its laws. With Monad, this compatibility would express the missing condition.",
             "address": "210e6f0ace07e02e5f957d7335d728a9fef2609cde5a1d1267daab11af1997ec"
@@ -7208,7 +7208,7 @@
         },
         {
           "date": "2026-12-28T06:43:00Z",
-          "supersedes": 318,
+          "supersedes": "61ddc1c08f34cf1b16ac355a7802438e69d0b1da0a173dc60ecccfad82089d6a",
           "entry": {
             "quotationText": "ComonadZip chooses a diagonal pairing. Compatibility alone belongs to ComonadPair. The declared Apply gives the other refinement.",
             "address": "283b676dbb4a01ba640db6255fff51d918fbce4e5fa2ccd505f85417edeb5e5c"
@@ -7251,7 +7251,7 @@
         },
         {
           "date": "2026-12-28T08:01:00Z",
-          "supersedes": 331,
+          "supersedes": "210e6f0ace07e02e5f957d7335d728a9fef2609cde5a1d1267daab11af1997ec",
           "entry": {
             "quotationText": "Bind × Zip requires join preservation. MonadZip lacks an agreement with the monad’s pure at the pairing slot. Lists preserve pure but refute join preservation.",
             "address": "4b48caf25461c1ffd9b4f1f525d71b882f443edb6f0ed146a36b51497d78828a"
@@ -7259,7 +7259,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 288,
+          "supersedes": "dfd1236da5cc386871b8abad1c07f48c0d11e3f4e13ea42843b01aee65ac3c6a",
           "basis": {"kind": "designNotes"},
           "entry": {
             "quotationText": "One inserts a value. The product unit is the point of a functor, generalising singleton insertion and repetition.",
@@ -7276,7 +7276,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 322,
+          "supersedes": "754de9ea4a0d2aedb6fea8650049148a010cb17af3a099e38f4e9792e96e9c79",
           "entry": {
             "quotationText": "A product can use singleton insertion or repetition. Its unit laws decide which.",
             "address": "952563cf20de2b3c808034d22f8c32d42690c18e4d14ab829c479ed1b449c581"
@@ -7284,7 +7284,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 208,
+          "supersedes": "f4a5c9da5df04cb3f2a8ab39eb21a8e33cb238378ad540efe0dd09c9ae43b2a6",
           "entry": {
             "quotationText": "One supplies the unit for Applicative application.",
             "address": "0ad42cd36475d652bc8f2ed551c5d0fb324e448869c24f4e60f29b896a9b1901"
@@ -7292,7 +7292,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 225,
+          "supersedes": "b96b3dca4cb494ea0bacdb614c0b7066afb51c9b18918d188e77d577ef304841",
           "entry": {
             "quotationText": "An affine traversal uses One to return an empty shape and mapping to return an occupied one. Thus f a ≅ f₀ + f₁ × a. Nothing, Proxy and Const have zero positions. Just and Identity have one.",
             "address": "d1f903bd91a4f4185489ca1e901357cf11b969936243209767052e73379bb912"
@@ -7300,7 +7300,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 325,
+          "supersedes": "06fbe097f65de9c25ef137dd94aeb4b69f42db524e8db5517f2b352bd79cbfae",
           "entry": {
             "quotationText": "IO distinguishes zero from empty by exception type.",
             "address": "11fe197b2b976bb1e0380fae5c27e032403e00975703f7f768cdfc3c7e859b59"
@@ -7308,7 +7308,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 326,
+          "supersedes": "0ae6498167273fefc2d8bbd0cb914c94a492b3e26f95a3ece56e7b3a220735b1",
           "entry": {
             "quotationText": "Folding the tags compares invariant and covariant choice. Eliminating Void compares rejection with zero.",
             "address": "734944c4dcf78ef0f35eccc9ede2f92dfe70cf94af78bb9227c55c96cb79948a"
@@ -7316,7 +7316,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 327,
+          "supersedes": "d6891168da2a1b035510ec54987bd768bcd2f1886930e6c87aae79e3477c3d54",
           "entry": {
             "quotationText": "Mapping commutes with insertion at One.",
             "address": "2617ca8ef145d541a75a5ff8286a92990493508fcd3e11bc9d45a9d4f089492c"
@@ -7324,7 +7324,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 336,
+          "supersedes": "dbda3ac5d068ff212bd1d98512a9c642718910cbdff9dd4f2ea76691cefd89ce",
           "entry": {
             "quotationText": "Mapping preserves every empty choice at Zero.",
             "address": "3ba2d6c9509743ba0bd8c0c546f32a34f72e202706c8e0398fd321696329ed4a"
@@ -7332,7 +7332,7 @@
         },
         {
           "date": "2026-12-28T09:01:00Z",
-          "supersedes": 311,
+          "supersedes": "f15158d0b08e3f17d07b35236b52eb6973e484736fc9403c76881b7a220d5f12",
           "entry": {
             "quotationText": "Unital choice combines Sum with Zero. Check the same left and right identities, including every candidate when a carrier supplies no distinguished zero.",
             "address": "9edfd894c52eb2c6c8d2e2ae0555f7d3c88c744de0bfe8eda6919b6e2ee3fe4c"
@@ -7445,7 +7445,7 @@
         },
         {
           "date": "2026-12-28T13:47:00Z",
-          "supersedes": 365,
+          "supersedes": "a2507fe110abe32323e0cf4d8b344dbcc3f433f58cbd7202ec1f4ce4becd95e3",
           "entry": {
             "quotationText": "The proposed identity does not compose. Padding restores it but changes which rows survive at each list position and Map key. This bounds the identity, since semialign’s nested walk already satisfies Empty and Mapping.",
             "address": "08a9d880e313a2b4a1fe584ded13d8a48b34d8510106e9b1a766361438d4a1c4"
@@ -7460,7 +7460,7 @@
         },
         {
           "date": "2026-12-29",
-          "supersedes": 232,
+          "supersedes": "38ca94d79654e02719475be0a6822d4d4f6780af49ed41b71319ccc308e8ba16",
           "entry": {
             "quotationText": "ZipAssociative adds associativity to ZipRetract. An associative zip gives an application by zipWith ($). ZipList uses this application. On lists the same construction pairs corresponding positions, while the declared Apply takes the cartesian product. The zip laws constrain the pairing alone.",
             "address": "440e2fa81b6704bb2777ce815dd3f9a885c81c4d5a57d36b27d506cb8ba6a274"
