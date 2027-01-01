@@ -392,6 +392,9 @@ those binaries on current data independently of the expected publication
 hash. The release gate also checks that hash and the pinned site.
 Prepare pinned sources alongside independent builds. Start each
 component's reproducibility check as its inputs settle.
+After the catalogue comparison, rebuild the review executable with
+one core and compare its bytes. Parallel GHC can link local objects in
+completion order even with a stable package database.
 
 A cached result is reusable only for identical inputs. A change
 invalidates its dependants. Deliberate rebuilds always run, including

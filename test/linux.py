@@ -148,6 +148,9 @@ def verify(run, arch, component, checks=None):
             independent()
             output = Path(os.environ.get("RUNNER_TEMP", run.directory)) / "catalogue-review"
             nix("catalogue-review", "develop", ".#review", "-c", "node", "review/compare.mjs", str(output))
+            # Compare the installed reviewer with a single-core rebuild.
+            # Its object order varied with the builder's worker count.
+            nix("review-rebuild", "build", "--rebuild", "--cores", "1", "--no-link", "-L", ".#review")
         nix("receipts", "run", ".#history")
 
     def web(recheck=False):

@@ -181,6 +181,14 @@
             else if pkgs.lib.hasPrefix "functorium-" name
             then local.${pkgs.lib.removePrefix "functorium-" name}
             else pkgs.haskellPackages.${name};
+        # GHC can link local object files in worker completion order,
+        # independently of package order. Fix that order for executables.
+        executableCompiler = "--with-ghc=${pkgs.writeShellScript "suite-ghc" ''
+            case " $* " in
+              *" -outputdir dist/build/"*) set -- "$@" -j1 ;;
+            esac
+            exec ghc "$@"
+          ''}";
         fs = pkgs.lib.fileset;
         source = root: fileset: fs.toSource { inherit root fileset; };
       in rec {
@@ -265,16 +273,8 @@
           preCompileBuildDriver = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
             setupCompileFlags="$setupCompileFlags -dynamic"
           '';
-          # Parallel GHC linked test modules in completion order on ARM64.
           configureFlags = pkgs.lib.optional (!pkgs.stdenv.hostPlatform.isLinux)
-            "--ghc-option=-fexternal-interpreter" ++ [
-            "--with-ghc=${pkgs.writeShellScript "suite-ghc" ''
-              case " $* " in
-                *" -outputdir dist/build/"*) set -- "$@" -j1 ;;
-              esac
-              exec ghc "$@"
-            ''}"
-          ];
+            "--ghc-option=-fexternal-interpreter" ++ [ executableCompiler ];
           testHaskellDepends = map resolve deps.test-suite;
           doCheck = true;
           passthru.cabalFile = file;
@@ -321,6 +321,7 @@
           isLibrary = false;
           isExecutable = true;
           enableSharedExecutables = pkgs.stdenv.hostPlatform.isLinux;
+          configureFlags = [ executableCompiler ];
           executableHaskellDepends = map resolve deps.executable;
           passthru.cabalFile = file;
           license = pkgs.lib.licenses.mit;

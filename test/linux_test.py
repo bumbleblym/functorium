@@ -116,7 +116,10 @@ def native(path, arch, failures, component="native"):
     expected = names + ["wrapper-lock", "wrapper-clean"]
     if component == "native":
         if arch == "X64":
-            expected.append("catalogue-review")
+            expected.extend(["catalogue-review", "review-rebuild"])
+            assert calls["review-rebuild"] == ("nix", "build", "--no-update-lock-file", "--rebuild",
+                                               "--cores", "1", "--no-link", "-L", ".#review")
+            assert list(calls).index("catalogue-review") < list(calls).index("review-rebuild")
             for name, row in checks.items():
                 if row["lane"] != "independent":
                     continue
@@ -256,6 +259,7 @@ with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
     overlap(root)
     native(root, "X64", {})
     native(root, "X64", {"catalogue-review": 1})
+    native(root, "X64", {"review-rebuild": 1})
     native(root, "X64", {"sources": 1})
     native(root, "X64", {"pinned-editions": 2})
     native(root, "ARM64", {})
