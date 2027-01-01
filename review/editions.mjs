@@ -6,9 +6,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
-import { published, sha256 } from '../publication.mjs'
+import { published } from '../publication.mjs'
 import { checkRange } from './commits.mjs'
-import { semanticHash } from '../test/semantic-hash.mjs'
+import { guard } from './guard.mjs'
 
 const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
 const draft = 'review/draft.json'
@@ -25,7 +25,7 @@ function build(rev,target) {
 
 function decode(bytes) {
   const catalogue = JSON.parse(bytes)['catalogue.json']
-  return {sha256:sha256(bytes),semantic:semanticHash(Buffer.from(catalogue)),wire:JSON.parse(catalogue)}
+  return {...JSON.parse(guard('archive',bytes)),wire:JSON.parse(catalogue)}
 }
 
 function verify(edition,expected,rev) {

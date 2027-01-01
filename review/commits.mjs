@@ -1,18 +1,9 @@
 // Keep the endpoint diff for reviewers. A permission or an addition in a
 // different commit cannot explain even a transient change to these facts.
-import { enforce, policy } from './policy.mjs'
+import { guard } from './guard.mjs'
 
 export function assess(before, after, trailers) {
-  const intent = policy(trailers)
-  const added = before.record !== after.record || before.judgements !== after.judgements
-  const editorial = before.content !== after.content
-  const changed = before.interpretation !== after.interpretation
-  const unused = intent === 'interpretation' && (!changed || added) ||
-    intent === 'content' && trailers.trim() && !added && !editorial
-  const result = [intent, editorial && 'editorial content changed', added && 'new source or judgement', changed && 'interpretation changed',
-    unused && 'unused declaration'].filter(Boolean).join(', ')
-  enforce(before,after,intent)
-  return result
+  return guard('assess',JSON.stringify([before,after,trailers]))
 }
 
 export function checkRange(base, commits, edition) {
@@ -25,6 +16,16 @@ export function checkRange(base, commits, edition) {
       return {failure:'**Unbuilt** '+message}
     }
   }
+  // Reuse only a successful verdict on the same verified projections
+  // and identical declaration. The build of each revision still runs.
+  let previous
+  function decide(before,after,trailers) {
+    if (previous?.before===before && previous.after===after && previous.trailers===trailers)
+      return previous.verdict
+    const verdict=assess(before,after,trailers)
+    previous={before,after,trailers,verdict}
+    return verdict
+  }
   const first = inspect(base)
   let before = first.facts, parent = base
   for (const {rev,trailers} of commits) {
@@ -33,7 +34,7 @@ export function checkRange(base, commits, edition) {
     try {
       verdict = !after || !before ?
         (trailers || 'content')+' '+(failure ?? 'Parent unbuilt') :
-        assess(before,after,trailers)
+        decide(before,after,trailers)
     } catch (error) {
       verdict = (trailers || 'content')+' **Rejected** '+error.message
       errors.push(rev+' '+error.message)

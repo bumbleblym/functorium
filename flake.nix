@@ -238,8 +238,32 @@
           packages = builtins.filter (n: (pkgs.haskellPackages.${n}.src or null) != null)
             (dependencies pkgs evidence.cabalFile).ecosystem;
         };
+        review = let
+          file = ./review/functorium-review.cabal;
+          deps = dependencies pkgs file;
+          resolve = name: if name == "functorium" then functorium else
+            if pkgs.lib.hasPrefix "functorium-" name
+            then self.packages.${pkgs.stdenv.hostPlatform.system}.${pkgs.lib.removePrefix "functorium-" name}
+            else pkgs.haskellPackages.${name};
+        in pkgs.haskellPackages.mkDerivation {
+          pname = "functorium-review";
+          version = "0.1.0.0";
+          src = source ./review (fs.unions [ file ./review/Main.hs ./review/Review ]);
+          isLibrary = false;
+          isExecutable = true;
+          enableSharedExecutables = pkgs.stdenv.hostPlatform.isLinux;
+          executableHaskellDepends = map resolve deps.executable;
+          passthru.cabalFile = file;
+          license = pkgs.lib.licenses.mit;
+        };
+        history = pkgs.writeShellScriptBin "review-history" ''
+          export FUNCTORIUM_CATALOGUE=${catalogue}/catalogue.json
+          export FUNCTORIUM_LOCATE=${sources.locate}
+          exec ${review}/bin/functorium-review history
+        '';
         publication = pkgs.runCommand "functorium-publication" {
-          src = source ./. (fs.unions [ ./publish.mjs ./publication.mjs ./test/semantic-hash.mjs ]);
+          FUNCTORIUM_REVIEW = "${review}/bin/functorium-review";
+          src = source ./. (fs.unions [ ./review/guard.mjs ./publish.mjs ./publication.mjs ./test/semantic-hash.mjs ]);
           nativeBuildInputs = [ pkgs.nodejs_24 ];
         } ''
           node "$src/publish.mjs" ${catalogue} "$out"
@@ -347,6 +371,9 @@
             inherit (local.sources) projectVersion;
             FUNCTORIUM_LOCATE = local.sources.locate;
           };
+          review = pkgs.mkShellNoCC (webInputs // {
+            packages = [ local.review pkgs.nodejs_24 pkgs.python3 pkgs.diffutils ];
+          });
           web = pkgs.mkShellNoCC (webInputs // { packages = frontend; });
           default = pkgs.mkShellNoCC (haskell // webInputs // {
             FUNCTORIUM_SOURCES = "${local.laws}/bin/functorium-sources";
@@ -390,7 +417,7 @@
               "${nixpkgs.rev}")'
             node ${./test/previous.mjs} ${./review/class-keys.mjs} ${packages.previousArchive} \
               ${packages.previous} ${packages.catalogue}/catalogue.json
-            node ${./test/semantic-hash.mjs} ${packages.catalogue}/catalogue.json > "$out"
+            ${packages.review}/bin/functorium-review semantic < ${packages.catalogue}/catalogue.json > "$out"
             node -p 'require("${expected}").semantic' | diff -u "$out" -
             diff -u ${expected} ${packages.publication}/export.json
           '') // { rebuild = "functorium"; inherit (packages.functorium) requires; };

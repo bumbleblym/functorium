@@ -20,6 +20,8 @@ def expected_edges(checks):
     # Both consumers run the same packaged decoder and test binaries.
     edges["laws-check"] = {"laws"}
     edges["sources"] = {"laws"}
+    edges["catalogue-check"].add("review")
+    edges["review"] = {"laws", "functorium"}
     return edges
 
 

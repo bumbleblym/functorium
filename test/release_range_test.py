@@ -12,7 +12,7 @@ from release_range import DRAFT, PREVIOUS, WEB, check_range, git, promoted_base
 def controls():
     # A draft or a second pin in the range used to pass the tagged workflow.
     workflow = Path('.github/workflows/publish.yml').read_text().splitlines()
-    assert '        run: python3 -B test/predecessor.py --publish' in workflow
+    assert '        run: python3 -B test/release_range.py --publish' in workflow
     cwd = Path.cwd()
     with TemporaryDirectory() as temp:
         try:
@@ -64,6 +64,8 @@ def histories():
     assert promoted_base(settled) == base
     assert promoted_base(revert) == base
     rejects = TestCase().assertRaisesRegex
+    with rejects(ValueError, 'Tag the commit'):
+        check_range(release, release, publish=True)
     with rejects(ValueError, 'without a catalogue'):
         check_range(base, commit(base, a, prior))
     with rejects(ValueError, 'changed the predecessor'):

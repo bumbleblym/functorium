@@ -132,7 +132,7 @@ def verify(run, arch, component, checks=None):
             # Locally the full schedule runs here alongside the comparisons.
             if component is None or (component == "native" and arch == "X64"):
                 output = Path(os.environ.get("RUNNER_TEMP", run.directory)) / "catalogue-review"
-                nix("catalogue-review", "develop", ".#web", "-c", "node", "review/compare.mjs", str(output))
+                nix("catalogue-review", "develop", ".#review", "-c", "node", "review/compare.mjs", str(output))
             for job in comparisons:
                 job.result()
 
@@ -165,7 +165,10 @@ def verify(run, arch, component, checks=None):
         run.task("haddock-controls", "python3", "-B", "test/haddock.py")
         run.task("dependency-controls", "python3", "-B", "test/components.py")
         nix("versions-controls", "develop", ".#sources", "-c", "functorium-sources", "--version-controls")
-        run.task("predecessor", "python3", "-B", "test/predecessor.py")
+        run.task("predecessor", "python3", "-B", "test/release_range.py")
+        run.task("reservations", "python3", "-B", "test/reservations.py")
+        run.task("documents", "python3", "-B", "test/documents.py")
+        nix("receipts", "run", ".#history")
         # The component checks already build every check target.
         run.task("flake", "nix", "flake", "check", "--no-build", "--no-update-lock-file", "-L")
         nix("haskell", "develop", ".#haskell", "-c", "cabal", "test", "all", "--test-show-details=direct")

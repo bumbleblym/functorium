@@ -107,35 +107,27 @@ Hackage without changing the lock. See [Run a completeness pass](LAW.md#run-a-co
 for the reading procedure.
 
 ```sh
-python3 versions.py
+nix develop .#sources -c functorium-sources --versions
 nix develop --no-update-lock-file
 ```
 
-In that shell, start from a passing book.
+Build the exporter in that shell and run it from the checkout root.
 
 ```sh
 ghc-pkg list
-cabal repl lib:functorium-laws
+cabal build exe:functorium-catalogue
+exporter=$(cabal list-bin exe:functorium-catalogue)
+"$exporter" > /dev/null
 ```
 
-After changing the [record](src/laws/readings.json) or
-[judgements](src/laws/judgements.json), reload
-the dependent module in GHCi. Check that `Functorium.Laws` recompiles
-and its reading audit passes. Force the projection and inspect the
-observation count.
-
-```haskell
-:reload
-:module *Functorium.Laws
-bookRecord `seq` length lawCases
-```
-
-Repeat after each edit. Leave GHCi with `:quit`. To check the changes
-and review the diff, use
+After editing the [record](src/laws/readings.json) or
+[judgements](src/laws/judgements.json), repeat the last command. Each
+invocation loads the current data and audits the book. Rebuild the
+executable after changing Haskell. To check the inventory, sources
+and resulting export, run
 
 ```sh
-cabal build lib:functorium-laws
-python3 -B test/module-inventory.py
+"$FUNCTORIUM_SOURCES" --inventory
 nix build .#sources -L
 nix build .#catalogue -o result-catalogue
 git diff -- src/laws src/evidence/Functorium/LawNames.hs
@@ -157,7 +149,8 @@ summary. The commit links lead to the diffs on GitHub. To check those
 revisions and dates in a full checkout, run
 
 ```sh
-python3 -B test/predecessor.py
+nix run --no-update-lock-file .#history
+python3 -B test/reservations.py
 ```
 
 The web build reads the permanent [planet](web/planets.json) and
@@ -291,7 +284,7 @@ it leaves the catalogue unchanged, keep both release pins and go straight
 to [Pages publication](#pages-publication) after the [review](TESTING.md#laws-and-observations).
 
 Before the first catalogue change, verify the live release and record it
-as the predecessor. Keep this comparison fixed across the drafts.
+for the [release comparison](ARCHITECTURE.md#release-comparison).
 
 ```sh
 git fetch origin main --tags
@@ -309,7 +302,7 @@ git diff --cached
 ```
 
 After committing, inspect both the commit and range diffs with
-`nix develop .#web -c node review/compare.mjs result-review --draft`.
+`nix develop .#review -c node review/compare.mjs result-review --draft`.
 The web shell still reads the published download. If you revert all
 drafts, restore the original predecessor and remove the draft pin in
 the reverting commit. The review still checks the intervening changes.
@@ -327,13 +320,17 @@ payload=$(mktemp -d)/functorium-export.json
 gzip -dc result-publication/export.json.gz > "$payload"
 nix-store --add-fixed sha256 "$payload"
 git diff --cached
-git commit -m "Prepare the reviewed catalogue for publication" -m "Catalogue-Change: refactor"
-python3 -B test/predecessor.py --publish
-nix develop .#web -c node review/compare.mjs result-review
+git commit -m "Prepare the reviewed catalogue for publication" \
+  --trailer "Catalogue-Change: refactor" --trailer "Catalogue-Base: $(git rev-parse origin/main)"
+python3 -B test/release_range.py --publish
+nix develop .#review -c node review/compare.mjs result-review
 ```
 
-Inspect `result-review/review.md` before tagging this one commit. The
-publication job independently rebuilds it and checks both hashes.
+Inspect `result-review/review.md`. Only the final pin gets a tag and
+download. Commit the release on local main before tagging it. Push the
+tag **before** advancing remote main. The publication job checks the
+change from `origin/main` to the tagged commit, rebuilds it and checks
+both hashes. Once remote main reaches the commit, that range is empty.
 
 ```sh
 digest=$(node -p "require('./published/export.json').sha256")

@@ -70,6 +70,12 @@ try {
   assert.throws(()=>buildEdition(mismatched),/sha256/i)
   assert.throws(()=>buildEdition(wrong),/semantic/i)
   assert.deepEqual(buildEdition(last),before)
+  // Fail at a real edition boundary, then recover and compare the next pair.
+  const gap = checkEditions(first,[unpinned,changed,last].map(rev=>({rev,trailers:'refactor'})),
+    (_,edition)=>({record:'',judgements:'',interpretation:'',content:edition.wire.title}))
+  assert.match(gap.steps[0].verdict,/Unbuilt.*sha256/)
+  assert.match(gap.steps[1].verdict,/Parent unbuilt/)
+  assert.deepEqual(gap.errors.map(e=>e.split(' ')[0]),[unpinned,last])
 } finally {
   process.chdir(home)
   rmSync(repo,{recursive:true,force:true})

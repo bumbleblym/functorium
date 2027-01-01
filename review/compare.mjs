@@ -4,18 +4,14 @@ import { readFileSync, appendFileSync } from 'node:fs'
 import { checkEditions, webEdition } from './editions.mjs'
 import { findingFacts } from '../web/facts.js'
 import { projectCatalogue } from '../web/laws.js'
-import { materialised, stored } from './stored.mjs'
-import { editorial, interpretation } from './interpretation.mjs'
-import { mapClassIds } from '../web/identities.js'
 import { migrate } from './migrate.mjs'
+import { guard } from './guard.mjs'
 import { writeReview } from './report.mjs'
 import './build-controls.mjs'
 import './commit-controls.mjs'
-import './controls.mjs'
 
 const exec = (command,...args) => execFileSync(command,args,{encoding:'utf8',maxBuffer:64<<20}).trim()
 const git = (...args) => exec('git',...args)
-const read = (rev,path) => JSON.parse(git('show',rev+':'+path))
 const { GITHUB_EVENT_PATH, GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_STEP_SUMMARY, FUNCTORIUM_EXPORT } = process.env
 
 function startingPoint(head) {
@@ -27,46 +23,26 @@ function startingPoint(head) {
   return exec('python3','-B','test/release_range.py','--promoted',head)
 }
 
-function reviewed(record,ledger,wire) {
-  const positions = []
-  function collect(value) {
-    if (!value || typeof value!=='object') return
-    if (Object.hasOwn(value,'quotationTextAt')) {
-      positions.push([value.quotationTextAt,value.position,value.sourceRef[0]])
-    } else Object.values(value).forEach(collect)
-  }
-  collect(wire.lawBook.facts.readings)
-  const expanded = execFileSync('python3',['-B','nix/record.py'],{
-    input:JSON.stringify([record,ledger,positions]),encoding:'utf8',maxBuffer:64<<20})
-  // Remove the obsolete marker only from historical batch envelopes.
-  const facts = stored(JSON.parse(expanded),ledger.map(({inheritedFrom,...batch})=>batch),wire)
-  return {...facts, materialised:materialised(record,ledger)}
-}
-
 function projectionsFor(head) {
-  // Check the exact release supplied to the independent web shell even
-  // when a local review ends in an unpublished draft.
   const current = webEdition(head,FUNCTORIUM_EXPORT)
-  const layers = new Map(), projections = new Map()
+  const projections = new Map()
   return (rev,edition) => {
-    // Sharing a projection is safe only after verifying the build. Two
-    // commits with different stored facts can still print the same bytes.
-    const hash = edition.sha256
-    if (!projections.has(hash)) {
-      const wire = hash===current.sha256 ? current.wire : migrate(edition.wire,current.wire)
-      const findings = findingFacts(projectCatalogue(structuredClone(wire)))
-      const data = mapClassIds(wire, key=>key)
-      projections.set(hash,{wire:data,interpretation:interpretation(data,findings),content:editorial(data.findings)})
-    }
-    const {wire,...facts} = projections.get(hash)
+    // The guard receives the original bytes. The site supplies only its
+    // reader-facing findings, which are checked against the typed export.
     const paths = ['src/laws/readings.json','src/laws/judgements.json']
-    const key = git('rev-parse',...paths.map(path=>rev+':'+path))+'\n'+hash
-    if (!layers.has(key)) layers.set(key,reviewed(...paths.map(path=>read(rev,path)),wire))
-    return {...layers.get(key),...facts}
+    const key = git('rev-parse',...paths.map(path=>rev+':'+path))+'\n'+edition.sha256
+    if (!projections.has(key)) {
+      const wire = edition.sha256===current.sha256 ? current.wire : migrate(edition.wire,current.wire)
+      const findings = findingFacts(projectCatalogue(structuredClone(wire)))
+      const inputs = [...paths.map(path=>git('show',rev+':'+path)),JSON.stringify(wire),JSON.stringify(findings)]
+      projections.set(key,JSON.parse(guard('project','['+inputs.join(',')+']')))
+    }
+    return projections.get(key)
   }
 }
 
 function compare(output, revision) {
+  guard('controls','')
   const preview = revision === '--draft'
   if (preview) revision = undefined
   const head=git('rev-parse','HEAD')

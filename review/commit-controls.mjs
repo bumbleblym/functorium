@@ -26,12 +26,6 @@ const typed = {newRef:{$class:'key'},class:'a quotation'}
 assert.deepEqual(markReferences({newRef:'old',class:'old'},typed,k=>'new-'+k),
   {newRef:{$class:'new-old'},class:'old'})
 
-import {witnessAddress} from './references.mjs'
-const key = 'class/p/M/Zip'
-assert.equal(witnessAddress('search/M.Zip/Law/M.Zip','M.Zip',key),'search/'+key+'/Law/M.Zip')
-assert.equal(witnessAddress('positions/ClassOwner MZip/Law/x','M.Zip',key),'positions/'+key+'/Law/x')
-assert.equal(witnessAddress('search/Other/Law/x','M.Zip',key),'search/Other/Law/x')
-
 // Read the published Markdown. A range diff alone loses both changes.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -84,11 +78,3 @@ const edited = {...base,content:'new title\n'}
 assert.match(review([edited,'refactor']).errors[0],/Refactor/)
 assert.match(review([edited,'content']).steps[0].verdict,/editorial content changed/)
 assert.match(review([{...edited,...changed},'content']).errors[0],/without new sources/)
-
-import { editorial } from './interpretation.mjs'
-const note = {slug:'n',headline:'Question?',argument:'Explanation'}
-const edition = (notes,stop)=>editorial({notes,journey:{milestones:[{id:'stop',...stop}]}})
-const initial = edition([note],{files:['a']})
-assert.notEqual(initial,edition([note],{}))
-assert.notEqual(initial,edition([{...note,headline:'Why?'}],{files:['a']}))
-assert.notEqual(initial,edition([note],{files:['a'],extensions:[{revision:'def'}]}))

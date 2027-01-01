@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from hashlib import sha256
 import json
 from subprocess import check_output
+from pathlib import Path
 
 
 WEB = 'published/export.json'
@@ -91,14 +92,38 @@ def check_range(base, head, *, draft=False, publish=False):
         raise ValueError("Tag the commit that advances the published pin once")
 
 
+def history():
+    current = json.loads(Path(WEB).read_text())['sha256']
+    previous = json.loads(Path(PREVIOUS).read_text())
+    if Path(DRAFT).exists():
+        prior, current = current, json.loads(Path(DRAFT).read_text())['sha256']
+    else:
+        for commit in git('log', '--first-parent', '--format=%H', '--', WEB).splitlines():
+            prior = json.loads(git('show', commit + ':' + WEB))['sha256']
+            if prior != current:
+                break
+        else:
+            raise ValueError("No earlier publication in checkout. Fetch full history and release tags.")
+    revision = predecessor(previous, current, prior, 'HEAD')
+    print("Verified previous publication", revision)
+
+
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--promoted', action='store_true')
-    parser.add_argument('base', nargs='?')
-    parser.add_argument('head')
+    parser.add_argument('--publish', action='store_true')
     parser.add_argument('--draft', action='store_true')
+    parser.add_argument('revisions', nargs='*')
     args = parser.parse_args()
     if args.promoted:
-        print(promoted_base(args.head))
+        head, = args.revisions
+        print(promoted_base(head))
+    elif args.revisions:
+        base, head = args.revisions
+        check_range(base, head, draft=args.draft, publish=args.publish)
     else:
-        check_range(args.base, args.head, draft=args.draft)
+        import release_range_test
+        release_range_test.controls()
+        if args.publish:
+            check_range("origin/main", "HEAD", publish=True)
+        history()

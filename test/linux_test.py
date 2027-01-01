@@ -123,7 +123,8 @@ def native(path, arch, failures, component="native"):
                 expected.append(name)
                 assert f".#checks.{platform.machine()}-linux.{name}" in calls[name]
         expected += ["haskell", "combined", "flake", "wrapper-controls", "promotion-controls",
-                     "browser-input-controls", "haddock-controls", "dependency-controls", "versions-controls", "predecessor"]
+                     "browser-input-controls", "haddock-controls", "dependency-controls", "versions-controls", "predecessor",
+                     "documents", "reservations", "receipts"]
     if "sources" in expected:
         expected.append("external-sources")
         assert calls["external-sources"][-3:] == ("-c", "functorium-sources", "--external")
@@ -181,7 +182,8 @@ def check_local_plan(path):
         assert counts["site_controls"] == 1
         assert counts["catalogue-review"] == 1
         command, = (cmd for name, cmd in actual if name == "catalogue-review")
-        assert command[-3:-1] == ("node", "review/compare.mjs")
+        assert command[-5:-1] == (".#review", "-c", "node", "review/compare.mjs")
+        assert actual["receipts", ("nix", "run", "--no-update-lock-file", ".#history")] == 1
         assert counts["haskell"] == counts["combined"] == 1
         assert counts["web-shell"] == 2
         develop = ("nix", "develop", "--no-update-lock-file")

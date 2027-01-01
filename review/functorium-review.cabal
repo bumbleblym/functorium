@@ -1,0 +1,17 @@
+cabal-version: 3.0
+name: functorium-review
+version: 0.1.0.0
+license: MIT
+build-type: Simple
+synopsis: Check and compare typed Functorium editions
+
+executable functorium-review
+  default-language: Haskell2010
+  ghc-options: -Wall -Werror=incomplete-patterns
+  main-is: Main.hs
+  other-modules:
+    Review.Addresses, Review.Atlas, Review.Controls, Review.Hash, Review.History,
+    Review.Interpretation, Review.Legacy, Review.Policy, Review.Print, Review.Stored
+  build-depends:
+    base, aeson, bytestring, containers, cryptohash-sha256, functorium,
+    functorium-laws, process, text, time
