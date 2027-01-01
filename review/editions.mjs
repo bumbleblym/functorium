@@ -47,9 +47,3 @@ export function editions(base, preview) {
   candidate({actual,generated,pin,download,bytes},preview)
   return [prior,bytes]
 }
-
-export function checkTransition([[before,moves,expected],[after,,actual]]) {
-  assert(moves.length && expected,'Missing published quotation transition')
-  assert.equal(actual,expected,'The law record differs beyond its checked address transition')
-  return {before,after,moves}
-}

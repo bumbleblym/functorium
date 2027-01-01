@@ -20,9 +20,9 @@ main = do
       output a = BL.putStr (encode a)
   case args of
     ["project"] -> do
-      (released,rev,catalogue) <- request Right
-      editionInput <- History.editionAt released rev
-      either die output (project released editionInput catalogue)
+      (rev,catalogue) <- request Right
+      editionInput <- History.editionAt rev
+      either die output (project editionInput catalogue)
     ["assess"] -> request (\(before,after,declarations) -> assess before after declarations) >>= Text.putStrLn
     ["hash"] -> BL.getContents >>= either die output . edition
     ["semantic"] -> request (fmap semantic . decodeCatalogue) >>= Text.putStrLn

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { candidate, projections, checkTransition } from './editions.mjs'
+import { candidate, projections } from './editions.mjs'
 import { writeReview } from './report.mjs'
 
 const bytes = Buffer.from('publication'), changed = Buffer.from('publicatioN')
@@ -29,19 +29,11 @@ assert.equal(first,last)
 
 const output = mkdtempSync(join(tmpdir(),'edition-'))
 try {
-  const data = {moves:[['old','new','a\n| quote'],['prior','now','other']],base:'base',head:'head',verdict:'interpretation changed',
+  const data = {base:'base',head:'head',verdict:'interpretation changed',
     before:{interpretation:'["a"]\t1\n'},after:{interpretation:'["a"]\t2\n'}}
   writeReview(output,data)
   const read = file => readFileSync(join(output,file),'utf8')
-  const rows = read('addresses.jsonl').trim().split('\n')
-  assert.deepEqual(rows.map(line=>JSON.parse(line)),[
-    {oldKey:'old',newKey:'new',quotation:'a\n| quote'}, {oldKey:'prior',newKey:'now',quotation:'other'}])
-  for (const row of rows) assert(read('review.md').includes(row))
   assert.match(read('catalogue.diff'),/-\["a"\]\t1\n\+\["a"\]\t2/)
   assert.match(read('review.md'),/interpretation \(\+1, −1\)/)
   assert.throws(()=>writeReview(output,{...data,after:{}}),/Missing comparison layer/)
 } finally { rmSync(output,{recursive:true,force:true}) }
-
-const transition = ['before',[['old','new','quote']],'expected']
-assert.throws(()=>checkTransition([transition,['after',[],'changed']]),/differs beyond/)
-assert.throws(()=>checkTransition([['before',[],'same'],['after',[],'same']]),/Missing published/)

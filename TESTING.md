@@ -177,15 +177,8 @@ of `assess` with independent changes.
 
 [Catalogue history](test/history.mjs) checks every public quotation key
 and line against the locator's full addresses. Substituting an unrelated
-key must fail even if the line is unchanged.
-
-While the published ledger has line-based keys, the review lists each
-transition in `review.md` and `addresses.jsonl` with both full keys and the
-quotation. Recompute the transition before comparing judgements. The
-controls swap two entries, add and remove a key and move a published
-line. The [history check](review/Review/History.hs) freezes the original
-file and rejects line-based keys in the candidate. Changing anything
-else in the law record must fail the transition comparison.
+key must fail even if the line is unchanged. The typed review also rejects
+a swap of two valid keys between quotations.
 
 The [candidate printer](review/Review/Print.hs) must preserve every
 fact, its identity and the order of its arguments. Reading the text

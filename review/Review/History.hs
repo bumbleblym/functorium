@@ -6,7 +6,6 @@ module Review.History (check, editionAt) where
 
 import Control.Monad (forM_,unless)
 import Data.Aeson.Types (parseEither)
-import qualified Data.Set as S
 import qualified Data.ByteString as BS
 import Data.Char (isHexDigit)
 import Data.Either (isLeft)
@@ -31,8 +30,7 @@ import qualified Functorium.Law.Record as R
 import qualified Functorium.Law.Source as Source
 import Functorium.Research (Journey(..), Milestone(..), Extension(..))
 import qualified Functorium.Findings as N
-import qualified Review.Migration as Migration
-import Review.Stored (Snapshot, publishedRecord)
+import Review.Stored (publishedRecord)
 import System.Environment (getEnv)
 import System.Process (readProcess)
 
@@ -42,24 +40,10 @@ git args = readProcess "git" args ""
 readAt :: String -> FilePath -> IO BS.ByteString
 readAt rev path = Data.Text.Encoding.encodeUtf8 . T.pack <$> git ["show","--end-of-options",rev ++ ":" ++ path]
 
--- A submitted mapping must be the exact file first committed at the cut.
--- History checks its old side against the released ledger. The comparison
--- independently derives both sides from the published words and sites.
-editionAt :: Bool -> String -> IO Snapshot
-editionAt released rev = do
+editionAt :: String -> IO L.RecordFiles
+editionAt rev = do
   require (length rev == 40 && all isHexDigit rev) "Expected full edition revision"
-  let path = "src/laws/passage-migration.json"
-  first <- lines <$> git ["log","--first-parent","--reverse","--format=%H","HEAD","--",path]
-  initial <- case first of
-    start:_ -> readAt start path
-    [] -> fail "Missing committed address migration"
-  submitted <- BS.readFile path
-  either fail pure (Migration.frozen initial submitted)
-  (migration,_) <- Source.readTyped (const (pure initial)) path
-  files@(L.RecordFiles _ ledger _ _) <- L.readRecordFiles (readAt rev) "src/laws"
-  let keys = S.fromList [k | b <- ledger, j <- toList (R.judgements b), let R.Address k = R.passage j]
-  either fail pure (Migration.boundary released migration keys)
-  pure (if released then migration else M.empty,files)
+  L.readRecordFiles (readAt rev) "src/laws"
 
 utc :: String -> Text
 utc = T.pack . formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%SZ" . posixSecondsToUTCTime . fromInteger . read
@@ -151,8 +135,7 @@ check = do
   base <- getEnv "FUNCTORIUM_BASE"
   require (length base == 40 && all isHexDigit base) "Expected full published revision"
   _ <- git ["merge-base","--is-ancestor",base,"HEAD"]
-  (migration,L.RecordFiles priorTree oldLog _ _) <- editionAt True base
-  let priorLog = Migration.upgradeLedger migration oldLog
+  L.RecordFiles priorTree priorLog _ _ <- editionAt base
   L.RecordFiles raw batches _ _ <- L.readRecordFiles BS.readFile "src/laws"
   either fail pure (retain (priorTree,priorLog) (raw,batches))
   catalogue <- getEnv "FUNCTORIUM_CATALOGUE" >>= Source.decodeFile

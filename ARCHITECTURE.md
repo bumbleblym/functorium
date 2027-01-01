@@ -100,13 +100,6 @@ A public reference pairs the first 16 hexadecimal digits of the passage
 address with the active judgement revision. Every quotation uses its
 content address directly.
 
-For the change of public keys, the [temporary verifier](review/Review/Migration.hs)
-reconstructs both addresses from the published reading and checks the
-[frozen map](src/laws/passage-migration.json). Updating only the quotation
-and attribution references must reproduce the candidate law record
-exactly. The history gate rejects continued use of the map once the
-published base uses content keys.
-
 The build rejects ambiguity before export. Corrections in the stored log
 cite the full address. Every research finding, carrier verdict and
 proposal model follows its cited laws and observations to these
