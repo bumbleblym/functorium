@@ -583,6 +583,17 @@ export function readingBody(readings) {
     '</details>').join('')
 }
 
+// One credit per owned law. Nested transformation laws can appear on
+// several pages, but belong to their own set for search coverage.
+function searchGaps(credits) {
+  return Object.keys(credits).filter(name=>!credits[name].tested)
+}
+function lawNames(names) {
+  return list(names.map(name=>'“'+esc(name.replaceAll(' · ',' — '))+'”'))
+}
+function searchSummary(missing,total) {
+  return 'Bounded search could not instantiate '+prose.count(total,'law','',missing)+'.'
+}
 function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, version, section, url }) {
   const coverage = {
     Documented: 'Explicit laws',
@@ -685,14 +696,17 @@ function lawList({ id, laws, cases, lawSource: source, credits, readings, pkg, v
       (results.length ? '<ul class="carrierResults">'+results.join('')+'</ul>' : '') +
       (failures.length ? '<ul>' + failures.map(example).join('') + '</ul>' : '') +
       (tested == null ? '' : '<p class="tested">Bounded search covered ' +
-        (entries[id]?prose.count(entries[id].instances.length,'instance declaration','',tested):prose.count(tested,'carrier'))+'.</p>') +
+        (!set && entries[id]?prose.count(entries[id].instances.length,'instance declaration','',tested):prose.count(tested,'carrier'))+'.</p>') +
       (shapes.length ? '<details><summary>Counts, shapes and position maps ('+prose.count(shapes.length,'domain')+')</summary>'+
         '<p>Each input position has its own label. For lists, those labels distinguish the first element from the second, even if they have equal values. A bind continuation chooses an inner shape for each label. Bounds apply to the whole input tree.</p><ul>'+
         shapes.map(shapeRow).join('')+'</ul></details>' : '') +
       (matches.length ? '<details><summary>'+prose.count(matches.length,'matching example')+
         '</summary><ul>' + matches.map(example).join('') + '</ul></details>' : '') + '</div>'
   }
-  return laws.map(([law, sets]) =>
+  const missing=searchGaps(credits)
+  const summary=missing.length ? '<details class="searchGaps"><summary>'+searchSummary(missing.length,laws.length)+
+    '</summary><p>'+lawNames(missing)+'</p></details>' : ''
+  return summary+laws.map(([law, sets]) =>
     '<div class="law">'+title(law) + verdict(law) +
     sets.map(([id,conditions]) => `<details><summary>${esc(id)}</summary>` +
       conditions.map(l => verdict(l,id)).join('') + '</details>').join('') + '</div>').join('') +
@@ -852,6 +866,21 @@ export function branchMenu(groups) {
       '</details></div>').join('')
 }
 
+function searchGuide(){
+  const groups=Object.values(entries).map(d=>d.credits).concat(catalogue.lawSets.map(s=>lawCredits[s.id]))
+  const total=groups.reduce((n,credits)=>n+Object.keys(credits).length,0)
+  const missing=groups.reduce((n,credits)=>n+searchGaps(credits).length,0)
+  // A law set need not have an article of its own.
+  const sets=catalogue.lawSets.map(({id})=>{
+    const names=searchGaps(lawCredits[id])
+    return names.length ? '<p data-law-set="'+esc(id)+'"><b>'+esc(id)+'</b> — '+
+      lawNames(names)+'</p>' : ''
+  }).join('')
+  return '<details class="lawSource"><summary>'+searchSummary(missing,total)+'</summary>'+
+    '<p>The search covers eligible class and proposal laws. It needs a supported law signature, a matching instance and inputs it can generate. A law can still have examples, proofs or checks on shapes. Open Laws on a class or presentation to see its coverage.</p>'+
+    (sets?'<p>These laws in separate law sets had no instance trial.</p>'+sets:'')+'</details>'
+}
+
 export function guideArticle(){
  return '<div class="modalTop">'+icon('book')+'<h2>Orion shows what each class requires</h2><button data-close class="iconBtn" aria-label="Close guide">'+icon('close')+'</button></div>'+
  '<div class="modalBody"><p><b>Solid arrows</b> point from a declared Haskell superclass to the class that requires it. Select a node to trace every prerequisite. Choose Clear focus, click the background or press Esc to see the whole page. Inspect reopens the last operation and highlights its providers.</p>'+
@@ -864,5 +893,5 @@ export function guideArticle(){
  '<h3>2 interfaces can describe the same class</h3><p>A presentation expresses a class through other operations. For example, pairing and a unit express Applicative. Switch presentations in the details panel. A ≃ label marks a presentation sharing its class’s position. The arrows always refer to the named class. Search and Gemini include both forms and classes.</p>'+
  '<h3>The URL keeps your selection</h3><p>Drag to pan, scroll or pinch to zoom. Select the zoom percentage to return to the selected class. Press <kbd>0</kbd> to fit, <kbd>/</kbd> to search or <kbd>Esc</kbd> to close a panel. Share the URL to include your selection and filters.</p>'+
  '<h3>Each law points to its source</h3><p>Each module name opens its own Haddock documentation. Definitions show 1 minimal implementation path with alternatives below it. Presentations are derived interfaces. A structural law describes 1 operation. A coherence law asks 2 ways of doing something to agree. Equality means equal results on every input. Examples show expected results in GHCi.</p>'+
- '<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+icon('external')+'</a>').join('')+'</div></div>';
+ searchGuide()+'<div class="sources">'+Object.values(sourceRoots).map(v=>'<a target="_blank" rel="noopener noreferrer" href="https://hackage-content.haskell.org/package/'+v+'">'+v+icon('external')+'</a>').join('')+papers.map(p=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(p.url)+'">'+esc(p.title)+icon('external')+'</a>').join('')+'</div></div>';
 }

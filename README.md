@@ -21,7 +21,9 @@ prerequisites. Select a class and open **Laws**. Tap **Source** or hover
 over a law to see the quotation, the reasons for any difference and the
 source at its edition. **Source readings** counts the locations read and
 the locations stating laws for the selected class. A location counts
-once even when it states several laws.
+once even when it states several laws. The bounded search summary
+lists laws it could not instantiate. Individual laws show how many
+instance declarations the search covered.
 
 Compare neighbouring structures in **Gemini**. Visit **Frontier** for
 findings and open questions. [Polaris](https://bumbleblym.github.io/functorium/polaris.html)
