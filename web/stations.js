@@ -249,7 +249,7 @@ const surfaces=[
 ]
 const orbits=[[],[28],[-28],[0,0]]
 const ringStep=1+Math.max(...orbits.map(r=>r.length))
-// Persist new slots with node build.mjs --planets. Keep even retired
+// Retain each allocation as a reviewed reservation. Keep even retired
 // milestones' slots reserved. A batch of new IDs has no preferred order.
 export function allocate(stops,known=issued){
   const slots=new Map(Object.entries(known))

@@ -157,16 +157,22 @@ index from first-parent history with
 python3 -B test/predecessor.py --index
 ```
 
-In the web shell, these commands allocate planets and modules from the
-pinned export. [Check the change](AGENTS.md#check-the-change) explains
-when to allocate them.
+The web build reads the permanent [planet](web/planets.json) and
+[module](web/modules.json) reservations. It allocates unreserved designs
+from the pinned export in `dist/` only. Review the proposed additions
+in the web shell with
 
 ```sh
-node build.mjs --planets
-node build.mjs --modules
+npm run build
+diff -u web/planets.json dist/planets.json
+diff -u web/modules.json dist/modules.json
 ```
 
-Generate and inspect the review of the built site with
+An addition is an editorial choice. [Check the change](AGENTS.md#check-the-change)
+before adopting the new slots. Add the approved entries to the relevant
+reservation file, retaining every existing entry, including retired ones.
+The release checks require all new designs to be reserved and reject
+changes to any issued slot. Review the reservations and drawings together.
 
 ```sh
 npm run build

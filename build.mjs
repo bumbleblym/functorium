@@ -1,4 +1,5 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { allocate, allocateModules } from './web/stations.js'
 import { polaris } from './polaris.mjs'
 import { mapTables, mapSignatures } from './web/columns.js'
 
@@ -75,8 +76,6 @@ export function buildFrontend() {
     'stations.js',
     'transit.js',
     'questions.js',
-    'planets.json',
-    'modules.json',
     'findings.css',
     'renames.json',
     'space.js',
@@ -123,21 +122,23 @@ export function buildFrontend() {
   )
 }
 
-if (import.meta.main && process.argv[2]==='--planets') {
-  const { allocate } = await import('./web/stations.js')
-  const { milestones } = JSON.parse(readFileSync('src/Functorium/journey.json','utf8'))
-  writeFileSync('web/planets.json', JSON.stringify(allocate(milestones),null,2)+'\n')
-} else if (import.meta.main) {
+// The source reservations record permanent choices, including retired
+// slots. Allocate the preview from the same publication as the page.
+export function journeyAssets(milestones, rows) {
+  return {
+    'dist/planets.json': allocate(milestones),
+    'dist/modules.json': allocateModules(rows),
+  }
+}
+
+if (import.meta.main) {
   buildFrontend()
   const { installPublication } = await import('./publication.mjs')
   installPublication()
   buildViews()
-  if (process.argv[2]==='--modules') {
-    const { allocateModules } = await import('./dist/stations.js')
-    const { inventory } = await import('./dist/findings.js')
-    writeFileSync('web/modules.json', JSON.stringify(allocateModules(inventory()),null,2)+'\n')
-    copyFileSync('web/modules.json','dist/modules.json')
-  }
+  const { journey, inventory } = await import('./dist/findings.js')
+  for (const [file, slots] of Object.entries(journeyAssets(journey.milestones, inventory())))
+    writeFileSync(file, JSON.stringify(slots, null, 2)+'\n')
   // Rank and route each page once, before publication. Both layers use
   // the same coordinates. The viewport chooses only a density and camera.
   const {pages,unionOf}=await import('./dist/model.js')

@@ -6,6 +6,9 @@ import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
 import {inventory,renderInventory,citation,journey,credit,result,levelKinds} from '../dist/findings.js'
 import {course,dock,bearing,allocateModules,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField,trailPath} from '../dist/stations.js'
+import { journeyAssets } from '../build.mjs'
+import reservedModules from '../web/modules.json' with { type: 'json' }
+import reservedPlanets from '../web/planets.json' with { type: 'json' }
 import modules from '../dist/modules.json' with { type: 'json' }
 import issued from '../dist/planets.json' with { type: 'json' }
 import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
@@ -420,7 +423,8 @@ function checkFlight(plan){
   }
   assert.deepEqual(points,course(plan.milestones.map(m=>({id:m.id}))))
   assert.deepEqual(points,course(plan.milestones.map(m=>({...m,reached:!m.reached,requires:[],unlocks:[]}))))
-  assert.deepEqual(allocate(plan.milestones),issued,'Reserve new planets with node build.mjs --planets')
+  assert.deepEqual(issued,reservedPlanets,'Review and reserve new planets before release')
+  assert.deepEqual(allocate(plan.milestones),issued,'Every milestone has a planet')
   const slots=Object.values(issued)
   assert(slots.every(n=>Number.isSafeInteger(n)&&n>=0))
   assert.equal(new Set(slots).size,slots.length)
@@ -752,7 +756,21 @@ function auditDocks(draw){
     designs.add(paths(svg))
   }
 }
-assert.deepEqual(allocateModules(rows),modules,'Reserve new modules with node build.mjs --modules')
+assert.deepEqual(modules,reservedModules,'Review and reserve new modules before release')
+assert.deepEqual(allocateModules(rows),modules,'Every finding has a module')
+// Neither copying the seed files nor overwriting them creates a reviewable
+// preview. A new edition can allocate both assets before approval.
+{
+  const extra={...rows[0],id:'!new-finding'}
+  const group=extra.kind+'/'+extra.status
+  const preview=journeyAssets([...journey.milestones,{id:'!milestone'}],[...rows,extra])
+  assert.deepEqual(Object.keys(preview).sort(),['dist/modules.json','dist/planets.json'])
+  assert.equal(preview['dist/planets.json']['!milestone'],Math.max(...Object.values(issued))+1)
+  const slot=preview['dist/modules.json'][group][extra.id]
+  assert(Number.isInteger(slot) && !Object.values(modules[group]).includes(slot))
+  assert.deepEqual(modules,reservedModules)
+  assert.deepEqual(issued,reservedPlanets)
+}
 assert.deepEqual(allocateModules([]),modules,'Keep retired slots reserved')
 // Force an earlier identifier to prefer exactly the slot of a published
 // finding. Reprobing in id order would evict at least one familiar design.
