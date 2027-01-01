@@ -10,6 +10,9 @@ import Data.Aeson (encode, eitherDecodeStrict')
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.ByteString as BS
 import qualified Data.Text as Text
+import qualified Data.Text.Encoding as UTF8
+import System.Environment (getEnv)
+import System.Process (readProcess)
 import Functorium.Identifiers
 import Functorium.Law
 import Functorium.Law.Facts
@@ -44,7 +47,10 @@ audited =
              addDependentFile path
              bytes <- runIO (BS.readFile path)
              either fail pure (eitherDecodeStrict' bytes)
-       recordLayer <- readLayer "readings.json"
+       addDependentFile "readings.json"
+       locate <- runIO (getEnv "FUNCTORIUM_LOCATE")
+       resolved <- runIO (readProcess locate ["."] "")
+       recordLayer <- either fail pure (eitherDecodeStrict' (UTF8.encodeUtf8 (Text.pack resolved)))
        reviews <- readLayer "judgements.json"
        authored <- either fail pure (parseEither (interpretRecord bookClaims recordLayer) reviews)
        curated <- runIO observeBook

@@ -110,3 +110,100 @@ def join(record, ledger):
     if current:
         raise ValueError(f"Orphan judgements: {list(current)}")
     return result
+
+
+def author(record):
+    """Lossless input to location. Strip only the two computed fields."""
+    raw = deepcopy(record)
+    for _, p in passages(raw):
+        p.pop("address")
+        if "site" in p:
+            p["site"].pop("firstLine")
+            if not p["site"]:
+                del p["site"]
+    return raw
+
+
+def locate(slot, p, candidates, reviewed):
+    """Match literal occurrences, including identical words at different sites."""
+    site = p.get("site", {})
+    if "address" in p or "firstLine" in site:
+        raise ValueError(f"Stored passage coordinates at {slot}")
+    hits = {}
+    for source, start, body in candidates:
+        quote = p["quotationText"]
+        if not quote.strip():
+            raise ValueError(f"Blank passage at {slot}")
+        offset = body.find(quote)
+        while offset != -1:
+            line = start + body.count("\n", 0, offset)
+            at = dict(site, firstLine=line)
+            hits[source, line] = (address(slot, at, quote), at, source)
+            offset = body.find(quote, offset + 1)
+    choices = list(hits.values())
+    if len(choices) > 1:
+        accepted = [h for h in choices if h[0] in reviewed]
+        if len(accepted) != 1:
+            raise ValueError(f"Ambiguous quotation at {slot}: {list(hits)}")
+        choices = accepted
+    if not choices:
+        raise ValueError(f"Missing quotation at {slot}: {p['quotationText']!r}")
+    (p["address"], p["site"], source), = choices
+    return source
+
+
+def local(record, ledger):
+    # Preserve the original sequence-based allocation only for inherited
+    # receipts. Later entries are independent of their log position.
+    inherited = {j["passage"] for b in ledger for j in b["judgements"]
+                 if j.get("recorded", {}).get("kind") == "repository"}
+    for reading in record["readings"]:
+        for i, row in enumerate(reading.get("functorium", []), 1):
+            p = row["entry"]
+            if "address" in p or "site" in p:
+                raise ValueError("Stored coordinates on a local observation")
+            day, text = row["date"], p["quotationText"]
+            legacy = address(["functorium", i, day], None, text)
+            p["address"] = legacy if legacy in inherited else address(["functorium", day], None, text)
+
+
+def compact(record):
+    return "address" not in next(p for _, p in passages(record))
+
+
+def reviewed(record, ledger, rows):
+    """Reconstruct a review from the verified publication, without a GHC build.
+
+    Published positions are candidates only. Each must reproduce the exact
+    subject + site + text identity in the signed ledger and its abbreviation.
+    """
+    if not compact(record):
+        return record
+    result = deepcopy(record)
+    local(result, ledger)
+    by_text = {}
+    for quote, at, key in rows:
+        if at:
+            by_text.setdefault(quote, []).append((at, key))
+    for slot, p in passages(result):
+        if slot[0] == "functorium":
+            continue
+        candidates = {}
+        for at, short in by_text.get(p["quotationText"], []):
+            if at.get("via") != p.get("site", {}).get("via"):
+                continue
+            key = address(slot, at, p["quotationText"])
+            if key[:16] == short:
+                candidates[key] = at
+        if len(candidates) != 1:
+            raise ValueError(f"Missing or ambiguous published position at {slot}")
+        (p["address"], p["site"]), = candidates.items()
+    join(result, ledger)
+    if author(result) != record:
+        raise ValueError("Projection changed the authored record")
+    return result
+
+
+if __name__ == "__main__":
+    import sys
+    print(json.dumps(reviewed(*json.load(sys.stdin)), ensure_ascii=False))

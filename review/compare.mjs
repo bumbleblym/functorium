@@ -37,6 +37,20 @@ function publication(path, digest) {
 
 // Project each distinct publication once. Stored editions can change
 // independently of their export, so key those by both Git blobs as well.
+function reviewed(record,ledger,wire) {
+  const positions = []
+  function collect(value) {
+    if (!value || typeof value!=='object') return
+    if (Object.hasOwn(value,'quotationTextAt')) {
+      positions.push([value.quotationTextAt,value.position,value.sourceRef[0]])
+    } else Object.values(value).forEach(collect)
+  }
+  collect(wire.lawBook.facts.readings)
+  const expanded = execFileSync('python3',['-B','nix/record.py'],{
+    input:JSON.stringify([record,ledger,positions]),encoding:'utf8',maxBuffer:64<<20})
+  return stored(JSON.parse(expanded),ledger,wire)
+}
+
 function editions(head) {
   const latest = pin(head)
   const current = publication(FUNCTORIUM_EXPORT,latest)
@@ -64,7 +78,7 @@ function editions(head) {
     const blobs = git('rev-parse',...paths.map(path=>rev+':'+path))
     const {wire,interpretation,content} = release(rev)
     const key = blobs+'\n'+pin(rev)
-    if (!layers.has(key)) layers.set(key,stored(...paths.map(path=>read(rev,path)),wire))
+    if (!layers.has(key)) layers.set(key,reviewed(...paths.map(path=>read(rev,path)),wire))
     return {...layers.get(key),interpretation,content}
   }
 }

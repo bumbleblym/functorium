@@ -9,6 +9,7 @@ import sys
 from urllib.request import Request, urlopen
 
 from windows import Audit, windows
+from record import locate
 
 
 def fetch(url):
@@ -76,28 +77,43 @@ def bodies(pin, load):
     raise ValueError("Unrecognised external pin " + kind)
 
 
+def collection(doc, load=fetch):
+    sources, digest = bodies(doc["pin"], load)
+    rows = [(url, text) for url, text in sources if any(
+        p["quotationText"] in text.replace("\r\n", "\n")
+        for _, ps in doc["entries"] for p in ps)]
+    if digest:
+        verify_pin("\n".join(text for _, text in rows).encode(), digest)
+    return rows
+
+
+def edition(pin):
+    return json.dumps(pin, sort_keys=True, ensure_ascii=False)
+
+
+def candidates(place, sources):
+    return [(url, 1, text.replace("\r\n", "\n")) for url, text in sources
+            if (place["kind"] != "comment" or url.endswith("#issuecomment-"+str(place["contents"])))
+            and (place["kind"] != "issue" or url.endswith("/issues/"+str(place["contents"])))]
+
+
 def read(doc, audit, load=fetch):
     rows = [(place, p) for place, ps in doc["entries"] for p in ps]
     try:
-        sources, digest = bodies(doc["pin"], load)
-        selected = {}
-        for place, p in rows:
-            line = p["site"]["firstLine"]
-            hits = [(url, text) for url, text in sources
-                    if (place["kind"] != "comment" or url.endswith("#issuecomment-"+str(place["contents"])))
-                    and (place["kind"] != "issue" or url.endswith("/issues/"+str(place["contents"])))
-                    and any(text.replace("\r\n","\n").count("\n", 0, m.start())+1 == line for m in
-                            re.finditer(re.escape(p["quotationText"]), text.replace("\r\n","\n")))]
-            if len(hits) != 1:
-                audit.flag(p, f"{doc['documentId']}:{line} missing, moved or ambiguous passage")
-                continue
-            url, text = hits[0]
-            selected[url] = text
-            audit.inspect(p, text, url)
-        if digest and len(selected):
-            verify_pin("\n".join(selected.values()).encode(), digest)
+        sources = collection(doc, load)
     except (OSError, ValueError, KeyError, RuntimeError) as e:
         for _, p in rows:
+            audit.flag(p, f"{doc['documentId']}: {e}")
+        return
+    for place, p in rows:
+        try:
+            slot = [doc["pin"], doc["documentId"], place]
+            probe = dict(quotationText=p["quotationText"])
+            url = locate(slot, probe, candidates(place, sources), audit.baseline)
+            if probe["address"] != p["address"]:
+                raise ValueError(f"moved to line {probe['site']['firstLine']}")
+            audit.inspect(p, dict(sources)[url], url)
+        except ValueError as e:
             audit.flag(p, f"{doc['documentId']}: {e}")
 
 
@@ -111,18 +127,21 @@ def control():
         if "comments?" in url:
             return json.dumps([dict(html_url=comment,body="claim\nqualification")])
         return json.dumps(dict(body="claim"))
+    place = doc["entries"][0][0]
+    from record import address
+    p["address"] = address([doc["pin"], doc["documentId"], place], p["site"], p["quotationText"])
     first = Audit({})
     read(doc, first, load)
-    assert first.observed.keys() == {"key"}
+    assert first.observed.keys() == {p["address"]}
     ok = Audit(first.observed)
     read(doc, ok, load)
     assert not ok.awaiting
     read(doc, ok, lambda url: load(url).replace("qualification", "different"))
-    assert "key" in ok.awaiting
+    assert p["address"] in ok.awaiting
     doc["entries"][0][0]["contents"] = 9
     bad = Audit(first.observed)
     read(doc, bad, load)
-    assert "key" in bad.awaiting
+    assert p["address"] in bad.awaiting
     try:
         bodies(dict(kind="arXiv", contents=["1234.0000v1", "wrong"]), lambda _: b"changed")
     except ValueError as e:
@@ -133,7 +152,17 @@ def control():
 
 if __name__ == "__main__":
     control()
-    documents = [r["document"] for r in json.loads(Path("src/laws/readings.json").read_text())["readings"]
+    if sys.argv[1:2] == ["--bundle"]:
+        documents = json.loads(Path(sys.argv[2]).read_text())
+        def item(doc):
+            return edition(doc["pin"]), collection(doc)
+        with ThreadPoolExecutor(4) as pool:
+            print(json.dumps(dict(pool.map(item, documents)), sort_keys=True))
+        sys.exit(0)
+    from subprocess import check_output
+    import os
+    record = json.loads(check_output([os.environ["FUNCTORIUM_LOCATE"], "src/laws"]))
+    documents = [r["document"] for r in record["readings"]
                  if "document" in r and r["document"]["pin"]["kind"] not in ("release", "releaseFile", "moduleSource")]
     def inspect(doc):
         audit = Audit(windows())

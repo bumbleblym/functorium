@@ -46,7 +46,8 @@
         '';
         # The preprocessor reads the same package cache as Cabal.
         preConfigure = ''
-          ${pkgs.lib.optionalString exporter "export FUNCTORIUM_PREVIOUS=${locals.previous}"}
+          ${if pname == "functorium-laws" then "export FUNCTORIUM_LOCATE=${locals.sources.locate}"
+            else pkgs.lib.optionalString exporter "export FUNCTORIUM_PREVIOUS=${locals.previous}"}
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"
         '';
         configureFlags = pkgs.lib.optional (!pkgs.stdenv.hostPlatform.isLinux)
@@ -290,6 +291,7 @@
             (pkgs.lib.unique (pkgs.lib.concatMap (file:
               builtins.concatLists (builtins.attrValues (dependencies pkgs file))) files)));
           haskell = {
+            FUNCTORIUM_LOCATE = local.sources.locate;
             FUNCTORIUM_PREVIOUS = local.previous;
             packages = [
               pkgs.cabal-install
@@ -317,6 +319,7 @@
           sources = pkgs.mkShellNoCC {
             packages = [ (pkgs.python3.withPackages (p: [ p.pymupdf ])) local.sources.reader ];
             inherit (local.sources) projectVersion;
+            FUNCTORIUM_LOCATE = local.sources.locate;
           };
           web = pkgs.mkShellNoCC (webInputs // { packages = frontend; });
           default = pkgs.mkShellNoCC (haskell // webInputs // {

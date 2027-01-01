@@ -96,3 +96,37 @@ assert "Judgement " + target + " awaiting review" in diagnostic
 assert set(json.loads(report)["awaitingReview"]) == {target}
 print("Drift control passed. Changing 2 to 3 on the preceding line flags only",
       target, "for review. Both quotes still match.")
+
+# Derive both coordinates from the pinned body. The same words also
+# appear above the method. Only the second occurrence was reviewed.
+from copy import deepcopy
+from unittest import TestCase
+from record import author, locate
+slot = ["a", "2", "A", "header"]
+raw = {"quotationText": "other"}
+expected = address(slot, {"firstLine": 3}, "other")
+duplicate = [("source", 1, "other\nfirst\nother")]
+rejects = TestCase().assertRaisesRegex
+with rejects(ValueError, "Ambiguous quotation"):
+    locate(slot, deepcopy(raw), duplicate, {})
+locate(slot, raw, duplicate, {expected})
+assert raw == {"address": expected, "site": {"firstLine": 3}, "quotationText": "other"}
+with rejects(ValueError, "Stored passage coordinates"):
+    locate(slot, raw, duplicate, {expected})
+with rejects(ValueError, "Stored passage coordinates"):
+    locate(slot, {"quotationText": "other", "site": {"firstLine": 3}}, duplicate, {expected})
+with rejects(ValueError, "Missing quotation"):
+    locate(slot, {"quotationText": "missing"}, duplicate, {expected})
+moved = {"quotationText": "other"}
+locate(slot, moved, [("source", 4, "intro\nother")], {expected})
+assert moved["site"]["firstLine"] == 5 and moved["address"] != expected
+
+# A re-export must locate the words at the exposing package's pin and
+# preserve the re-export in the resulting hash.
+probe = author(dict(data, archive=[]))
+probe["readings"][0]["module"].update(header=[{"quotationText": "theorem", "site": {"via": via}}],
+                                       instances=[])
+assert verify(probe, inputs, Audit({}), derive=True) == (1, [])
+located, = probe["readings"][0]["module"]["header"]
+assert located["site"] == {"firstLine": 1, "via": via}
+assert located["address"] == address(slot, {"firstLine": 1, "via": via}, "theorem")

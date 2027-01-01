@@ -63,11 +63,16 @@ document needs a referring passage.
 [Reviewing the law book](#reviewing-the-law-book) › Verify a source
 
 Read the source at the release’s package version. Follow a re-export to
-the package and module that contain the comment. Record the first line
-counting from one. Copy the comment body as GHC sees it, preserving line
+the package and module that contain the comment. For a re-export record
+the defining pin in `site.via`. Leave out the line number and address.
+Copy the comment body as GHC sees it, preserving line
 breaks, spaces, markup and mistakes, omitting delimiters and continuation
 prefixes. Check this against the source files independently of compilation.
-A relocated passage needs review even if the library still builds.
+The [locator](nix/record.py) counts lines from one in the pinned source
+and hashes the exact subject, site and quotation. If the words occur at
+several lines, exactly one occurrence must have a reviewed window at that
+address. Check the context before adding the chosen address and its digest
+to the window index. Moving a quotation changes its address.
 
 A citation identifies the work. Its pin identifies exactly what was read.
 For a file in a release, include the relative path. For an unpublished
@@ -78,6 +83,11 @@ the reviewed bytes for papers and pages. Review these quotations directly
 when a pin changes. Keep page, section, file, issue, comment or
 equation locators separate from the citation. For a GitHub comment use
 its numeric comment ID or its permalink with the issue comment fragment.
+
+The [Nix source inputs](nix/sources.nix) pin the selected external texts
+together by digest. An edition change needs review of the text and a
+matching digest for `sources.external`. The splice locates the quotations
+without network access. The live network check fetches the texts again.
 
 Run the package and network checks separately.
 
@@ -106,8 +116,10 @@ be real without changing the obligation.
 Keep the [record](ARCHITECTURE.md#record) and
 [judgements](ARCHITECTURE.md#judgements) separate. For a new source,
 preserve the edition and place each quote under its subject. Use
-`locations` and `address` in the [addressing code](nix/record.py) to
-identify the quote at its site. Retain the earlier edition in the archive
+`"$FUNCTORIUM_LOCATE" src/laws` in the sources shell to inspect the
+derived positions and addresses. A judgement links to that address.
+Historical observations retain their original allocation. New ones
+take their address from the local date and words. Retain the earlier edition in the archive
 when upgrading a source. Append a review in the
 [judgement log](src/laws/judgements.json) with your name, date and
 reason. Give each judgement its own `recorded` receipt with kind

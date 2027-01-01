@@ -7,7 +7,7 @@ from subprocess import check_output
 from unittest import TestCase
 
 sys.path.insert(0, "nix")
-from record import address, join, migrate, passages
+from record import address, author, compact, join, local, migrate, passages, reviewed
 from reviews import migrate_reviews
 
 RECORD = "src/laws/readings.json"
@@ -16,7 +16,20 @@ LEDGER = "src/laws/judgements.json"
 
 def edition(read):
     record = read(RECORD)
-    return join(record, read(LEDGER)) if "archive" in record else record
+    if "archive" not in record:
+        return record
+    ledger = read(LEDGER)
+    return local_edition(record, ledger) if compact(record) else join(record, ledger)
+
+
+def local_edition(record, ledger):
+    # Introduction checks only read the local chronology. They run during
+    # promotion without a Nix store, package sources or a browser export.
+    result = {"readings": [deepcopy(r) for r in record["readings"] if "functorium" in r], "archive": []}
+    local(result, ledger)
+    keys = {p["address"] for _, p in passages(result)}
+    return join(result, [dict(b, judgements=[j for j in b["judgements"] if j["passage"] in keys])
+                         for b in ledger])
 
 
 def release_versions(record):
@@ -77,9 +90,9 @@ def preserve(old, prior, new, batches):
         raise ValueError("New judgements need a judge and time")
     if batches[:len(prior)] != prior:
         raise ValueError("Edited judgement history. Append a superseding revision.")
-    previous_keys = {p["address"] for slot, p in passages(old) if slot[0] == "functorium"}
+    previous_keys = {p["address"] for slot, p in passages(old) if slot[0] == "functorium" and "address" in p}
     for slot, p in passages(new):
-        if slot[0] == "functorium" and p["address"] not in previous_keys:
+        if slot[0] == "functorium" and "address" in p and p["address"] not in previous_keys:
             if address(slot, None, p["quotationText"]) != p["address"]:
                 raise ValueError("New local observation needs a stable content address")
     # Compare the actual authored trees including empty and pending slots.
@@ -171,8 +184,24 @@ def check_layers(git):
                 with TestCase().assertRaisesRegex(ValueError, "Edited judgement"):
                     preserve(record, qualified, current, altered)
                 ledger = qualified
+        if compact(current):
+            if not compact(record):
+                # Replay the exact migration including every source position.
+                # The live producer computes positions from the pinned files.
+                sources = [(p["quotationText"], p.get("site"), p["address"][:16])
+                           for _, p in passages(record)]
+                reduced = author(record)
+                if reviewed(reduced, ledger, sources) != record:
+                    raise ValueError("Reading reduction lost a passage or source position")
+                with TestCase().assertRaisesRegex(ValueError, "published position"):
+                    reviewed(reduced, ledger, sources[1:])
+                record = reduced
+            # The source checker, splice and publication review independently
+            # require a valid ledger join. Check all stored bytes here.
+            local_edition(current, batches)
+        else:
+            join(current, batches)
         preserve(record, ledger, current, batches)
-        join(current, batches)
         record, ledger = current, batches
     print(f"Verified {sum(1 for _ in passages(record))} passage addresses and judgement histories")
 

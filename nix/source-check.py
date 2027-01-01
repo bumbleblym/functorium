@@ -6,7 +6,7 @@ import subprocess
 import re
 import sys
 import tarfile
-from record import address, locations
+from record import address, locations, locate, local
 from windows import Audit, windows as baseline
 
 
@@ -55,7 +55,7 @@ def passages(node):
             yield from passages(child)
 
 
-def check(record, packages, audit=None):
+def check(record, packages, audit=None, *, derive=False, documents=None):
     roots = {(name, path) for name, (_, fs) in packages.items()
              if any(r.get("package") == name for r in record["readings"])
              for path in fs if path == name + ".cabal" or readme(path)}
@@ -100,12 +100,12 @@ def check(record, packages, audit=None):
             resolve(pin)
         except (KeyError, ValueError) as e:
             failures.append(f"Unread target {pin}: {e}")
-    for reading in record["readings"]:
+    for reading in record["readings"] + (record.get("archive", []) if documents is not None else []):
         if "functorium" in reading:
             continue
         slots = {id(p): key for key, rows in locations(reading) for p in rows or []}
         for p in passages(reading):
-            if p["address"] != address(slots[id(p)], p.get("site"), p["quotationText"]):
+            if not derive and p["address"] != address(slots[id(p)], p.get("site"), p["quotationText"]):
                 failures.append(f"Review judgements for {p['address']}: changed passage or subject at {slots[id(p)]}")
         if "module" in reading:
             default = dict(kind="moduleSource", contents=[reading["package"], reading["version"], reading["module"]["name"]])
@@ -118,19 +118,33 @@ def check(record, packages, audit=None):
                 failures.append(f"Source {default}: {e}")
         implementations = list(passages(reading.get("module", {}).get("instances", [])))
         for p in passages(reading):
-            text, site = p["quotationText"], p["site"]
-            line = site["firstLine"]
+            text, site = p["quotationText"], p.get("site", {})
+            slot = slots[id(p)]
             try:
                 target = resolve(site.get("via", default), p in implementations)
             except (KeyError, ValueError) as e:
-                if audit is not None:
-                    audit.flag(p, f"{e} at line {line}")
+                if derive:
+                    failures.append(f"Cannot locate quotation at {slot}: {e}")
+                elif audit is not None:
+                    audit.flag(p, f"{e} at line {site['firstLine']}")
                 else:
-                    failures.append(f"Review judgements for {p['address']}: {e} at line {line}: {text!r}")
+                    failures.append(f"Review judgements for {p['address']}: {e} at line {site['firstLine']}: {text!r}")
                 continue
-            if target is None:  # Reviewed at a non-package pin, including papers.
+            if target is None:  # Reviewed independently by external.py
+                if documents is not None:
+                    from external import candidates, edition
+                    sources = documents[edition(default)]
+                    locate(slot, p, candidates(slot[-1], sources), audit.baseline)
                 continue
             path, bodies, source = target
+            if derive:
+                try:
+                    locate(slot, p, ((path, start, body) for start, body in bodies), audit.baseline)
+                except ValueError as e:
+                    failures.append(str(e))
+                    continue
+                site = p["site"]
+            line = site["firstLine"]
             where = [start + body.count("\n", 0, match.start()) for start, body in bodies
                      for match in re.finditer(re.escape(text), body)] if text.strip() else []
             if line not in where:
@@ -147,10 +161,24 @@ def check(record, packages, audit=None):
     return checked, failures
 
 
+def project(directory, packages, external):
+    data = json.loads((directory/"readings.json").read_text())
+    local(data, json.loads((directory/"judgements.json").read_text()))
+    _, errors = check(data, {k: package(k, path) for k, path in packages.items()},
+                      Audit(baseline()), derive=True, documents=external)
+    if errors:
+        raise SystemExit("\n".join(errors))
+    return data
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--locate"]:
+        record = project(Path(sys.argv[2]), *(json.loads(Path(f).read_text()) for f in sys.argv[3:]))
+        print(json.dumps(record, ensure_ascii=False))
+        sys.exit(0)
     data, inputs = (json.loads(Path(f).read_text()) for f in sys.argv[1:3])
     audit = Audit(baseline())
-    count, errors = check(data, {k: package(k, path) for k, path in inputs.items()}, audit)
+    count, errors = check(data, {k: package(k, path) for k, path in inputs.items()}, audit, derive=True)
     if errors:
         raise SystemExit("\n".join(errors))
     audit.report()

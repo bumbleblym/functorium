@@ -43,7 +43,7 @@ library
     Functorium.Law.Search
     Functorium.Law.Probes
     Functorium.Law.Shapes
-  build-depends: functorium-core, functorium-evidence, haddock-library >=1.11 && <1.12, bytestring >=0.11.2, containers, text, template-haskell
+  build-depends: functorium-core, functorium-evidence, haddock-library >=1.11 && <1.12, bytestring >=0.11.2, containers, process, text, template-haskell
 
 test-suite laws-test
   type: exitcode-stdio-1.0

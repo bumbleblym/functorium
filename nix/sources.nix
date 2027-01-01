@@ -16,9 +16,31 @@ let
     mkdir -p "$out/bin"
     ghc -Wall -dynamic -package ghc -package Cabal -outputdir . ${./Source.hs} -o "$out/bin/source-info"
   '';
+  manifest = pkgs.writeText "package-sources.json" (builtins.toJSON sources);
+  documents = map (r: r.document) (builtins.filter
+    (r: r ? document && !(builtins.elem r.document.pin.kind [ "release" "releaseFile" "moduleSource" ]))
+    (record.readings ++ record.archive));
+  scripts = lib.fileset.toSource { root = ./.; fileset = lib.fileset.unions
+    [ ./record.py ./windows.py ./windows.json ./source-check.py ./external.py ]; };
+  # Only pinned texts enter the locator. Live checks fetch the sources
+  # again and compare the reviewed windows independently.
+  external = pkgs.runCommand "external-editions.json" {
+    nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pymupdf ])) ];
+    impureEnvVars = lib.fetchers.proxyImpureEnvVars ++ [ "NIX_SSL_CERT_FILE" ];
+    outputHashAlgo = "sha256";
+    outputHash = "841ebda5649d42aefb15eabffc661acb7065926aa49e436d66cfb631fb958c71";
+  } ''
+    export SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
+    python -B ${scripts}/external.py --bundle ${pkgs.writeText "documents.json" (builtins.toJSON documents)} > "$out"
+  '';
+  locate = pkgs.writeShellScript "locate-readings" ''
+    export PATH=${reader}/bin:$PATH
+    export projectVersion=${projectVersion}
+    exec ${pkgs.python3}/bin/python -B ${scripts}/source-check.py --locate "$1" ${manifest} ${external}
+  '';
 in pkgs.runCommand "functorium-source-check" {
   nativeBuildInputs = [ pkgs.python3 reader ];
-  passthru = { inherit reader; };
+  passthru = { inherit reader locate external; };
   inherit projectVersion;
 } ''
   mkdir nix
@@ -27,6 +49,6 @@ in pkgs.runCommand "functorium-source-check" {
   cp ${./record.py} nix/record.py
   cp ${./source-check.py} nix/source-check.py
   python -B ${../test/sources.py}
-  python -B nix/source-check.py ${readings} ${pkgs.writeText "package-sources.json" (builtins.toJSON sources)} > "$out"
+  python -B nix/source-check.py ${readings} ${manifest} > "$out"
   cat "$out"
 ''
