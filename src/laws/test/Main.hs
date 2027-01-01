@@ -23,11 +23,11 @@ main = do
       begin = batch "2026-01-01" (judge Nothing (entry :| []))
       revise n = batch "2026-01-02" (judge (Just n) (R.Coverage (Explains Functor) :| []))
       audit t = parseEither (F.interpretRecord t)
-      bad = isLeft . audit tree
+      invalidReview = isLeft . audit tree
       empty = R.Record [] [] []
       history :: [R.Batch (F.Proposition,F.Credit)]
       history = [begin,revise 1]
-  unless (all bad [[],[begin,begin],[revise 1],[begin,revise 2],history ++ [revise 1],
+  unless (all invalidReview [[],[begin,begin],[revise 1],[begin,revise 2],history ++ [revise 1],
           [begin,(revise 1) {R.date="2025-01-01"}],[begin {R.reviewer=""}],[begin {R.reason=""}],
           [batch "2026-01-01" (judge Nothing (entry :| [entry]))],
           [batch "2026-01-01" (judge Nothing (R.Coverage (Proposes (Retire "X" [])) :| []))]] &&
