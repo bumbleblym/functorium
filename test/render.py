@@ -3548,7 +3548,7 @@ def check_atlas(browser, root):
             assert row.count() == 1 and (level if finding=="Passed" else "Fails") in row.inner_text()
         # A closed verdict carries links only. Opening the panel resolves
         # each passage once and keeps the address clear of the preceding date.
-        disclosure = verdict.locator('.carrierResults details[data-judgements]').first
+        disclosure = verdict.locator('.carrierResults details.judgements').first
         refs = disclosure.evaluate("d=>JSON.parse(d.dataset.judgements)")
         assert refs and not disclosure.locator("blockquote").count()
         disclosure.evaluate("d=>d.open=true")
