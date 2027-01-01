@@ -34,6 +34,21 @@ def pins(rev):
     return files[WEB], files[PREVIOUS], files.get(DRAFT)
 
 
+def promoted_base(head):
+    # A merge base cannot identify the previous push after fast-forward.
+    # Prefer the recorded boundary. Older releases have only the pin
+    # transitions, including draft deletions followed by another draft.
+    marked = git('show', '-s', '--format=%(trailers:key=Catalogue-Base,valueonly)', head)
+    if marked:
+        if len(marked) != 40 or git('rev-parse', '--verify', '--end-of-options', marked+'^{commit}') != marked:
+            raise ValueError('Expected a full iteration base')
+        return marked
+    base = git('rev-parse', head+'^')
+    boundary = git('log', '-1', '--first-parent', '--format=%H', base, '--', WEB)
+    changes = git('rev-list', '--first-parent', '--reverse', boundary+'..'+head, '--', DRAFT)
+    return git('rev-parse', changes.splitlines()[0]+'^') if changes else base
+
+
 def check_range(base, head, *, draft=False, publish=False):
     base, head = (git('rev-parse', '--verify', '--end-of-options', rev+'^{commit}')
                   for rev in (base, head))
@@ -78,7 +93,12 @@ def check_range(base, head, *, draft=False, publish=False):
 
 if __name__ == '__main__':
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('base')
+    parser.add_argument('--promoted', action='store_true')
+    parser.add_argument('base', nargs='?')
     parser.add_argument('head')
     parser.add_argument('--draft', action='store_true')
-    check_range(**vars(parser.parse_args()))
+    args = parser.parse_args()
+    if args.promoted:
+        print(promoted_base(args.head))
+    else:
+        check_range(args.base, args.head, draft=args.draft)

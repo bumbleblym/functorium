@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from release_range import DRAFT, PREVIOUS, WEB, check_range, git
+from release_range import DRAFT, PREVIOUS, WEB, check_range, git, promoted_base
 
 
 def controls():
@@ -55,7 +55,19 @@ def histories():
     check_range(base, commit(release, c, prior))  # Post-publication changes outside pins.
     check_range(base, commit(first, a, old))      # A reverted draft needs no publication.
 
+    # Closing a draft restores both pins. A later draft still belongs to
+    # this iteration, and must resume the original comparison.
+    revert = commit(first, a, old)
+    fresh = commit(revert, a, prior, c)
+    settled = commit(fresh, c, prior)
+    check_range(base, settled, publish=True)
+    assert promoted_base(settled) == base
+    assert promoted_base(revert) == base
     rejects = TestCase().assertRaisesRegex
+    with rejects(ValueError, 'without a catalogue'):
+        check_range(base, commit(base, a, prior))
+    with rejects(ValueError, 'changed the predecessor'):
+        check_range(base, commit(revert, a, dict(prior, refHash='1'*64), c), draft=True)
     with rejects(ValueError, 'Unpublished draft'):
         check_range(base, second, publish=True)
     with rejects(ValueError, 'advanced with a draft'):

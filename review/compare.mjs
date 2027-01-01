@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, appendFileSync } from 'node:fs'
-import { checkEditions, hasDraft, webEdition } from './editions.mjs'
+import { checkEditions, webEdition } from './editions.mjs'
 import { findingFacts } from '../web/facts.js'
 import { projectCatalogue } from '../web/laws.js'
 import { materialised, stored } from './stored.mjs'
@@ -24,10 +24,7 @@ function startingPoint(head) {
   if (GITHUB_REF==='refs/heads/main' && GITHUB_EVENT_NAME==='push') return event.before
   const base = git('merge-base','origin/main',head)
   if (base!==head) return base
-  // On an already promoted release its parent can still be a draft.
-  let parent = git('rev-parse',head+'^')
-  while (hasDraft(parent)) parent = git('rev-parse',parent+'^')
-  return parent
+  return exec('python3','-B','test/release_range.py','--promoted',head)
 }
 
 function reviewed(record,ledger,wire) {
