@@ -92,8 +92,9 @@ subsequent decision names its judge and records its own UTC time.
 A public reference pairs the first 16 hexadecimal digits of the
 passage address with the active judgement revision. The build rejects
 ambiguous abbreviations before export. Corrections in the stored log
-cite the full address. A finding follows its cited laws and proposals
-to these references. Inserting an earlier passage cannot redirect them.
+cite the full address. Every research finding, carrier verdict and proposal model follows
+its cited laws and observations to these references, including claims
+that have no Frontier card. Inserting an earlier passage cannot redirect them.
 
 ### Interpretation
 
@@ -103,6 +104,15 @@ Interpretation is a pure function of the record and judgements. Its
 results are never written back into either input. For example, a new
 counterexample adds an observation and its assessment. Each view can
 then recompute the support for an edge.
+
+The [catalogue review](TESTING.md#laws-and-observations) compares the
+three layers by address. A slot and its visit are separate facts, as
+are a source and its later archival. Revisions coexist. Interpretation
+facts identify law symbols, carriers, verdicts, edges and findings
+independently of presentation, traversal order and symbol numbering.
+Ordering within a term or an argument list carries meaning. Each
+edition must survive printing and reading back. Neither the rendering
+nor the diff becomes another authored layer.
 
 ### Views
 
@@ -170,6 +180,13 @@ parameters and the prerequisites of the dictionary. Re-exports preserve
 identity. A class head carries its compiler identity. Grouping the
 quoted classes by occurrence reveals which ones need a namespace.
 An export key, a link anchor and a base name serve distinct purposes.
+The catalogue identifies a dictionary by package, public module and
+occurrence, including in signature requirements. A local requirement
+has its own namespace. Source and proposal addresses stay stable.
+For display, the shortest module path wins, with an eponymous module
+preferred on ties. The nearest distinguishing component supplies a
+qualifier, abbreviated to six letters when unique. Associated families
+inherit the owner's qualifier. Changing an import alias has no effect.
 A reader can follow a link and print a declaration without splitting
 a name. The class page shows inferred kind binders in braces.
 
@@ -196,9 +213,12 @@ Discovery includes the exposed modules of the selected packages and
 their dependency closure, identified by structured unit and module
 records. Cabal reads the evidence dependencies. GHC's package
 database supplies package names, installed units, dependencies and
-exposed modules. Discovery must be independent of import order. Completeness is relative to that environment.
+exposed modules. Every exposed module participates in discovery,
+regardless of spelling. Discovery must be independent of import order.
+Completeness is relative to that environment.
 
-Public heads identify constructors by exported names and preserve
+Only after discovery do we select portable addresses. Public heads
+identify constructors by exported names and preserve
 argument order and variable sharing. A head without a public spelling
 remains compiler evidence. Every such exclusion has a reviewed reason.
 The public rows and exclusions together account for every declaration,
@@ -418,6 +438,12 @@ The reader checks the shape it consumes and projects references through
 the published identities. It relies on the producer for the validity of
 trials and certificates. The build also renders the [Philosophy](PHILOSOPHY.md)
 tree directly into the standalone Polaris article.
+
+The site build resolves dictionary links to their public anchors once.
+The startup data keeps the identity for every anchor. Replacing each
+anchor with that identity must recover the complete catalogue, even
+for classes that share a name. A carrier label comes from the exported
+arguments of its head.
 
 Each distinct operation type travels once in the shared page data.
 Operations, provisions, method bags and slice entries refer to it by

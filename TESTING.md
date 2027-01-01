@@ -121,13 +121,39 @@ reading from Git, reverses the migration and checks both layers for
 edits. Controls change a quote, delete a statement and fork a revision.
 The separate [source check](test/sources.py) can identify a moved passage
 at a new package version even when the library builds. A control
-keeps the exact quote on the same line while changing the adjacent
-qualification. The [external check](nix/external.py) also changes a
+changes a single character on the preceding line while keeping the
+quotation in place. The affected address alone needs review. The
+source check still succeeds and verifies the other window. The [external check](nix/external.py) also changes a
 comment target and substitutes a paper. These reports run with the
 independent Linux checks. Vary the passage,
 its quoted span, the rendering and the printed law independently. Check
 that disagreements require an explanation. The reviewer's explanation
 itself remains a human judgement.
+
+Review the candidate against the branch point with main. To compare
+a clean checkout with another ancestor whose publication is the current
+or previous pin, supply the revision as a second argument.
+
+```sh
+nix develop .#web -c node review/compare.mjs result-review
+cat result-review/catalogue.diff
+```
+
+CI publishes **catalogue-review** with the base and candidate texts and
+their unified diff. The [candidate printer](review/compare.mjs) reads
+both releases, verifies the decompressed hashes and first
+[migrates](review/migrate.mjs) earlier formats. Run the same migration
+for a stored format change and check it against the old reading.
+The [controls](review/controls.mjs) omit a field, renumber symbols,
+edit history, skip a revision and change a verdict.
+
+The default is a content change. Record and judgement lines can only
+be added. Review which passages and decisions were added and follow
+each changed interpretation line back to its grounds. For a change to
+the computation itself, explain it in the commit and include the Git
+trailer `Catalogue-Change: interpretation`. A change set declaring
+`Catalogue-Change: refactor` must have an empty diff across all three
+layers. No declaration permits a rewrite of the stored history.
 
 [Check the term](LAW.md#check-the-term) specifies what the types establish.
 Isolate a type error from a stale rendering. Exercise an ill-typed
