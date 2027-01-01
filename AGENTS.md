@@ -40,14 +40,14 @@ new finding or change of kind or status. Review the resulting
 [Journey changes](README.md#journeys) together.
 
 Review each commit against its parent, including changes later reverted.
-For catalogue changes keep one predecessor for the iteration. Commit the
-draft hashes with each change and run the [per-commit review](TESTING.md#laws-and-observations).
+For catalogue changes follow
+[Release comparison](ARCHITECTURE.md#release-comparison) and
+[Catalogue publication](README.md#catalogue-publication). Commit the
+draft hashes with each change. Run the
+[per-commit review](TESTING.md#laws-and-observations) before submission.
+On the final commit record `Catalogue-Base: <full original main revision>`
+so reviewers can recover the iteration after promotion.
 Let each locked Nix derivation decide reuse. Keep deliberate rebuilds.
-
-Follow [Catalogue publication](README.md#catalogue-publication) once for
-the settled catalogue. Only its final pin gets a tag and download. Verify
-the download against the local payload before submitting a candidate.
-If the catalogue is unchanged, retain the published pins and skip publication.
 
 Choose [Focused checks](TESTING.md#focused-checks) by the behaviour readers
 can observe. Identify these when planning and revise the selection after

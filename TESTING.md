@@ -116,78 +116,80 @@ fixed while testing the other.
 [Testing](#testing) › [Component checks](#component-checks) › Laws and observations
 
 [Verify the changes](LAW.md#verify-the-changes) covers the source review.
-The [record history check](test/record_history.py) migrates the original
-reading from Git, reverses the migration and checks both layers for
-edits. Controls change a quote, delete a statement and fork a revision.
-The separate [source check](test/sources.py) can identify a moved passage
-at a new package version even when the library builds. A control
-changes a single character on the preceding line while keeping the
-quotation in place. The affected address alone needs review. The
-source check still succeeds and verifies the other window. The [external check](nix/external.py) also changes a
-comment target and substitutes a paper. These reports run with the
-independent Linux checks. Vary the passage,
-its quoted span, the rendering and the printed law independently. Check
-that disagreements require an explanation. The reviewer's explanation
-itself remains a human judgement.
+The [history check](review/Review/History.hs) follows the original
+reading through its [migration](review/Review/Legacy.hs) from Git.
+Controls change a quote, delete a statement and fork a revision.
 
-Review the candidate against the branch point with main. The default
-command requires a settled release. During [catalogue development](README.md#catalogue-publication)
-append `--draft` to preview a committed draft. For historical comparisons
-supply a first-parent ancestor as the second argument. Historical ranges
-can span releases and cannot stand in for the candidate check.
+The [source checks](src/laws/Functorium/Law/Locate.hs) flag a change
+beside a quotation even when the words remain on the same line. A
+control changes a single character on the preceding line. The affected
+address alone needs review. The other window must still match. Other
+controls move a quotation, change a comment target and substitute a
+paper. The [edition installer](nix/sources.nix) must reject changed
+bytes even when the store accepts the file.
+
+Vary the passage, its quoted span, the rendering and the printed law
+independently. Check that disagreements require an explanation. The
+reviewer's explanation itself remains a human judgement.
+
+Review the candidate against the branch point with main. On an
+already promoted head, include the whole iteration, even a draft
+that was reverted before another draft. The default command requires
+a settled release. During [development](README.md#catalogue-publication)
+append `--draft` to preview a committed draft. Supply a first-parent
+ancestor as the second argument for a historical comparison. Historical
+ranges can span releases and cannot stand in for the candidate check.
 
 ```sh
-nix develop .#web -c node review/compare.mjs result-review
+nix develop .#review -c node review/compare.mjs result-review
 cat result-review/review.md
 cat result-review/catalogue.diff
 ```
 
-CI publishes **catalogue-review**. In `review.md` each commit’s declaration
-and verdict appear above its unified diff against its parent. Empty
-diffs are marked explicitly. The artifact also contains the base
-and candidate texts and their range diff in `catalogue.diff`. A
-[control](review/commit-controls.mjs) checks that both sides of a
-reverted change remain visible beside an empty range diff. If the
-review exceeds the Actions summary limit, read it in the artifact.
+CI publishes **catalogue-review**. In `review.md`, the declaration and
+verdict for each commit appear above the diff against its parent.
+An empty diff is marked explicitly. If a revision cannot be built,
+the review marks it **Unbuilt** and reports the missing comparisons.
+It continues with every later revision and fails the range at the end.
+The artifact also contains the available endpoint texts and the range
+diff in `catalogue.diff`. When a change is reverted, both steps must
+remain visible even if the range diff is empty.
 
-The [candidate printer](review/compare.mjs) verifies the downloaded release
-and starts from the published base. For every commit it asks Nix for
-`#publication` at the exact Git revision with lock updates forbidden.
-A [draft](README.md#catalogue-publication) supplies the expected hashes while
-the web uses the existing published pin. Verify the decompressed payload
-and semantic digest against the generated and committed pins. Only Nix
-decides whether a build can be reused. A matching pin alone cannot skip
-a revision. Identical store outputs share decoding. Identical verified
-bytes share projections. The stored record and judgements still depend
-on their own Git blobs.
+The [candidate printer](review/Review/Print.hs) must preserve every
+fact, its identity and the order of its arguments. Reading the text
+back must recover the same facts exactly once. The export layer also
+preserves empty containers, array order and display data outside the
+semantic comparison. Every revision must
+account for its own stored inputs and reproduce the committed content
+and semantic digests using its locked build. A matching pin alone
+cannot excuse an unverified revision.
 
-The [build controls](review/build-controls.mjs) exercise changed, stale,
-swapped and reverted editions through a small Git repository and real Nix
-outputs. The [component check](test/components.py) changes the expected
-draft and checks that only verification depends on it. The [release checks](test/release_range.py)
-reject a second publication, a changing predecessor and a draft submitted
-for release. Native x64 produces the review in the same Nix store as
-the compiled catalogue. The site job stays independent of GHC.
+The [build controls](review/build-controls.mjs) exercise changed,
+unbuildable, stale, swapped and reverted editions in a small Git
+repository with real Nix outputs. The [component check](test/components.py)
+changes the draft expectation without changing the producer or site.
+The [release checks](test/release_range.py) reject an extra publication,
+a change of predecessor without a catalogue and a draft submitted for
+release. Native x64 produces the review in the same Nix store as the
+compiled catalogue. The site job stays independent of GHC.
 
-[Migrate](review/migrate.mjs) earlier formats before comparing their facts.
-Run the same migration for a stored format change and check it against
-the old reading. The [controls](review/controls.mjs) omit a field,
-renumber symbols, edit history, skip a revision and change a verdict.
+[Migrate](review/migrate.mjs) earlier formats before comparing their
+facts. Check a stored format migration against the old reading.
+The [projection controls](review/Review/Controls.hs) exercise the
+printer and the [rules](review/Review/Policy.hs) independently.
 
-Review each commit against its parent using its own Git trailers, stored
-files and verified edition. The summary reports unnecessary declarations
-and the endpoint diff stays readable even when intermediate changes cancel.
-The default is a content change. Record and judgement lines can only
-be added. Review which passages and decisions were added and follow
-each changed interpretation line back to its grounds. For a change to
+The default declaration is a content change. Record and judgement
+lines can only be added. Follow each changed interpretation back to
+the new passages and decisions in the same commit. For a change to
 the computation itself, explain it in the commit and include the Git
 trailer `Catalogue-Change: interpretation`. A commit declaring
-`Catalogue-Change: refactor` must preserve the record, judgements, interpretation and editorial
-content. Review finding titles, arguments and each journey field as
-content. A change there cannot explain a change in interpretation.
-The materialised fields diff shows which stored addresses, line numbers
-and batch references were removed. The record and judgement comparisons
-still require the same facts after reconstructing them. No declaration permits a rewrite of the stored history.
+`Catalogue-Change: refactor` must preserve the record, judgements,
+interpretation and editorial content. Review finding titles, arguments
+and each journey field as content. A change there cannot explain a
+change in interpretation. The materialised fields diff identifies
+removed addresses, line numbers and batch references. The record and
+judgement comparisons still require the same facts after reconstructing
+them. No declaration permits rewriting stored history.
 
 [Check the term](LAW.md#check-the-term) specifies what the types establish.
 Isolate a type error from a stale rendering. Exercise an ill-typed
@@ -340,8 +342,9 @@ points to a failure outside the completed work.
 inform development.
 For a settled candidate, the [Local Linux workflow](#local-linux-workflow)
 and hosted CI run concurrently. [Release gates](#release-gates) determine
-eligibility for [Promotion](#promotion). [Interpreting timings](#interpreting-timings)
-keeps the cost of verification distinct from the work of the page.
+eligibility for [Promotion](#promotion).
+[Interpreting timings](#interpreting-timings) separates the cost of
+verification from the work of the page.
 
 ### Focused checks
 
@@ -368,7 +371,8 @@ cases within each selected group.
 For instance, a longer label in the shared catalogue needs both `text`
 and `assets`. An import change to fix that load adds `startup`. Choose
 the affected engine and add groups for any other affected behaviour.
-For a producer change also select the relevant [component checks](#component-checks).
+For a producer change select the relevant
+[component checks](#component-checks) too.
 These selections only shorten feedback during development. Every hosted
 browser job must establish full coverage under the [release gates](#release-gates).
 
@@ -398,8 +402,8 @@ For a release, capture the reviewed commit once. Run the
 [Linux supervisor](test/linux.py) in a clean, detached Git worktree
 at that exact revision, with logs outside it. The `--candidate` option
 requires the complete local schedule and checks the checkout before any
-build and after both branches finish. It identifies the candidate in the result. Keep the existing
-revision, lock and clean-tree checks after each branch. A later edit
+build and after both branches finish. The result identifies the candidate.
+Check the revision, lock and clean tree after each branch. A later edit
 in the development checkout cannot change the candidate's inputs.
 
 Use the same commit ID for the hosted candidate, promotion and live
@@ -409,7 +413,9 @@ local to each worktree. Locally both schedules use the host toolchain.
 Hosted jobs provide the independent architecture results.
 The flake defines the check inventory. The
 [dependency check](test/components.py) detects when a shared component
-would build under a different derivation.
+would build under a different derivation. The law and catalogue suites
+ship with their libraries. Their separate checks run the installed
+tests against the current data, even when a library build is reused.
 
 A cached result is reusable only for identical inputs. A change
 invalidates its dependants. Deliberate rebuilds always run, including
@@ -448,7 +454,8 @@ candidate commit. A wrong stamp fails the job.
 
 A first-attempt candidate push can [reuse a hosted result](test/browser_reuse.py)
 independently for each engine. Compare the [site and harness](test/browser_inputs.py)
-and the [installed runtime](test/browser_runtime.py) after setup. The key covers
+and the [installed runtime](test/browser_runtime.py) after setup.
+The key covers
 
 - every site path and file except the root revision marker
 - the workflows and browser inputs, including fixtures, dependency locks,

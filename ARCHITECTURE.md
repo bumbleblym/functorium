@@ -43,15 +43,18 @@ README, repository file, issue, page or paper. A file can be located
 by path. An unread reference retains its target and pin. An empty
 reading records a visit even when the source states no law.
 
-A passage address commits to its subject and site, including any
-re-export, and the exact UTF-8 window. Equal words at different sites
-remain distinguishable. A new edition gets a new record. Retain earlier
-editions in the archive with their original addresses. A changed window
-invalidates the link and identifies the judgements needing review.
-The [source check](nix/source-check.py) reads the locked package sources.
-[External review](nix/external.py) reads pinned papers, issues, comments
-and repository files. Each checks the passage at its line and hashes
-the surrounding lines against the [reviewed windows](nix/windows.json).
+The [address](src/laws/Functorium/Law/Source.hs) of a quotation is a
+SHA-256 hash of its slot in the reading, its site including the first
+line and any re-export, and its exact UTF-8 text. Equal words at
+different sites remain distinguishable. A new edition gets a new
+record. Retain earlier editions in the archive with their original
+addresses. A changed quotation invalidates the link and identifies
+the judgements needing review.
+
+The [source checks](src/laws/Functorium/Law/Locate.hs) compare quotations
+with locked package sources and pinned papers, issues, comments and
+repository files. The [reviewed windows](nix/windows.json) give a
+separate digest of the surrounding lines.
 A changed qualification can send a judgement back for review while its
 quotation remains verbatim. A stale source leaves the last reviewed
 claim intact. The report identifies each affected address. Neither
@@ -80,11 +83,11 @@ Each current statement in the selected edition yields exactly one
 interpreted item. Each item must lead back to its judgement. Several
 items may credit the same proposition. The inverse projection must
 recover every attribution, reference and coverage note. The
-[migration](nix/record.py) preserves even empty source slots. Its inverse
+[migration](review/Review/Legacy.hs) preserves even empty source slots. Its inverse
 recovers the original inline reading, including all verbatim fields and
 dispositions. The migration date identifies the transfer of custody.
 Individual reviewers of the original judgements were unrecorded.
-For inherited decisions [Git history](test/judgement_dates.py) supplies
+For inherited decisions [Git history](review/Review/History.hs) supplies
 the earliest commit and UTC time attesting the same words, subject and
 complete judgement. This dates the evidence available to us. Every
 subsequent decision names its judge and records its own UTC time.
@@ -92,9 +95,10 @@ subsequent decision names its judge and records its own UTC time.
 A public reference pairs the first 16 hexadecimal digits of the
 passage address with the active judgement revision. The build rejects
 ambiguous abbreviations before export. Corrections in the stored log
-cite the full address. Every research finding, carrier verdict and proposal model follows
-its cited laws and observations to these references, including claims
-that have no Frontier card. Inserting an earlier passage cannot redirect them.
+cite the full address. Every research finding, carrier verdict and
+proposal model follows its cited laws and observations to these
+references, including claims that have no Frontier card. Inserting an
+earlier passage cannot redirect them.
 
 ### Interpretation
 
@@ -111,8 +115,9 @@ are a source and its later archival. Revisions coexist. Interpretation
 facts identify law symbols, carriers, verdicts, edges and findings
 independently of presentation, traversal order and symbol numbering.
 Ordering within a term or an argument list carries meaning. Each
-edition must survive printing and reading back. Neither the rendering
-nor the diff becomes another authored layer.
+edition must survive printing and reading back. Extending a type
+requires accounting for its new fields in the projection. Neither the
+rendering nor the diff becomes another authored layer.
 
 ### Views
 
@@ -420,9 +425,9 @@ its readers need.
 Review follows commits. Release comparison follows publications.
 All drafts of a new catalogue share the last published edition as their
 predecessor. Each draft is reviewable at its own revision, including
-a draft whose changes disappear before release. Only the final edition
-can advance the web pin. A fully reverted change leaves the release
-line intact.
+a draft whose changes disappear before release. Returning to the
+published catalogue restores its original comparison. Resuming work
+within the iteration preserves the same boundary.
 
 The predecessor’s tag, revision and content identify the comparison input. The
 published prefix of Functorium's observation log must survive, including
@@ -438,6 +443,12 @@ claim. A contrast cannot establish that continuity.
 ### Export
 
 [Architecture](#architecture) › [Publication](#publication) › Export
+
+The exporter loads authored data at run time. It rejects unknown
+fields before interpretation. Changing a reading, judgement, finding,
+review or journey leaves the compiled code reusable and invalidates
+the checks that consume that input. The guards on the record share its
+Haskell types. Checks of published facts start from the catalogue.
 
 The producer must be able to read back what it writes. References in
 the exchange resolve within the edition, independently of the exporting

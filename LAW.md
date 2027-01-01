@@ -68,11 +68,12 @@ the defining pin in `site.via`. Leave out the line number and address.
 Copy the comment body as GHC sees it, preserving line
 breaks, spaces, markup and mistakes, omitting delimiters and continuation
 prefixes. Check this against the source files independently of compilation.
-The [locator](nix/record.py) counts lines from one in the pinned source
-and hashes the exact subject, site and quotation. If the words occur at
-several lines, exactly one occurrence must have a reviewed window at that
-address. Check the context before adding the chosen address and its digest
-to the window index. Moving a quotation changes its address.
+The [locator](src/laws/Functorium/Law/Locate.hs) counts lines from one
+in the pinned source and derives the [address](ARCHITECTURE.md#record).
+If the words occur at several lines, exactly one occurrence must have
+a reviewed window at that address. Check the context before adding the
+chosen address and its digest to the window index. Moving a quotation
+changes its address.
 
 A citation identifies the work. Its pin identifies exactly what was read.
 For a file in a release, include the relative path. For an unpublished
@@ -86,7 +87,7 @@ its numeric comment ID or its permalink with the issue comment fragment.
 
 The [Nix source inputs](nix/sources.nix) pin the selected external texts
 together by digest. An edition change needs review of the text and a
-matching digest for `sources.external`. The splice locates the quotations
+matching digest for `sources.external`. The exporter locates quotations
 without network access. When the network needs the host’s trust roots,
 `nix run .#sources.fetch` populates that same fixed-output store path using
 the host connection. CI does this before the native build. The live network
@@ -97,15 +98,18 @@ Run the package and network checks separately.
 ```sh
 nix build .#sources -L -o result-sources
 cat result-sources
-nix develop .#sources -c python3 -B nix/external.py
+nix develop .#sources -c functorium-sources --external
 ```
 
 An `awaitingReview` entry identifies the affected passage. Read the
 surrounding lines again. Only after review, add the accepted context
-digest to the [window index](nix/windows.json). The network check can
-print observed digests with `--observed`. For a package use the same
-option on [source-check.py](nix/source-check.py) with the record and
-the package source manifest as inputs. Neither command edits the index.
+digest to the [window index](nix/windows.json). Inspect the observed
+digests separately. Neither command edits the index.
+
+```sh
+nix develop .#sources -c functorium-sources --observed
+nix develop .#sources -c functorium-sources --external --observed
+```
 
 ## Review each assertion
 
@@ -119,11 +123,11 @@ be real without changing the obligation.
 Keep the [record](ARCHITECTURE.md#record) and
 [judgements](ARCHITECTURE.md#judgements) separate. For a new source,
 preserve the edition and place each quote under its subject. Use
-`"$FUNCTORIUM_LOCATE" src/laws` in the sources shell to inspect the
+`functorium-sources --locate` in the sources shell to inspect the
 derived positions and addresses. A judgement links to that address.
 Historical observations retain their original allocation. New ones
-take their address from the local date and words. Retain the earlier edition in the archive
-when upgrading a source. Append a review in the
+take their address from the local date and words. Retain the earlier
+edition in the archive when upgrading a source. Append a review in the
 [judgement log](src/laws/judgements.json) with your name, date and
 reason. Give each judgement its own `recorded` receipt with kind
 `judged` and the pair of reviewer name and UTC timestamp. Reserve
