@@ -14,3 +14,7 @@ assert.equal(words.evidenceText(36,['Maybe','[]']),'The checks passed for 36 car
 assert.equal(words.evidenceText(0,['[]']),'The checks failed for [].')
 assert.equal(words.evidenceText(0,[]),'No carrier was tested.')
 assert.equal(words.evidenceText(3,[]),'The checks passed for 3 carriers.')
+
+// Explain the technical adjective without calling an operation “the point”.
+assert.equal(words.numerals('Use the point-free equality.'),'Use the equality without explicit arguments.')
+assert.equal(words.numerals('In one direction only.'),'In 1 direction only.')

@@ -23,12 +23,13 @@ export const prose = {
 // explanations, never to a source quotation, a method name or a law term.
 const digits = {two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10}
 export const numerals = text => text
+  .replaceAll('point-free equality', 'equality without explicit arguments')
   .replace('supplies one after', 'supplies this identity after')
   .replace('distinguish the two without','distinguish these definitions without')
   .replace('the one assigned after', 'the index assigned after')
   .replace('The product unit is the point of a functor, generalising singleton insertion and repetition.',
     'The product unit inserts a value into the functor, as singleton insertion and repetition do.')
-  .replace(/\bone(?= (?:branch|index|key|position|step|total value)\b)|(?<=\b(?:at most|exactly|at least|Identity have) )one\b/g,'1')
+  .replace(/\bone(?= (?:branch|direction|index|key|position|step|total value)\b)|(?<=\b(?:at most|exactly|at least|Identity have) )one\b/g,'1')
   .replace(/\b(?:two|three|four|five|six|seven|eight|nine|ten)\b/gi,word=>digits[word.toLowerCase()])
 
 const conjunction=new Intl.ListFormat('en',{style:'long',type:'conjunction'})
