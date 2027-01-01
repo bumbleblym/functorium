@@ -67,3 +67,34 @@ const migrated = [{...ledger[0],judgements:labelEdition(id)}]
 const dictionary = {concepts:{[id]:{kind:'class',anchor:label}}}
 assert.deepEqual(stored(source,prior,dictionary),stored(source,migrated,dictionary))
 assert.throws(()=>stored(source,prior,{concepts:{}}),/Unknown stored class/)
+
+// A new field must reach the text or require a decision at its projection.
+// Keep the fixtures small enough to mutate each partial projection alone.
+import { interpretation } from './interpretation.mjs'
+const fixture = {
+  packages:{},concepts:{[id]:{kind:'class',anchor:label,occurrence:'Zip',inferredBinders:[],operations:[],instances:[{key:['M']}]}},
+  lawBook:{blocks:[{owner:{class:id},definitions:[]}],symbols:[],contexts:[],pairingParameters:[],
+    trials:[],shapeTrials:[],facts:{propositions:[]}},
+  lawAssessment:[],relationships:[],
+  atlas:{superclasses:[],provisions:[],pairs:[],operations:[{id:'x',term:'y'}],
+    slices:[{id:'s',rows:[{operation:'x',direction:'lax',requires:[],strong:[]}]}],
+    interactions:[{instance:['M'],members:['x'],laws:[],keys:{},unit:null,binary:null,kinds:[],implementations:[]}],
+    parallel:{members:{},mixed:[{left:'x',right:'y',laws:[]}],slots:{}}},
+  hierarchy:{projection:{added:[],suppressed:[],slotEdges:[],redundantCurrent:[],
+    conjunctions:{},operationSlots:{},pairFamilies:{},slotParents:{},assessments:{}}},
+  findings:{notes:[],experiments:{},derivations:{},headComparisons:{}}
+}
+const check = () => interpretation(fixture,{})
+check()
+for (const entity of [fixture,fixture.concepts[id],fixture.concepts[id].instances[0],fixture.lawBook,
+  fixture.lawBook.blocks[0],fixture.lawBook.facts,fixture.atlas,fixture.atlas.parallel,
+  fixture.atlas.operations[0],fixture.atlas.slices[0],fixture.atlas.slices[0].rows[0],
+  fixture.atlas.interactions[0],fixture.atlas.parallel.mixed[0],fixture.hierarchy,
+  fixture.hierarchy.projection,fixture.findings]) {
+  entity.futureFact = 'a value the codec predates'
+  assert.throws(check,/Unclassified .*futureFact/)
+  delete entity.futureFact
+}
+fixture.lawBook.contexts.push(['id',id,'unprinted'])
+assert.throws(check,/Unclassified context/)
+fixture.lawBook.contexts.pop()

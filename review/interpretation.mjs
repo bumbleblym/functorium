@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict'
 import { json, checked } from './text.mjs'
 
+// A partial projection has to account for the rest, even on containers.
+// Named exclusions below are display text, layout or data printed elsewhere.
+// Complete payloads (including ...rest in a fact) carry new fields through.
+function exhausted(kind, extra) {
+  const fields = Object.keys(extra)
+  assert(!fields.length, 'Unclassified '+kind+' fields: '+fields.join(', '))
+}
+function tuples(kind, width, rows) {
+  for (const row of rows) assert(Array.isArray(row) && row.length===width,
+    'Unclassified '+kind+' tuple of length '+row.length)
+  return rows
+}
+
 // The input here is the semantic projection, never a view or a layout.
 // Wire reference numbers are local to one publication. Resolve them
 // before sorting so an insertion does not renumber unrelated laws.
@@ -18,39 +31,66 @@ export function laws(book) {
     }
     return Object.fromEntries(Object.entries(x).map(([k,v]) => [k, resolve(v)]))
   }
-  return book.blocks.flatMap(({owner,definitions}) => definitions.map(({name,...statement}) =>
-    [['law',{lawOwner:owner,lawName:name}],resolve(statement)]))
+  return book.blocks.flatMap(({owner,definitions,...extra}) => {
+    exhausted('law block',extra)
+    return definitions.map(({name,...statement}) =>
+      [['law',{lawOwner:owner,lawName:name}],resolve(statement)])
+  })
 }
 
 const sorted = rows => rows.map(json).sort().map(s=>JSON.parse(s))
 
 export function interpretation(data, findings) {
-  const {atlas,lawBook:book,hierarchy:{projection},lawAssessment} = data
+  const {atlas,lawBook:book,hierarchy,lawAssessment,comparisons,nixpkgs,packages,concepts,
+    findings:claims,relationships,...catalogue} = data
+  exhausted('catalogue',catalogue)
+  const {articles,pinVocabulary,blocks,contexts,facts,pairingParameters,shapeTrials,symbols,trials,...bookExtra} = book
+  exhausted('law book',bookExtra)
+  const {propositions,readings,pending,...factsExtra} = facts
+  exhausted('facts',factsExtra)
+  const {superclasses,operations,pairs,provisions,slices,interactions,parallel,
+    contextGaps,counterexampleHeads,derivedCoverage,namedHeads,roundTripCases,...atlasExtra} = atlas
+  exhausted('atlas',atlasExtra)
+  const {members,mixed,slots,bags,effects,lengths,subjects,...parallelExtra} = parallel
+  exhausted('parallel',parallelExtra)
+  const {projection,evidence,...hierarchyExtra} = hierarchy
+  exhausted('hierarchy',hierarchyExtra)
+  const {changes,ruleChanges,added,suppressed,slotEdges,redundantCurrent,conjunctions,
+    operationSlots,pairFamilies,slotParents,assessments,...projectionExtra} = projection
+  exhausted('hierarchy projection',projectionExtra)
+  const {notes,journey,review,experiments,derivations,headComparisons,...claimsExtra} = claims
+  exhausted('findings',claimsExtra)
   const records = laws(book)
   const fact = (kind,id,value) => records.push([[kind,id], value])
   function relation(kind, table) {
     for (const [id,value] of Object.entries(table)) fact(kind,id,value)
   }
 
-  relation('package', data.packages)
-  for (const [id,entry] of Object.entries(data.concepts)) {
-    fact('concept',id,{kind:entry.kind,operations:sorted(entry.operations),
-      ...(entry.kind === 'class' && {occurrence:entry.occurrence,inferredBinders:entry.inferredBinders})})
-    for (const row of entry.instances) if (row.key) fact('instance',[id,row.key],true)
+  relation('package', packages)
+  for (const [id,entry] of Object.entries(concepts)) {
+    const {kind,anchor,alternative,definition,description,detail,example,instances,operations,...fields} = entry
+    const {occurrence,inferredBinders,...extra} = fields
+    exhausted('concept',kind === 'class' ? extra : fields)
+    fact('concept',id,{kind,operations:sorted(operations),
+      ...(kind === 'class' && {occurrence,inferredBinders})})
+    for (const {key,type,description,...other} of instances) {
+      exhausted('instance',other)
+      if (key) fact('instance',[id,key],true)
+    }
   }
-  for (const [symbol,fixity,role] of book.symbols) fact('symbol',symbol,{fixity,role})
-  for (const [id,owner] of book.contexts) fact('context',id,owner)
-  for (const [id,law,op] of book.pairingParameters) fact('parameter',[id,law],op)
-  for (const [id,modality,failures,level,carriers] of lawAssessment) {
+  for (const [symbol,fixity,role] of tuples('symbol',3,symbols)) fact('symbol',symbol,{fixity,role})
+  for (const [id,owner] of tuples('context',2,contexts)) fact('context',id,owner)
+  for (const [id,law,op] of tuples('parameter',3,pairingParameters)) fact('parameter',[id,law],op)
+  for (const [id,modality,failures,level,carriers] of tuples('verdict',5,lawAssessment)) {
     fact('verdict',id,{modality,level})
     for (const head of failures) fact('failure',[id,head],true)
-    for (const [head,support,outcome] of carriers) fact('carrier',[id,head],{support,outcome})
+    for (const [head,support,outcome] of tuples('carrier',3,carriers)) fact('carrier',[id,head],{support,outcome})
   }
 
-  for (const {proposition,attributions,evidence,candidates,...other} of book.facts.propositions) {
-    assert.deepEqual(other,{},'Unclassified proposition fields')
+  for (const {proposition,attributions,evidence,candidates,...other} of propositions) {
+    exhausted('proposition',other)
     fact('proposition',proposition,true)
-    for (const [source,claims] of Map.groupBy(attributions,([source])=>source)) {
+    for (const [source,claims] of Map.groupBy(tuples('attribution',2,attributions),([source])=>source)) {
       const assertions = claims.map(([,credit])=>{
         // Excerpt spellings belong to the quotation and printer. Retain the decision.
         if (!credit.review) return credit
@@ -62,44 +102,65 @@ export function interpretation(data, findings) {
     for (const [key,...result] of evidence) fact('evidence',[proposition,key],result)
     for (const [head,trial] of Object.entries(candidates ?? {})) fact('candidate',[proposition,head],trial)
   }
-  for (const [law,heads] of book.trials)
+  for (const [law,heads] of tuples('trial',2,trials))
     for (const [head,...outcome] of heads) fact('trial',[law,head],outcome)
-  for (const {law,head,...result} of book.shapeTrials)
+  for (const {law,head,...result} of shapeTrials)
     fact('shape',[law,head,result.domain.carrier],result)
 
-  for (const {subclass,superclass,constraint,...details} of atlas.superclasses)
+  for (const {subclass,superclass,constraint,...details} of superclasses)
     fact('superclass',[subclass,superclass],details)
-  for (const {from,to,reason,assumptions,classId,presentationId,...rest} of data.relationships)
+  for (const {from,to,reason,assumptions,classId,presentationId,...rest} of relationships)
     fact('relationship',[from ?? classId,to ?? presentationId],{...rest,...(assumptions && {assumptions})})
-  for (const {id,term} of atlas.operations) fact('operation',id,term)
-  for (const {class:owner,operation,witness,basis,display,effectDisplay,signature,...rest} of atlas.provisions)
+  for (const {id,term,name,signature,...extra} of operations) {
+    exhausted('operation',extra)
+    fact('operation',id,term)
+  }
+  for (const {class:owner,operation,witness,basis,display,effectDisplay,signature,...rest} of provisions)
     fact('provision',[owner,operation,witness,basis],rest)
-  for (const {id,a,b,...flip} of atlas.pairs) fact('flip',[a,b],flip)
-  for (const {id,cells,rows} of atlas.slices)
-    for (const row of cells ?? rows)
-      fact('slice',[id,row.id ?? row.operation],{operation:row.operation,direction:row.direction,...(cells ? {unit:row.unit,unitFree:row.unitFree,converse:row.converse,mirror:row.mirror} : {requires:row.requires,strong:row.strong})})
-  for (const {instance,members,laws,keys,unit,binary,kinds,implementations} of atlas.interactions)
+  for (const {id,a,b,...flip} of pairs) fact('flip',[a,b],flip)
+  for (const {id,cells,rows,name,shape,boundary,charts,...extra} of slices) {
+    exhausted('slice',extra)
+    assert(!!cells !== !!rows,'A slice must have either cells or rows')
+    // The operation and provision tables own terms and witnesses.
+    for (const {id:cell,operation,direction,unit,unitFree,converse,mirror,
+      className,codomain,domain,methods,operationName,signature,term,
+      unitMethods,unitName,unitSignature,unitTerm,variance,...other} of cells ?? []) {
+      exhausted('cube cell',other)
+      fact('slice',[id,cell],{operation,direction,unit,unitFree,converse,mirror})
+    }
+    for (const {operation,direction,requires,strong,display,name,signature,term,...other} of rows ?? []) {
+      exhausted('slice row',other)
+      fact('slice',[id,operation],{operation,direction,requires,strong})
+    }
+  }
+  for (const {instance,members,laws,keys,unit,binary,kinds,implementations,assumptions,refs,title,...extra} of interactions) {
+    exhausted('interaction',extra)
     fact('interaction',[instance,members],{laws:sorted(laws),keys,unit,binary,kinds,implementations})
-  relation('member',atlas.parallel.members)
-  for (const {left,right,laws} of atlas.parallel.mixed) fact('mixed',[left,right],sorted(laws))
-  for (const [id,{trials,...slot}] of Object.entries(atlas.parallel.slots)) {
+  }
+  relation('member',members)
+  for (const {left,right,laws,...extra} of mixed) {
+    exhausted('mixed law',extra)
+    fact('mixed',[left,right],sorted(laws))
+  }
+  for (const [id,{trials,...slot}] of Object.entries(slots)) {
     fact('slot',id,slot)
     for (const {law,methods,...result} of trials)
       fact('slot trial',[id,law,methods,result.domain.carrier],result)
   }
 
   // Release-relative deltas are not claims about the current hierarchy.
-  for (const kind of ['added','suppressed','slotEdges','redundantCurrent'])
-    for (const [parent,child,...terms] of projection[kind]) fact(kind,[parent,child],terms)
-  for (const kind of ['conjunctions','operationSlots','pairFamilies','slotParents']) relation(kind,projection[kind])
-  for (const [id,[support,level,links,models]] of Object.entries(projection.assessments)) {
+  for (const [kind,edges] of Object.entries({added,suppressed,slotEdges,redundantCurrent}))
+    for (const [parent,child,...terms] of edges) fact(kind,[parent,child],terms)
+  for (const [kind,table] of Object.entries({conjunctions,operationSlots,pairFamilies,slotParents})) relation(kind,table)
+  for (const [id,[support,level,links,models,...extra]] of Object.entries(assessments)) {
+    exhausted('proposal',extra)
     fact('proposal',id,{support,level,links:sorted(links)})
     for (const [head,...result] of models) fact('model',[id,head],result)
   }
 
-  for (const {slug,headline,argument,place,...note} of data.findings.notes)
+  for (const {slug,headline,argument,place,...note} of notes)
     fact('claim',slug,note)
-  for (const key of ['experiments','derivations','headComparisons']) relation(key,data.findings[key])
+  for (const [kind,table] of Object.entries({experiments,derivations,headComparisons})) relation(kind,table)
   for (const [family,rows] of Object.entries(findings)) {
     for (const {id,sourceRefs,...body} of rows)
       fact('finding',[family,id],{...body,sourceRefs:sorted(sourceRefs)})
