@@ -1,34 +1,42 @@
 # Instance review
 
-In [the export identity change](https://github.com/bumbleblym/functorium/commit/cd5d54b)
-the register fell from 105 rows to 71. All 34 removed exclusions have
-a corresponding new instance, bringing 3,690 to 3,724. Re-keying a row
-to a shorter import did not create another instance.
+[The export identity change](https://github.com/bumbleblym/functorium/commit/cd5d54b9276ebc15fc4d73335dd5b34aca40536d)
+made additional instance heads publicly nameable.
+Exclusions fell from 105 to 71. The catalogue includes all 34 restored instances.
 
-Each import below resolves to the actual head in the locked package
-database. The old filter rejected the word `Internal` in the path. Each
-module is exposed and exports the listed type. That makes it nameable
-at this version without promising stability. For each row I checked the
-published key against the removed exclusion and compiled a dictionary
-request for each class through a package-qualified import. Where a
-parameter was needed I used `Int`, and for the state transformer I used
-`Maybe` as the underlying monad.
+Count one declaration per class and fully qualified head. For example,
+the `Max` and `Min` in the functor utilities each contribute a Semigroup
+and a Monoid. Their namesakes in Data.Semigroup cannot supply those
+dictionaries. The earlier count of 30 is four short. The count alone
+does not establish which declarations were missed.
+The utility `StateT` likewise differs from the one in transformers.
+A shorter import for an existing declaration adds no instance.
 
-| Exposed import | Types | Declared instances for each type | Rows |
-| --- | --- | --- | ---: |
-| binary · Data.Binary.Get.Internal | Decoder | Functor | 1 |
-| containers · Data.Sequence.Internal | Digit, Elem, FingerTree, Node | Functor, Foldable, Traversable | 12 |
-| containers · Data.Set.Internal | Intersection a | Semigroup given Ord a | 1 |
-| ghc-internal · GHC.Internal.Data.Functor.Utils | Max a, Min a | Semigroup and Monoid given Ord a | 4 |
-| ghc-internal · GHC.Internal.Data.Functor.Utils | StateL s, StateR s | Functor, Applicative | 4 |
-| ghc-internal · GHC.Internal.Data.Functor.Utils | StateT s m | Functor, Applicative and Monad given Monad m | 3 |
-| text · Data.Text.Internal.Read | IParser t | Functor, Applicative, Monad | 3 |
-| nonempty-containers · Data.Set.NonEmpty.Internal | MergeNESet a | Semigroup | 1 |
-| bytestring · Data.ByteString.Builder.Internal | Put | Functor, Applicative, Monad | 3 |
-| unordered-containers · Data.HashMap.Internal.Debug | Validity k | Semigroup, Monoid | 2 |
+The earlier filter rejected the word `Internal` in a path. Every module
+below exposes its type in the locked package set. This makes the type
+nameable at this version without promising stability. The original review
+compiled a dictionary request for each class through a package-qualified
+import, using `Int` for type parameters and `Maybe` for the underlying monad.
+The [instance check](../test/public_homes.py) matches the removed register
+entries with the pinned catalogue and checks this table against those keys.
 
-The extrema above belong to the functor utilities. An identically named
-type in Data.Semigroup cannot supply their dictionaries. Likewise the
-state transformer here is distinct from the transformers package's.
-Every superclass is available under the displayed context. These rows
+| Exposed import | Type | Context | Classes | Rows |
+| --- | --- | --- | --- | ---: |
+| binary · Data.Binary.Get.Internal | Decoder | — | Functor | 1 |
+| bytestring · Data.ByteString.Builder.Internal | Put | — | Applicative, Functor, Monad | 3 |
+| containers · Data.Sequence.Internal | Digit | — | Foldable, Functor, Traversable | 3 |
+| containers · Data.Sequence.Internal | Elem | — | Foldable, Functor, Traversable | 3 |
+| containers · Data.Sequence.Internal | FingerTree | — | Foldable, Functor, Traversable | 3 |
+| containers · Data.Sequence.Internal | Node | — | Foldable, Functor, Traversable | 3 |
+| containers · Data.Set.Internal | Intersection a | Ord a | Semigroup | 1 |
+| ghc-internal · GHC.Internal.Data.Functor.Utils | Max a | Ord a | Monoid, Semigroup | 2 |
+| ghc-internal · GHC.Internal.Data.Functor.Utils | Min a | Ord a | Monoid, Semigroup | 2 |
+| ghc-internal · GHC.Internal.Data.Functor.Utils | StateL s | — | Applicative, Functor | 2 |
+| ghc-internal · GHC.Internal.Data.Functor.Utils | StateR s | — | Applicative, Functor | 2 |
+| ghc-internal · GHC.Internal.Data.Functor.Utils | StateT s m | Monad m | Applicative, Functor, Monad | 3 |
+| nonempty-containers · Data.Set.NonEmpty.Internal | MergeNESet a | — | Semigroup | 1 |
+| text · Data.Text.Internal.Read | IParser t | — | Applicative, Functor, Monad | 3 |
+| unordered-containers · Data.HashMap.Internal.Debug | Validity k | — | Monoid, Semigroup | 2 |
+
+Each superclass is available under the displayed context. These rows
 record GHC declarations. They confer no verdict about the class laws.
