@@ -48,7 +48,8 @@ function reviewed(record,ledger,wire) {
   collect(wire.lawBook.facts.readings)
   const expanded = execFileSync('python3',['-B','nix/record.py'],{
     input:JSON.stringify([record,ledger,positions]),encoding:'utf8',maxBuffer:64<<20})
-  return stored(JSON.parse(expanded),ledger,wire)
+  // Remove the obsolete marker only from historical batch envelopes.
+  return stored(JSON.parse(expanded),ledger.map(({inheritedFrom,...batch})=>batch),wire)
 }
 
 function editions(head) {

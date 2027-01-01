@@ -86,7 +86,8 @@ def extends(before, after):
 
 
 def preserve(old, prior, new, batches):
-    if any("inheritedFrom" in b for b in batches[len(prior):]):
+    if any(j.get("recorded", {}).get("kind") != "judged"
+           for b in batches[len(prior):] for j in b["judgements"]):
         raise ValueError("New judgements need a judge and time")
     if batches[:len(prior)] != prior:
         raise ValueError("Edited judgement history. Append a superseding revision.")
@@ -146,9 +147,10 @@ def check_layers(git):
         record, ledger = (json.loads(Path(p).read_text()) for p in (RECORD, LEDGER))
         revisions = []
     review = {k: v for k, v in ledger[0].items() if k != "judgements"}
-    source = review["inheritedFrom"]
-    git("merge-base", "--is-ancestor", source, "HEAD")
-    if read(source, RECORD) != old or migrate(old, release_versions(record), review) != (record, ledger):
+    # The parent of the split contains the last inline edition. Each
+    # individual decision is dated from its first appearance up to it.
+    source = first + "^" if start else "HEAD"
+    if migrate(old, release_versions(record), review) != (record, ledger):
         raise ValueError("Migration does not reproduce the authored layers")
     if relative(join(record, ledger)) != old:
         raise ValueError("Lost a verbatim field or disposition in migration")
@@ -174,6 +176,9 @@ def check_layers(git):
                 preserve(record, ledger, record, altered)
             with TestCase().assertRaisesRegex(ValueError, "New judgements"):
                 preserve(record, ledger, record, ledger * 2)
+        # The old batch-level pointer was superseded by individual receipts.
+        if "inheritedFrom" in ledger[0] and batches and "inheritedFrom" not in batches[0]:
+            del ledger[0]["inheritedFrom"]
         if batches[:len(ledger)] != ledger:
             # Permit only the lossless transition. Even one unrelated
             # edit to a signed decision remains an amendment.

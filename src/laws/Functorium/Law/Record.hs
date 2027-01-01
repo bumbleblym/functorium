@@ -79,7 +79,7 @@ instance FromJSON a => FromJSON (Judgement a) where parseJSON = genericParseJSON
 
 -- Share the provenance of a review session, including the migration.
 data Batch a = Batch
-  { reviewer :: Text, date :: Text, reason :: Text, inheritedFrom :: Maybe Text
+  { reviewer :: Text, date :: Text, reason :: Text
   , judgements :: NonEmpty (Judgement a) }
   deriving (Eq,Show,Generic)
 instance FromJSON a => FromJSON (Batch a) where parseJSON = genericParseJSON opts
@@ -92,16 +92,15 @@ current :: [Batch a] -> Parser (M.Map Address (Revision a))
 current = foldM append M.empty
   where
     sha k = T.length k == 40 && T.all isHexDigit k
-    append prior (Batch who day why origin js) = do
-      unless (all (not . T.null . T.strip) [who,why] && validDate day &&
-              all sha origin)
+    append prior (Batch who day why js) = do
+      unless (all (not . T.null . T.strip) [who,why] && validDate day)
         (fail "Incomplete judgement provenance")
-      foldM (update day origin) prior js
-    update day origin prior (Judgement key replaces body receipt) = do
-      moment <- case (origin,receipt) of
-        (Just _,Repository rev time)
+      foldM (update day) prior js
+    update day prior (Judgement key replaces body receipt) = do
+      moment <- case receipt of
+        Repository rev time
           | sha rev && validTime time && T.take 10 time <= day -> pure time
-        (Nothing,Judged who time)
+        Judged who time
           | not (T.null (T.strip who)) && validTime time && T.take 10 time == day -> pure time
         _ -> fail ("Incomplete or inconsistent review receipt for " ++ show key)
       n <- case (M.lookup key prior,replaces) of

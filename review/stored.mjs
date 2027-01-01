@@ -139,7 +139,7 @@ export function stored(record, ledger, wire) {
     'Reading lost data in print')
   const facts = []
   for (const {judgements, ...batch} of ledger) {
-    const id = batch.inheritedFrom ?? [batch.reviewer,batch.date,batch.reason]
+    const id = [batch.reviewer,batch.date,batch.reason]
     facts.push([['batch',id],batch])
     for (const {passage,...decision} of judgements) {
       const revision = (decision.supersedes ?? 0)+1

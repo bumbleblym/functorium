@@ -22,7 +22,7 @@ main = do
       entry = R.Coverage (Summary Functor)
       receipt day = R.Judged "record reader" (day <> "T10:30:00Z")
       judge previous body = R.Judgement key previous body (receipt "2026-01-01")
-      batch day row = R.Batch "reader" day "reviewed the source" Nothing
+      batch day row = R.Batch "reader" day "reviewed the source"
                         (row {R.recorded=receipt day} :| [])
       begin = batch "2026-01-01" (judge Nothing (entry :| []))
       revise n = batch "2026-01-02" (judge (Just n) (R.Coverage (Explains Functor) :| []))
@@ -36,6 +36,7 @@ main = do
           [begin,(revise 1) {R.date="2025-01-01"}],[begin {R.reviewer=""}],[begin {R.reason=""}],
           [withReceipt (R.Judged "" "2026-01-01T01:02:03Z")],
           [withReceipt (R.Judged "reader" "2026-01-01")],
+          [withReceipt (R.Repository (Text.replicate 40 "a") "2026-01-02T01:02:03Z")],
           [withReceipt (R.Repository "unknown" "2026-01-01T01:02:03Z")],
           [batch "2026-01-01" (judge Nothing (entry :| [entry]))],
           [batch "2026-01-01" (judge Nothing (R.Coverage (Proposes (Retire "X" [])) :| []))]] &&
