@@ -16,6 +16,7 @@ import re
 import sys
 
 from browser import performance, worker_barrier, run_all, run_batches, timed, viewport, worker_option
+from browser_plan import PLAYWRIGHT as TOOLS
 from browsers import BUDGETS, PLAYWRIGHT
 from journey import JOURNEY, departure, departure_controls
 
@@ -51,7 +52,7 @@ def authored_quantities():
 class AuditedSite(Quiet):
     # Parser-inserted modules execute in document order. An init script
     # awaiting import() could finish after app.js had issued its first counts.
-    audit = b'<script type="module">' + Path('test/counts.mjs').read_bytes() + b'</script>'
+    audit = b'<script type="module">' + Path(TOOLS.counts).read_bytes() + b'</script>'
 
     def do_GET(self):
         path = Path(self.translate_path(self.path))
@@ -130,7 +131,7 @@ def check_polaris_print(page):
 
 
 def check_accessibility(browser, url):
-    audit = Path("test/accessibility.mjs").read_text()
+    audit = Path(TOOLS.accessibility).read_text()
     failures = []
     for width, height in [(390, 844), (1440, 900)]:
         for theme in ["light", "dark"]:
@@ -6679,7 +6680,7 @@ def check_corners(page, url):
 
 
 def check_counts(page):
-    report = page.evaluate(Path('test/count-pages.mjs').read_text())
+    report = page.evaluate(Path(TOOLS.pages).read_text())
     assert all(report[k] for k in ('issued', 'quotes', 'articles', 'comparisons')) and not report['errors'], report
     for article in ('licences.html', 'polaris.html'):
         fresh_document(page, urljoin(page.url, article))

@@ -1,4 +1,5 @@
 """Verify this Pages revision, then obtain full hosted coverage for one engine."""
+from contextlib import ExitStack, chdir
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -7,9 +8,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from browser_inputs import check_revision, harness_digest, site_digest
+from browser_inputs import check_revision, harness_digest, site_digest, stage
 from browser_runtime import runtime_fingerprint
 from browsers import ENGINES, hosted
 from promote import actions, candidate, complete, require_steps, successful_push
@@ -44,6 +46,10 @@ def published(get, repo, sha):
     require_steps(deploy, ("Check that this commit is still main", "Publish the artifact from this run"))
 
 
+class UnverifiedHarness(ValueError):
+    """A matching receipt refers to inputs we cannot reproduce."""
+
+
 def previous(inputs, repo, revision):
     """Only a fresh, first-attempt candidate already published from main can supply a result."""
     def fetch(path):
@@ -69,8 +75,12 @@ def previous(inputs, repo, revision):
         raise ValueError("Untrusted origin")
     for ref in (revision, "origin/main"):
         subprocess.run(["git", "merge-base", "--is-ancestor", sha, ref], check=True)
-    if harness_digest(sha) != inputs["harness"]:
-        raise ValueError("Different historical test inputs")
+    try:
+        historical = harness_digest(inputs["engine"], sha)
+    except Exception as exc:
+        raise UnverifiedHarness(f"Cannot identify the harness at {sha}: {exc}") from exc
+    if historical != inputs["harness"]:
+        raise UnverifiedHarness("Different historical test inputs")
 
     run = get(f"runs/{run_id}")
     if (run["id"] != run_id or not candidate(run, repo, sha)
@@ -108,10 +118,13 @@ def verify(engine):
             if subprocess.check_output(["git", "rev-parse", "HEAD"]).strip().decode() != sha:
                 raise ValueError("Unexpected checkout")
             inputs = dict(engine=engine, site=site_digest(Path("dist"), sha),
-                          harness=harness_digest(), runtime=runtime_fingerprint(engine))
+                          harness=harness_digest(engine), runtime=runtime_fingerprint(engine))
             print("Browser inputs:", encode(inputs).decode().strip(), flush=True)
             source = previous(inputs, repo, sha)
         except Exception as exc:
+            if isinstance(exc, UnverifiedHarness):
+                # Do not mint another receipt for a disputed fingerprint.
+                inputs = None
             print(f"Cannot establish identical browser inputs ({type(exc).__name__}: {exc})",
                   flush=True)
 
@@ -120,7 +133,16 @@ def verify(engine):
     if source is None:
         message = f"Running the full hosted {engine} suite."
         print(message, flush=True)
-        status = hosted(engine)
+        with ExitStack() as stack:
+            if inputs:
+                try:
+                    root = Path(stack.enter_context(TemporaryDirectory()))
+                    stage(engine, inputs["harness"], root)
+                    stack.enter_context(chdir(root))
+                except Exception as exc:
+                    print(f"Cannot isolate browser inputs ({exc})", flush=True)
+                    inputs = None
+            status = hosted(engine)
         if status:
             return status
         if inputs:

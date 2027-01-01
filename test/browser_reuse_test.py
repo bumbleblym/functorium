@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
-from unittest.mock import patch
+from unittest.mock import call, patch
 from zipfile import ZipFile
 
 import browser_reuse as coverage
@@ -43,11 +43,13 @@ class Reuse(TestCase):
         self.git = self.enterContext(patch.object(coverage, "subprocess"))
         self.harness = self.enterContext(patch.object(coverage, "harness_digest", return_value="c"*64))
         self.runtime = self.enterContext(patch.object(coverage, "runtime_fingerprint", return_value="d"*64))
+        self.stage = self.enterContext(patch.object(coverage, "stage"))
         self.hosted = self.enterContext(patch.object(coverage, "hosted", return_value=0))
         self.api = self.enterContext(patch.object(coverage, "actions", return_value=b'{"total_count":0}'))
 
         self.checkout(OLD, 11)
         name = self.verify(fresh=True)
+        self.assertTrue(name.startswith("browser-webkit-fresh-"))
         self.original = json.loads(Path(coverage.RESULT).read_bytes())
         self.assertIsNone(self.original["source"])
         self.assertEqual(self.original["revision"], OLD)
@@ -98,6 +100,7 @@ class Reuse(TestCase):
 
     def verify(self, *, fresh, engine="webkit", status=0):
         self.hosted.reset_mock()
+        self.harness.reset_mock()
         os.environ["GH_TOKEN"] = "secret"
         Path("out").unlink(missing_ok=True)
         Path(coverage.RESULT).unlink(missing_ok=True)
@@ -114,21 +117,60 @@ class Reuse(TestCase):
     def test_revision_only(self):
         name = self.verify(fresh=False)
         self.assertNotIn("fresh", name)
+        self.assertEqual(self.harness.call_args_list, [call("webkit"), call("webkit", OLD)])
         self.assertEqual(json.loads(Path(coverage.RESULT).read_bytes()),
                          dict(self.original, revision=NEW, run=13, source=11))
         Path("dist/revision.txt").write_text(OLD + "\n")
         with self.assertRaises(ValueError):
             coverage.verify("webkit")
 
+    def test_isolation(self):
+        checkout = Path.cwd()
+        self.api.side_effect = TimeoutError()
+        self.stage.side_effect = lambda engine, key, root: (root / engine).write_text(key)
+
+        def launch(engine):
+            self.assertNotEqual(Path.cwd(), checkout)
+            self.assertEqual(Path(engine).read_text(), "c"*64)
+            raise OSError("suite failed")
+
+        self.hosted.side_effect = launch
+        with self.assertRaisesRegex(OSError, "suite failed"):
+            self.verify(fresh=True)
+        self.hosted.assert_called_once_with("webkit")
+        self.assertEqual(Path.cwd(), checkout)
+        self.assertFalse(Path(coverage.RESULT).exists())
+
+    def test_unavailable_inputs(self):
+        self.api.side_effect = TimeoutError()
+        self.stage.side_effect = OSError("incomplete tree")
+        self.assertEqual(self.verify(fresh=True), "browser-webkit-attempt-1")
+        self.assertIsNone(json.loads(Path(coverage.RESULT).read_bytes())["inputs"])
+
+    def test_unknown_harness(self):
+        # A lookup that cannot reproduce the historical key must not
+        # issue another reusable receipt under that same key.
+        for stage, answers in [
+                ("checkout", [ValueError("unknown fixture")]),
+                ("history", ["c"*64, OSError("unreadable import")]),
+                ("mismatch", ["c"*64, "e"*64])]:
+            with self.subTest(stage=stage):
+                self.harness.side_effect = answers
+                self.api.reset_mock()
+                self.assertEqual(self.verify(fresh=True), "browser-webkit-attempt-1")
+                self.assertIsNone(json.loads(Path(coverage.RESULT).read_bytes())["inputs"])
+                if stage == "checkout":
+                    self.api.assert_not_called()
+                else:
+                    self.assertEqual(self.harness.call_args_list, [call("webkit"), call("webkit", OLD)])
+
     def test_uncertain_or_changed(self):
         self.verify(fresh=True, engine="firefox")
+        self.harness.assert_called_once_with("firefox")
         with patch.dict(os.environ, GITHUB_RUN_ATTEMPT="2"):
             self.verify(fresh=True)
         with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request"):
             self.verify(fresh=True)
-        self.harness.side_effect = lambda revision=None: ("e" if revision else "c") * 64
-        self.verify(fresh=True)
-        self.harness.side_effect = None
         self.runtime.return_value = "e"*64
         self.verify(fresh=True)
         self.runtime.return_value = "d"*64

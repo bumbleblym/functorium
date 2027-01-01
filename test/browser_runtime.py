@@ -15,6 +15,7 @@ import subprocess
 import sys
 import sysconfig
 
+from browser_plan import PLAYWRIGHT as TOOLS
 from browsers import ENGINES
 
 
@@ -71,7 +72,7 @@ def registry(engine):
     import playwright
     node = Path(playwright.__file__).parent / "driver/node"
     return json.loads(subprocess.check_output(
-        [node, "test/prepare-browser.cjs", engine, "--manifest"], timeout=15))
+        [node, TOOLS.installer, engine, "--manifest"], timeout=15))
 
 
 

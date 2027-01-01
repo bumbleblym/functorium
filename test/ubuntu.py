@@ -9,6 +9,8 @@ import sys
 from tempfile import TemporaryDirectory
 from time import monotonic
 
+from browser_plan import PLAYWRIGHT as TOOLS
+
 
 def timed(label, *command, check=True, **options):
     start = monotonic()
@@ -83,7 +85,7 @@ Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
     with ThreadPoolExecutor(max_workers=2) as pool:
         wheels = pool.submit(timed, "Wheels", sys.executable, "-m", "pip", "--python", envdir,
                              "install", "--only-binary=:all:", "--require-hashes",
-                             "-r", "test/requirements-linux.txt")
+                             "-r", TOOLS.requirements)
         browser = None
         for sources, seconds in [(runner, 45), (primary, 90)]:
             if sources == runner and not runner.is_file():
@@ -102,7 +104,7 @@ APT::Get::List-Cleanup "false";
                     # the locked browser. Start it once, even on a retry.
                     if browser is None:
                         node = envdir / "lib/python3.12/site-packages/playwright/driver/node"
-                        browser = pool.submit(timed, "Browser download", node, "test/prepare-browser.cjs", engine)
+                        browser = pool.submit(timed, "Browser download", node, TOOLS.installer, engine)
                         lists = pool.submit(prefetch_lists)
                     plan = [*apt, "install", "-y", "--no-install-recommends", *packages]
                     fetch("Archives", seconds, *plan, "--download-only")

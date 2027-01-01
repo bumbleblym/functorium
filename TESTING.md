@@ -438,14 +438,25 @@ and the [installed runtime](test/browser_runtime.py) after setup.
 The key covers
 
 - every site path and file except the root revision marker
-- the workflows and browser inputs, including fixtures, dependency locks,
-  harnesses and controls under `.github/` and `test/` apart from Haskell tests
+- the workflow settings and browser job, plus the files used by that
+  engine’s setup, verification, harness and probes
 - the engine, hosted image, architecture, kernel, installed package versions,
   browser payloads, Python, isolated wheels and rendering settings.
 
-Keep browser inputs within these boundaries. Extend the key before adding
-a dependency elsewhere. The result identifies a software environment.
-Processor model and scheduling can still vary between hosted machines.
+The [launch plan](test/browser_plan.py) supplies the commands and fixtures
+to both the runners and the fingerprint. Follow local Python imports,
+including imports inside functions, and nested requirements files.
+Compare paths, modes and contents against the checkout and independently
+read the original Git tree without executing historical code. Unrelated
+jobs and tests can change without invalidating a result.
+
+Run a fresh suite eligible for reuse with just those files and the
+verified site. Declare new fixtures in the plan. If a dependency or
+workflow structure is ambiguous, run the full suite from the checkout
+without issuing a reusable receipt. The [input controls](test/browser_inputs_test.py)
+exercise these boundaries across commits. The runtime identifies a
+software environment. Processor model and scheduling can still vary
+between hosted machines.
 
 Only a fresh full pass can supply a reusable result. Check its immutable
 artifact against the Actions digest and the exact expected contents.

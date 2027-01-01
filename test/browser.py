@@ -21,7 +21,7 @@ import time
 import traceback
 from urllib.parse import urlencode, urlsplit
 
-from browsers import BUDGETS
+from browser_plan import CHROME, probes
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -32,7 +32,7 @@ class Handler(SimpleHTTPRequestHandler):
     def translate_path(self, path):
         # Serve the harness alongside the read-only Pages archive.
         if urlsplit(path).path == "/__test.html":
-            return str(Path(__file__).with_name("browser.html").resolve())
+            return str(Path(CHROME.page).resolve())
         return super().translate_path(path)
 
     def do_POST(self):
@@ -226,17 +226,12 @@ def run_chrome(chrome, sizes, workers):
 def performance(engine, root, chrome=()):
     # Use fresh standalone interpreters. A failed motion budget must
     # neither mask load regressions nor prevent the worker groups.
-    scripts = []
-    if BUDGETS[engine]:
-        scripts.append([BUDGETS[engine]])
-    scripts.append(["load.py", engine, *chrome])
-
     def launch(args):
         subprocess.run([sys.executable, "-B", root / args[0], *args[1:]], check=True)
 
     print(f"Budget started {engine}", flush=True)
     try:
-        run_all(scripts, launch)
+        run_all(probes(engine, chrome), launch)
     except Exception as exc:
         print(f"Budget failed {engine} {exc}", file=sys.stderr, flush=True)
         raise

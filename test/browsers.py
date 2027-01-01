@@ -8,11 +8,10 @@ import subprocess
 import sys
 import time
 
+from browser_plan import BUDGETS, CHROME, PLAYWRIGHT as TOOLS
 from timing import PREFIX
 
 
-# Every engine times loading. The motion probes also run alone.
-BUDGETS = {"webkit": "mobile.py", "chromium": "performance.py", "firefox": "firefox.py", "chrome": None}
 ENGINES = tuple(BUDGETS)
 PLAYWRIGHT = tuple(sorted(name for name in ENGINES if name != "chrome"))
 
@@ -26,10 +25,10 @@ def worker_count(engine, playwright_workers=None):
 def harness(engine, *, workers=None, playwright_python=None, chrome="google-chrome"):
     count = str(worker_count(engine, workers))
     if engine == "chrome":
-        return [sys.executable, "-B", "test/browser.py", "--workers", count, chrome]
+        return [sys.executable, "-B", CHROME.runner, "--workers", count, chrome]
     if engine not in PLAYWRIGHT:
         raise ValueError(f"Unknown engine {engine}")
-    return [playwright_python or sys.executable, "-B", "test/render.py", engine, "--workers", count]
+    return [playwright_python or sys.executable, "-B", TOOLS.runner, engine, "--workers", count]
 
 
 def diagnose(engine, status, lines, diagnostics=None, *, expected_workers=None):
