@@ -436,8 +436,10 @@ from the deployed revision at `origin/main`. A successful native job on
 a first-attempt candidate push saves an Actions artifact for seven days.
 Before using it, [verify its origin](test/nix_origin.py), including ancestry,
 repository, architecture, workflow, candidate checks, publication from
-main and the archive digest. An absent archive leaves the ordinary builds to run.
-An archive that fails authentication fails the job. Skip archives from
+main and the archive digest. If the archive is absent or GitHub cannot supply a response, emit a
+notice and build normally. Validate every response received. Invalid
+metadata, digests and signatures fail the job. Local Git and Nix errors
+also fail the job. Skip archives from
 the earlier uploader before downloading them.
 
 Evaluate the candidate’s locked flake. Match each derivation path and

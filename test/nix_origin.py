@@ -40,6 +40,17 @@ def candidate_revision():
     return sha
 
 
+class Unreachable(Exception):
+    """GitHub could not supply a response to an archive request."""
+
+
+def request(repo, path, *, timeout):
+    try:
+        return actions(repo, path, timeout=timeout)
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError, OSError) as exc:
+        raise Unreachable(type(exc).__name__) from exc
+
+
 def fetch(system):
     """Return the verified ZIP, or None when the previous release provided no archive."""
     head = candidate_revision()
@@ -53,7 +64,7 @@ def fetch(system):
         raise ValueError("Expected main to precede the candidate")
 
     def get(path):
-        return json.loads(actions(repo, path, timeout=10))
+        return json.loads(request(repo, path, timeout=10))
 
     report = get(f"artifacts?name={expected}&per_page=2")
     if report["total_count"] == 0 and report["artifacts"] == []:
@@ -83,7 +94,7 @@ def fetch(system):
     require_steps(job, ("Verify native checks", "Save native build outputs only"))
     published(get, repo, sha)
 
-    archive = actions(repo, f"artifacts/{item['id']}/zip", timeout=60)
+    archive = request(repo, f"artifacts/{item['id']}/zip", timeout=60)
     if len(archive) != size or item["digest"] != "sha256:" + sha256(archive).hexdigest():
         raise ValueError("Native artifact digest mismatch")
     return sha, archive

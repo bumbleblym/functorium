@@ -134,7 +134,7 @@ class NativeOutputs(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "digest mismatch"):
             cache.main("restore")
 
-    def test_lookup_error_is_not_absence(self):
+    def test_unclassified_timeout_is_fatal(self):
         with patch.object(cache.nix_origin, "fetch", side_effect=TimeoutError()), self.assertRaises(TimeoutError):
             cache.main("restore")
 
@@ -143,7 +143,7 @@ class NativeOutputs(unittest.TestCase):
                 patch.object(cache, "restore") as restore, redirect_stdout(StringIO()) as log:
             cache.main("restore")
         restore.assert_not_called()
-        self.assertIn("No native archive", log.getvalue())
+        self.assertIn("::notice::No native archive", log.getvalue())
 
 
 if __name__ == "__main__":

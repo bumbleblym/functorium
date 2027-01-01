@@ -1,5 +1,6 @@
 """Exercise the trust boundary with a local Git history and an offline Actions service."""
-from contextlib import chdir
+from contextlib import chdir, redirect_stdout
+from io import StringIO
 from copy import deepcopy
 from hashlib import sha256
 import json
@@ -11,6 +12,7 @@ from unittest import TestCase, main
 from unittest.mock import patch
 
 import nix_origin
+import nix_outputs
 from browser_reuse_test import passed, report
 from promote import BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, REVIEW_STEPS
 
@@ -86,6 +88,26 @@ class Origin(TestCase):
         self.responses[self.jobs]["jobs"][-2]["steps"][-1]["name"] = "Save native Nix outputs"
         self.assertIsNone(nix_origin.fetch(self.system))
         self.assertNotIn("artifacts/42/zip", [c.args[1] for c in self.api.call_args_list])
+
+    def test_unreachable(self):
+        for request in self.responses:
+            for failure in (subprocess.TimeoutExpired("gh", 10), subprocess.CalledProcessError(1, "gh"),
+                            TimeoutError(), ConnectionError()):
+                def offline(repo, path, *, timeout):
+                    if path == request:
+                        raise failure
+                    return self.answer(repo, path, timeout=timeout)
+                with self.subTest(request=request, failure=failure), \
+                        patch.object(nix_origin, "actions", side_effect=offline), \
+                        patch.object(nix_outputs, "targets") as targets, redirect_stdout(StringIO()) as log:
+                    nix_outputs.main("restore")
+                    targets.assert_not_called()
+                    self.assertIn("::notice::", log.getvalue())
+
+    def test_local_error_is_fatal(self):
+        with patch.object(nix_origin, "revision", side_effect=subprocess.CalledProcessError(1, "git")), \
+                self.assertRaises(subprocess.CalledProcessError):
+            nix_outputs.main("restore")
 
     def test_arm(self):
         query = self.lookup.replace("x86_64", "aarch64")

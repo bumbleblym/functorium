@@ -150,9 +150,13 @@ def main(action):
     if action == "restore":
         if not nix_origin.eligible():
             return
-        source = nix_origin.fetch(system)
+        try:
+            source = nix_origin.fetch(system)
+        except nix_origin.Unreachable as exc:
+            print(f"::notice::Native archive unreachable ({exc}). Building locally.")
+            return
         if source is None:
-            print("No native archive on the prior release")
+            print("::notice::No native archive on the prior release. Building locally.")
             return
         revision, blob = source
         os.environ.pop("GH_TOKEN", None)
