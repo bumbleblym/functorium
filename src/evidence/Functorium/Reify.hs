@@ -5,7 +5,6 @@ module Functorium.Reify
   ( readCatalogue, validClosure, inClosure, Names, variables, names, split, variable, binder, predicate, reifyTy, readType, named ) where
 
 import Control.Monad (forM, unless)
-import Data.Char (isDigit)
 import Data.Data (Data, cast, gmapQ)
 import qualified Data.ByteString as BS
 import qualified Data.Functor.Contravariant.Rep as Contra
@@ -66,15 +65,19 @@ predicateNames t = concatMap predicateNames cs ++ concatMap mentions (snd (unwin
 
 -- Prefer public spellings. Disambiguate colliding names with their
 -- defining module, including the unrelated Sum and Product functors.
-labels :: [Name] -> Q [(Name,Text.Text)]
-labels ns = forM ns $ \n -> do
+type Homes = Map.Map String String
+
+packageOf :: Homes -> Name -> String
+packageOf homes n = case namePackage n >>= (`Map.lookup` homes) of
+  Just pkg -> pkg
+  Nothing -> error ("No installed unit for " ++ show n ++ " " ++ show (namePackage n))
+
+labels :: Homes -> [Name] -> Q [(Name,Text.Text)]
+labels homes ns = forM ns $ \n -> do
   public <- lookupTypeName (nameBase n)
   pure (n,Text.pack (label public n))
   where
     modules = Map.fromListWith (+) [(show n,1::Int) | n <- ns]
-    package ('-':x:_) | isDigit x = []
-    package (x:xs) = x : package xs
-    package [] = []
     counts = Map.fromListWith (+) [(nameBase n,1::Int) | n <- ns]
     label public n
             | n == ''[] = "[]"
@@ -83,7 +86,7 @@ labels ns = forM ns $ \n -> do
             | Just n == public = nameBase n
             | Map.lookup (nameBase n) counts == Just 1 = nameBase n
             | Map.lookup (show n) modules == Just 1 = show n
-            | otherwise = package (fromMaybe "" (namePackage n)) ++ ":" ++ show n
+            | otherwise = packageOf homes n ++ ":" ++ show n
 
 predicate :: ClassNames -> Constructors -> Names -> Type -> Either String (T.Constraint T.Ty)
 predicate classes heads scope t = case unwind t of
@@ -250,14 +253,11 @@ readClass units classes (cls,pkg,source,n) = do
 -- modules too, after the ordinary library modules.
 type Export = (String,String,String)
 
-publicHome :: [Export] -> Name -> Q (Maybe (String,String))
-publicHome modules n = search (sortOn priority modules)
+publicHome :: Homes -> [Export] -> Name -> Q (Maybe (String,String))
+publicHome homes modules n = search (sortOn priority modules)
   where
     occ = nameBase n
-    pkg ('-':x:_) | isDigit x = []
-    pkg (x:xs) = x : pkg xs
-    pkg [] = []
-    unit = pkg (fromMaybe "" (namePackage n))
+    unit = packageOf homes n
     scope = fromMaybe "" (nameModule n)
     preferred = if "GHC." `isPrefixOf` scope then "base" else unit
     priority (p,m,_) = (p /= preferred, p /= unit || m /= scope, "GHC." `isPrefixOf` m, length m, m)
@@ -272,9 +272,9 @@ publicHome modules n = search (sortOn priority modules)
 -- GHC's syntax constructors (for example list cons) can be quoted but
 -- have no ordinary lookupValueName entry. Verify the constructor by
 -- reification and its built-in result type in the exposed defining module.
-valueHome :: [Export] -> Name -> Q String
-valueHome modules n = do
-  found <- publicHome modules n
+valueHome :: Homes -> [Export] -> Name -> Q String
+valueHome homes modules n = do
+  found <- publicHome homes modules n
   case found of
     Just (_,m) -> pure m
     Nothing -> do
@@ -282,7 +282,7 @@ valueHome modules n = do
       case info of
         DataConI con t parent | con == n, intrinsic (result t) -> do
           let defining = [e | e@(_,m,_) <- modules, Just m == nameModule n]
-          publicHome defining parent >>= maybe missing (pure . snd)
+          publicHome homes defining parent >>= maybe missing (pure . snd)
         _ -> missing
   where
     missing = fail ("No public export for quoted value " ++ show n)
@@ -295,8 +295,9 @@ valueHome modules n = do
     intrinsic TupleT{} = True
     intrinsic _ = False
 
-collect :: Set.Set String -> [Source] -> Q ([(Name,T.Constructor,Origin)],[ClassDecl],[Name])
-collect units sources = do
+collect :: Homes -> [Source] -> Q ([(Name,T.Constructor,Origin)],[ClassDecl],[Name])
+collect homes sources = do
+  let units = Map.keysSet homes
   let classes = [(n,c) | (c,_,_,n) <- sources]
   (roots,contexts,readers) <- unzip3 <$> traverse (readClass units classes) sources
   let others = sortOn qualified (Set.toList (Set.fromList (concat contexts)))
@@ -308,32 +309,38 @@ collect units sources = do
       -- those against the skeleton, then elaborate every class with solved kinds.
       directional = [r | ((_,c),r) <- zip classes readers, c `elem` map fst directionalClasses]
       elaborate rs cs = let env = Map.fromList (zip ns cs) in traverse (\readDecl -> readDecl visible env) rs
-  heads <- labels ns
+  heads <- labels homes ns
   rows <- inferConstructors heads (elaborate directional)
   ds <- elaborate readers [c | (_,c,_) <- rows]
   pure (rows,sortOn (qualified . classNameGHC) ds,others)
 
-validClosure :: [Export] -> [String] -> Bool
-validClosure modules ids = distinct ids && distinct aliases &&
+validClosure :: [Export] -> [(String,String)] -> Bool
+validClosure modules packages = distinct ids && distinct aliases &&
+    all (\(p,_,_) -> Set.member p installed) modules &&
     all (not . null) (ids ++ concat [[p,m,a] | (p,m,a) <- modules])
   where
+    ids = map fst packages
+    installed = Set.fromList (map snd packages)
     aliases = [alias | (_,_,alias) <- modules]
     distinct xs = not (null xs) && length xs == Set.size (Set.fromList xs)
 
-readCatalogue :: [Export] -> [String] -> [Source] -> Q Exp
-readCatalogue modules ids sources = do
-  unless (validClosure modules ids) (fail "Empty package closure or ambiguous public import alias")
-  let units = Set.fromList ids
+readCatalogue :: [Export] -> [(String,String)] -> [(C.ClassId,String,String,Name)] -> Q Exp
+readCatalogue modules packages quoted = do
+  let homes = Map.fromList packages
+  sources <- forM quoted $ \(cls,unit,modul,n) -> case Map.lookup unit homes of
+    Nothing -> fail ("Class import outside the evidence closure: " ++ modul ++ " " ++ unit)
+    Just pkg -> pure (cls,C.knownPackage (Text.pack pkg),modul,n)
+  unless (validClosure modules packages) (fail "Empty package closure or ambiguous public import alias")
   -- Both passes read every declaration independently. Resolve exports
   -- once for the identical ordered inventory of GHC Names.
-  forward@(rows,classes,contexts) <- collect units sources
-  backwards@(_,reversed,_) <- collect units (reverse sources)
+  forward@(rows,classes,contexts) <- collect homes sources
+  backwards@(_,reversed,_) <- collect homes (reverse sources)
   unless (forward == backwards) $ fail $
     "reading depends on source order: " ++ show
     [(classId x,length (instanceDecls x),length (instanceDecls y))
     | (x,y) <- zip classes reversed, x /= y]
-  let require n = publicHome modules n >>= maybe (fail ("No public export for " ++ show n)) (pure . snd)
-  keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> Text.pack (p ++ ":" ++ m ++ "." ++ nameBase n)) <$> publicHome modules n
+  let require n = publicHome homes modules n >>= maybe (fail ("No public export for " ++ show n)) (pure . snd)
+  keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> Text.pack (p ++ ":" ++ m ++ "." ++ nameBase n)) <$> publicHome homes modules n
   predicates <- forM contexts $ \n -> do
     m <- require n
     found <- lookupTypeName (nameBase n)
@@ -348,7 +355,7 @@ readCatalogue modules ids sources = do
     ks <- arguments ty
     pure (n,named label,ks)
   values <- forM quotedNames $ \(_,n) -> do
-    m <- valueHome modules n
+    m <- valueHome homes modules n
     pure (n,Text.pack m)
   let public = catMaybes keys
   unless (length public == Set.size (Set.fromList public)) (fail "Ambiguous public type identity")

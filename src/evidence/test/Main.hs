@@ -20,9 +20,13 @@ import qualified Functorium.Slots as S
 
 main :: IO ()
 main = do
-  let home = ("p","Data.X","Alias")
-  unless (validClosure [home] ["u"] && not (validClosure [home,("q","Data.X","Alias")] ["u"]) &&
-          not (validClosure [home] []) && not (validClosure [home] ["u","u"]))
+  -- The opaque installed ID is unrelated to the package name. A
+  -- package with a numeric component must survive intact.
+  let home = ("p-3d","Data.X","Alias")
+      units = [("opaque","p-3d"),("other","q")]
+  unless (validClosure [home] units && not (validClosure [home,("q","Data.X","Alias")] units) &&
+          not (validClosure [home] []) && not (validClosure [home] (units ++ units)) &&
+          not (validClosure [home] [("opaque","p")]))
     (fail "Package closure lost identity or accepted duplicate import aliases")
   -- A homonym has one route for each declaration, and an import can
   -- intentionally name a re-export instead of its defining module.

@@ -10,7 +10,7 @@ maintainer:    bumbleblym@users.noreply.github.com
 homepage:      https://bumbleblym.github.io/functorium/
 bug-reports:   https://github.com/bumbleblym/functorium/issues
 build-type:    Simple
-extra-source-files: import-modules
+extra-source-files: import-modules, ImportModules.hs
 
 source-repository head
   type: git

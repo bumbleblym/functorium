@@ -44,7 +44,7 @@
             test -n "$(find "$out/lib" -name "$archive" -size +0c)"
           done
         '';
-        # ghc-pkg in the preprocessor must see the DB used by Cabal.
+        # The preprocessor reads the same package cache as Cabal.
         preConfigure = ''
           ${pkgs.lib.optionalString exporter "export FUNCTORIUM_PREVIOUS=${locals.previous}"}
           export FUNCTORIUM_PACKAGE_DB="$packageConfDir"

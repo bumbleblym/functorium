@@ -5,7 +5,6 @@
 module Functorium.ClassNames (declareClasses) where
 
 import Control.Monad (forM, unless)
-import Data.Char (isDigit)
 import Data.Data (Data)
 import Data.List (nub)
 import qualified Data.Map.Strict as Map
@@ -34,7 +33,7 @@ declarations quoted = do
           ([],Just home) -> home
           _ -> qualifier
     case units source of
-      [unit] -> pure (qualifier,packageName unit,source,cls)
+      [unit] -> pure (qualifier,unit,source,cls)
       _ -> fail ("Expected one import for " ++ qualified)
   let counts = Map.fromListWith (+) [(nameBase n,1::Int) | (_,_,_,n) <- resolved]
       -- Qualify only a colliding occurrence. An ordinary qualified
@@ -57,9 +56,9 @@ declarations quoted = do
   decl <- dataD (pure []) ty [] Nothing (map (`normalC` []) ids ++
     [normalC external [bangType (bang noSourceUnpackedness noSourceStrictness) [t|Text|]]])
     [derivClause Nothing (map conT [''Data,''Eq,''Show,''Generic])]
-  sig <- sigD table [t| [($(conT ty), $(conT (mkName "Package")), String, Name)] |]
+  sig <- sigD table [t| [($(conT ty), String, String, Name)] |]
   values <- valD (varP table) (normalB (listE
-    [ [| ($(conE c), $(varE (mkName "knownPackage")) (pack $(stringE pkg)), $(stringE modul), $(dataToExpQ (const Nothing) cls)) |]
+    [ [| ($(conE c), $(stringE pkg), $(stringE modul), $(dataToExpQ (const Nothing) cls)) |]
     | (c,_,pkg,modul,cls) <- rows ])) []
   labelSig <- sigD display [t| $(conT ty) -> Text |]
   t <- newName "t"
@@ -67,7 +66,3 @@ declarations quoted = do
     [clause [conP c []] (normalB [|pack $(stringE label)|]) [] | (c,label,_,_,_) <- rows] ++
     [clause [conP external [varP t]] (normalB (varE t)) []]
   pure [decl,sig,values,labelSig,labels]
-  where
-    packageName ('-':x:_) | isDigit x = []
-    packageName (x:xs) = x : packageName xs
-    packageName [] = []

@@ -7,7 +7,7 @@
 
 -- | Shared identities for the catalogue and its operation witnesses.
 module Functorium.Identifiers
-  ( Package (..), packageName, classSources, ClassId (..), PresentationId (..), ConceptId (..), conceptName, parseName
+  ( Package (..), packageName, knownPackage, classSources, ClassId (..), PresentationId (..), ConceptId (..), conceptName, parseName
   ) where
 
 import Data.Ord (comparing)
