@@ -161,6 +161,9 @@ def check_local_plan(path):
         for name in ("site-rebuild", "wrapper-revision", "wrapper-compare"):
             assert counts[name] == 2, name
         assert counts["site_controls"] == 1
+        assert counts["catalogue-review"] == 1
+        command, = (cmd for name, cmd in actual if name == "catalogue-review")
+        assert command[-3:-1] == ("node", "review/compare.mjs")
         assert counts["haskell"] == counts["combined"] == 1
         assert counts["web-shell"] == 2
         develop = ("nix", "develop", "--no-update-lock-file")

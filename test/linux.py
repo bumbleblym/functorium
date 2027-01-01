@@ -139,6 +139,11 @@ def verify(run, arch, component, checks=None):
         if arch == "X64":
             commands.append("python3 test/dev.py")
         nix("web-shell", "develop", ".#" + site, "-c", "bash", "-euc", "\n".join(commands))
+        if arch == "ARM64":
+            # Once per candidate, off the browser dependency path. The
+            # complete local schedule runs this same site lane.
+            output = Path(os.environ.get("RUNNER_TEMP", run.directory)) / "catalogue-review"
+            nix("catalogue-review", "develop", ".#web", "-c", "node", "review/compare.mjs", str(output))
         if not recheck:
             nix("site_controls", "develop", ".#web", "-c", "python3", "-B", __file__,
                 "--site-controls", "--logs", str(run.directory / "site_controls"))

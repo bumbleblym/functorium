@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 from zipfile import ZipFile
 
-from promote import (BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, archive, candidate,
+from promote import (REVIEW_STEPS, BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, archive, candidate,
                      complete, verification)
 
 
@@ -155,7 +155,8 @@ def success(name, steps):
 
 browsers = [success(f'Browser ({e})', BROWSER_STEPS) for e in ENGINES]
 gate = success(GATE, GATE_STEPS)
-checks = [success('Check native', ()), *browsers, gate]
+review = success('Check site (ubuntu-24.04-arm)', REVIEW_STEPS)
+checks = [success('Check native', ()), review, *browsers, gate]
 jobs = [*checks, dict(name='Deploy GitHub Pages', conclusion='skipped'),
         dict(name='Promote candidate', conclusion='skipped')]
 report = dict(total_count=len(jobs), jobs=jobs)
@@ -224,11 +225,12 @@ for browser in browsers:
     reject_run([*jobs, browser])
     for change in [dict(status='queued'), dict(steps=[]), dict(name='Browser (unknown)')]:
         reject_run([dict(j, **change) if j == browser else j for j in jobs])
-for job in [*browsers, gate]:
+reject_run([j for j in jobs if j is not review])
+for job in [*browsers, review, gate]:
     for i, step in enumerate(job['steps']):
         variants = [[dict(step, conclusion=result)] for result in ('skipped', 'failure', 'cancelled', None)]
         variants.append([dict(step, status='in_progress')])
-        if step['name'] in (*BROWSER_STEPS, *GATE_STEPS):
+        if step['name'] in (*BROWSER_STEPS, *GATE_STEPS, *REVIEW_STEPS):
             variants += [[], [step, step]]
         for variant in variants:
             steps = job['steps'][:i] + variant + job['steps'][i+1:]

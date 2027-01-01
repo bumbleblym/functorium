@@ -22,6 +22,7 @@ def candidate(run, repo, sha):
 CHECKOUT = 'Check out the tested revision'
 BROWSER_STEPS = (CHECKOUT, "Fetch this run's Pages archive and prepare the browser",
                  'Verify rendering and interactions')
+REVIEW_STEPS = ('Verify site checks', 'Publish catalogue review')
 GATE = 'Require complete verification'
 GATE_STEPS = (CHECKOUT, 'Require native, site and browser coverage or verified promotion')
 
@@ -44,7 +45,7 @@ def require_steps(job, required):
         raise ValueError(f"{name}: incomplete steps")
 
 
-def require_browsers(report):
+def require_checks(report):
     jobs = report['jobs']
     if len(jobs) != report['total_count']:
         raise ValueError('Incomplete Actions jobs response')
@@ -55,13 +56,17 @@ def require_browsers(report):
         raise ValueError(f'Expected {expected}, received {names}')
     for job in browsers:
         require_steps(job, BROWSER_STEPS)
+    sites = [j for j in jobs if j['name'].startswith('Check site (')]
+    if len(sites) != 1:
+        raise ValueError('Missing or duplicate catalogue review job')
+    require_steps(sites[0], REVIEW_STEPS)
 
 
 def complete(report):
     # The live gate cannot inspect its own conclusion. Promotion can.
     jobs = report['jobs']
     try:
-        require_browsers(report)
+        require_checks(report)
         gate, = [j for j in jobs if j['name'] == GATE]
         require_steps(gate, GATE_STEPS)
     except ValueError:
@@ -85,7 +90,7 @@ def verification(needs, event, ref, current_jobs):
         if needs[job]['result'] != required:
             raise ValueError(f"{job} was {needs[job]['result']}, expected {required}")
     if not reused:
-        require_browsers(current_jobs())
+        require_checks(current_jobs())
     return reused
 
 
@@ -137,7 +142,7 @@ def promote(repo, sha):
         print(f"Verified {run['html_url']} at {sha}, tar sha256 {sha256(payload).hexdigest()}")
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
             print(f"Promoting [candidate {sha[:7]}]({run['html_url']}). "
-                  "The candidate passed both Linux architectures and the browser matrix. "
+                  "The candidate run includes the **catalogue-review** diff. Both Linux architectures and the browser matrix passed. "
                   "Main verifies the Pages archive and checks the predecessor again. "
                   "Actions does not attest a local Linux run.", file=summary)
         with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
