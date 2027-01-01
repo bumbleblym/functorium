@@ -13,7 +13,6 @@ import Functorium.Identifiers
 import Functorium.Reify (readCatalogue)
 import Language.Haskell.TH.Syntax (addDependentFile)
 -- Import exposed modules here.
-import Data.Coerce (Coercible)
 import Data.Key (Key)
 import Data.Functor.Contravariant (Predicate (..), Op (..), Comparison (..), Equivalence (..))
 import Data.List.NonEmpty (NonEmpty (..))

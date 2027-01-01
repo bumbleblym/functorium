@@ -295,6 +295,13 @@ valueHome homes modules n = do
     intrinsic TupleT{} = True
     intrinsic _ = False
 
+-- A compiler primitive can be written bare when no import shadows it.
+-- GHC gives wired-in units the package itself as their identity.
+barePredicate :: Homes -> Name -> Q Bool
+barePredicate homes n = do
+  found <- lookupTypeName (nameBase n)
+  pure (found == Just n || (found == Nothing && namePackage n == Just (packageOf homes n)))
+
 collect :: Homes -> [Source] -> Q ([(Name,T.Constructor,Origin)],[ClassDecl],[Name])
 collect homes sources = do
   let units = Map.keysSet homes
@@ -302,8 +309,8 @@ collect homes sources = do
   (roots,contexts,readers) <- unzip3 <$> traverse (readClass units classes) sources
   let others = sortOn qualified (Set.toList (Set.fromList (concat contexts)))
   visible <- forM others $ \n -> do
-    found <- lookupTypeName (nameBase n)
-    pure (n,C.ExternalClass (Text.pack (if found == Just n then nameBase n else show n)))
+    bare <- barePredicate homes n
+    pure (n,C.ExternalClass (Text.pack (if bare then nameBase n else show n)))
   let ns = sortOn qualified (Set.toList (Set.fromList (concat roots)))
       -- Only directional instances contribute to abstract variance. Read
       -- those against the skeleton, then elaborate every class with solved kinds.
@@ -343,7 +350,7 @@ readCatalogue modules packages quoted = do
   keys <- forM rows $ \(n,_,_) -> fmap (\(p,m) -> Text.pack (p ++ ":" ++ m ++ "." ++ nameBase n)) <$> publicHome homes modules n
   predicates <- forM contexts $ \n -> do
     m <- require n
-    found <- lookupTypeName (nameBase n)
+    bare <- barePredicate homes n
     -- Read the predicate kind from its GHC identity. Inferred kind
     -- variables are scoped separately from its visible arguments.
     ty <- reifyType n
@@ -351,7 +358,7 @@ readCatalogue modules packages quoted = do
         arguments (ForallT _ _ t) = arguments t
         arguments ConstraintT = pure []
         arguments t = fail ("Unexpected constraint kind " ++ pprint t ++ " for " ++ show n)
-        label = if found == Just n then nameBase n else m ++ "." ++ nameBase n
+        label = if bare then nameBase n else m ++ "." ++ nameBase n
     ks <- arguments ty
     pure (n,named label,ks)
   values <- forM quotedNames $ \(_,n) -> do

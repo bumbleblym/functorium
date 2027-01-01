@@ -8,6 +8,7 @@ import qualified Language.Haskell.TH as TH
 import Language.Haskell.TH.Syntax (mkNameG_tc)
 import qualified Functorium.Experiments as E
 import Control.Monad (unless, forM_)
+import Data.Coerce (Coercible)
 import Data.Functor.Identity (Identity(..))
 import Data.Functor.Compose (Compose(..))
 import Data.Functor.Const (Const (..))
@@ -42,6 +43,7 @@ main = do
     (fail "Lost the public source of a class or merged homonyms")
   let kindAt n = lookup n externalClasses >>= (\c -> Map.lookup (className c) classKinds)
   unless (kindAt ''Eq == Just [T.Type] && kindAt ''Ord == Just [T.Type] &&
+          fmap classLabel (lookup ''Coercible externalClasses) == Just (Text.pack (TH.nameBase ''Coercible)) &&
           kindAt (mkNameG_tc "foreign" "Other" "Eq") == Nothing)
     (fail "External classes must resolve by GHC identity, not occurrence")
   unless (not (null (inferredKinds (declaration I.Category))) &&
