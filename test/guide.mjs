@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import guide from '../dist/guide.json' with { type: 'json' }
+import cataloguedGuide from '../dist/guide.json' with { type: 'json' }
+import { anchoredGuide } from '../dist/identities.js'
+const guide = anchoredGuide(cataloguedGuide)
 import { entries } from '../dist/data.js'
 import { interactions, vertices } from '../dist/space.js'
 import { renderStudy } from '../dist/study.js'

@@ -1,4 +1,6 @@
-import guide from './guide.json' with { type: 'json' }
+import cataloguedGuide from './guide.json' with { type: 'json' }
+import { anchoredGuide } from './identities.js'
+const guide = anchoredGuide(cataloguedGuide)
 import { icon } from './icons.js'
 import { classLabel, codeBlock, copyButton, esc, highlight, prose } from './markup.js'
 import { parallelReport, restatements, disagreements, neighbourhood, classSource } from './atlas.js'

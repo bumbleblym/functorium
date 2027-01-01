@@ -6793,6 +6793,16 @@ def run(engine, url, groups, sizes):
     @cache
     def publication():
         data = json.loads(Path("dist/catalogue.json").read_bytes())
+        # The browser shows public anchors. Resolve only typed owner
+        # links in this independent check against the full publication.
+        anchors = {key: c["anchor"] for key, c in data["concepts"].items()}
+        book = data["lawBook"]
+        book["articles"] = {anchors[k]: a for k, a in book["articles"].items()}
+        for ref in ([r[0] for r in data["lawAssessment"]] + [r[0] for r in book["trials"]] +
+                    [r["law"] for r in book["shapeTrials"]]):
+            owner = ref["lawOwner"]
+            if "class" in owner:
+                owner["class"] = anchors[owner["class"]]
         data["concepts"] = {c["anchor"]: c for c in data["concepts"].values()}
         return data
 

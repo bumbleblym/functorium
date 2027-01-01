@@ -2,16 +2,21 @@ import assert from 'node:assert/strict'
 import { sourceViews, agreement } from '../dist/facts.js'
 import { ownerId, projectCatalogue as readWire, projectViews as projectCatalogue, witnessResult } from '../dist/laws.js'
 import compact from '../dist/views.json' with { type: 'json' }
-import wire from '../dist/catalogue.json' with { type: 'json' }
+import publishedWire from '../dist/catalogue.json' with { type: 'json' }
+import { anchoredCatalogue, mapClassIds } from '../dist/identities.js'
+const wire = anchoredCatalogue(publishedWire)
 import { quotesFor, pinLink, catalogue, atlas, declarations, entries, lawReadings, lawLocations, operations, operationsOf, providersOf, slices, structuralLinks } from '../dist/data.js'
 import { byId, charts, initialPoint, vertices } from '../dist/space.js'
 import { readRoute, writeRoute } from '../dist/model.js'
 import { esc, highlight, lawMarkup } from '../dist/markup.js'
 import { binaryProvider, renderStudy } from '../dist/study.js'
 import { lawEvidence, answer, parallelPair, neighbourhood, tableView, provisionGraph, operationDetails } from '../dist/atlas.js'
-import downloads from '../dist/operations.json' with { type: 'json' }
-import comparisons from '../dist/comparisons.json' with { type: 'json' }
+import publishedDownloads from '../dist/operations.json' with { type: 'json' }
+import publishedComparisons from '../dist/comparisons.json' with { type: 'json' }
 
+const anchor = key => publishedWire.concepts[key]?.anchor ?? key
+const comparisons = mapClassIds(publishedComparisons,anchor)
+const downloads = mapClassIds(publishedDownloads,anchor)
 assert(!Object.hasOwn(wire,"schemaVersion"))
 const raw = sourceViews(wire)
 {
@@ -57,7 +62,7 @@ const raw = sourceViews(wire)
       assert(!t.failure&&!t.prefixes)
     }
     const walks=runs('Crosswalk','Identity')
-    assert.deepEqual(new Set(walks.map(t=>key(t.head))),new Set(raw.concepts.Crosswalk.instances.map(i=>key(i.key))))
+    assert.deepEqual(new Set(walks.map(t=>key(t.head))),new Set(Object.values(raw.concepts).find(c=>c.anchor==="Crosswalk").instances.map(i=>key(i.key))))
     const nested=walks.find(t=>t.domain.carrier==='Compose [] Maybe'&&t.difference==='shape')
     assert(nested?.failure)
     assert.equal(catalogue.lawCases.find(o=>o.supportId===nested.failure)?.judgement.verdict,'LawBoundary')
@@ -284,13 +289,27 @@ for (const [id, entry] of Object.entries(entries)) {
   assert.throws(()=>projectCatalogue(changed),/slot method/)
 }
 {
-  const changed=structuredClone(wire)
-  changed.concepts=Object.fromEntries(Object.values(changed.concepts).map((row,i)=>['opaque-'+i,row]))
-  assert.deepEqual(readWire(changed).concepts,catalogue.concepts,'article links should follow anchors')
+  // Changing every dictionary id in lockstep must preserve every route.
+  // Changing only the table leaves dangling references and must fail.
+  const keys = Object.keys(publishedWire.concepts).filter(k=>publishedWire.concepts[k].kind==='class')
+  const rename = k => keys.includes(k) ? 'opaque-'+k : k
+  const concepts = Object.fromEntries(Object.entries(publishedWire.concepts).map(([k,c])=>[rename(k),c]))
+  assert.throws(()=>readWire({...publishedWire,concepts}))
+  const changed = mapClassIds(publishedWire,rename)
+  assert.deepEqual(readWire({...changed,concepts}).concepts,catalogue.concepts,'article links should follow dictionary ids')
+  // A quotation can literally contain an identity. Only typed links move.
+  assert.equal(mapClassIds({quotationTextAt:keys[0]},rename).quotationTextAt,keys[0])
+  const owners = new Set(keys)
+  const requirements = publishedWire.atlas.provisions.flatMap(p=>p.term.context)
+    .filter(p=>p.tag==='Requires').map(p=>p.contents[0])
+  assert(requirements.some(k=>owners.has(k)))
+  assert(requirements.every(k=>k.startsWith('class/')||k.startsWith('local/')))
+  assert(publishedWire.atlas.provisions.every(p=>owners.has(p.class)))
 }
 for(const [symbol,c] of Object.entries(raw.concepts)) if(c.kind==='class'){
   const id=c.anchor
-  assert(!symbol.includes('.'),symbol)
+  const origin = publishedWire.lawBook.facts.readings.find(r=>r.module?.classes.some(c=>c.name===symbol))
+  assert.equal(symbol,['class',origin.package,origin.module.name,c.occurrence].join('/'))
   assert(c.occurrence && !c.occurrence.includes('.'),id)
   assert(entries[id].url.endsWith('#t:'+c.occurrence),id)
 }
@@ -452,9 +471,15 @@ assert(operations.get(pairing).slices.includes('closed'))
 for (const { operation, head, instance, left, right, evidence } of disagreements) {
   for (const m of [left,right]) {
     assert.equal(method(m.class,m.name), operation)
-    assert(catalogue.concepts[m.class].instances.some(i=>JSON.stringify(i.key)===JSON.stringify(head)&&i.type.endsWith(m.class+' '+instance)))
+    assert(catalogue.concepts[m.class].instances.some(i=>JSON.stringify(i.key)===JSON.stringify(head)))
   }
   assert(operationDetails(operation,true).includes(esc(evidence.claim)))
+}
+// Disagreement labels must survive arbitrary changes to instance prose.
+{
+  const changed = structuredClone(raw)
+  for (const c of Object.values(changed.concepts)) for (const i of c.instances) i.type = 'display only'
+  assert.deepEqual(projectCatalogue(changed).atlas.disagreements.map(d=>d.instance),disagreements.map(d=>d.instance))
 }
 // A common pairing signature does not make mzip disagree with every
 // other provider, or on every head.
@@ -1277,7 +1302,7 @@ function auditBook(classes) {
           : kinds.has('only') ? 'Named' : kinds.has('denial') ? 'Refuted' : 'Qualified'
         assert.equal(credit.verdict,expected,k)
         const names = rows.filter(r => r.kind === 'only').flatMap(r => r.contents)
-        const labels = names.map(([n,args]) => [n.split(/[.:]/).at(-1),...args].join(' '))
+        const labels = names.map(([,args,base]) => [base,...args].join(' '))
         assert.deepEqual(new Set(credit.named ?? []),new Set(labels))
         const cases = observations.filter(t => label(t.subject ?? t.law) === k)
         const only = names.map(([n,args]) => [n,...args.map((_,i) => String.fromCharCode(97+i))].join(' '))

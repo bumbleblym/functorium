@@ -1,4 +1,6 @@
-import wire from '../dist/catalogue.json' with { type: 'json' }
+import publishedWire from '../dist/catalogue.json' with { type: 'json' }
+import { anchoredCatalogue } from '../dist/identities.js'
+const wire = anchoredCatalogue(publishedWire)
 import findings from '../dist/frontier.json' with { type: 'json' }
 import {glide,nearestStop} from '../dist/transit.js'
 // Build the expected keys from the catalogue relations, without the
