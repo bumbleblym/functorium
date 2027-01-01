@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { allocate, allocateModules } from './web/stations.js'
 import { polaris } from './polaris.mjs'
+import { anchoredCatalogue } from './web/identities.js'
 import { mapTables, mapSignatures, mapClaims, packCredits } from './web/columns.js'
 
 function dictionary() {
@@ -28,7 +29,10 @@ function pack(rows) {
 }
 
 export function buildViews() {
-  const { findings, ...shared } = JSON.parse(readFileSync('dist/catalogue.json', 'utf8'))
+  const { findings, ...wire } = JSON.parse(readFileSync('dist/catalogue.json', 'utf8'))
+  // Resolve class links once, before packing. Concepts keep their public
+  // keys and the alias needed to reverse this projection exactly.
+  const shared = anchoredCatalogue(wire)
   // Adjacent classes share heads, contexts and descriptions. Factor out
   // the public spelling reversibly, including repetitions and no match.
   // Keep dictionary addresses separate from the displayed spelling.

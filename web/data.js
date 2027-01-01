@@ -1,10 +1,10 @@
 // Adapt the portable catalogue to the existing graph and inspector.
-import { projectCatalogue, ownerId, parentIndex } from './laws.js'
-import { projectReadings } from './facts.js'
+import { projectViews, ownerId, parentIndex } from './laws.js'
+import { projectReadings, sourceViews } from './facts.js'
 import { unpackViews } from './columns.js'
 import views from './views.json' with { type: 'json' }
 
-export const catalogue = projectCatalogue(unpackViews(views))
+export const catalogue = projectViews(sourceViews(unpackViews(views)))
 const { concepts, packages, relationships, comparisons } = catalogue
 export const lawCredits = catalogue.lawCredits
 const lawSets = new Map(catalogue.lawSets?.map(set => [set.id, set.conditions]))

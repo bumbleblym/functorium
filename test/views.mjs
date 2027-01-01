@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { mapClassIds, anchoredCatalogue } from '../dist/identities.js'
 import { unpackViews } from '../dist/columns.js'
 
 // Compare the actual assets to the independent full download. This also
@@ -7,12 +8,20 @@ import { unpackViews } from '../dist/columns.js'
 const asset = name => JSON.parse(readFileSync('dist/' + name + '.json', 'utf8'))
 const views = asset('views'), findings = asset('frontier'), catalogue = asset('catalogue')
 assert(!Object.hasOwn(views, 'findings'))
-assert.deepStrictEqual({ ...unpackViews(views), findings }, catalogue)
+// Only the startup projection uses compact navigation names as aliases.
+// It must still carry every public identity and every relationship.
+const unpacked = unpackViews(views)
+const owners = Object.entries(catalogue.concepts).filter(([,c])=>c.kind==='class')
+const identities = new Map(owners.map(([key,c])=>[c.anchor,key]))
+assert.equal(identities.size,owners.length)
+assert.deepEqual(unpacked.atlas.superclasses, anchoredCatalogue(catalogue).atlas.superclasses)
+const restored = mapClassIds(unpacked,key=>identities.get(key) ?? key)
+assert.deepStrictEqual({ ...restored, findings }, catalogue)
 // A signature can occur on more than one operation, slice or provision.
 // Store its complete type once, even if the printed labels happen to agree.
 const signatures = new Set(views.signatures.map(t => JSON.stringify(t)))
 assert.equal(signatures.size, views.signatures.length)
-const { operations, provisions, parallel, slices } = catalogue.atlas
+const { operations, provisions, parallel, slices } = anchoredCatalogue(catalogue).atlas
 const rows = [...operations, ...provisions, ...parallel.bags, ...slices.flatMap(s => s.cells ?? s.rows)]
 const expected = rows.flatMap(r => [r.term, r.unitTerm]).filter(Boolean).map(t => JSON.stringify(t))
 assert.deepEqual(signatures, new Set(expected))
