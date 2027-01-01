@@ -2,7 +2,7 @@
 // subject must survive on a folded sheet, but cannot stand in for its claim.
 import assert from 'node:assert/strict'
 import { orionArticle, geminiArticle } from '../dist/articles.js'
-import { entries, contrasts } from '../dist/data.js'
+import { entries, contrasts, lawLocations } from '../dist/data.js'
 import { candidates } from '../dist/hierarchy.js'
 import { esc } from '../dist/markup.js'
 
@@ -20,9 +20,20 @@ function resultFirst(html) {
   assert(!/<code>[^<]*(?: ≡ | = | :: )/.test(html.replaceAll(/<pre[^>]*>.*?<\/pre>/gs,'')),
     'inline equation')
 }
+function readingCounts(d,html) {
+  if(!d.readings?.length)return
+  // Count distinct addresses in the inverse relation, independently of
+  // each reading's list of claims. A source can state several laws.
+  const total=new Set(d.readings.map(r=>JSON.stringify(r.source))).size
+  const stating=new Set([...(lawLocations.get(d.id)?.values()??[])].flat().map(x=>JSON.stringify(x))).size
+  const label=n=>n+' location'+(n===1?'':'s')
+  const summary=html.split('data-readings="'+esc(d.id)+'"><summary>')[1]?.split('</summary>')[0]
+  assert.equal(summary,'Source readings — '+label(total)+' read, '+label(stating)+' with laws for '+esc(d.id),d.id+' reading counts')
+}
 for(const d of Object.values(entries)) {
   const html=page(d.id)
   heading(d.id,html)
+  readingCounts(d,html)
   if(d.laws.length && d.lawSource) resultFirst(html)
   for(const t of d.cases) {
     const sample=html.split('data-support="'+esc(t.supportId)+'">')[1]?.split('</li>')[0]
@@ -38,6 +49,13 @@ for(const [a,b] of contrasts) {
   assert(title.includes(esc(a)) && title.includes(esc(b)),title)
   if(entries[a].lawSource) resultFirst(html)
 }
+// A shared module can state laws for a different owner. A count of
+// nonempty locations or an undifferentiated total would mislead here.
+const divisible=page('Divisible')
+const allWritten=entries.Divisible.readings.filter(r=>r.entries.some(e=>e.disposition.kind==='written'))
+for(const wrong of [divisible.replace(/Source readings — [^<]+/,'Source readings ('+entries.Divisible.readings.length+')'),
+    divisible.replace(/\d+ locations with laws/,allWritten.length+' locations with laws')])
+  assert.throws(()=>readingCounts(entries.Divisible,wrong),/reading counts/)
 const apply=page('Apply')
 assert.throws(()=>heading('Apply',apply.replace(/<span class="claim">.*?<\/span>/,'')),/has no claim/)
 assert.throws(()=>resultFirst('<div class="lawSource"></div>'+apply),/source before result/)

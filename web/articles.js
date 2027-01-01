@@ -513,7 +513,11 @@ export function qualification(wording) {
 
 function readingList(id, readings) {
   if (!readings?.length) return ''
-  return `<details class="lawSource readings" data-readings="${esc(id)}"><summary>Source readings (${readings.length})</summary></details>`
+  const stating=readings.filter(({entries})=>entries.some(({disposition:d})=>
+    d.kind==='written' && lawAddress(d.contents)[0]===id))
+  return `<details class="lawSource readings" data-readings="${esc(id)}"><summary>Source readings — `+
+    prose.count(readings.length,'location')+' read, '+prose.count(stating.length,'location')+
+    ' with laws for '+esc(id)+'</summary></details>'
 }
 
 export function readingBody(readings) {
