@@ -738,17 +738,18 @@ for (const {basis,date,conclusions} of lawBook.statements) {
   } finally { stops.splice(at+1,2) }
 }
 
-assert.match(guideArticle(),/Bifrost[^<]+UTC\+8/)
+assert.match(guideArticle(),/Bifrost[^<]+UTC\./)
 function verifyExtensions(m,source,html){
   const later=source.extensions??[]
   assert.equal(m.extensions?.length??0,later.length,'Omitted revision')
   assert.equal(html.includes('Later work'),!!later.length)
+  if(later.length)assert.match(text(html),/Dates in UTC /,'Wrong time zone')
   for(const [i,change] of later.entries()){
     const {revision,date,summary,entities,changed}=change
     const step=m.extensions[i]
     assert.equal(step.revision,revision,'Wrong revision')
     assert(html.includes('href="https://github.com/bumbleblym/functorium/commit/'+revision+'"'))
-    assert(html.includes(esc(summary))&&html.includes('UTC+8'))
+    assert(html.includes(esc(summary)))
     const label=html.match(new RegExp('<time datetime="'+date+'">([^<]+)</time>'))?.[1]
     assert.equal(Date.parse(label+' UTC'), Date.parse(date))
     const files=revisionFiles(step)
@@ -770,6 +771,7 @@ function verifyExtensions(m,source,html){
   }))}
   const html=milestone(fixture,0,new Map())
   verifyExtensions(fixture,fixture,html)
+  assert.throws(()=>verifyExtensions(fixture,fixture,html.replace('Dates in UTC','Dates in UTC+1')),/Wrong time zone/)
   const broken=structuredClone(fixture)
   broken.extensions[1].entities['web/a.js'].setup=2
   assert.throws(()=>verifyExtensions(broken,fixture,html),/Missing definition/)

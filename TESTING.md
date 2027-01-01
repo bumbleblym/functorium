@@ -218,7 +218,7 @@ Check the rendered result and the address. Open Polaris from Frontier and
 from its Bifrost milestone, and check that the reader can return to the view.
 For [Bifrost history](README.md#journeys), verify the first appearance and
 each extension separately against Git. Check the date on both sides of
-midnight in UTC+8, render it in a different zone and follow a later
+midnight in UTC, render it in a different zone and follow a later
 definition to its line in that revision. Remove a file or definition
 from the extension alone to check that the original stop cannot mask it.
 The [count walk](test/count-pages.mjs) checks number agreement across

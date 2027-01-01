@@ -1,5 +1,5 @@
 """Check release order using the first-parent pin history, also on a release tag."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -124,14 +124,11 @@ def first_reached(path, marker):
     return revisions[0]
 
 
-PROJECT_ZONE = timezone(timedelta(hours=8))
-
-
 @lru_cache(maxsize=None)
 def commit_date(rev):
     # The instant survives a change of the committer's or reader's zone.
     seconds = int(git('show', '-s', '--format=%ct', rev))
-    return datetime.fromtimestamp(seconds, PROJECT_ZONE).date().isoformat()
+    return datetime.fromtimestamp(seconds, timezone.utc).date().isoformat()
 
 
 @lru_cache(maxsize=None)
@@ -279,8 +276,7 @@ def verify_changes(stop, views):
 
 def history_controls(stops):
     controls = TestCase()
-    # Midnight at UTC+8 falls at 16:00 UTC on the previous day.
-    midnight = int(datetime(2026, 12, 31, 16, tzinfo=timezone.utc).timestamp())
+    midnight = int(datetime(2027, 1, 1, tzinfo=timezone.utc).timestamp())
     with patch(__name__ + '.git', side_effect=[str(midnight-1), str(midnight)]):
         controls.assertEqual(commit_date('just-before'), '2026-12-31')
         controls.assertEqual(commit_date('midnight'), '2027-01-01')

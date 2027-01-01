@@ -192,7 +192,7 @@
         "marker": "binarySignature, nullarySignature"
       },
       "revision": "ce4fdefdfd483af8e3e19497a4b630ef846ce108",
-      "date": "2026-12-20",
+      "date": "2026-12-19",
       "changed": [
         "src/Functorium/Operations.hs",
         "test/Main.hs"
@@ -222,7 +222,7 @@
           },
           "summary": "Labels follow the projected cube and compass as they turn.",
           "revision": "2c3060935fdb1f93fcabc2892e1a2bde6fae4986",
-          "date": "2026-12-21",
+          "date": "2026-12-20",
           "changed": [
             "ARCHITECTURE.md",
             "README.md",
@@ -318,7 +318,7 @@
           },
           "summary": "The chart and projection controls share a toolbar.",
           "revision": "71aa4064c524e7a111e7b84b541e4d5867bef5f7",
-          "date": "2026-12-22",
+          "date": "2026-12-21",
           "changed": [
             "ARCHITECTURE.md",
             "test/browser.html",
@@ -590,7 +590,7 @@
           },
           "summary": "The Atlas groups interchangeable methods across charts.",
           "revision": "0144046dd7e7bdbd056c01756dbb7610ff52b548",
-          "date": "2026-12-25",
+          "date": "2026-12-24",
           "changed": [
             "ARCHITECTURE.md",
             "DESIGN.md",
@@ -1112,7 +1112,7 @@
           },
           "summary": "Class identities and operation providers come from GHC declarations.",
           "revision": "eac8c984f8d5b298443897a69b2b8bf7a634ecf7",
-          "date": "2026-12-25",
+          "date": "2026-12-24",
           "changed": [
             "ARCHITECTURE.md",
             "REDUCTION.md",
@@ -1338,7 +1338,7 @@
         "marker": "\"passage\":"
       },
       "revision": "1c39c18f4bd2f8e0cb16e9f73edc2aa2047993ed",
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "changed": [
         ".github/workflows/ci.yml",
         "ARCHITECTURE.md",
@@ -2582,7 +2582,7 @@
           },
           "summary": "Proposal dates distinguish design notes from the first mention in the repository.",
           "revision": "1f3c9584aff3fc79b0d690575946e477d5291d98",
-          "date": "2026-12-28",
+          "date": "2026-12-27",
           "changed": [
             "DESIGN.md",
             "src/laws/Functorium/Law/Facts.hs",
@@ -2809,7 +2809,7 @@
           },
           "summary": "Mondrian shows a finding’s kind in its hull and its status in the fittings.",
           "revision": "a076555f739104a8bd8a66216f36fc0a5eaf4d50",
-          "date": "2026-12-29",
+          "date": "2026-12-28",
           "changed": [
             "DESIGN.md",
             "test/findings.mjs",
@@ -2843,7 +2843,7 @@
           },
           "summary": "Each Mondrian level begins at a distinct station.",
           "revision": "7c8a40401ef925d6ff24ecebf856d8aa6284ea1e",
-          "date": "2026-12-29",
+          "date": "2026-12-28",
           "changed": [
             "DESIGN.md",
             "test/findings.mjs",
@@ -2870,7 +2870,7 @@
           },
           "summary": "Mondrian ends with open questions and Bifrost with a constellation of milestones.",
           "revision": "078bbe2d908f4677b569f445451b5aa61ef87086",
-          "date": "2026-12-29",
+          "date": "2026-12-28",
           "changed": [
             "DESIGN.md",
             "TESTING.md",
@@ -2914,7 +2914,7 @@
           },
           "summary": "Bifrost traces the route between planets as a path of stars.",
           "revision": "d26b99a278374d96d74f8ca93a598f183894f69f",
-          "date": "2026-12-29",
+          "date": "2026-12-28",
           "changed": [
             "DESIGN.md",
             "test/findings.mjs",

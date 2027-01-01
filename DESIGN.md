@@ -168,7 +168,7 @@ Keep later refinements with that milestone. For example, Tesseract
 includes the cube’s projections and controls. Work on tests and build
 times alone earns no stop. A day can have several milestones or none.
 
-Date each gain and its later work in UTC+8, the project’s calendar,
+Use the UTC date of each commit for the gain or later work it marks,
 wherever the reader lives. Keep the first appearance visible and link
 each later change to its own [revision](README.md#journeys). Distinguish
 reached destinations from plans and let readers reach the open questions.

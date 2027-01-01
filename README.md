@@ -153,7 +153,7 @@ edition in the site.
 [Frontier design](DESIGN.md#frontier). Give each reached milestone a
 `first` file and marker for its first appearance. Record later gains
 under `extensions` in first-parent order. Each has a summary and its
-own `first` marker. The index uses the committing instant in UTC+8
+own `first` marker. The index uses the committing instant in UTC
 and resolves files, names and line numbers at each revision, even if
 the code has since moved. Refresh it with
 

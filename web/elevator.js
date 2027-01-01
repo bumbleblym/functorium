@@ -150,8 +150,7 @@ export function itinerary(list){
   return journey.milestones.map(m=>({...m,stars:stars.get(m)??[]}))
 }
 
-// The journey already records the UTC+8 calendar day. Format its ISO
-// midnight in UTC so a viewer west of Greenwich still sees that day.
+// Keep the commit’s UTC day even for readers west of Greenwich.
 const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
 const milestoneStar=reached=>`<svg class="milestoneStar" viewBox="-12 -12 24 24"
   role="img" aria-label="${reached?'Reached':'Ahead'}"><path d="M0-10Q1-2 10 0Q1 2 0 10Q-1 2-10 0Q-1-2 0-10Z"/></svg>`
@@ -182,7 +181,7 @@ export function revisionFiles({changed,entities,revision}){
 
 function laterWork(changes){
   if(!changes?.length)return ''
-  return `<details class="laterWork"><summary>Later work</summary><small>Dates in UTC+8</small>
+  return `<details class="laterWork"><summary>Later work</summary><small>Dates in UTC</small>
     ${changes.map(({date,revision,summary})=>`<div>
       ${dateLabel(date)} <p>${esc(summary)}</p>${revisionLink(revision)}
       <details data-changes="${revision}"><summary>Files and definitions</summary></details>
