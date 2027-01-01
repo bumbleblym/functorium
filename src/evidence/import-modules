@@ -76,18 +76,28 @@ fi
     # Every exposed module still participates in instance discovery.
     # Only public modules can be homes. Retain package qualification even
     # when two packages export a module with the same name.
+    # Generate typed records in the same pass as their imports. No
+    # second delimiter protocol or reconstructed aliases in the splice.
     awk '/^import / {
         if ($2 ~ /-internal"$/ || $3 ~ /(^|[.])Internal([.]|$)/) { print; next }
-        print "import qualified " $2 " " $3 " as Public" ++i
-        gsub(/"/, "", $2)
-        print $2 ":" $3 > manifest
-    }' manifest="$3.public" "$3.imports"
-    public=$(tr '\n' ' ' < "$3.public")
-    rm "$3.public"
-    units=$(awk '/^unit / {printf "%s ", $2}' "$3.imports")
+        alias = "Public" ++i
+        print "import qualified " $2 " " $3 " as " alias
+        printf "%s(%s,\"%s\",\"%s\")", (i == 1 ? "[" : ","), $2, $3, alias > manifest
+    }
+    /^unit / {
+        printf "%s\"%s\"", (++j == 1 ? "[" : ","), $2 > units
+    }
+    END {
+        if (!i || !j) exit 1
+        print "]" > manifest
+        print "]" > units
+    }' manifest="$3.public" units="$3.units" "$3.imports"
+    public=$(cat "$3.public")
+    units=$(cat "$3.units")
+    rm "$3.public" "$3.units"
     rm "$3.imports"
     first=$(awk '/^-- Import exposed modules here\./ {print NR+1; exit}' "$2")
     printf '{-# LINE %s "%s" #-}\n' "$first" "$1"
     sed -e '1,/^-- Import exposed modules here\./d' \
-        -e "s|PUBLIC_MODULES|\"$public\"|" -e "s|CLOSURE_UNITS|\"$units\"|" "$2"
+        -e "s|PUBLIC_MODULES|$public|" -e "s|CLOSURE_UNITS|$units|" "$2"
 } > "$3"

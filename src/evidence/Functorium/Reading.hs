@@ -26,4 +26,4 @@ reading :: Reading
 reading = $(do
   addDependentFile "./import-modules"
   addDependentFile "functorium-evidence.cabal"
-  readCatalogue (words PUBLIC_MODULES) (words CLOSURE_UNITS) classSources)
+  readCatalogue PUBLIC_MODULES CLOSURE_UNITS classSources)

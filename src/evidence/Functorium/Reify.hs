@@ -306,11 +306,11 @@ collect units sources = do
   ds <- elaborate readers [c | (_,c,_) <- rows]
   pure (rows,sortOn (qualified . classNameGHC) ds,sortOn qualified (Set.toList (Set.fromList (concat contexts))))
 
-readCatalogue :: [String] -> [String] -> [Source] -> Q Exp
-readCatalogue homes ids sources = do
-  modules <- forM (zip [1::Int ..] homes) $ \(i,home) -> case break (==':') home of
-    (pkg,':':m) -> pure (pkg,m,"Public" ++ show i)
-    _ -> fail ("Invalid public module " ++ home)
+readCatalogue :: [Export] -> [String] -> [Source] -> Q Exp
+readCatalogue modules ids sources = do
+  let aliases = [alias | (_,_,alias) <- modules]
+  unless (not (null ids) && not (null modules) && length aliases == Set.size (Set.fromList aliases))
+    (fail "Empty package closure or ambiguous public import alias")
   let units = Set.fromList ids
   -- Both passes read every declaration independently. Resolve exports
   -- once for the identical ordered inventory of GHC Names.
