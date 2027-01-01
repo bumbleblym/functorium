@@ -84,8 +84,9 @@ nix develop .#core -c cabal test --project-file=cabal.core.project all
 ```
 
 Use the corresponding Cabal project for a component in isolation.
-For the complete Haskell project or the site, run the appropriate
-command from the root.
+To run the catalogue and evidence suites on a local edition before
+pinning it, use `nix build .#testedCatalogue -L`. For the complete
+Haskell project or the site, run the appropriate command from the root.
 
 ```sh
 nix develop .#haskell -c cabal test all
@@ -133,9 +134,8 @@ nix build .#catalogue -o result-catalogue
 git diff -- src/laws src/evidence/Functorium/LawNames.hs
 ```
 
-For a changed catalogue, review each draft as described in
-[Catalogue publication](#catalogue-publication). The web uses the
-released edition until the final pin advances.
+[Catalogue publication](#catalogue-publication) describes how to preview
+a change and publish the final edition. The web reads the pinned download.
 
 ### Journeys
 
@@ -246,6 +246,15 @@ component, give the Linux supervisor a new log path.
 python3 -B test/linux.py --arch X64 --component core --logs ../core-logs
 ```
 
+For an early reproducibility check on a settled component, use the
+ARM64 schedule in an isolated checkout. Locally it uses the host
+architecture. For example, the catalogue check compares both the
+installed producer and its test executables.
+
+```sh
+python3 -B test/linux.py --arch ARM64 --component catalogue --logs ../catalogue-logs
+```
+
 For release rules, see [Deliver the release](AGENTS.md#deliver-the-release).
 The [local workflow](TESTING.md#local-linux-workflow) and
 [Pages publication](#pages-publication) share these shell variables.
@@ -291,46 +300,35 @@ git fetch origin main --tags
 node pin-previous.mjs
 ```
 
-For each change, stage the source files so Nix sees new files too. Build
-the draft and include its expected hashes in the same commit as the change.
+Stage new source files so Nix sees them. For an optional preview,
+commit the source changes and `published/previous.json` and run
+`nix develop .#review -c node review/compare.mjs result-review --preview`.
+If the changes cancel out, restore the original predecessor and leave
+the publication pin in place.
+
+When the catalogue is settled, check it and build the publication from
+locked inputs. Seed the local store so the web can verify the bytes
+before upload. Keep the same shell for the remaining commands.
 
 ```sh
+nix build --no-update-lock-file .#testedCatalogue --no-link
 nix build --no-update-lock-file .#publication -o result-publication
-cp result-publication/export.json review/draft.json
-git add published/previous.json review/draft.json
-git diff --cached
-```
-
-After committing, inspect both the commit and range diffs with
-`nix develop .#review -c node review/compare.mjs result-review --draft`.
-The web shell still reads the published download. If you revert all
-drafts, restore the original predecessor and remove the draft pin in
-the reverting commit. The review still checks the intervening changes.
-
-When the catalogue is settled, build the same edition once more from
-the locked inputs. Check it against the reviewed draft, stage the release
-pin and seed the local store so the web can verify its bytes before upload.
-Keep the same shell for the remaining commands.
-
-```sh
-nix build --no-update-lock-file .#publication -o result-publication
-cmp review/draft.json result-publication/export.json
-git mv -f review/draft.json published/export.json
+cp result-publication/export.json published/export.json
+git add published/previous.json published/export.json
 payload=$(mktemp -d)/functorium-export.json
 gzip -dc result-publication/export.json.gz > "$payload"
 nix-store --add-fixed sha256 "$payload"
 git diff --cached
-git commit -m "Prepare the reviewed catalogue for publication" \
-  --trailer "Catalogue-Change: refactor" --trailer "Catalogue-Base: $(git rev-parse origin/main)"
+git commit -m "Prepare the catalogue for publication"
 python3 -B test/release_range.py --publish
 nix develop .#review -c node review/compare.mjs result-review
 ```
 
-Inspect `result-review/review.md`. Only the final pin gets a tag and
-download. Commit the release on local main before tagging it. Push the
-tag **before** advancing remote main. The publication job checks the
-change from `origin/main` to the tagged commit, rebuilds it and checks
-both hashes. Once remote main reaches the commit, that range is empty.
+Inspect `result-review/review.md` and `result-review/catalogue.diff`.
+Tag only the final pin on local main. Push the tag **before** advancing
+remote main. The publication job checks the change from `origin/main`
+to the tagged commit, rebuilds it and checks both hashes. Once remote
+main reaches the commit, that range is empty.
 
 ```sh
 digest=$(node -p "require('./published/export.json').sha256")

@@ -90,26 +90,30 @@ together by digest. An edition change needs review of the text and a
 matching digest for `sources.external`. The exporter locates quotations
 without network access. When the network needs the host’s trust roots,
 `nix run .#sources.fetch` populates that same fixed-output store path using
-the host connection. CI does this before the native build. The live network
-check fetches the texts again.
+the host connection. This fetch supplies the fixed inputs for a build.
 
-Run the package and network checks separately.
+Check the pinned sources for every release. To inspect the observed
+window digests, use `--observed`.
 
 ```sh
 nix build .#sources -L -o result-sources
 cat result-sources
+nix develop .#sources -c functorium-sources --observed
+```
+
+Only when explicitly asked for a source review, compare the current
+reading with live upstream texts. This extra network check can alert
+a reviewer to a moved quotation, changed context or unreachable source.
+
+```sh
 nix develop .#sources -c functorium-sources --external
 ```
 
-An `awaitingReview` entry identifies the affected passage. Read the
-surrounding lines again. Only after review, add the accepted context
-digest to the [window index](nix/windows.json). Inspect the observed
-digests separately. Neither command edits the index.
-
-```sh
-nix develop .#sources -c functorium-sources --observed
-nix develop .#sources -c functorium-sources --external --observed
-```
+Append `--observed` to that command to include the live digests.
+In either report `checked` counts passages. Each `awaitingReview` entry
+identifies a passage by address. Read the surrounding lines again.
+Only after review, add the accepted context digest at the pinned edition
+to the [window index](nix/windows.json). Neither check edits the index.
 
 ## Review each assertion
 
@@ -130,8 +134,8 @@ take their address from the local date and words. Retain the earlier
 edition in the archive when upgrading a source. Append a review in the
 [judgement log](src/laws/judgements.json) with your name, date and
 reason. Give each judgement its own `recorded` receipt with kind
-`judged` and the pair of reviewer name and UTC timestamp. Reserve
-repository receipts for the historical transfer. To revise an
+`judged` and the pair of reviewer name and UTC timestamp. Keep
+existing repository receipts intact. A new one fails the release check. To revise an
 interpretation, cite the passage address and set
 `supersedes` to its current revision. Supply the complete replacement
 judgement, including the statements you intend to keep.

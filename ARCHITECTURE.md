@@ -56,9 +56,10 @@ with locked package sources and pinned papers, issues, comments and
 repository files. The [reviewed windows](nix/windows.json) give a
 separate digest of the surrounding lines.
 A changed qualification can send a judgement back for review while its
-quotation remains verbatim. A stale source leaves the last reviewed
-claim intact. The report identifies each affected address. Neither
-check can rewrite the evidence or the release.
+quotation remains verbatim. The pinned check is part of every release.
+[Live source review](LAW.md#verify-a-source) is a separate, explicitly
+requested comparison with upstream. Both identify affected passages by
+address and leave published judgements intact.
 
 ### Judgements
 
@@ -82,15 +83,12 @@ by appending a dated entry.
 Each current statement in the selected edition yields exactly one
 interpreted item. Each item must lead back to its judgement. Several
 items may credit the same proposition. The inverse projection must
-recover every attribution, reference and coverage note. The
-[migration](review/Review/Legacy.hs) preserves even empty source slots. Its inverse
-recovers the original inline reading, including all verbatim fields and
-dispositions. The migration date identifies the transfer of custody.
-Individual reviewers of the original judgements were unrecorded.
-For inherited decisions [Git history](review/Review/History.hs) supplies
-the earliest commit and UTC time attesting the same words, subject and
-complete judgement. This dates the evidence available to us. Every
-subsequent decision names its judge and records its own UTC time.
+recover every attribution, reference and coverage note. Preserve empty
+source slots too. Each inherited receipt identifies the earliest
+repository evidence of a judgement whose original reviewer is unknown.
+Every new decision names its judge and records its own UTC time.
+The [history check](review/Review/History.hs) preserves the published
+record and receipts when new readings or judgements are added.
 
 A public reference pairs the first 16 hexadecimal digits of the
 passage address with the active judgement revision. The build rejects
@@ -422,12 +420,10 @@ its readers need.
 
 [Architecture](#architecture) › [Publication](#publication) › Release comparison
 
-Review follows commits. Release comparison follows publications.
-All drafts of a new catalogue share the last published edition as their
-predecessor. Each draft is reviewable at its own revision, including
-a draft whose changes disappear before release. Returning to the
-published catalogue restores its original comparison. Resuming work
-within the iteration preserves the same boundary.
+Review compares the live edition at the branch point with the final
+candidate. Only these endpoints matter. If the catalogue changes,
+publish it once with that live edition as its predecessor. An unchanged
+catalogue retains both its publication and its original predecessor.
 
 The predecessor’s tag, revision and content identify the comparison input. The
 published prefix of Functorium's observation log must survive, including
@@ -449,6 +445,11 @@ fields before interpretation. Changing a reading, judgement, finding,
 review or journey leaves the compiled code reusable and invalidates
 the checks that consume that input. The guards on the record share its
 Haskell types. Checks of published facts start from the catalogue.
+
+Build the exporter separately from the catalogue and evidence suites.
+Editing those tests or the README leaves the publisher's inputs
+unchanged. The publisher derives the bytes and digests from the
+catalogue alone. The release check compares the result with the pin.
 
 The producer must be able to read back what it writes. References in
 the exchange resolve within the edition, independently of the exporting

@@ -39,22 +39,21 @@ ones. Allocate a planet for each new milestone and a module for each
 new finding or change of kind or status. Review the resulting
 [Journey changes](README.md#journeys) together.
 
-Review each commit against its parent, including changes later reverted.
-For catalogue changes follow
-[Release comparison](ARCHITECTURE.md#release-comparison) and
-[Catalogue publication](README.md#catalogue-publication). Commit the
-draft hashes with each change. Run the
-[per-commit review](TESTING.md#laws-and-observations) before submission.
-On the final commit record `Catalogue-Base: <full original main revision>`
-so reviewers can recover the iteration after promotion.
-Let each locked Nix derivation decide reuse. Keep deliberate rebuilds.
+Review one [catalogue diff](TESTING.md#laws-and-observations) from the
+published edition on main to the integrated candidate. Explain changes
+to the computation in the commit that makes them. Follow
+[Catalogue publication](README.md#catalogue-publication) once if the
+catalogue changes. Always check pinned sources. Run
+[live monitoring](LAW.md#verify-a-source) only on an explicit request
+for a source review.
 
 Choose [Focused checks](TESTING.md#focused-checks) by the behaviour readers
 can observe. Identify these when planning and revise the selection after
-each fix. Run them as their inputs settle, overlapping independent work.
-Reuse a result only for identical inputs. Check the integrated site,
-including the count walk for every UI change. Repeat the affected checks
-after late changes.
+each fix. Start focused checks and deliberate rebuilds as their inputs
+settle, overlapping independent work. Let locked Nix derivations decide
+reuse. Keep all reproducibility checks. Check the integrated site,
+including the count walk for every UI change. After late changes reuse
+only results with identical inputs and repeat the affected checks.
 
 Isolate timing probes from CPU-heavy work. Investigate every local timing
 warning before submission and record the evidence and any uncertainty.
@@ -77,7 +76,8 @@ exit statuses in the final `result.json` before promotion.
 
 Apply the [Release gates](TESTING.md#release-gates) before fast-forwarding
 main. Diagnose failures from the logs before trying a fix. Never rerun
-for a faster runner. Verify the deployment against the tested site and
-clean up the temporary branches. Report timings from required runs only,
-including local diagnostics. Distinguish elapsed time, rendering work and
-scheduler delay as in [Interpreting timings](TESTING.md#interpreting-timings).
+solely to measure speed or get a faster runner. Verify the deployment
+against the tested site and clean up the temporary branches. Report
+timings from required runs only, including local diagnostics. Distinguish
+elapsed time, rendering work and scheduler delay as in
+[Interpreting timings](TESTING.md#interpreting-timings).
