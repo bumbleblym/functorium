@@ -51,7 +51,7 @@ checked = printWith render
 sorted :: [Value] -> Value
 sorted = toJSON . sortOn json
 
--- Some exporter fields are opaque JSON (for example operation slots).
+-- Some exporter fields are opaque JSON (for example interaction metadata).
 -- Keep them whole or classify every member before splitting an object.
 fields :: Value -> [(Text,Value)]
 fields (Object o) = [(K.toText k,v) | (k,v) <- KM.toList o]

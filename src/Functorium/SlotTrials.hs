@@ -1,7 +1,7 @@
 {-# LANGUAGE DeriveGeneric, TemplateHaskell, RankNTypes, OverloadedStrings, ScopedTypeVariables #-}
 -- | Reify the applications, including methods whose dictionaries use
 -- different names. All predicates come from the checked book terms.
-module Functorium.SlotTrials (compileTrials, Trial(..), shape, Shape(..), label, variance) where
+module Functorium.SlotTrials (compileTrials, Trial(..), TrialDomain(..), shape, Shape(..), label, variance) where
 
 import Control.Applicative ((<|>))
 import Control.Exception (ErrorCall(..), throwIO, evaluate, try)
@@ -11,7 +11,8 @@ import Data.Maybe (catMaybes)
 import Functorium.Domains
 import qualified Functorium.Ty as Tyslot
 import qualified Functorium.LawTypes as Tys
-import Data.Aeson (FromJSON(..),ToJSON(..),object,withObject,(.:),(.=))
+import Data.Aeson (FromJSON(..),ToJSON(..),Value(Object),object,withObject,(.:),(.=),genericParseJSON,genericToJSON,omitNothingFields)
+import qualified Functorium.Research as R
 import GHC.Generics (Generic)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -51,15 +52,18 @@ label (c,m) = D.classLabel c <> "." <> m
 
 -- Keep finite cardinalities numeric, as in a shape trial. Qualifiers
 -- restrict or extend the enumeration without changing its shape count.
-data TrialDomain = TrialDomain Text (Either Int Text) [Text] (Maybe Int)
+data TrialDomain = TrialDomain Text (Either Int Text) [Text] (Maybe Int) deriving (Eq,Show)
 instance ToJSON TrialDomain where
   toJSON (TrialDomain carrier extent more limit) = object
     ["carrier" .= carrier, "bound" .= either toJSON toJSON extent,
      "qualifiers" .= more, "innerLimit" .= limit]
 instance FromJSON TrialDomain where
-  parseJSON = withObject "slot domain" $ \o -> TrialDomain <$> o .: "carrier"
-    <*> ((Left <$> o .: "bound") <|> (Right <$> o .: "bound"))
-    <*> o .: "qualifiers" <*> o .: "innerLimit"
+  parseJSON = withObject "slot domain" $ \o -> do
+    result <- TrialDomain <$> o .: "carrier"
+      <*> ((Left <$> o .: "bound") <|> (Right <$> o .: "bound"))
+      <*> o .: "qualifiers" <*> o .: "innerLimit"
+    if toJSON result == Object o
+      then pure result else fail "Unclassified trial domain field"
 
 qualify :: TrialDomain -> [Text] -> TrialDomain
 qualify (TrialDomain carrier extent _ limit) more = TrialDomain carrier extent more limit
@@ -67,9 +71,14 @@ qualify (TrialDomain carrier extent _ limit) more = TrialDomain carrier extent m
 innerLimit :: Int
 innerLimit = 4
 
-data Trial = Trial [Text] TrialDomain LawRef Text Int (Maybe Text) (Maybe Text) deriving Generic
-instance ToJSON Trial
-instance FromJSON Trial
+-- The evaluated trial is also the exported trial. Both nullable columns
+-- are present even when the check found no counterexample.
+data Trial = Trial
+  { trialMethods :: [Text], trialDomain :: TrialDomain, trialLaw :: LawRef
+  , trialScope :: Text, trialCases :: Int, trialFailure :: Maybe Text, trialDifference :: Maybe Text
+  } deriving (Generic,Eq,Show)
+instance ToJSON Trial where toJSON = genericToJSON (R.options "trial") { omitNothingFields = False }
+instance FromJSON Trial where parseJSON = genericParseJSON (R.options "trial")
 
 type Inputs x = [(Text,x)]
 data Cases f = Cases TrialDomain (Inputs (f Int)) (Inputs (f (f Int))) (forall a. f a -> IO (View a))

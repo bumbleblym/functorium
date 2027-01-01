@@ -17,11 +17,12 @@ import qualified Functorium.Law.Record as R
 import qualified Functorium.LawExchange as X
 import qualified Functorium.Laws as L
 import qualified Functorium.Model as C
+import qualified Functorium.Parallel as P
 import System.IO.Error (tryIOError)
 import qualified Functorium.Research as E
 import Review.Addresses
 import Review.Atlas
-import Review.Findings (carrierFacts, backings)
+import Review.Findings (carrierFacts, backings, slotClaims)
 import Review.Hash
 import Review.Interpretation
 import Review.Policy
@@ -181,7 +182,7 @@ check = do
      "Lost a carrier finding, verdict or judgement revision"
   rejected "No judgement" (carrier "y")
   let atlas = C.Atlas [] M.empty [] [] [] "" [] (toJSON ([]::[Value])) (toJSON ([]::[Value]))
-              Null [] (object ["members" .= object [],"mixed" .= ([]::[Value]),"slots" .= object []])
+              Null [] (P.Report [] M.empty M.empty M.empty [] [] [])
       extra = object ["futureFact" .= True]
       bad op = atlasFacts names atlas {C.atlasOperations = [op]}
       cls name = decodeAs (object ["$class" .= String ("class/p/M/" <> name)])
@@ -194,7 +195,18 @@ check = do
   invalid "Missing field basis" (hashed atlas {C.atlasProvisions = [extra]})
   invalid "Missing field rows" (hashed atlas {C.atlasSlices = [object ["id" .= String "fixed"]]})
   invalid "Unclassified" (bad extra)
-  invalid "Unclassified" (atlasFacts names atlas {C.atlasParallel = extra})
+  let report = C.atlasParallel atlas
+      trial = P.Trial ["m","n"] (P.TrialDomain "x" (Left 2) [] Nothing) law "Sample" 2 Nothing Nothing
+      slot = P.Slot "role" "base" "Covariant" [] "m" ["m","n"] M.empty [law] [trial] []
+      selected = slotClaims report { P.reportSlots = M.singleton "s" slot }
+  expect (selected (E.Paired "x" "test" "m" "n") == Right "law/ApplyTransformation/test")
+    "Wrong law for the selected trial"
+  rejected "Missing trial" (selected (E.Paired "y" "test" "m" "n"))
+  rejected "Missing trial" (selected (E.Paired "x" "test" "n" "m"))
+  rejected "Missing trial" (selected (E.Single "x" "test" "m"))
+  expect (case fromJSON (put "futureFact" Null (toJSON report)) :: Result P.Report of
+            Error _ -> True
+            Success _ -> False) "Unclassified parallel report field"
   invalid "Unclassified" (atlasFacts names atlas {C.atlasSlices = [extra]})
   invalid "Unclassified" (atlasFacts names atlas {C.atlasInteractions = toJSON [extra]})
   let note = N.Note "n" ident "Question?" "Explanation" "Question" "Argument" [] [] N.Headline Nothing Nothing

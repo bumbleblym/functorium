@@ -29,7 +29,7 @@ import Functorium.Law.Facts (Proposition(..), indexRecord)
 import qualified Functorium.Law.Record as R
 import qualified Functorium.Law.Source as Source
 import Functorium.Research (Journey(..), Milestone(..), Extension(..))
-import Review.Print
+import qualified Functorium.Findings as N
 import Review.Stored (Snapshot, publishedRecord)
 import System.Environment (getEnv)
 import System.Process (readProcess)
@@ -140,7 +140,7 @@ check = do
   L.RecordFiles raw batches _ _ <- L.readRecordFiles BS.readFile "src/laws"
   either fail pure (retain (priorTree,priorLog) (raw,batches))
   catalogue <- getEnv "FUNCTORIUM_CATALOGUE" >>= Source.decodeFile
-  let journey = decodeAs (get (C.findings catalogue) "journey")
+  let journey = N.publishedJourney (C.findings catalogue)
   timeline <- M.fromList . map (\line -> case words line of
     [instant,k] -> (T.pack k,T.take 10 (utc instant))
     _ -> error "Invalid Git timestamp") . lines <$> git ["rev-list","--timestamp","HEAD"]

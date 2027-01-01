@@ -6,7 +6,7 @@
 -- when the relation makes no claim about them.
 module Functorium.Research
   (Journey(..), Milestone(..), Extension(..), Corner(..), Review(..), Relation(..)
-  ,Reference(..), Counterexample(..), Definition(..), Table(..), Trial(..)) where
+  ,Reference(..), Counterexample(..), Definition(..), Table(..), Trial(..), options) where
 
 import Data.Aeson
 import Functorium.Law (presentFields)

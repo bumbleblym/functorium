@@ -105,7 +105,7 @@ data AtlasFor edge = Atlas
   , atlasInteractions :: Value
   , atlasRoundTripCases :: Value
   , atlasContextGaps :: [Value]
-  , atlasParallel :: Value
+  , atlasParallel :: Parallel.Report
   } deriving (Eq, Show, Generic)
 
 contextReport :: [Observation] -> [Superclass] -> [Relationship] -> [Value]
@@ -148,7 +148,7 @@ data Catalogue = Catalogue
   , relationships :: [Relationship]
   , comparisons :: [Comparison]
   , proposalEvidence :: H.Evidence
-  , findings :: Value
+  , findings :: Research.Publication
   , atlas :: Atlas
   } deriving (Eq, Show)
 
@@ -240,15 +240,12 @@ checkedExport inputs c = do
   let (record,cases) = inputBook inputs
   -- Check the edges against the terms themselves, independently of
   -- grouping, adapters and the per-method reverse index.
-  let row = withObject "mixed law" $ \o -> (,,) <$> o .: "left" <*> o .: "right" <*> o .: "laws"
+  let parallel = atlasParallel (atlas c)
+      published = Parallel.reportSlots parallel
       bookTerms = catalogueTerms c
       uses r = [conceptName (Class cls) <> "." <> n | Just t <- [Map.lookup r bookTerms], MethodRef cls n <- toList t]
-  published <- either (Left . Text.pack) Right $ parseEither
-    (withObject "parallel report" (.: "slots")) (atlasParallel (atlas c))
   unless (published == Parallel.slots record && not (Map.null published)) (Left "Changed operation slots")
-  mixed <- either (Left . Text.pack) Right $ parseEither
-    (withObject "parallel report" $ \o -> o .: "mixed" >>= mapM row) (atlasParallel (atlas c))
-  forM_ (mixed :: [(Text,Text,[LawRef])]) $ \(a,b,refs) ->
+  forM_ (Parallel.reportMixed parallel) $ \(Parallel.Mixed a b refs) ->
     unless (a /= b && not (null refs) && all (\r -> all (`elem` uses r) [a,b]) refs)
       (Left ("Unsupported method link " <> a <> " / " <> b))
 

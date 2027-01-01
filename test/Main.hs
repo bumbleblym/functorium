@@ -30,6 +30,7 @@ import qualified Functorium.Atlas as Atlas
 import qualified Functorium.Model as M
 import qualified Functorium.Findings as Research
 import qualified Functorium.Research as R
+import qualified Functorium.Parallel as P
 import qualified Functorium.Hierarchy as H
 import Checked hiding (Witness)
 import qualified Functorium.Normal as Search
@@ -790,41 +791,37 @@ checkCatalogue inputs catalogue = do
             Error _ -> True
             Success _ -> False
         _ -> False
+  check "unclassified fields in a parallel report or its research evidence cannot reach review" $
+    strict (atlasParallel (atlas catalogue)) && strict (findings catalogue)
   check "a new field in the journey or a review relation must be declared" $
-    case findings catalogue of
-      JSON.Object fields
-        | Just road <- KeyMap.lookup "journey" fields, Success j <- fromJSON road
-        , Just review <- KeyMap.lookup "review" fields, Success r <- fromJSON review ->
-          strict j && strict r && not (null (R.milestones j)) && not (Map.null (R.relations r)) &&
-          all strict (R.milestones j) && all strict (R.corners j) &&
-          all strict (R.relations r) && all strict (R.counterexamples r)
-      _ -> False
+    let Research.Publication r j _ _ _ _ = findings catalogue
+    in strict j && strict r && not (null (R.milestones j)) && not (Map.null (R.relations r)) &&
+       all strict (R.milestones j) && all strict (R.corners j) &&
+       all strict (R.relations r) && all strict (R.counterexamples r)
+  check "slot trials, carriers and experiments have strict published shapes" $
+    let slots = P.reportSlots (atlasParallel (atlas catalogue))
+        trials = concatMap P.slotTrials (Map.elems slots)
+        experiments = Research.publishedExperiments (findings catalogue)
+    in not (null trials) && not (null experiments) && all strict experiments && all strict slots &&
+       all (\t -> strict t && strict (P.trialDomain t)) trials
   check "a substituted release lock is rejected by the exporter" $
     checkBuild inputs catalogue { nixpkgs = Text.replicate 40 "0" } == Left "Unexpected nixpkgs revision"
   check "a finding must cite an existing claim" $
-    let bad (JSON.Object o) = JSON.Object (KeyMap.insert "cites" (toJSON ["class/Absent"::Text.Text]) o)
-        bad v = v
-        broken = case findings catalogue of
-          JSON.Object o -> JSON.Object (KeyMap.insert "notes" (case fromJSON (maybe JSON.Null id (KeyMap.lookup "notes" o)) of
-            Success (x:xs) -> toJSON (bad x:xs)
-            _ -> JSON.Null) o)
-          v -> v
+    let evidence = findings catalogue
+        broken = case Research.publishedNotes evidence of
+          x:xs -> evidence { Research.publishedNotes = x { Research.cites = ["class/Absent"] } : xs }
+          [] -> evidence
     in case checkBuild inputs catalogue { findings=broken } of
          Left err -> "Missing claim" `Text.isInfixOf` err
          _ -> False
   check "a slot without its published filler trials is rejected" $
     let a = atlas catalogue
-        wire = case atlasParallel a of
-          JSON.Object o -> JSON.Object (KeyMap.insert "slots" (JSON.object []) o)
-          v -> v
+        wire = (atlasParallel a) { P.reportSlots = Map.empty }
     in isLeft (checkBuild inputs catalogue { atlas = a { atlasParallel = wire } })
   check "an unrelated law cannot link extract and bind across slots" $
-    let bad = JSON.object ["left" JSON..= ("Comonad.extract" :: Text.Text), "right" JSON..= ("Monad.>>=" :: Text.Text),
-                           "laws" JSON..= [LawRef (ClassOwner Alt) "Associativity"]]
+    let bad = P.Mixed "Comonad.extract" "Monad.>>=" [LawRef (ClassOwner Alt) "Associativity"]
         a = atlas catalogue
-        wire = case atlasParallel a of
-          JSON.Object o -> JSON.Object (KeyMap.insert "mixed" (toJSON [bad]) o)
-          v -> v
+        wire = (atlasParallel a) { P.reportMixed = [bad] }
     in isLeft (checkBuild inputs catalogue { atlas = a { atlasParallel = wire } })
   bytes <- either (fail . Text.unpack) pure (checkedExport inputs catalogue)
   let encoded = toJSON catalogue

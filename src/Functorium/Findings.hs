@@ -1,11 +1,10 @@
 {-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
 -- | Project research notes, never upstream quotations. A note can cite
 -- an existing proposition, a method, another note or a checked experiment.
-module Functorium.Findings (research, audit, certificates, verifies, infer, Claim(..), Rule(..), Proof(..), Choice(..), Note(..), Place(..), Research(..)) where
+module Functorium.Findings (research, audit, certificates, verifies, infer, Claim(..), Rule(..), Proof(..), Choice(..), Note(..), Place(..), Research(..), Publication(..), Experiment(..)) where
 
 import Control.Monad (guard, unless, forM_)
 import Data.Aeson
-import Data.Aeson.Types (parseEither)
 import Functorium.Identifiers (classRoute)
 import Data.List (intercalate,nub,sort,stripPrefix,subsequences)
 import qualified Data.Map.Strict as M
@@ -114,7 +113,7 @@ display p = case infer p of
     steps (Cancel u q) = steps q ++ ["Cancel the common left factor " <> T.pack u]
     steps q = [T.pack (x ++ " = " ++ y) | Just (Claim _ _ x y) <- [infer q]]
 
-data Place = Headline | Child Text | ContextAt Text | Erratum | Excluded Text
+data Place = Headline | Child Text | ContextAt Text | Erratum | Excluded Text deriving (Eq,Show)
 instance FromJSON Place where
   parseJSON = withObject "placement" $ \o -> do
     k <- o .: "kind"
@@ -139,7 +138,7 @@ instance ToJSON Place where
 data Note = Note { slug :: Text, subject :: Text, headline :: Text, argument :: Text,
                    category :: Text, basis :: Text, cites :: [Text], evidence :: [Text],
                    place :: Place, statements :: Maybe [Claim], example :: Maybe Text }
-  deriving (Generic)
+  deriving (Generic,Eq,Show)
 instance FromJSON Note where parseJSON = genericParseJSON defaultOptions {rejectUnknownFields = True}
 instance ToJSON Note
 
@@ -195,17 +194,27 @@ localReview (R.Review refs rels examples fixes) = R.Review
       ["method",_,_,_,_,_] -> T.drop (T.length "method/") (citation t)
       _ -> t
 
-research :: Research -> M.Map Text Int -> Value
-research (Research items review journey) comparisons = object
-  ["review" .= localReview review, "journey" .= journey, "headComparisons" .= comparisons,
-   "notes" .= map localNote items, "derivations" .= derivations items,
-  "experiments" .= M.fromList [(k, object ["domain" .= d, "cases" .= n, "counterexample" .= f])
-                             | E.Experiment k d n f _ <- E.trials]]
+data Publication = Publication
+  { publishedReview :: R.Review, publishedJourney :: R.Journey, publishedHeadComparisons :: M.Map Text Int
+  , publishedNotes :: [Note], publishedDerivations :: M.Map Text [Text], publishedExperiments :: M.Map Text Experiment
+  } deriving (Generic,Eq,Show)
+data Experiment = Experiment
+  { experimentDomain :: Text, experimentCases :: Int, experimentCounterexample :: Maybe Text }
+  deriving (Generic,Eq,Show)
+instance ToJSON Publication where toJSON = genericToJSON (R.options "published")
+instance FromJSON Publication where parseJSON = genericParseJSON (R.options "published")
+instance ToJSON Experiment where toJSON = genericToJSON (R.options "experiment") { omitNothingFields = False }
+instance FromJSON Experiment where parseJSON = genericParseJSON (R.options "experiment")
 
-audit :: Research -> M.Map Text Int -> S.Set Text -> S.Set Text -> Value -> Either Text ()
+research :: Research -> M.Map Text Int -> Publication
+research (Research items review journey) comparisons =
+  Publication (localReview review) journey comparisons (map localNote items) (derivations items)
+    (M.fromList [(k,Experiment d n f) | E.Experiment k d n f _ <- E.trials])
+
+audit :: Research -> M.Map Text Int -> S.Set Text -> S.Set Text -> Publication -> Either Text ()
 audit inputs@(Research items _ journey) comparisons subjects claims value = do
-  rows <- either (Left . T.pack) Right $ parseEither (withObject "research" (.: "notes")) value
-  let keys = map slug rows
+  let rows = publishedNotes value
+      keys = map slug rows
       ids = S.union claims (S.fromList (map ("note/"<>) keys))
       trials = [k | E.Experiment k _ _ _ _ <- E.trials]
       allUses = concatMap evidence rows

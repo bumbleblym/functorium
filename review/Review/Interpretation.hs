@@ -97,12 +97,13 @@ verdicts = concatMap rows
       [(["carrier",toJSON (public r,h)],object ["support" .= l,"outcome" .= status])
          | (h,l,status) <- carriers]
 
-researchFacts :: Names -> (Value -> Value) -> [N.Note] -> Value -> Value -> [Fact]
-researchFacts names address notes research findings =
+researchFacts :: Names -> (Value -> Value) -> N.Publication -> Value -> [Fact]
+researchFacts names address (N.Publication _ _ heads notes proofs trials) findings =
   [(["claim",String k],normalize (without ["slug","headline","argument","place"] (toJSON n)))
     | n@(N.Note k _subject _headline _argument _category _basis _references _evidence _place _statements _example) <- notes] ++
-  [([String tag,String k],x) | tag <- ["experiments","derivations"],(k,x) <- index tag research] ++
-  [(["headComparisons",address (String k)],n) | (k,n) <- index "headComparisons" research] ++
+  [(["experiments",String k],toJSON x) | (k,x) <- M.toList trials] ++
+  [(["derivations",String k],toJSON p) | (k,p) <- M.toList proofs] ++
+  [(["headComparisons",address (String k)],toJSON n) | (k,n) <- M.toList heads] ++
   [(["finding",toJSON (family,identity (get item "id"))],
     normalize (over "sourceRefs" (sorted . items) (without ["id"] item))) |
     (family,rs) <- fields findings,item <- items rs]
@@ -163,17 +164,15 @@ project inputs wire = do
     C.Catalogue _lock packages _language _sources _sets _record _cases _trials concepts links
                 _comparisons _release research index' -> do
       let (address,method) = addresses names index'
-          sections = requireFields ["notes","journey","review","experiments","derivations","headComparisons"] research
-          notes = decodeAs (get sections "notes")
-          review = decodeAs (get sections "review")
+          N.Publication review journey _heads notes _proofs _trials = research
           (selectors,copy) = reviewRows names method review
-      findings <- findingFacts catalogue book graph comparison notes review
+      findings <- findingFacts catalogue book graph comparison
       let records = [(["package",String (C.packageName k)],String v) | (k,v) <- M.toList packages] ++
                     concatMap (uncurry conceptFacts) (M.toList concepts) ++ map relationship links ++
                     bookFacts names address book ++ verdicts comparison ++
                     atlasFacts names index' ++ arcFacts names address graph ++
-                    researchFacts names address notes sections findings ++ selectors
+                    researchFacts names address research findings ++ selectors
       semantics <- checked (records ++ counts records)
-      content <- checked (editorial notes (decodeAs (get sections "journey")) ++ copy)
+      content <- checked (editorial notes journey ++ copy)
       published <- checked (exportRows (toJSON catalogue))
       pure (M.insert "export" published (M.insert "interpretation" semantics (M.insert "content" content layers)))

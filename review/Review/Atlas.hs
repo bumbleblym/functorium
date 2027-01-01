@@ -8,6 +8,7 @@ import Data.Aeson
 import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import qualified Functorium.Model as C
+import qualified Functorium.Parallel as P
 import qualified Functorium.Hierarchy as H
 import Review.Print
 import Review.Addresses
@@ -17,7 +18,7 @@ import Review.Addresses
 addresses :: Names -> C.Atlas -> (Value -> Value,Value -> Value)
 addresses names catalogue = (address,method)
   where
-    members = index "members" (unmark (C.atlasParallel catalogue))
+    members = M.toList (fmap unmark (P.reportMembers (C.atlasParallel catalogue)))
     methods = M.fromList [(k,String (resolve names (str (get v "class")) <> "." <> str (get v "name")))
                          | (k,v) <- members]
     method x = maybe (error ("Unknown method " ++ show x)) id (M.lookup (str x) methods)
@@ -61,15 +62,15 @@ atlasFacts ns raw@(C.Atlas supers _labels _headAliases operations provisions _co
     i <- map (requireFields ["instance","members","laws","keys","unit","binary","kinds",
           "implementations","assumptions","refs","title"]) (items (unmark interactions))] ++
   [(["member",method (String label)],over "class" owner . over "operation" address . over "source" method $ m)
-    | (label,m) <- index "members" report] ++
-  [(["mixed",key [method (get link "left"),method (get link "right")]],sorted (many "laws" link))
-    | link <- map (requireFields ["left","right","laws"]) (many "mixed" report)] ++
-  concatMap slot (index "slots" report)
+    | (label,m) <- M.toList (fmap unmark members)] ++
+  [(["mixed",key [method (String a),method (String b)]],sorted (map (unmark . toJSON) laws))
+    | P.Mixed a b laws <- mixed] ++
+  concatMap slot (M.toList slots)
   where
     key = toJSON :: [Value] -> Value
     (address,method) = addresses ns raw
     owner = String . resolve ns . str
-    report = requireFields ["members","mixed","slots","bags","effects","lengths","subjects"] (unmark parallel)
+    P.Report _bags _subjects members slots _lengths mixed _effects = parallel
     slice x =
       let s = requireFields ["id","cells","rows","name","shape","boundary","charts"] x
           entry k body = (["slice",key [get s "id",k]],body)
@@ -83,9 +84,10 @@ atlasFacts ns raw@(C.Atlas supers _labels _headAliases operations provisions _co
                                   (without ["display","name","signature","term"] r)) | r <- map row (items rs)]
         _ -> error "A slice needs either cells or rows"
     slot (k,s) = (["slot",String k],normalized) :
-      [(["slot trial",key [String k,get t "law",values method (get t "methods"),get (get t "domain") "carrier"]],
-         without ["law","methods"] t) | t <- many "trials" s]
+      [(["slot trial",key [String k,unmark (toJSON law),toJSON (map (method . String) methods),String carrier]],
+         without ["law","methods"] (unmark (toJSON t))) |
+          t@(P.Trial methods (P.TrialDomain carrier _ _ _) law _ _ _ _) <- P.slotTrials s]
       where
         normalized = over "base" owner . over "fillers" (values method) . over "prototype" method
-                   . over "adapters" adapters $ without ["trials"] s
+                   . over "adapters" adapters $ without ["trials"] (unmark (toJSON s))
         adapters a = toJSON (M.fromList [(str (method (String n)),v) | (n,v) <- fields a])

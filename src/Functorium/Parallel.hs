@@ -1,7 +1,8 @@
-{-# LANGUAGE TemplateHaskell, OverloadedStrings, TypeApplications #-}
+{-# LANGUAGE DeriveGeneric, TemplateHaskell, OverloadedStrings, TypeApplications #-}
 -- | Project the typed book onto value slots, independently of the coarser
 -- operation components. A law instance is a question, never a trial.
-module Functorium.Parallel (report, displaySignature, displayTerm, measurements, memberKey, pairing, links, slots) where
+module Functorium.Parallel (report, displaySignature, displayTerm, measurements, memberKey, pairing, links, slots,
+  Report(..), Slot(..), Mixed(..), Agreement(..), Tests.Trial(..), Tests.TrialDomain(..)) where
 
 import Functorium.Signature (signatureTerm)
 import qualified Data.Map.Strict as M
@@ -11,7 +12,9 @@ import qualified Functorium.Variance as V
 import Data.Foldable (toList)
 import Data.List (nub,tails)
 import qualified Data.List.NonEmpty as NE
-import Data.Aeson (Value,object,toJSON,(.=))
+import Data.Aeson (Value,object,ToJSON(..),FromJSON(..),genericToJSON,genericParseJSON,(.=))
+import GHC.Generics (Generic)
+import qualified Functorium.Research as R
 import qualified Functorium.Slots as S
 import qualified Functorium.SlotTrials as Tests
 import Functorium.FillerTests (evaluateTrials)
@@ -160,10 +163,36 @@ composition = go []
       (Var f,[App (Var g) [_]]) -> f `elem` fs && g `elem` fs
       _ -> False
 
+-- These are the records that cross the publication boundary. Both the
+-- producer and the reviewer use the actual trial from the evaluated book.
+data Report = Report
+  { reportBags :: [Value], reportSubjects :: M.Map Text Int, reportMembers :: M.Map Text Value
+  , reportSlots :: M.Map Text Slot, reportLengths :: [Int], reportMixed :: [Mixed], reportEffects :: [Value]
+  } deriving (Generic,Eq,Show)
+data Slot = Slot
+  { slotRole :: Text, slotBase :: Text, slotVariance :: Text, slotRefines :: [Text]
+  , slotPrototype :: Text, slotFillers :: [Text], slotAdapters :: M.Map Text Text
+  , slotLaws :: [LawRef], slotTrials :: [Tests.Trial], slotAgreements :: [Agreement]
+  } deriving (Generic,Eq,Show)
+data Mixed = Mixed { mixedLeft :: Text, mixedRight :: Text, mixedLaws :: [LawRef] }
+  deriving (Generic,Eq,Show)
+data Agreement = Agreement
+  { agreementCarrier :: Text, agreementDomain :: Text, agreementCounts :: (Int,Int)
+  , agreementHolds :: Bool, agreementLaw :: LawRef }
+  deriving (Generic,Eq,Show)
+instance ToJSON Report where toJSON = genericToJSON (R.options "report")
+instance FromJSON Report where parseJSON = genericParseJSON (R.options "report")
+instance ToJSON Slot where toJSON = genericToJSON (R.options "slot")
+instance FromJSON Slot where parseJSON = genericParseJSON (R.options "slot")
+instance ToJSON Mixed where toJSON = genericToJSON (R.options "mixed")
+instance FromJSON Mixed where parseJSON = genericParseJSON (R.options "mixed")
+instance ToJSON Agreement where toJSON = genericToJSON (R.options "agreement")
+instance FromJSON Agreement where parseJSON = genericParseJSON (R.options "agreement")
+
 -- A slot has incidences with methods and observations, never instances.
 -- Its prototype determines the signature family. Tagged choices and
 -- refutations have explicit adapters, as do application and lifting.
-slots :: LawRecord -> M.Map Text Value
+slots :: LawRecord -> M.Map Text Slot
 slots record = M.fromList [(key,describeSlot n role p v methods)
   | OperationSlot n role <- claims, ProvidesSlot k c m <- claims, n==k,
     let p=(c,m), (v,methods) <- M.toList (variants p), let key = slotName n p v]
@@ -176,32 +205,24 @@ slots record = M.fromList [(key,describeSlot n role p v methods)
       | t == Tests.Tagged = Tests.Choose
       | otherwise = t
     variants p = M.fromListWith (flip (++))
-      [(Tests.variance k,[(label k,show t)]) | k <- M.keys S.signatures, Just t <- [Tests.shape k],
+      [(Tests.variance k,[(label k,Text.pack (show t))]) | k <- M.keys S.signatures, Just t <- [Tests.shape k],
                                             Just (family t)==Tests.shape p]
     slotName n p v | v == Tests.variance p = n
                    | otherwise = Text.pack (show v) <> "-" <> n
-    describeSlot n role p v methods = object
-      ["role" .= role, "base" .= n, "variance" .= show v,
-       "refines" .= [slotName n p w | w <- M.keys (variants p), w /= v, V.subsumes v w],
-       "prototype" .= (if v == Tests.variance p then label p else minimum (map fst methods)),
-       "fillers" .= map fst methods,
-       "adapters" .= M.fromList methods, "laws" .= refs,
-       "trials" .= [object ["methods" .= ms,"domain" .= d,"law" .= r,"scope" .= sc,
-                             "cases" .= size,"failure" .= bad,"difference" .= why]
-                   | Tests.Trial ms@(m:_) d r sc size bad why <- trials, m `elem` map fst methods],
-       "agreements" .= [object ["carrier" .= model,"domain" .= d,"counts" .= P.counts t,
-                                  "holds" .= P.passed t,"law" .= r]
-                       | r <- refs, [x,y] <- [[ms | (k,l,_,ms) <- Book.operationParameters,
-                                             n==k, lawName r==l]], x==y,
-                         (P.Agreement,model,d,t) <- Book.applications]]
+    describeSlot n role p v methods = Slot role n (Text.pack (show v))
+      [slotName n p w | w <- M.keys (variants p), w /= v, V.subsumes v w]
+      (if v == Tests.variance p then label p else minimum (map fst methods))
+      (map fst methods) (M.fromList methods) refs
+      [t | t@(Tests.Trial (m:_) _ _ _ _ _ _) <- trials, m `elem` map fst methods]
+      [Agreement model d (P.counts t) (P.passed t) r
+      | r <- refs, [x,y] <- [[ms | (k,l,_,ms) <- Book.operationParameters, n==k, lawName r==l]], x==y,
+        (P.Agreement,model,d,t) <- Book.applications]
       where
         refs = [r | v == Tests.variance p, r@(LawRef (SetOwner (ExternalSet target)) _) <- M.keys book,target==n]
 
-report :: LawRecord -> (Ty -> Text) -> Value
-report record key = object ["bags" .= map bag (M.toAscList groups),
-  "subjects" .= universes, "members" .= M.map describe members,
-  "slots" .= slots record, "lengths" .= S.axis,
-  "mixed" .= mixed, "effects" .= effects]
+report :: LawRecord -> (Ty -> Text) -> Report
+report record key = Report (map bag (M.toAscList groups)) universes (M.map describe members)
+                           (slots record) S.axis mixed effects
   where
     claims = proposals record
     operations = M.fromList [((c,D.methodLabel (D.MethodDecl n t)),key t) | ((t,(c,n)),_) <- methodOwners]
@@ -288,7 +309,7 @@ report record key = object ["bags" .= map bag (M.toAscList groups),
             law = book M.! ref
             replace (MethodRef k m) | (k,m) == x = MethodRef d v
             replace r = r]
-    mixed = [object ["left" .= label a,"right" .= label b,"laws" .= refs]
+    mixed = [Mixed (label a) (label b) refs
             | a:rest <- tails (M.keys mentions), b <- rest,
               S.signatures M.! a /= S.signatures M.! b, let refs = links a b, not (null refs)]
     -- Both h C and h . fmap C have result C in an identity law.

@@ -2,7 +2,7 @@
 {-# OPTIONS_GHC -Werror=incomplete-patterns #-}
 -- | Derive the findings of this edition from its typed propositions,
 -- verdicts and research selectors. The web reader has no part in review.
-module Review.Findings (Verdict, findingFacts, carrierFacts, backings) where
+module Review.Findings (Verdict, findingFacts, carrierFacts, backings, slotClaims) where
 
 import Control.Monad (unless)
 import Data.Aeson
@@ -21,7 +21,7 @@ import qualified Functorium.Laws as L
 import qualified Functorium.Model as C
 import qualified Functorium.Research as R
 import Review.Addresses (unmark)
-import Review.Print
+import qualified Functorium.Parallel as P
 
 type Verdict = (C.LawRef,C.ScopeRule,[[Text]],C.Level,[([Text],C.Level,C.Finding)])
 type Ref = (Text,Int)
@@ -146,8 +146,21 @@ carrierFacts traces verdicts = sequence
   [row (unmark (toJSON (law,h))) (carrierRefs traces law h) ["level" .= level,"status" .= status]
    | (law,_,_,_,hs) <- verdicts,(h,level,status) <- hs]
 
-findingFacts :: C.Catalogue -> X.Exchange -> H.Projection -> [Verdict] -> [N.Note] -> R.Review -> Either String Value
-findingFacts catalogue book graph verdicts notes review = do
+-- Resolve each trial against the evaluated methods at that carrier, keeping
+-- argument order. A text match on the law name alone is insufficient.
+slotClaims :: P.Report -> R.Trial -> Either String Text
+slotClaims report = selectTrial
+  where
+    results = M.fromList
+      [((carrier,C.lawName law,methods),lawId law)
+      | slot <- M.elems (P.reportSlots report)
+      , P.Trial methods (P.TrialDomain carrier _ _ _) law _ _ _ _ <- P.slotTrials slot]
+    key (R.Single h n a) = (h,n,[a])
+    key (R.Paired h n a b) = (h,n,[a,b])
+    selectTrial t = maybe (Left ("Missing trial for " ++ show t)) Right (M.lookup (key t) results)
+
+findingFacts :: C.Catalogue -> X.Exchange -> H.Projection -> [Verdict] -> Either String Value
+findingFacts catalogue book graph verdicts = do
   let missing = [k | k <- M.keys (H.assessments graph), M.notMember (Proposal k) traces]
   unless (null missing) (Left ("Missing proposal source: " ++ show missing))
   carriers <- carrierFacts traces verdicts
@@ -181,23 +194,17 @@ findingFacts catalogue book graph verdicts notes review = do
       `S.intersection` S.fromList [r | t@(F.Row (F.LawAt r _ _) _ _ _) <- rows,
                                   Just report <- [F.agreement versions t],report /= F.NotReproduced]
     shapes = S.fromList [lawId r | L.Report r _ _ _ _ _ _ <- X.shapeTrials book]
-    slots = M.fromList [((str (get (get t "domain") "carrier"),C.lawName r, map str (many "methods" t)),lawId r)
-                        | (_,s) <- index "slots" (C.atlasParallel (C.atlas catalogue)),t <- many "trials" s,
-                          let r = decodeAs (get t "law")]
-    trial (R.Single h n a) = (h,n,[a])
-    trial (R.Paired h n a b) = (h,n,[a,b])
-    exhibits = M.fromList (index "experiments" (C.findings catalogue))
-    proofs = M.fromList (index "derivations" (C.findings catalogue))
+    N.Publication review _journey _counts notes proofs exhibits = C.findings catalogue
+    trial = slotClaims (C.atlasParallel (C.atlas catalogue))
     note n = do
-      tested <- traverse (\t -> maybe (Left ("Missing trial for " ++ show t)) Right (M.lookup (trial t) slots))
-                        (list n R.trials)
+      tested <- traverse trial (list n R.trials)
       let key = N.slug n
           kind = case N.place n of N.Erratum -> "ClassErratum"; _ -> N.category n
           positions = map cite (list n R.positions)
           models = maybeToList (select n R.modelsFor)
           claims = S.toList . S.fromList $ N.cites n ++ laws n ++ tested ++ positions ++ models ++
                    M.findWithDefault [] key contexts
-          status | maybe False (not . null . items) (M.lookup key proofs) = "Proved"
+          status | maybe False (not . null) (M.lookup key proofs) = "Proved"
                  | any (`M.member` exhibits) (N.evidence n) || not (null (laws n ++ tested ++ models)) ||
                    any (`S.member` shapes) positions || select n R.axes == Just True = "Checked"
                  | N.basis n == "Argument" = "Argued"
