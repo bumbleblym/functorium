@@ -49,7 +49,9 @@ export function writeReview(output,range) {
   else totals.push('','The range diff is empty.')
 
   const commits = steps.map(({rev,verdict},i) => {
-    const diff = patches[i] ? '```diff\n'+patches[i]+'```' : 'The commit diff is empty.'
+    const width = Array.from(patches[i].matchAll(/`+/g)).reduce((n,[ticks])=>Math.max(n,ticks.length+1),3)
+    const fence = '`'.repeat(width)
+    const diff = patches[i] ? fence+'diff\n'+patches[i]+fence : 'The commit diff is empty.'
     return '### `'+rev+'` '+verdict+'\n\n'+diff+'\n'
   })
   const report = [...title,...commits,...totals].join('\n')+'\n'

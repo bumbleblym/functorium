@@ -60,6 +60,13 @@ try {
     assert.equal(read('candidate/'+layer+'.txt'),text)
   }
 
+  // A diff can contain Markdown, including the review's own delimiter.
+  const fence = '`'.repeat(5)
+  const embedded = writeReview(output,review([{...base,interpretation:fence+'\n'},'interpretation']))
+  const delimiter = embedded.match(/^(`+)diff$/m)[1]
+  assert(delimiter.length > fence.length)
+  assert(embedded.includes('+'+fence+'\n'+delimiter+'\n'))
+
   // The Actions summary has a byte budget. The downloadable review stays complete.
   const large = 'Δ'.repeat(1<<19)+'\n'
   const brief = writeReview(output,review([{...base,interpretation:large},'interpretation']))
