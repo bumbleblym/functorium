@@ -146,6 +146,15 @@ check = do
               Null [] (object ["members" .= object [],"mixed" .= ([]::[Value]),"slots" .= object []])
       extra = object ["futureFact" .= True]
       bad op = atlasFacts names atlas {C.atlasOperations = [op]}
+      cls name = decodeAs (object ["$class" .= String ("class/p/M/" <> name)])
+      superclass = C.Superclass (cls "Parent") (cls "Unzip") "constraint" [] [] True
+      withEdge edge = atlasFingerprint atlas {C.atlasSuperclasses = [edge]}
+      hashed a' = [(["fingerprint"],atlasFingerprint a')]
+  expect (withEdge superclass /= atlasFingerprint atlas &&
+          withEdge superclass /= withEdge superclass {C.superclass = cls "Other"})
+    "A prerequisite was dropped from the edition hash"
+  invalid "Missing field basis" (hashed atlas {C.atlasProvisions = [extra]})
+  invalid "Missing field rows" (hashed atlas {C.atlasSlices = [object ["id" .= String "fixed"]]})
   invalid "Unclassified" (bad extra)
   invalid "Unclassified" (atlasFacts names atlas {C.atlasParallel = extra})
   invalid "Unclassified" (atlasFacts names atlas {C.atlasSlices = [extra]})

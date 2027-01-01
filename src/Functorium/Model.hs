@@ -8,7 +8,7 @@
 module Functorium.Model
   ( Catalogue (..), checkBuild, checkedExport, headComparisons, lawAssessment, hierarchy
   , ClassId (..), PresentationId (..), ConceptId (..), conceptName, conceptKey, packageName
-  , publication, Atlas (..), Superclass (..), contextReport
+  , publication, catalogueJSON, Atlas, AtlasFor (..), Superclass (..), contextReport
   , Package (..), Concept (..), Source (..), Documentation, DocumentationFor (..)
   , module Functorium.Law
   , Instance (..), Example (..), Relationship (..), Basis (..), Comparison (..)
@@ -91,8 +91,10 @@ data Comparison = Comparison { left :: ConceptId, right :: ConceptId, text :: Te
   deriving (Eq, Show, Generic)
 
 -- | Keep the hierarchy typed for Haskell clients of the decoded catalogue.
-data Atlas = Atlas
-  { atlasSuperclasses :: [Superclass]
+type Atlas = AtlasFor Superclass
+
+data AtlasFor edge = Atlas
+  { atlasSuperclasses :: [edge]
   , atlasNamedHeads :: Map Text Value
   , atlasCounterexampleHeads :: [([Text],[Text])]
   , atlasOperations :: [Value]
@@ -129,8 +131,8 @@ atlasOptions = defaultOptions { fieldLabelModifier = lowerFirst . drop (length (
     lowerFirst (x:xs) = toLower x : xs
     lowerFirst [] = []
 
-instance ToJSON Atlas where toJSON = genericToJSON atlasOptions
-instance FromJSON Atlas where parseJSON = genericParseJSON atlasOptions
+instance ToJSON edge => ToJSON (AtlasFor edge) where toJSON = genericToJSON atlasOptions
+instance FromJSON edge => FromJSON (AtlasFor edge) where parseJSON = genericParseJSON atlasOptions
 
 -- | A complete catalogue. The maps are indexed by stable IDs.
 data Catalogue = Catalogue
@@ -195,14 +197,22 @@ creditFor record owner f = case nub
 -- presentation references and the laws themselves have other owners.
 -- A public anchor can keep its historic spelling through a change to
 -- the identifier convention. Neither is the occurrence under the module.
-teaching :: ConceptId -> Concept -> (Text,Value)
-teaching ident c = (conceptKey ident,object $
+type ClassMaterial = Documentation -> (Value,Value)
+
+complete :: ClassMaterial
+complete d = (toJSON (definition d),toJSON (instances d))
+
+teaching :: ClassMaterial -> ConceptId -> Concept -> (Text,Value)
+teaching material ident c = (conceptKey ident,object $
   [ "anchor" .= anchor, "kind" .= String (case c of Typeclass{} -> "class"; Presentation{} -> "presentation")
   , "operations" .= operations d, "description" .= description d
-  , "definition" .= definition d, "alternative" .= alternative d
-  , "instances" .= instances d, "example" .= example d, "detail" .= detail d ] ++ metadata)
+  , "definition" .= declaration, "alternative" .= alternative d
+  , "instances" .= examples, "example" .= example d, "detail" .= detail d ] ++ metadata)
   where
     d = documentation c
+    (declaration,examples) = case c of
+      Typeclass{} -> material d
+      Presentation{} -> complete d
     (anchor,metadata) = case c of
       Typeclass {occurrence=occ,classAnchor=k,inferredBinders=bs} ->
         (k,["occurrence" .= occ,"inferredBinders" .= bs])
@@ -332,13 +342,18 @@ hierarchy c = do
     (Map.fromList [(k,t) | (k,_,t,b) <- methods, b == ("declared" :: Text)]) nodeIds parents
 
 instance ToJSON Catalogue where
-  toJSON c = object
+  toJSON = catalogueJSON complete toJSON
+
+-- | One encoder for the complete publication and its semantic fingerprint.
+-- Only the compiler-dependent parts have alternate representations.
+catalogueJSON :: ClassMaterial -> (Atlas -> Value) -> Catalogue -> Value
+catalogueJSON material renderAtlas c = object
     [ "nixpkgs" .= nixpkgs c, "packages" .= packages c
     , "hierarchy" .= object ["evidence" .= proposalEvidence c, "projection" .= either (const Null) toJSON (hierarchy c)]
     , "lawAssessment" .= either (const Null) (projection (language c)) (lawAssessment c)
     , "lawBook" .= encodeBook (language c) (lawSources c) (lawRecord c) (lawCases c) (trialCoverage c) (lawGroups c)
-    , "concepts" .= Map.fromList (map (uncurry teaching) (Map.toList (concepts c))), "relationships" .= relationships c
-    , "comparisons" .= comparisons c, "findings" .= findings c, "atlas" .= atlas c ]
+    , "concepts" .= Map.fromList (map (uncurry (teaching material)) (Map.toList (concepts c))), "relationships" .= relationships c
+    , "comparisons" .= comparisons c, "findings" .= findings c, "atlas" .= renderAtlas (atlas c) ]
 
 instance FromJSON Catalogue where
   parseJSON = withObject "catalogue" $ \o -> do

@@ -2,9 +2,9 @@
 
 -- | One node per component. Coordinates belong to occurrences of a node,
 -- so a shared operation can have several cells, or none at all.
-module Functorium.Atlas (atlas) where
+module Functorium.Atlas (atlas, entryId, provisionBasis, sliceRows) where
 
-import Data.Aeson (Value, object, toJSON, (.=))
+import Data.Aeson (Key, Value, object, toJSON, (.=))
 import Data.List (nub, nubBy, sortOn)
 import Data.Foldable (toList)
 import qualified Data.Map.Strict as Map
@@ -26,6 +26,13 @@ import qualified Functorium.Shapes as S
 import Functorium.Ty (Binder (..), Kind (..), Ty (..), Head (..), Former (Fun), nameText, renderTy, splitUniversal)
 import Functorium.Universe (universe)
 import qualified Functorium.Variance as V
+
+-- These three fields of the open atlas payloads also govern which
+-- entries are inferred and how public operations are ordered.
+entryId, provisionBasis, sliceRows :: Key
+entryId = "id"
+provisionBasis = "basis"
+sliceRows = "rows"
 
 component :: Ty -> Int
 component = (seedComponents catalogueIndex Map.!)
@@ -65,7 +72,7 @@ provisionEdges =
     edge c basis name t args
       | length parameters /= length args = error ("wrong owner arity for " ++ Text.unpack name)
       | otherwise = object $
-          ["class" .= c, "operation" .= key t, "basis" .= basis,
+          ["class" .= c, "operation" .= key t, provisionBasis .= basis,
            "display" .= renderTy named, "term" .= signatureTerm t,
            "witness" .= name, "signature" .= display t,
            "owner" .= Map.fromList (zip parameters args)] ++
@@ -97,7 +104,7 @@ data Priority = Direct | Conversion | Structural | BaseMapping | Coordinate
 nodes :: Docs -> [Value]
 -- Component numbers depend on the ordering of the internal type constructors.
 -- Public operation addresses survive changes in that representation.
-nodes docs = [object ["id" .= k,"name" .= name,"signature" .= text,"term" .= signatureTerm ty]
+nodes docs = [object [entryId .= k,"name" .= name,"signature" .= text,"term" .= signatureTerm ty]
              | (i,k) <- sortOn snd (Map.toList keys), let (_,name,ty,text) = names Map.! i]
   where
     names = Map.fromListWith min $
@@ -155,7 +162,7 @@ membersAt t = nub [Parallel.memberKey (D.classLabel c) (short c n)
 
 cell :: Operation -> Value
 cell op = object $
-  [ "id" .= E.operationId op
+  [ entryId .= E.operationId op
   , "operation" .= key (operationTy op), "unit" .= key (unitTy op)
   , "methods" .= membersAt (operationTy op), "unitMethods" .= membersAt (unitTy op)
   , "mirror" .= E.operationId (E.flipAxis E.OperationalChart E.Y op)
@@ -177,7 +184,7 @@ chart system = object ["coordinates" .= coordinates, "flips" .= flips]
 
 slices :: Docs -> [Value]
 slices docs = object
-  [ "id" .= S.sliceId S.Cube, "name" .= fst (description S.Cube)
+  [ entryId .= S.sliceId S.Cube, "name" .= fst (description S.Cube)
   , "cells" .= map cell binaryOperations
   , "charts" .= object ["operational" .= chart E.OperationalChart,"categorical" .= chart E.CategoricalChart]
   ] : [table tab | tab <- universe, tab /= S.Cube]
@@ -195,8 +202,8 @@ slices docs = object
     boundary S.Fixed = "The index k and constant e are independent of a. The reader returns a and the list contains a directly. Keyed lists, NonEmpty and contravariant representations have different shapes."
     boundary _ = ""
     table tab = object $
-      ["id" .= s,"name" .= name,"shape" .= shape,
-       "rows" .= [object ["operation" .= key (source r),"name" .= title r,
+      [entryId .= s,"name" .= name,"shape" .= shape,
+       sliceRows .= [object ["operation" .= key (source r),"name" .= title r,
                           "direction" .= direction r,"strong" .= strong docs r,
                           "requires" .= requires (coordinate r),
                           "display" .= printed r, "signature" .= display (coordinate r), "term" .= signatureTerm (coordinate r)]

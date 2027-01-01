@@ -17,12 +17,9 @@ export function semanticHash(path) {
     c.definition = c.definition.split('\n').filter(line => /^  (type |\w+ = )/.test(line))
     c.instances = c.instances.filter(i => i.description).map(i => [i.key, i.description])
   }
-  // The version-specific prerequisite paths are checked by test/model.mjs.
+  // Pin every prerequisite, independently of how GHC prints it.
   const { atlas } = catalogue
-  atlas.superclasses = atlas.superclasses.flatMap(r => {
-    if (['Unzip', 'Semialign', 'WitherableWithIndex'].includes(r.subclass)) return []
-    return [[r.superclass, r.subclass]]
-  })
+  atlas.superclasses = atlas.superclasses.map(r => [r.superclass, r.subclass])
   // Pin the public node names, keys and signatures in stable key order.
   // Check declared provisions and inferred rows independently against GHC.
   atlas.operations.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
