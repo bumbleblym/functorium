@@ -48,8 +48,14 @@ re-export, and the exact UTF-8 window. Equal words at different sites
 remain distinguishable. A new edition gets a new record. Retain earlier
 editions in the archive with their original addresses. A changed window
 invalidates the link and identifies the judgements needing review.
-The [source check](nix/source-check.py) verifies package windows against
-the locked sources. External quotations are reviewed at their pins.
+The [source check](nix/source-check.py) reads the locked package sources.
+[External review](nix/external.py) reads pinned papers, issues, comments
+and repository files. Each checks the passage at its line and hashes
+the surrounding lines against the [reviewed windows](nix/windows.json).
+A changed qualification can send a judgement back for review while its
+quotation remains verbatim. A stale source leaves the last reviewed
+claim intact. The report identifies each affected address. Neither
+check can rewrite the evidence or the release.
 
 ### Judgements
 
@@ -78,6 +84,16 @@ recover every attribution, reference and coverage note. The
 recovers the original inline reading, including all verbatim fields and
 dispositions. The migration date identifies the transfer of custody.
 Individual reviewers of the original judgements were unrecorded.
+For inherited decisions [Git history](test/judgement_dates.py) supplies
+the earliest commit and UTC time attesting the same words, subject and
+complete judgement. This dates the evidence available to us. Every
+subsequent decision names its judge and records its own UTC time.
+
+A public reference pairs the first 16 hexadecimal digits of the
+passage address with the active judgement revision. The build rejects
+ambiguous abbreviations before export. Corrections in the stored log
+cite the full address. A finding follows its cited laws and proposals
+to these references. Inserting an earlier passage cannot redirect them.
 
 ### Interpretation
 
@@ -151,7 +167,11 @@ In [Evidence](#evidence) · Next [Instance inventory](#instance-inventory)
 
 GHC determines which class a method belongs to, the scope of its
 parameters and the prerequisites of the dictionary. Re-exports preserve
-identity. Unrelated declarations can share a short name.
+identity. A class head carries its compiler identity. Grouping the
+quoted classes by occurrence reveals which ones need a namespace.
+An export key, a link anchor and a base name serve distinct purposes.
+A reader can follow a link and print a declaration without splitting
+a name. The class page shows inferred kind binders in braces.
 
 Superclass and instance constraints share a scope of local binders and
 premises. Class identities distinguish homonyms. GHC supplies the
@@ -174,8 +194,9 @@ In [Evidence](#evidence) · Previous [Declarations](#declarations) · Next [Sign
 
 Discovery includes the exposed modules of the selected packages and
 their dependency closure, identified by structured unit and module
-records. Its result must be independent of import
-order. Completeness is relative to that environment.
+records. Cabal reads the evidence dependencies. GHC's package
+database supplies package names, installed units, dependencies and
+exposed modules. Discovery must be independent of import order. Completeness is relative to that environment.
 
 Public heads identify constructors by exported names and preserve
 argument order and variable sharing. A head without a public spelling
@@ -401,7 +422,10 @@ tree directly into the standalone Polaris article.
 Each distinct operation type travels once in the shared page data.
 Operations, provisions, method bags and slice entries refer to it by
 index. Unpacking must reproduce the complete published type trees,
-including the units and all local binders.
+including the units and all local binders. Comparisons follow the
+arrow structure and class predicates in those terms. The catalogue
+orders operations by public identity. Decoding and encoding the same
+release must recover identical bytes.
 
 The initial route determines which renderers load. A direct Frontier
 visit loads its complete reading and leaves the cube, hierarchy layout

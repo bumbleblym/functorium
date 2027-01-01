@@ -120,7 +120,11 @@ The [record history check](test/record_history.py) migrates the original
 reading from Git, reverses the migration and checks both layers for
 edits. Controls change a quote, delete a statement and fork a revision.
 The separate [source check](test/sources.py) can identify a moved passage
-at a new package version even when the library builds. Vary the passage,
+at a new package version even when the library builds. A control
+keeps the exact quote on the same line while changing the adjacent
+qualification. The [external check](nix/external.py) also changes a
+comment target and substitutes a paper. These reports run with the
+independent Linux checks. Vary the passage,
 its quoted span, the rendering and the printed law independently. Check
 that disagreements require an explanation. The reviewer's explanation
 itself remains a human judgement.

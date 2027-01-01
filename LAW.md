@@ -75,8 +75,24 @@ file, include the repository, full revision and path. Identify a paper
 by DOI or versioned arXiv identifier and a retrieved page by URL and
 retrieval date, with an archive link when available. Keep the SHA-256 of
 the reviewed bytes for papers and pages. Review these quotations directly
-when a pin changes. Keep page, section or equation locators separate from
-the citation, so all passages share the same edition.
+when a pin changes. Keep page, section, file, issue, comment or
+equation locators separate from the citation. For a GitHub comment use
+its numeric comment ID or its permalink with the issue comment fragment.
+
+Run the package and network checks separately.
+
+```sh
+nix build .#sources -L -o result-sources
+cat result-sources
+nix develop .#sources -c python3 -B nix/external.py
+```
+
+An `awaitingReview` entry identifies the affected passage. Read the
+surrounding lines again. Only after review, add the accepted context
+digest to the [window index](nix/windows.json). The network check can
+print observed digests with `--observed`. For a package use the same
+option on [source-check.py](nix/source-check.py) with the record and
+the package source manifest as inputs. Neither command edits the index.
 
 ## Review each assertion
 
@@ -94,7 +110,10 @@ preserve the edition and place each quote under its subject. Use
 identify the quote at its site. Retain the earlier edition in the archive
 when upgrading a source. Append a review in the
 [judgement log](src/laws/judgements.json) with your name, date and
-reason. To revise an interpretation, cite the passage address and set
+reason. Give each judgement its own `recorded` receipt with kind
+`judged` and the pair of reviewer name and UTC timestamp. Reserve
+repository receipts for the historical transfer. To revise an
+interpretation, cite the passage address and set
 `supersedes` to its current revision. Supply the complete replacement
 judgement, including the statements you intend to keep.
 
@@ -104,7 +123,9 @@ For instance, fixed-point equations can describe solutions for `some` and
 `many`. Saying *least* solution also needs an order. Explain any deliberate
 omission and any boundary the logic imposes.
 
-For each quotation linked to a law, keep the three forms together.
+For each link store `excerpt` as a zero-based start and a positive
+length in Unicode code points within the passage. Keep the reasons
+with it. The build derives three forms for the reader.
 
 * **Raw** is a nonempty substring quoting the equation, or the passage itself
   when the source uses prose.
@@ -197,8 +218,8 @@ the first difference at every tested head. An unobserved case remains unknown.
 In [Reviewing the law book](#reviewing-the-law-book) · Previous [Record the verdict](#record-the-verdict) · Next [Verify the changes](#verify-the-changes)
 
 Keep the published local reading intact. Append the full correction on
-a later day and set `supersedes` to the one-based position of the latest
-entry in that chain. Only the active revision contributes conclusions.
+a later day and set `supersedes` to the full passage address of the
+latest entry in that chain. Only the active revision contributes conclusions.
 A correction to other claims in an introduction preserves the introduction.
 
 Give each introduction its own date and preserve it through renames.
