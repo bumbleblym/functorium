@@ -29,16 +29,39 @@ let
       export SSL_CERT_FILE="$TMPDIR/roots.crt"
     fi
   '';
+  digest = "841ebda5649d42aefb15eabffc661acb7065926aa49e436d66cfb631fb958c71";
+  file = "external-editions.json";
+  collect = pkgs.writeShellScript "collect-editions" ''
+    exec ${pkgs.python3.withPackages (p: [ p.pymupdf ])}/bin/python -B ${scripts}/external.py \
+      --bundle ${pkgs.writeText "documents.json" (builtins.toJSON documents)}
+  '';
+  verifyEdition = ''
+    if [[ "$stored" != "$expected" ]]; then
+      echo "Source edition changed. Expected $expected, got $stored" >&2
+      exit 1
+    fi
+  '';
+  # A hosted runner may trust issuers absent from the sandbox. Fetch
+  # with the same interpreter and check the exact fixed-output path.
+  fetch = pkgs.writeShellScriptBin "fetch-editions" ''
+    set -eu
+    expected=$(nix-store --print-fixed-path sha256 ${digest} ${file})
+    if nix-store --check-validity "$expected" 2>/dev/null; then exit 0; fi
+    dir=$(mktemp -d)
+    trap 'rm -rf "$dir"' EXIT
+    ${collect} > "$dir/${file}"
+    stored=$(nix-store --add-fixed sha256 "$dir/${file}")
+    ${verifyEdition}
+  '';
   # Only pinned texts enter the locator. Live checks fetch the sources
   # again and compare the reviewed windows independently.
-  external = pkgs.runCommand "external-editions.json" {
-    nativeBuildInputs = [ (pkgs.python3.withPackages (p: [ p.pymupdf ])) ];
+  external = pkgs.runCommand file {
     impureEnvVars = lib.fetchers.proxyImpureEnvVars;
     outputHashAlgo = "sha256";
-    outputHash = "841ebda5649d42aefb15eabffc661acb7065926aa49e436d66cfb631fb958c71";
+    outputHash = digest;
   } ''
     ${certificates}
-    python -B ${scripts}/external.py --bundle ${pkgs.writeText "documents.json" (builtins.toJSON documents)} > "$out"
+    ${collect} > "$out"
   '';
   locate = pkgs.writeShellScript "locate-readings" ''
     export PATH=${reader}/bin:$PATH
@@ -47,7 +70,7 @@ let
   '';
 in pkgs.runCommand "functorium-source-check" {
   nativeBuildInputs = [ pkgs.python3 reader ];
-  passthru = { inherit reader locate external; };
+  passthru = { inherit reader locate external fetch; };
   inherit projectVersion;
 } ''
   # A daemon can pass a host path that is not mounted in the sandbox.
@@ -55,6 +78,12 @@ in pkgs.runCommand "functorium-source-check" {
     ${certificates}
     test -s "$SSL_CERT_FILE"
   )
+  # Adding a changed file to the store succeeds but gives another path.
+  ( expected=pinned; stored=pinned; ${verifyEdition} )
+  if ( expected=pinned; stored=changed; ${verifyEdition} ) 2>/dev/null; then
+    echo "Accepted an unpinned external edition" >&2
+    exit 1
+  fi
   mkdir nix
   cp ${./windows.json} nix/windows.json
   cp ${./windows.py} nix/windows.py

@@ -87,7 +87,10 @@ its numeric comment ID or its permalink with the issue comment fragment.
 The [Nix source inputs](nix/sources.nix) pin the selected external texts
 together by digest. An edition change needs review of the text and a
 matching digest for `sources.external`. The splice locates the quotations
-without network access. The live network check fetches the texts again.
+without network access. When the network needs the host’s trust roots,
+`nix run .#sources.fetch` populates that same fixed-output store path using
+the host connection. CI does this before the native build. The live network
+check fetches the texts again.
 
 Run the package and network checks separately.
 
