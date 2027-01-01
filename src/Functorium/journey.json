@@ -213,7 +213,282 @@
       "introduced": [
         "Product and Sum",
         "One and Zero as their units"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "web/labels.js",
+            "marker": "export function labelPosition("
+          },
+          "summary": "Labels follow the projected cube and compass as they turn.",
+          "revision": "2c3060935fdb1f93fcabc2892e1a2bde6fae4986",
+          "date": "2026-12-21",
+          "changed": [
+            "ARCHITECTURE.md",
+            "README.md",
+            "test/browser.html",
+            "test/camera.mjs",
+            "web/camera.js",
+            "web/labels.js",
+            "web/operations.css",
+            "web/operations.js",
+            "web/space.js"
+          ],
+          "entities": {
+            "web/camera.js": {
+              "setupCamera": 35
+            },
+            "web/labels.js": {
+              "labelPosition": 5,
+              "smoothstep": 16,
+              "labelOpacity": 23,
+              "textSize": 28
+            },
+            "web/operations.js": {
+              "setupOperations": 50
+            },
+            "web/space.js": {
+              "projectSpace": 108
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/space.js",
+            "marker": "export function markerFrame"
+          },
+          "summary": "Switching charts moves each operation to its new coordinates on the same cube.",
+          "revision": "b4ce068f78db1848a2ab3a4eaf29da694388823b",
+          "date": "2026-12-21",
+          "changed": [
+            "ARCHITECTURE.md",
+            "README.md",
+            "test/browser.html",
+            "test/camera.mjs",
+            "web/operations.css",
+            "web/operations.js",
+            "web/space.js"
+          ],
+          "entities": {
+            "web/operations.js": {
+              "setupOperations": 50
+            },
+            "web/space.js": {
+              "chart": 29,
+              "markerFrame": 114,
+              "projectSpace": 133
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/space.js",
+            "marker": "export function eversion"
+          },
+          "summary": "Rotating through the fourth dimension brings the opposite cube into view.",
+          "revision": "1a0e7141c5e73fcfdcc9d1cbfc79b25d4c0e6e5f",
+          "date": "2026-12-21",
+          "changed": [
+            "ARCHITECTURE.md",
+            "README.md",
+            "test/browser.html",
+            "test/camera.mjs",
+            "test/operations.mjs",
+            "web/camera.js",
+            "web/operations.js",
+            "web/space.js"
+          ],
+          "entities": {
+            "web/camera.js": {
+              "setupCamera": 35
+            },
+            "web/operations.js": {
+              "setupOperations": 51
+            },
+            "web/space.js": {
+              "eversion": 88,
+              "projectSpace": 121
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/operations.js",
+            "marker": "function switchTiming()"
+          },
+          "summary": "The chart and projection controls share a toolbar.",
+          "revision": "71aa4064c524e7a111e7b84b541e4d5867bef5f7",
+          "date": "2026-12-22",
+          "changed": [
+            "ARCHITECTURE.md",
+            "test/browser.html",
+            "web/index.html",
+            "web/operations.css",
+            "web/operations.js"
+          ],
+          "entities": {
+            "web/operations.js": {
+              "setupOperations": 100
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/drum.js",
+            "marker": "export function setupDrum("
+          },
+          "summary": "Turning the drum switches between operational and categorical coordinates.",
+          "revision": "dae073368c9ad5fdd596f2b91c2a466c1cff3d0d",
+          "date": "2026-12-22",
+          "changed": [
+            "ARCHITECTURE.md",
+            "build.mjs",
+            "test/browser.html",
+            "test/render.py",
+            "test/serve.py",
+            "web/drum.js",
+            "web/edges.js",
+            "web/index.html",
+            "web/operations.css",
+            "web/operations.js",
+            "web/surfaces.js"
+          ],
+          "entities": {
+            "web/drum.js": {
+              "systemAt": 5,
+              "wrap": 6,
+              "field": 8,
+              "headings": 16,
+              "facet": 19,
+              "setupDrum": 33
+            },
+            "web/edges.js": {
+              "setupEdges": 244
+            },
+            "web/operations.js": {
+              "setupOperations": 71
+            },
+            "web/surfaces.js": {
+              "paintFaces": 123
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/coordinates.js",
+            "marker": "export function setupAxisLinks"
+          },
+          "summary": "The compass and coordinate controls highlight each other.",
+          "revision": "a8ff5bc696c82a44cef428340c0273d0e9913a9f",
+          "date": "2026-12-22",
+          "changed": [
+            "test/render.py",
+            "web/camera.js",
+            "web/coordinates.js",
+            "web/operations.css",
+            "web/operations.js"
+          ],
+          "entities": {
+            "web/camera.js": {
+              "setupCamera": 127
+            },
+            "web/coordinates.js": {
+              "setupCoordinates": 80,
+              "setupAxisLinks": 313
+            },
+            "web/operations.js": {
+              "setupOperations": 68
+            }
+          }
+        }
       ]
+    },
+    {
+      "id": "keystone",
+      "title": "Keystone",
+      "summary": "Kinds tell us which arguments a type former accepts. Writing types as normal products of powers gives a curried function and its uncurried form the same structural key.",
+      "reached": true,
+      "requires": [
+        "foundry"
+      ],
+      "unlocks": [],
+      "first": {
+        "path": "src/Functorium/Normal.hs",
+        "marker": "newtype Normal = Normal [Power]"
+      },
+      "introduced": [
+        "Kinds for type formers",
+        "a → b → c and (a, b) → c"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/Functorium/Term.hs",
+            "marker": "formerKind :: Former -> Kind"
+          },
+          "summary": "The kind of a function arrow tracks its contravariant input and covariant output.",
+          "revision": "187183f7f3784e9a834318674445f3c1d5d631d9",
+          "date": "2026-12-23",
+          "changed": [
+            "ARCHITECTURE.md",
+            "src/Functorium/Term.hs",
+            "test/Main.hs"
+          ],
+          "entities": {
+            "src/Functorium/Term.hs": {
+              "subkind": 43,
+              "formerKind": 54
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "src/Functorium/Term.hs",
+            "marker": "kindOf :: [Binder] -> Term -> Either KindError Kind"
+          },
+          "summary": "The catalogue checks the kind of each argument before applying a type former.",
+          "revision": "6042093d6243634ddd85f84f4a4068d24e8d9fa7",
+          "date": "2026-12-23",
+          "changed": [
+            "ARCHITECTURE.md",
+            "src/Functorium/Term.hs",
+            "test/Main.hs"
+          ],
+          "entities": {
+            "src/Functorium/Term.hs": {
+              "KindError": 62,
+              "kindOf": 71
+            }
+          }
+        }
+      ],
+      "revision": "59b40c1553b01ecf26b7554590876ebf07df3695",
+      "date": "2026-12-23",
+      "changed": [
+        "ARCHITECTURE.md",
+        "functorium.cabal",
+        "src/Functorium/Normal.hs",
+        "src/Functorium/Term.hs",
+        "test/Main.hs"
+      ],
+      "entities": {
+        "src/Functorium/Normal.hs": {
+          "Normal": 11,
+          "Power": 14,
+          "Atom": 16,
+          "one": 19,
+          "atom": 22,
+          "productOf": 26,
+          "needed": 34,
+          "summands": 40,
+          "sumOf": 45,
+          "cases": 52,
+          "normalise": 62
+        },
+        "src/Functorium/Term.hs": {
+          "Variable": 11
+        }
+      }
     },
     {
       "id": "rosetta",
@@ -221,7 +496,8 @@
       "summary": "Methods with different signatures can express the same operation. The Atlas groups them when it can convert each signature to the other.",
       "reached": true,
       "requires": [
-        "tesseract"
+        "tesseract",
+        "keystone"
       ],
       "unlocks": [],
       "first": {
@@ -305,6 +581,167 @@
       "introduced": [
         "Functor and Contravariant signatures",
         "Invariant changes of representation"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/Functorium/Atlas.hs",
+            "marker": "module Functorium.Atlas (atlas)"
+          },
+          "summary": "The Atlas groups interchangeable methods across charts.",
+          "revision": "0144046dd7e7bdbd056c01756dbb7610ff52b548",
+          "date": "2026-12-25",
+          "changed": [
+            "ARCHITECTURE.md",
+            "DESIGN.md",
+            "README.md",
+            "REDUCTION.md",
+            "TESTING.md",
+            "build.mjs",
+            "cabal.project",
+            "catalogue.mjs",
+            "check.mjs",
+            "flake.nix",
+            "functorium.cabal",
+            "package.json",
+            "src/Functorium/Atlas.hs",
+            "src/Functorium/Catalogue.hs",
+            "src/Functorium/Evidence.hs",
+            "src/Functorium/Interactions.hs",
+            "src/Functorium/Model.hs",
+            "src/Functorium/Shapes.hs",
+            "src/core/Functorium/Normal.hs",
+            "src/evidence/Functorium/SignatureIndex.hs",
+            "src/evidence/Functorium/SignatureIndex/Compile.hs",
+            "test/Signatures.hs",
+            "test/atlas.mjs",
+            "test/browser.html",
+            "test/catalogue.sha256",
+            "test/evidence/Check.hs",
+            "test/evidence/Derivation.hs",
+            "test/evidence/Main.hs",
+            "test/render.py",
+            "web/app.js",
+            "web/atlas.css",
+            "web/atlas.js",
+            "web/data.js",
+            "web/index.html",
+            "web/model.js",
+            "web/operations.js",
+            "web/space.js",
+            "web/study.js",
+            "web/style.css"
+          ],
+          "entities": {
+            "build.mjs": {
+              "buildFrontend": 3
+            },
+            "catalogue.mjs": {
+              "generateData": 37
+            },
+            "src/Functorium/Atlas.hs": {
+              "import": 7,
+              "component": 20,
+              "Method": 23,
+              "methods": 25,
+              "keys": 30,
+              "key": 37,
+              "display": 40,
+              "provisionEdges": 45,
+              "Row": 55,
+              "rows": 57,
+              "nodes": 62,
+              "cell": 78,
+              "chart": 88,
+              "slices": 101,
+              "atlas": 125
+            },
+            "src/Functorium/Catalogue.hs": {
+              "catalogue": 15
+            },
+            "src/Functorium/Evidence.hs": {
+              "catalogueIndex": 34,
+              "strengthProvisions": 76,
+              "derivedProvisions": 83
+            },
+            "src/Functorium/Interactions.hs": {
+              "disagreements": 98
+            },
+            "src/Functorium/Model.hs": {
+              "Catalogue": 77
+            },
+            "src/Functorium/Shapes.hs": {
+              "var": 10,
+              "apply": 13,
+              "close": 16,
+              "strength": 20,
+              "seeds": 29,
+              "distributive": 53,
+              "fixed": 63
+            },
+            "src/core/Functorium/Normal.hs": {
+              "matches": 173
+            },
+            "src/evidence/Functorium/SignatureIndex.hs": {
+              "SignatureIndex": 17,
+              "indexSignatures": 27,
+              "indexWithShapes": 31,
+              "project": 37
+            },
+            "src/evidence/Functorium/SignatureIndex/Compile.hs": {
+              "compileIndex": 25
+            },
+            "web/app.js": {
+              "update": 16,
+              "choose": 25,
+              "clearFocus": 31,
+              "inspect": 36,
+              "openSlice": 43,
+              "selectOperation": 49,
+              "showDetails": 133,
+              "drawGraph": 333,
+              "search": 543,
+              "guide": 605,
+              "render": 618,
+              "navigate": 681
+            },
+            "web/atlas.js": {
+              "link": 6,
+              "links": 7,
+              "cellLink": 8,
+              "restatements": 10,
+              "disagreement": 19,
+              "neighbourhood": 24,
+              "operationLink": 42,
+              "selection": 46,
+              "provisionGraph": 59,
+              "tableView": 71
+            },
+            "web/data.js": {
+              "slices": 73,
+              "operations": 74,
+              "supplied": 75,
+              "providers": 86,
+              "providersOf": 94
+            },
+            "web/model.js": {
+              "readRoute": 191,
+              "writeRoute": 222
+            },
+            "web/operations.js": {
+              "setupOperations": 73
+            },
+            "web/space.js": {
+              "cube": 5,
+              "vertices": 6,
+              "pairs": 22,
+              "chart": 28
+            },
+            "web/study.js": {
+              "renderStudy": 104
+            }
+          }
+        }
       ]
     },
     {
@@ -666,6 +1103,83 @@
       "introduced": [
         "Apply on pairs under Semigroup",
         "Applicative on pairs under Monoid"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/evidence/Functorium/ClassNames.hs",
+            "marker": "declareClasses ::"
+          },
+          "summary": "Class identities and operation providers come from GHC declarations.",
+          "revision": "eac8c984f8d5b298443897a69b2b8bf7a634ecf7",
+          "date": "2026-12-25",
+          "changed": [
+            "ARCHITECTURE.md",
+            "REDUCTION.md",
+            "TESTING.md",
+            "check.mjs",
+            "functorium.cabal",
+            "src/Functorium/Catalogue.hs",
+            "src/Functorium/Evidence.hs",
+            "src/Functorium/Model.hs",
+            "src/evidence/Functorium/ClassNames.hs",
+            "src/evidence/Functorium/Constructor/Infer.hs",
+            "src/evidence/Functorium/Declarations.hs",
+            "src/evidence/Functorium/Identifiers.hs",
+            "src/evidence/Functorium/Reading.hs",
+            "src/evidence/Functorium/Reification.hs",
+            "src/evidence/Functorium/Reify.hs",
+            "src/evidence/Functorium/SignatureIndex.hs",
+            "test/catalogue.sha256",
+            "test/evidence/Check.hs",
+            "test/evidence/Main.hs",
+            "test/evidence/Prism.hs",
+            "test/guide.mjs",
+            "test/render.py",
+            "web/app.js",
+            "web/model.js"
+          ],
+          "entities": {
+            "src/Functorium/Evidence.hs": {
+              "declared": 31,
+              "derived": 36,
+              "provisions": 56
+            },
+            "src/Functorium/Model.hs": {
+              "Basis": 71
+            },
+            "src/evidence/Functorium/ClassNames.hs": {
+              "declareClasses": 17
+            },
+            "src/evidence/Functorium/Constructor/Infer.hs": {
+              "kind": 18
+            },
+            "src/evidence/Functorium/Identifiers.hs": {
+              "Package": 72
+            },
+            "src/evidence/Functorium/Reification.hs": {
+              "fromTH": 24,
+              "qualifiedSignature": 49
+            },
+            "src/evidence/Functorium/Reify.hs": {
+              "binder": 36,
+              "predicate": 85,
+              "term": 99,
+              "readType": 132,
+              "readClass": 159
+            },
+            "src/evidence/Functorium/SignatureIndex.hs": {
+              "SignatureIndex": 19,
+              "indexSignatures": 26,
+              "project": 31,
+              "declaredProvisions": 47
+            },
+            "web/app.js": {
+              "relations": 36,
+              "guide": 544
+            }
+          }
+        }
       ]
     },
     {
@@ -749,6 +1263,65 @@
       "introduced": [
         "Functor identity and composition",
         "Apply associativity"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/core/Functorium/Law/Typing.hs",
+            "marker": "module Functorium.Law.Typing"
+          },
+          "summary": "The book checks each term against the types of the methods it uses.",
+          "revision": "dcd4afd45f233c908358ae175a8bc11b81162e40",
+          "date": "2026-12-28",
+          "changed": [
+            "ARCHITECTURE.md",
+            "functorium.cabal",
+            "src/core/Functorium/Law/Typing.hs",
+            "src/core/functorium-core.cabal",
+            "src/core/test/Main.hs",
+            "src/laws/Functorium/Law/Check.hs",
+            "src/laws/Functorium/Law/Signatures.hs",
+            "src/laws/functorium-laws.cabal"
+          ],
+          "entities": {
+            "src/core/Functorium/Law/Typing.hs": {
+              "Binding": 16,
+              "U": 18,
+              "Subst": 19,
+              "Check": 20,
+              "instance": 21,
+              "bad": 28,
+              "fresh": 31,
+              "arrow": 34,
+              "instantiate": 37,
+              "unify": 50,
+              "Equations": 73,
+              "Local": 74,
+              "Scope": 75,
+              "infer": 77,
+              "solve": 108,
+              "checkTerm": 111,
+              "checkLaw": 119
+            },
+            "src/core/test/Main.hs": {
+              "main": 13
+            },
+            "src/laws/Functorium/Law/Check.hs": {
+              "elaborate": 217
+            },
+            "src/laws/Functorium/Law/Signatures.hs": {
+              "variable": 16,
+              "local": 21,
+              "signatureTy": 26,
+              "apply": 55,
+              "specialise": 60,
+              "methodTy": 69,
+              "globalTy": 78,
+              "presentedTy": 97,
+              "equalities": 115
+            }
+          }
+        }
       ]
     },
     {
@@ -765,7 +1338,7 @@
         "marker": "\"passage\":"
       },
       "revision": "1c39c18f4bd2f8e0cb16e9f73edc2aa2047993ed",
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "changed": [
         ".github/workflows/ci.yml",
         "ARCHITECTURE.md",
@@ -999,6 +1572,37 @@
       "introduced": [
         "Foldable and Traversable equations",
         "MonadZip laws at their sources"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "web/data.js",
+            "marker": "export function pinLink(pin,url,line,passage)"
+          },
+          "summary": "A source link takes readers to the quoted words within a comment.",
+          "revision": "4e8ad537f2a0a960ab336c00c6f2001bde838c98",
+          "date": "2026-12-27",
+          "changed": [
+            "LAW.md",
+            "test/atlas.mjs",
+            "test/render.py",
+            "web/app.js",
+            "web/data.js",
+            "web/hierarchy.js"
+          ],
+          "entities": {
+            "web/app.js": {
+              "showQuote": 150,
+              "readingBody": 225
+            },
+            "web/data.js": {
+              "pinLink": 30
+            },
+            "web/hierarchy.js": {
+              "read": 18
+            }
+          }
+        }
       ]
     },
     {
@@ -1234,6 +1838,62 @@
       "introduced": [
         "Alternative and its distribution laws",
         "MonadZip naturality"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/evidence/Functorium/ProposalEvidence.hs",
+            "marker": "domainValues :: Trial"
+          },
+          "summary": "Each finite check records its inputs and draws contrasts from them.",
+          "revision": "66e4069d2d72250a9af63cfd3fd6441d13176ac4",
+          "date": "2026-12-27",
+          "changed": [
+            "src/evidence/Functorium/ProposalEvidence.hs",
+            "src/evidence/test/Main.hs",
+            "src/laws/Functorium/Law/Examples.hs",
+            "src/laws/Functorium/Law/Reading.hs",
+            "test/Main.hs",
+            "test/atlas.mjs",
+            "web/laws.js"
+          ],
+          "entities": {
+            "src/evidence/Functorium/ProposalEvidence.hs": {
+              "Inputs": 32,
+              "Trial": 33,
+              "axis": 35,
+              "cross": 39,
+              "firstInput": 43,
+              "domainValues": 47,
+              "contrasts": 50,
+              "counts": 54,
+              "passed": 57,
+              "checkInputs": 60,
+              "checkDomain": 62,
+              "experiments": 70
+            },
+            "src/evidence/test/Main.hs": {
+              "main": 10
+            },
+            "src/laws/Functorium/Law/Examples.hs": {
+              "observeBook": 81,
+              "table": 154,
+              "domainTable": 156
+            },
+            "src/laws/Functorium/Law/Reading.hs": {
+              "WitnessScope": 213,
+              "provedTrial": 220,
+              "exhaustive": 224,
+              "finite": 226,
+              "validTrial": 235,
+              "decisions": 617
+            },
+            "web/laws.js": {
+              "projectCatalogue": 3,
+              "witnessResult": 323
+            }
+          }
+        }
       ]
     },
     {
@@ -1320,6 +1980,93 @@
       "introduced": [
         "ComonadApply and its parents",
         "Fallback and left catch"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "web/graph.js",
+            "marker": "export function rankedLayout"
+          },
+          "summary": "Class positions stay fixed when readers switch hierarchies.",
+          "revision": "22eb779567ba63169115f1f6d1a4ceb7cada5a1c",
+          "date": "2026-12-26",
+          "changed": [
+            "check.mjs",
+            "test/model.mjs",
+            "test/render.py",
+            "web/app.js",
+            "web/branches.js",
+            "web/graph.js"
+          ],
+          "entities": {
+            "web/app.js": {
+              "readingBody": 139,
+              "frameGraph": 438,
+              "frameSelection": 466,
+              "drawGraph": 507
+            },
+            "web/branches.js": {
+              "title": 10,
+              "branches": 11,
+              "extraBranches": 15,
+              "remaining": 16,
+              "nearbyFrame": 44
+            },
+            "web/graph.js": {
+              "compactLayout": 6,
+              "pack": 13,
+              "rankedLayout": 38,
+              "cache": 123,
+              "unionLayout": 124,
+              "layoutFor": 137,
+              "route": 149,
+              "preparePaths": 164
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/hierarchy.js",
+            "marker": "function modelDetails(heads,tests)"
+          },
+          "summary": "Proposed arrows show each model’s result and any counterexample.",
+          "revision": "9a2c0cd74cff6bd1054b2ff77d10d8518e45d523",
+          "date": "2026-12-27",
+          "changed": [
+            "ARCHITECTURE.md",
+            "DESIGN.md",
+            "src/Functorium/Hierarchy.hs",
+            "src/laws/Functorium/Law/Reading.hs",
+            "test/Main.hs",
+            "test/atlas.mjs",
+            "test/model.mjs",
+            "test/render.py",
+            "web/hierarchy.js",
+            "web/laws.js",
+            "web/style.css"
+          ],
+          "entities": {
+            "src/Functorium/Hierarchy.hs": {
+              "Projection": 62,
+              "project": 137
+            },
+            "src/laws/Functorium/Law/Reading.hs": {
+              "assessHead": 588,
+              "decisions": 606
+            },
+            "web/hierarchy.js": {
+              "hasFailure": 19,
+              "proposalLabel": 20,
+              "changes": 92,
+              "modelDetails": 119,
+              "proposalDetails": 131
+            },
+            "web/laws.js": {
+              "projectCatalogue": 3,
+              "checkFindings": 254
+            }
+          }
+        }
       ]
     },
     {
@@ -1398,6 +2145,52 @@
       "introduced": [
         "Equality derivations for class laws",
         "Alt left catch on lists and Maybe"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/Functorium/Model.hs",
+            "marker": "catalogueTerms ::"
+          },
+          "summary": "Proofs can cite equations from presentations and law sets as well as classes.",
+          "revision": "68178fc8cf3aac880485980749926755b3138d7f",
+          "date": "2026-12-27",
+          "changed": [
+            "src/Functorium/LawExchange.hs",
+            "src/Functorium/Model.hs",
+            "src/laws/Functorium/Law.hs",
+            "src/laws/Functorium/Law/Examples.hs",
+            "src/laws/Functorium/Law/Typed.hs",
+            "test/Main.hs",
+            "test/atlas.mjs",
+            "web/laws.js"
+          ],
+          "entities": {
+            "src/Functorium/LawExchange.hs": {
+              "setContext": 57
+            },
+            "src/Functorium/Model.hs": {
+              "lawAssessment": 221,
+              "lawGroups": 223,
+              "catalogueTerms": 231,
+              "hierarchy": 242
+            },
+            "src/laws/Functorium/Law.hs": {
+              "termIndex": 38
+            },
+            "src/laws/Functorium/Law/Examples.hs": {
+              "declaredHeads": 37,
+              "knownHead": 43,
+              "observe": 47
+            },
+            "src/laws/Functorium/Law/Typed.hs": {
+              "bookTerms": 37
+            },
+            "web/laws.js": {
+              "projectCatalogue": 3
+            }
+          }
+        }
       ]
     },
     {
@@ -1599,6 +2392,116 @@
       "introduced": [
         "Pointed and Apply as traversal effects",
         "AffineShape and SingletonShape"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/Functorium/Parallel.hs",
+            "marker": "measurements :: M.Map S.Method"
+          },
+          "summary": "The Atlas compares methods of the same type by their laws and the number of outputs.",
+          "revision": "99394a548bcbb2a2cd9d1be092adc4b4e97ab3ab",
+          "date": "2026-12-28",
+          "changed": [
+            "ARCHITECTURE.md",
+            "DESIGN.md",
+            "TESTING.md",
+            "catalogue.mjs",
+            "functorium.cabal",
+            "src/Functorium/Atlas.hs",
+            "src/Functorium/Interactions.hs",
+            "src/Functorium/Model.hs",
+            "src/Functorium/Parallel.hs",
+            "src/core/Functorium/Law/Typing.hs",
+            "src/evidence/Functorium/Slots.hs",
+            "src/evidence/functorium-evidence.cabal",
+            "src/evidence/test/Main.hs",
+            "src/laws/Functorium/Law/Check.hs",
+            "src/laws/Functorium/Laws.hs",
+            "test/atlas.mjs",
+            "test/render.py",
+            "web/app.js",
+            "web/atlas.css",
+            "web/atlas.js",
+            "web/laws.js",
+            "web/study.js"
+          ],
+          "entities": {
+            "catalogue.mjs": {
+              "generateData": 5
+            },
+            "src/Functorium/Atlas.hs": {
+              "membersAt": 131,
+              "cell": 142,
+              "atlas": 194
+            },
+            "src/Functorium/Model.hs": {
+              "Atlas": 97
+            },
+            "src/Functorium/Parallel.hs": {
+              "import": 11,
+              "measurements": 20,
+              "memberKey": 23,
+              "label": 26,
+              "Member": 29,
+              "identity": 32,
+              "pairing": 38,
+              "book": 53,
+              "mentions": 58,
+              "links": 62,
+              "claims": 66,
+              "effect": 73,
+              "fill": 82,
+              "report": 95
+            },
+            "src/core/Functorium/Law/Typing.hs": {
+              "checkTerm": 112
+            },
+            "src/evidence/Functorium/Slots.hs": {
+              "Method": 17,
+              "slot": 22,
+              "signatures": 44,
+              "alternatives": 49,
+              "Count": 53,
+              "axis": 55,
+              "classify": 58,
+              "measureLists": 68
+            },
+            "src/evidence/test/Main.hs": {
+              "main": 13
+            },
+            "src/laws/Functorium/Law/Check.hs": {
+              "operationBinders": 81,
+              "elaborate": 226
+            },
+            "src/laws/Functorium/Laws.hs": {
+              "operationParameters": 28,
+              "pairParameters": 32
+            },
+            "web/app.js": {
+              "renderCompare": 882
+            },
+            "web/atlas.js": {
+              "operationDetails": 82,
+              "parallel": 137,
+              "parallelPair": 145,
+              "picker": 149,
+              "methodPicker": 151,
+              "lawTitle": 153,
+              "answer": 155,
+              "pairControls": 181,
+              "parallelReport": 190,
+              "compareMethods": 217,
+              "updateParallel": 225
+            },
+            "web/laws.js": {
+              "projectInteractions": 354
+            },
+            "web/study.js": {
+              "renderStudy": 111
+            }
+          }
+        }
       ]
     },
     {
@@ -1670,6 +2573,48 @@
       "introduced": [
         "First proposals for Align and Alt refinements",
         "Introduction dates for Union, Branch and Fallback"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/laws/Functorium/Law/Reading.hs",
+            "marker": "data Basis = FirstCommit"
+          },
+          "summary": "Proposal dates distinguish design notes from the first mention in the repository.",
+          "revision": "1f3c9584aff3fc79b0d690575946e477d5291d98",
+          "date": "2026-12-28",
+          "changed": [
+            "DESIGN.md",
+            "src/laws/Functorium/Law/Facts.hs",
+            "src/laws/Functorium/Law/Reading.hs",
+            "src/laws/readings.json",
+            "src/laws/test/Main.hs",
+            "test/atlas.mjs",
+            "web/facts.js",
+            "web/hierarchy.js"
+          ],
+          "entities": {
+            "src/laws/Functorium/Law/Facts.hs": {
+              "project": 115
+            },
+            "src/laws/Functorium/Law/Reading.hs": {
+              "Basis": 45,
+              "instance": 46,
+              "Dated": 48,
+              "checkHistory": 372
+            },
+            "src/laws/test/Main.hs": {
+              "main": 14
+            },
+            "web/facts.js": {
+              "sourceViews": 19
+            },
+            "web/hierarchy.js": {
+              "read": 28,
+              "proposalDetails": 185
+            }
+          }
+        }
       ]
     },
     {
@@ -1830,6 +2775,197 @@
         }
       },
       "introduced": [],
+      "extensions": [
+        {
+          "first": {
+            "path": "web/stations.js",
+            "marker": "const bodies=["
+          },
+          "summary": "Each Bifrost planet has a silhouette and surface that distinguish it in monochrome.",
+          "revision": "efd851632d4dc5ed9922811daa07a47bb8a67688",
+          "date": "2026-12-28",
+          "changed": [
+            "DESIGN.md",
+            "TESTING.md",
+            "test/findings.mjs",
+            "test/render.py",
+            "web/stations.js"
+          ],
+          "entities": {
+            "web/stations.js": {
+              "course": 59,
+              "bodies": 92,
+              "surfaces": 97,
+              "world": 104,
+              "road": 120,
+              "navigate": 136
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/stations.js",
+            "marker": "export function moduleKey"
+          },
+          "summary": "Mondrian shows a finding’s kind in its hull and its status in the fittings.",
+          "revision": "a076555f739104a8bd8a66216f36fc0a5eaf4d50",
+          "date": "2026-12-29",
+          "changed": [
+            "DESIGN.md",
+            "test/findings.mjs",
+            "test/render.py",
+            "web/elevator.js",
+            "web/findings.css",
+            "web/stations.js"
+          ],
+          "entities": {
+            "web/elevator.js": {
+              "kindLabel": 14,
+              "card": 43,
+              "landing": 96
+            },
+            "web/stations.js": {
+              "hulls": 16,
+              "fittings": 27,
+              "hull": 33,
+              "wings": 37,
+              "badge": 39,
+              "sockets": 40,
+              "dock": 42,
+              "moduleKey": 47
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/stations.js",
+            "marker": "export function station(level)"
+          },
+          "summary": "Each Mondrian level begins at a distinct station.",
+          "revision": "7c8a40401ef925d6ff24ecebf856d8aa6284ea1e",
+          "date": "2026-12-29",
+          "changed": [
+            "DESIGN.md",
+            "test/findings.mjs",
+            "test/render.py",
+            "web/elevator.js",
+            "web/findings.css",
+            "web/stations.js"
+          ],
+          "entities": {
+            "web/elevator.js": {
+              "levelHeader": 9,
+              "landing": 96
+            },
+            "web/stations.js": {
+              "stations": 58,
+              "station": 81
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/questions.js",
+            "marker": "export function questions(panel)"
+          },
+          "summary": "Mondrian ends with open questions and Bifrost with a constellation of milestones.",
+          "revision": "078bbe2d908f4677b569f445451b5aa61ef87086",
+          "date": "2026-12-29",
+          "changed": [
+            "DESIGN.md",
+            "TESTING.md",
+            "build.mjs",
+            "check.mjs",
+            "test/count-pages.mjs",
+            "test/findings.mjs",
+            "test/performance.py",
+            "test/questions.mjs",
+            "test/render.py",
+            "web/elevator.js",
+            "web/findings.css",
+            "web/questions.js",
+            "web/stations.js"
+          ],
+          "entities": {
+            "build.mjs": {
+              "buildFrontend": 3
+            },
+            "web/questions.js": {
+              "openQuestions": 4,
+              "lines": 6,
+              "inscription": 18,
+              "smooth": 47,
+              "questions": 48
+            },
+            "web/stations.js": {
+              "horizon": 215,
+              "pad": 216,
+              "extension": 218,
+              "road": 219,
+              "navigate": 250,
+              "constellation": 281
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/stations.js",
+            "marker": "export function starField"
+          },
+          "summary": "Bifrost traces the route between planets as a path of stars.",
+          "revision": "d26b99a278374d96d74f8ca93a598f183894f69f",
+          "date": "2026-12-29",
+          "changed": [
+            "DESIGN.md",
+            "test/findings.mjs",
+            "test/render.py",
+            "web/elevator.js",
+            "web/findings.css",
+            "web/stations.js"
+          ],
+          "entities": {
+            "web/stations.js": {
+              "railPosition": 262,
+              "atPlanet": 263,
+              "road": 264,
+              "navigate": 294,
+              "fields": 327,
+              "starField": 328,
+              "constellation": 372
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/transit.js",
+            "marker": "export function nearestStop"
+          },
+          "summary": "A wheel lets readers choose a level or milestone before travelling there.",
+          "revision": "fced8c5f9c95ef90d4b8816250fe906c6449ffb4",
+          "date": "2026-12-29",
+          "changed": [
+            "DESIGN.md",
+            "TESTING.md",
+            "test/findings.mjs",
+            "test/performance.py",
+            "test/render.py",
+            "web/elevator.js",
+            "web/findings.css",
+            "web/transit.js"
+          ],
+          "entities": {
+            "web/elevator.js": {
+              "showFrontier": 125
+            },
+            "web/transit.js": {
+              "ramp": 13,
+              "nearestStop": 17,
+              "reduced": 26,
+              "stopWheel": 30
+            }
+          }
+        }
+      ],
       "views": [
         "mondrian",
         "bifrost",
@@ -1969,6 +3105,222 @@
           "structure": 14,
           "section": 41,
           "polaris": 53
+        }
+      }
+    },
+    {
+      "id": "marginalia",
+      "title": "Marginalia",
+      "summary": "Each passage has a stable address in the record. A later judgement can supersede an earlier judgement. Both stay linked to the original words.",
+      "reached": true,
+      "requires": [
+        "scriptorium",
+        "provenance"
+      ],
+      "unlocks": [],
+      "first": {
+        "path": "src/laws/Functorium/Law/Record.hs",
+        "marker": "data Judgement a = Judgement"
+      },
+      "introduced": [
+        "Passage addresses",
+        "Judgement revisions"
+      ],
+      "extensions": [
+        {
+          "first": {
+            "path": "src/laws/Functorium/Law/Facts.hs",
+            "marker": "data WordsAt = WordsAt { sourceRef ::"
+          },
+          "summary": "Each interpretation points back to a passage and the revision of the judgement it uses.",
+          "revision": "43501cfc519ca2782baad4555f23d880367d1a35",
+          "date": "2027-01-01",
+          "changed": [
+            "src/laws/Functorium/Law/Facts.hs",
+            "src/laws/Functorium/Law/Reading.hs",
+            "src/laws/Functorium/Law/Record.hs",
+            "src/laws/readings.json",
+            "src/laws/test/Main.hs",
+            "test/Main.hs",
+            "test/atlas.mjs",
+            "test/history.mjs",
+            "test/record_history.py",
+            "test/release.mjs",
+            "web/facts.js"
+          ],
+          "entities": {
+            "src/laws/Functorium/Law/Facts.hs": {
+              "WordsAt": 35,
+              "Row": 41,
+              "interpretRecord": 50,
+              "compile": 101,
+              "indexFrom": 125,
+              "project": 141,
+              "indexRecord": 239
+            },
+            "src/laws/Functorium/Law/Reading.hs": {
+              "Dated": 48,
+              "Passage": 175,
+              "EditorialStatement": 177,
+              "flatten": 185,
+              "withStatus": 192,
+              "activeEntries": 197,
+              "editorial": 201,
+              "checkHistory": 411
+            },
+            "src/laws/Functorium/Law/Record.hs": {
+              "resolve": 75
+            },
+            "src/laws/test/Main.hs": {
+              "main": 16
+            },
+            "web/facts.js": {
+              "sourceViews": 19
+            }
+          }
+        },
+        {
+          "first": {
+            "path": "web/data.js",
+            "marker": "export function judgedPassage("
+          },
+          "summary": "Readers can open the passages behind a result for a law, a model or a pair of methods.",
+          "revision": "3992e62b10b6db849622639e1f9ce0ac1b9f8be5",
+          "date": "2027-01-01",
+          "changed": [
+            "test/articles.mjs",
+            "web/app.js",
+            "web/articles.js",
+            "web/atlas.js",
+            "web/data.js",
+            "web/elevator.js",
+            "web/hierarchy.js",
+            "web/laws.js",
+            "web/markup.js"
+          ],
+          "entities": {
+            "web/articles.js": {
+              "lawList": 601
+            },
+            "web/atlas.js": {
+              "lawEvidence": 37
+            },
+            "web/data.js": {
+              "judgedPassage": 69
+            },
+            "web/elevator.js": {
+              "sourcePassages": 113
+            },
+            "web/hierarchy.js": {
+              "modelDetails": 128,
+              "proposalDetails": 187
+            },
+            "web/laws.js": {
+              "projectViews": 17,
+              "projectInteractions": 389
+            },
+            "web/markup.js": {
+              "judgementLinks": 135,
+              "judgementList": 140
+            }
+          }
+        }
+      ],
+      "revision": "392c3b50998df5fac350bca589d7b2164db8729a",
+      "date": "2027-01-01",
+      "changed": [
+        "ARCHITECTURE.md",
+        "LAW.md",
+        "README.md",
+        "TESTING.md",
+        "nix/record.py",
+        "nix/source-check.py",
+        "nix/sources.nix",
+        "src/laws/Functorium/Law/Facts.hs",
+        "src/laws/Functorium/Law/Reading.hs",
+        "src/laws/Functorium/Law/Record.hs",
+        "src/laws/Functorium/Laws.hs",
+        "src/laws/functorium-laws.cabal",
+        "src/laws/judgements.json",
+        "src/laws/readings.json",
+        "src/laws/test/Main.hs",
+        "test/predecessor.py",
+        "test/record_history.py",
+        "test/sources.py",
+        "web/articles.js",
+        "web/facts.js"
+      ],
+      "entities": {
+        "src/laws/Functorium/Law/Facts.hs": {
+          "Proposition": 27,
+          "interpretRecord": 50,
+          "coverage": 71,
+          "project": 140,
+          "interpret": 202,
+          "indexRecord": 235
+        },
+        "src/laws/Functorium/Law/Reading.hs": {
+          "DocumentLocation": 106,
+          "ReadingItem": 160,
+          "inventory": 361,
+          "portableInventory": 472,
+          "validateContent": 614
+        },
+        "src/laws/Functorium/Law/Record.hs": {
+          "Address": 23,
+          "Window": 28,
+          "instance": 30,
+          "Record": 32,
+          "Statement": 39,
+          "Judgement": 43,
+          "Batch": 49,
+          "Revision": 57,
+          "current": 59,
+          "resolve": 74
+        },
+        "src/laws/Functorium/Laws.hs": {
+          "audited": 42
+        },
+        "src/laws/judgements.json": {
+          "ComonadZip": 12125,
+          "ZipRetract": 12147,
+          "ZipAssociative": 12159,
+          "ZipIsomorphism": 12178,
+          "Pointed": 13303,
+          "Bind × Apply": 13826,
+          "Bind × Zip": 13876,
+          "Crosswalk1": 13930,
+          "Branch": 14001,
+          "Fallback": 14013,
+          "Union": 14024,
+          "AffineShape": 14034,
+          "SingletonShape": 14046,
+          "Phantom": 14058,
+          "TotalLookup": 14070,
+          "Band": 14082,
+          "Regular": 14094,
+          "RegularBand": 14106,
+          "LeftSidedBand": 14118,
+          "ZipPair": 14130,
+          "Sum": 14163,
+          "IdempotentSum": 14298,
+          "UnitalSum": 14429,
+          "UnitalIdempotentSum": 14574,
+          "UnitalBand": 14698,
+          "Product": 14834,
+          "BindPair": 15381,
+          "ComonadPair": 15421,
+          "One": 15579,
+          "Zero": 15605
+        },
+        "src/laws/test/Main.hs": {
+          "main": 16
+        },
+        "web/articles.js": {
+          "readingBody": 523
+        },
+        "web/facts.js": {
+          "sourceViews": 19
         }
       }
     },

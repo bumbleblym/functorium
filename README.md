@@ -149,9 +149,13 @@ edition in the site.
 
 In [Commands](#commands) · Previous [Law review](#law-review) · Next [Verification](#verification)
 
-[The journey](src/Functorium/journey.json) identifies each reached
-milestone by the file and marker of its first appearance. Refresh the
-index from first-parent history with
+[The journey](src/Functorium/journey.json) follows the
+[Frontier design](DESIGN.md#frontier). Give each reached milestone a
+`first` file and marker for its first appearance. Record later gains
+under `extensions` in first-parent order. Each has a summary and its
+own `first` marker. The index uses the committing instant in UTC+8
+and resolves files, names and line numbers at each revision, even if
+the code has since moved. Refresh it with
 
 ```sh
 python3 -B test/predecessor.py --index

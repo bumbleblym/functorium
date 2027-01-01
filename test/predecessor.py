@@ -1,4 +1,5 @@
 """Check release order using the first-parent pin history, also on a release tag."""
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -123,9 +124,14 @@ def first_reached(path, marker):
     return revisions[0]
 
 
+PROJECT_ZONE = timezone(timedelta(hours=8))
+
+
 @lru_cache(maxsize=None)
 def commit_date(rev):
-    return git('show', '-s', '--format=%cs', rev)
+    # The instant survives a change of the committer's or reader's zone.
+    seconds = int(git('show', '-s', '--format=%ct', rev))
+    return datetime.fromtimestamp(seconds, PROJECT_ZONE).date().isoformat()
 
 
 @lru_cache(maxsize=None)
@@ -171,19 +177,36 @@ def introductions_by_stop(stops):
             seen.update(keys)
 
 
+def events(stop):
+    yield stop
+    yield from stop.get('extensions', [])
+
+
 def verify_history(stops):
     order = commit_order()
     previous = -1
+    seen = set()
     for stop in stops:
-        if stop['reached']:
-            rev = first_reached(**stop['first'])
-            if rev != stop['revision'] or commit_date(rev) != stop.get('date'):
+        if not stop['reached']:
+            if stop.keys() & {'date', 'revision', 'first', 'changed', 'entities', 'extensions'}:
+                raise ValueError('Unreached milestone has a historical address')
+            continue
+        # Later work can postdate the next milestone. Order each branch
+        # from its own first appearance, independently of the main route.
+        last = previous
+        for event in events(stop):
+            if not event['summary'].strip():
+                raise ValueError('Missing milestone summary at ' + stop['id'])
+            rev = first_reached(**event['first'])
+            if rev != event['revision'] or commit_date(rev) != event.get('date'):
                 raise ValueError('Wrong first appearance or date for ' + stop['id'])
-            if order[rev] < previous:
+            if rev in seen:
+                raise ValueError('Duplicate milestone revision ' + rev)
+            seen.add(rev)
+            if order[rev] <= last:
                 raise ValueError('Journey runs backwards at ' + stop['id'])
-            previous = order[rev]
-        elif stop.keys() & {'date', 'revision', 'first', 'changed', 'entities'}:
-            raise ValueError('Unreached milestone has a historical address')
+            last = order[rev]
+        previous = order[stop['revision']]
 
 
 @lru_cache(maxsize=None)
@@ -242,20 +265,58 @@ def target_controls(stop):
 
 
 def verify_changes(stop, views):
-    verify_targets(stop)
     if stop.get('views', []) != views:
         raise ValueError('Wrong historical views at ' + stop['id'])
-    rev = stop['revision']
-    paths = changed_paths(rev)
-    if not stop.get('entities') or stop['entities'] != changed_entities(rev):
-        raise ValueError('Wrong declaration index at ' + rev)
-    if paths != stop['changed']:
-        raise ValueError(f"{stop['id']} changed paths differ at {rev}: {set(paths) ^ set(stop['changed'])}")
+    for event in events(stop):
+        verify_targets(event)
+        rev = event['revision']
+        paths = changed_paths(rev)
+        if not event.get('entities') or event['entities'] != changed_entities(rev):
+            raise ValueError('Wrong declaration index at ' + rev)
+        if paths != event['changed']:
+            raise ValueError(f"{stop['id']} changed paths differ at {rev}: {set(paths) ^ set(event['changed'])}")
+
+
+def history_controls(stops):
+    controls = TestCase()
+    # Midnight at UTC+8 falls at 16:00 UTC on the previous day.
+    midnight = int(datetime(2026, 12, 31, 16, tzinfo=timezone.utc).timestamp())
+    with patch(__name__ + '.git', side_effect=[str(midnight-1), str(midnight)]):
+        controls.assertEqual(commit_date('just-before'), '2026-12-31')
+        controls.assertEqual(commit_date('midnight'), '2027-01-01')
+    # Use three real addresses to exercise a later change that postdates
+    # the next stop. Neither the route nor the tests need to list commits.
+    base, following, later = [m for m in stops if m['reached']][:3]
+    first = {k: later[k] for k in ('first', 'summary', 'revision', 'date', 'entities', 'changed')}
+    stop = {**base, 'extensions': [first]}
+    verify_history([stop, {**following, 'extensions': []}])
+
+    def altered(**changes):
+        return {**stop, 'extensions': [{**first, **changes}]}
+
+    for change in (dict(date='1900-01-01'), dict(revision=stop['revision'])):
+        with controls.assertRaisesRegex(ValueError, 'Wrong first appearance or date'):
+            verify_history([altered(**change)])
+    with controls.assertRaisesRegex(ValueError, 'Duplicate milestone revision'):
+        verify_history([{**stop, 'extensions': [first, first]}])
+    with controls.assertRaisesRegex(ValueError, 'Unreached milestone'):
+        verify_history([{'reached': False, 'extensions': [first]}])
+    with controls.assertRaisesRegex(ValueError, 'Journey runs backwards'):
+        verify_history([{**stop, 'extensions': [first, following]}])
+    views = stop.get('views', [])
+    with controls.assertRaisesRegex(ValueError, 'Missing first marker'):
+        verify_changes(altered(changed=[p for p in first['changed'] if p != first['first']['path']]), views)
+    path, names = next(iter(first['entities'].items()))
+    missing = dict(names)
+    missing.pop(next(iter(names)))
+    with controls.assertRaisesRegex(ValueError, 'Wrong declaration index'):
+        verify_changes(altered(entities={**first['entities'], path: missing}), views)
 
 
 def check_changes():
     stops = json.loads(Path('src/Functorium/journey.json').read_text())['milestones']
     verify_history(stops)
+    history_controls(stops)
     for m, views in introductions_by_stop(stops):
         verify_changes(m, views)
         topics = m['introduced'] + m.get('views', [])
@@ -357,9 +418,10 @@ if __name__ == '__main__':
         data = json.loads(path.read_text())
         for m in data['milestones']:
             if m['reached']:
-                rev = first_reached(**m['first'])
-                m.update(revision=rev, date=commit_date(rev), changed=changed_paths(rev),
-                         entities=changed_entities(rev))
+                for event in events(m):
+                    rev = first_reached(**event['first'])
+                    event.update(revision=rev, date=commit_date(rev), changed=changed_paths(rev),
+                                 entities=changed_entities(rev))
         order = commit_order()
         data['milestones'].sort(key=lambda m: order[m['revision']] if m['reached'] else len(order))
         for m, views in introductions_by_stop(data['milestones']):

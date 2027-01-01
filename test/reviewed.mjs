@@ -101,7 +101,9 @@ export const publishedDesigns = {
   "echo": "22|ellipse|0,0,0,0|0|0,0,true,false",
   "far-side": "23|polygon|0,0,0,0|1|0,1,false,true",
   "beyond": "24|circle||2|3,0,false,false",
-  "polaris": "25|ellipse||3|0,0,true,false"
+  "polaris": "25|ellipse||3|0,0,true,false",
+  "keystone": "26|polygon||4|0,1,false,true",
+  "marginalia": "27|circle|1,1|3|0,0,true,false"
 }
 export const road = {
   "foundry": {
@@ -114,42 +116,50 @@ export const road = {
       "foundry"
     ],
     "unlocks": [],
-    "text": "02 / Reached Tesseract 20 Dec 2026 Choosing how to combine inputs and outputs determines a binary operation and its unit. The 2 Atlas charts show the same choices from different angles. Product and Sum, One and Zero as their units View revision ce4fdef ↗︎"
+    "text": "02 / Reached Tesseract 20 Dec 2026 Choosing how to combine inputs and outputs determines a binary operation and its unit. The 2 Atlas charts show the same choices from different angles. Product and Sum, One and Zero as their units View revision ce4fdef ↗︎ Later work Dates in UTC+8 21 Dec 2026 Labels follow the projected cube and compass as they turn. View revision 2c30609 ↗︎ Files and definitions 21 Dec 2026 Switching charts moves each operation to its new coordinates on the same cube. View revision b4ce068 ↗︎ Files and definitions 21 Dec 2026 Rotating through the fourth dimension brings the opposite cube into view. View revision 1a0e714 ↗︎ Files and definitions 22 Dec 2026 The chart and projection controls share a toolbar. View revision 71aa406 ↗︎ Files and definitions 22 Dec 2026 Turning the drum switches between operational and categorical coordinates. View revision dae0733 ↗︎ Files and definitions 22 Dec 2026 The compass and coordinate controls highlight each other. View revision a8ff5bc ↗︎ Files and definitions"
+  },
+  "keystone": {
+    "requires": [
+      "foundry"
+    ],
+    "unlocks": [],
+    "text": "03 / Reached Keystone 23 Dec 2026 Kinds tell us which arguments a type former accepts. Writing types as normal products of powers gives a curried function and its uncurried form the same structural key. Kinds for type formers, a → b → c and (a, b) → c View revision 59b40c1 ↗︎ Later work Dates in UTC+8 23 Dec 2026 The kind of a function arrow tracks its contravariant input and covariant output. View revision 187183f ↗︎ Files and definitions 23 Dec 2026 The catalogue checks the kind of each argument before applying a type former. View revision 6042093 ↗︎ Files and definitions"
   },
   "rosetta": {
     "requires": [
-      "tesseract"
+      "tesseract",
+      "keystone"
     ],
     "unlocks": [],
-    "text": "03 / Reached Rosetta 24 Dec 2026 Methods with different signatures can express the same operation. The Atlas groups them when it can convert each signature to the other. Functor and Contravariant signatures, Invariant changes of representation View revision 35e3e71 ↗︎"
+    "text": "04 / Reached Rosetta 24 Dec 2026 Methods with different signatures can express the same operation. The Atlas groups them when it can convert each signature to the other. Functor and Contravariant signatures, Invariant changes of representation View revision 35e3e71 ↗︎ Later work Dates in UTC+8 25 Dec 2026 The Atlas groups interchangeable methods across charts. View revision 0144046 ↗︎ Files and definitions"
   },
   "census": {
     "requires": [
       "rosetta"
     ],
     "unlocks": [],
-    "text": "04 / Reached Census 24 Dec 2026 GHC supplies the classes, methods and instances. Their types tell us where they belong. Apply on pairs under Semigroup, Applicative on pairs under Monoid View revision 7d5c1de ↗︎"
+    "text": "05 / Reached Census 24 Dec 2026 GHC supplies the classes, methods and instances. Their types tell us where they belong. Apply on pairs under Semigroup, Applicative on pairs under Monoid View revision 7d5c1de ↗︎ Later work Dates in UTC+8 25 Dec 2026 Class identities and operation providers come from GHC declarations. View revision eac8c98 ↗︎ Files and definitions"
   },
   "codex": {
     "requires": [
       "census"
     ],
     "unlocks": [],
-    "text": "05 / Reached Codex 25 Dec 2026 Every law has an owner and a precise expression, so the same equation can be printed and tested. Functor identity and composition, Apply associativity View revision 07a463e ↗︎"
+    "text": "06 / Reached Codex 25 Dec 2026 Every law has an owner and a precise expression, so the same equation can be printed and tested. Functor identity and composition, Apply associativity View revision 07a463e ↗︎ Later work Dates in UTC+8 28 Dec 2026 The book checks each term against the types of the methods it uses. View revision dcd4afd ↗︎ Files and definitions"
   },
   "scriptorium": {
     "requires": [
       "codex"
     ],
     "unlocks": [],
-    "text": "06 / Reached Scriptorium 25 Dec 2026 Each documented law links to the passage that states it in a particular edition. Foldable and Traversable equations, MonadZip laws at their sources View revision 1c39c18 ↗︎"
+    "text": "07 / Reached Scriptorium 26 Dec 2026 Each documented law links to the passage that states it in a particular edition. Foldable and Traversable equations, MonadZip laws at their sources View revision 1c39c18 ↗︎ Later work Dates in UTC+8 27 Dec 2026 A source link takes readers to the quoted words within a comment. View revision 4e8ad53 ↗︎ Files and definitions"
   },
   "crucible": {
     "requires": [
       "scriptorium"
     ],
     "unlocks": [],
-    "text": "07 / Reached Crucible 26 Dec 2026 Running a law on a Haskell instance can expose a counterexample that the types alone cannot rule out. Alternative and its distribution laws, MonadZip naturality View revision 5b43edb ↗︎"
+    "text": "08 / Reached Crucible 26 Dec 2026 Running a law on a Haskell instance can expose a counterexample that the types alone cannot rule out. Alternative and its distribution laws, MonadZip naturality View revision 5b43edb ↗︎ Later work Dates in UTC+8 27 Dec 2026 Each finite check records its inputs and draws contrasts from them. View revision 66e4069 ↗︎ Files and definitions"
   },
   "double-exposure": {
     "requires": [
@@ -157,7 +167,7 @@ export const road = {
       "crucible"
     ],
     "unlocks": [],
-    "text": "08 / Reached Double Exposure 26 Dec 2026 The current and proposed hierarchies share a layout. Switching between them reveals which requirements change from Invariant to Phantom. ComonadApply and its parents, Fallback and left catch View revision e413298 ↗︎"
+    "text": "09 / Reached Double Exposure 26 Dec 2026 The current and proposed hierarchies share a layout. Switching between them reveals which requirements change from Invariant to Phantom. ComonadApply and its parents, Fallback and left catch View revision e413298 ↗︎ Later work Dates in UTC+8 26 Dec 2026 Class positions stay fixed when readers switch hierarchies. View revision 22eb779 ↗︎ Files and definitions 27 Dec 2026 Proposed arrows show each model’s result and any counterexample. View revision 9a2c0cd ↗︎ Files and definitions"
   },
   "proving-ground": {
     "requires": [
@@ -165,7 +175,7 @@ export const road = {
       "double-exposure"
     ],
     "unlocks": [],
-    "text": "09 / Reached Proving Ground 27 Dec 2026 A check tells us about the type and inputs it tried. A proof has to justify every step. Equality derivations for class laws, Alt left catch on lists and Maybe View revision fa9b54b ↗︎"
+    "text": "10 / Reached Proving Ground 27 Dec 2026 A check tells us about the type and inputs it tried. A proof has to justify every step. Equality derivations for class laws, Alt left catch on lists and Maybe View revision fa9b54b ↗︎ Later work Dates in UTC+8 27 Dec 2026 Proofs can cite equations from presentations and law sets as well as classes. View revision 68178fc ↗︎ Files and definitions"
   },
   "provenance": {
     "requires": [
@@ -173,7 +183,7 @@ export const road = {
       "double-exposure"
     ],
     "unlocks": [],
-    "text": "10 / Reached Provenance 27 Dec 2026 A source can report a failure that a test cannot reproduce. The catalogue keeps the report and the result separate. Applicative identity and composition, ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
+    "text": "11 / Reached Provenance 27 Dec 2026 A source can report a failure that a test cannot reproduce. The catalogue keeps the report and the result separate. Applicative identity and composition, ComonadApply duplication reported for NonEmpty and Tree View revision aad0658 ↗︎"
   },
   "menagerie": {
     "requires": [
@@ -181,28 +191,28 @@ export const road = {
       "provenance"
     ],
     "unlocks": [],
-    "text": "11 / Reached Menagerie 27 Dec 2026 2 methods can have the same type and obey different laws. The Atlas tries each method in the same role. Pointed and Apply as traversal effects, AffineShape and SingletonShape View revision 05f6df5 ↗︎"
+    "text": "12 / Reached Menagerie 27 Dec 2026 2 methods can have the same type and obey different laws. The Atlas tries each method in the same role. Pointed and Apply as traversal effects, AffineShape and SingletonShape View revision 05f6df5 ↗︎ Later work Dates in UTC+8 28 Dec 2026 The Atlas compares methods of the same type by their laws and the number of outputs. View revision 99394a5 ↗︎ Files and definitions"
   },
   "ledger": {
     "requires": [
       "menagerie"
     ],
     "unlocks": [],
-    "text": "12 / Reached Ledger 27 Dec 2026 Comparing releases shows when a proposed class first appeared and how the evidence changed. First proposals for Align and Alt refinements, Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎"
+    "text": "13 / Reached Ledger 27 Dec 2026 Comparing releases shows when a proposed class first appeared and how the evidence changed. First proposals for Align and Alt refinements, Introduction dates for Union, Branch and Fallback View revision 7280b07 ↗︎ Later work Dates in UTC+8 28 Dec 2026 Proposal dates distinguish design notes from the first mention in the repository. View revision 1f3c958 ↗︎ Files and definitions"
   },
   "watershed": {
     "requires": [
       "ledger"
     ],
     "unlocks": [],
-    "text": "13 / Reached Watershed 28 Dec 2026 A type that satisfies the requirements of a class but fails those of another shows how the classes differ. Apply versus Applicative, A Semigroup with no Monoid unit View revision cd4b917 ↗︎"
+    "text": "14 / Reached Watershed 28 Dec 2026 A type that satisfies the requirements of a class but fails those of another shows how the classes differ. Apply versus Applicative, A Semigroup with no Monoid unit View revision cd4b917 ↗︎"
   },
   "star-chart": {
     "requires": [
       "watershed"
     ],
     "unlocks": [],
-    "text": "14 / Reached Star Chart 28 Dec 2026 Mondrian groups findings by what they concern. Bifrost traces their history. Errata compares each correction with its source. Mondrian , Bifrost , Errata View revision 77a3048 ↗︎"
+    "text": "15 / Reached Star Chart 28 Dec 2026 Mondrian groups findings by what they concern. Bifrost traces their history. Errata compares each correction with its source. Mondrian , Bifrost , Errata View revision 77a3048 ↗︎ Later work Dates in UTC+8 28 Dec 2026 Each Bifrost planet has a silhouette and surface that distinguish it in monochrome. View revision efd8516 ↗︎ Files and definitions 29 Dec 2026 Mondrian shows a finding’s kind in its hull and its status in the fittings. View revision a076555 ↗︎ Files and definitions 29 Dec 2026 Each Mondrian level begins at a distinct station. View revision 7c8a404 ↗︎ Files and definitions 29 Dec 2026 Mondrian ends with open questions and Bifrost with a constellation of milestones. View revision 078bbe2 ↗︎ Files and definitions 29 Dec 2026 Bifrost traces the route between planets as a path of stars. View revision d26b99a ↗︎ Files and definitions 29 Dec 2026 A wheel lets readers choose a level or milestone before travelling there. View revision fced8c5 ↗︎ Files and definitions"
   },
   "harbour": {
     "requires": [
@@ -212,14 +222,22 @@ export const road = {
       "note/zip-assoc",
       "note/monadzip-assoc"
     ],
-    "text": "15 / Reached Harbour 28 Dec 2026 Counting the outputs can miss a difference. Tracking where each value came from distinguishes methods even when their counts agree. Zero and One, Unit and agreement laws for Alt and Alternative View revision 09d1ac6 ↗︎ Open questions Do the other Zip laws imply associativity? Do the alignment, absorption and zippyness laws already guarantee that zipping 3 inputs gives the same triples under either bracketing? Should MonadZip require associativity of mzip? The familiar instances of mzip appear to give the same triples under either bracketing. Before strengthening MonadZip we should test whether naturality and information preservation already imply associativity."
+    "text": "16 / Reached Harbour 28 Dec 2026 Counting the outputs can miss a difference. Tracking where each value came from distinguishes methods even when their counts agree. Zero and One, Unit and agreement laws for Alt and Alternative View revision 09d1ac6 ↗︎ Open questions Do the other Zip laws imply associativity? Do the alignment, absorption and zippyness laws already guarantee that zipping 3 inputs gives the same triples under either bracketing? Should MonadZip require associativity of mzip? The familiar instances of mzip appear to give the same triples under either bracketing. Before strengthening MonadZip we should test whether naturality and information preservation already imply associativity."
   },
   "polaris": {
     "requires": [
       "star-chart"
     ],
     "unlocks": [],
-    "text": "16 / Reached Polaris 31 Dec 2026 How much of Functorium do you need to understand to change a single part? Philosophy View revision fb8b823 ↗︎"
+    "text": "17 / Reached Polaris 31 Dec 2026 How much of Functorium do you need to understand to change a single part? Philosophy View revision fb8b823 ↗︎"
+  },
+  "marginalia": {
+    "requires": [
+      "scriptorium",
+      "provenance"
+    ],
+    "unlocks": [],
+    "text": "18 / Reached Marginalia 1 Jan 2027 Each passage has a stable address in the record. A later judgement can supersede an earlier judgement. Both stay linked to the original words. Passage addresses, Judgement revisions View revision 392c3b5 ↗︎ Later work Dates in UTC+8 1 Jan 2027 Each interpretation points back to a passage and the revision of the judgement it uses. View revision 43501cf ↗︎ Files and definitions 1 Jan 2027 Readers can open the passages behind a result for a law, a model or a pair of methods. View revision 3992e62 ↗︎ Files and definitions"
   },
   "twin-suns": {
     "requires": [
@@ -231,7 +249,7 @@ export const road = {
       "note/dioids",
       "cell/dual-sum.dual-sum"
     ],
-    "text": "17 / Ahead Twin Suns Which arithmetic operations have idempotent counterparts? Open questions Prefix cancellation and co-Heyting subtraction obey different laws . A known prefix can be cancelled from an appended list. Removing a set of keys instead asks for the smallest remainder whose union with those keys covers the original set. The proposal separates the laws of these 2 operations. Can zip determine a Heyting implication between shapes? The proposed operation finds the largest shape whose intersection with the first input fits inside the second. A shape containing every key, supplied by repetition, would be its greatest possible result. Which of the 4 distributive length calculations give dioids? Adding a fixed length preserves minimum and maximum. Multiplying by a positive length preserves greatest common divisors and least common multiples. To turn these counts into operations we still need suitable units and a rule for labels. SumUnalt . Choose 1 side for a whole effectful sum. Identity works by inspecting the tag. A list can contain both tags, or neither. Which shapes always admit 1 coherent decision?"
+    "text": "19 / Ahead Twin Suns Which arithmetic operations have idempotent counterparts? Open questions Prefix cancellation and co-Heyting subtraction obey different laws . A known prefix can be cancelled from an appended list. Removing a set of keys instead asks for the smallest remainder whose union with those keys covers the original set. The proposal separates the laws of these 2 operations. Can zip determine a Heyting implication between shapes? The proposed operation finds the largest shape whose intersection with the first input fits inside the second. A shape containing every key, supplied by repetition, would be its greatest possible result. Which of the 4 distributive length calculations give dioids? Adding a fixed length preserves minimum and maximum. Multiplying by a positive length preserves greatest common divisors and least common multiples. To turn these counts into operations we still need suitable units and a rule for labels. SumUnalt . Choose 1 side for a whole effectful sum. Identity works by inspecting the tag. A list can contain both tags, or neither. Which shapes always admit 1 coherent decision?"
   },
   "sieve": {
     "requires": [
@@ -242,7 +260,7 @@ export const road = {
       "note/natural-band",
       "note/only-union"
     ],
-    "text": "18 / Ahead Sieve Which proposed classes can we tell apart using familiar Haskell types? Open questions Which familiar functors separate idempotence from regularity? Constructed examples already separate the 2 laws. Which independently used functors are idempotent but fail regularity, or satisfy regularity without idempotence? Does reconstructing alignment force keywise union? The list construction shows that choosing by position can rebuild alignment. It remains open whether every compatible choice and pairing that rebuilds it must work key by key."
+    "text": "20 / Ahead Sieve Which proposed classes can we tell apart using familiar Haskell types? Open questions Which familiar functors separate idempotence from regularity? Constructed examples already separate the 2 laws. Which independently used functors are idempotent but fail regularity, or satisfy regularity without idempotence? Does reconstructing alignment force keywise union? The list construction shows that choosing by position can rebuild alignment. It remains open whether every compatible choice and pairing that rebuilds it must work key by key."
   },
   "bedrock": {
     "requires": [
@@ -253,7 +271,7 @@ export const road = {
       "note/strength",
       "note/crosswalk-composition"
     ],
-    "text": "19 / Ahead Bedrock Which laws recur as instances of the same schema in a monoidal category? Open questions Does every power strength give distribute? A power strength moves a functor past a reader for each input type. Each reader supplies a result for every possible input. Would the strength suffice to move the functor past any outer functor, as distribute does? Which naturality and composition laws should Crosswalk satisfy? For naturality, ask whether changing effects before a walk agrees with changing them afterwards whenever the change preserves nil and align . For composition, compare a walk in a composed effect with 2 successive walks. The comparison needs a rule for combining the outer and inner alignments."
+    "text": "21 / Ahead Bedrock Which laws recur as instances of the same schema in a monoidal category? Open questions Does every power strength give distribute? A power strength moves a functor past a reader for each input type. Each reader supplies a result for every possible input. Would the strength suffice to move the functor past any outer functor, as distribute does? Which naturality and composition laws should Crosswalk satisfy? For naturality, ask whether changing effects before a walk agrees with changing them afterwards whenever the change preserves nil and align . For composition, compare a walk in a composed effect with 2 successive walks. The comparison needs a rule for combining the outer and inner alignments."
   },
   "compass-rose": {
     "requires": [
@@ -262,7 +280,7 @@ export const road = {
     "unlocks": [
       "note/ownership"
     ],
-    "text": "20 / Ahead Compass Rose Can the same structure explain keys, indices and positions?"
+    "text": "22 / Ahead Compass Rose Can the same structure explain keys, indices and positions?"
   },
   "constellation": {
     "requires": [
@@ -272,7 +290,7 @@ export const road = {
     "unlocks": [
       "note/both-sided"
     ],
-    "text": "21 / Ahead Constellation Which concepts emerge when we group types by the laws they satisfy? Open questions Does agreement of left and right union characterise constants over distributive lattices? If left and right priority agree, a shared position cannot have 2 distinguishable labels. It remains open whether the possible unions are exactly constant functors over distributive lattices."
+    "text": "23 / Ahead Constellation Which concepts emerge when we group types by the laws they satisfy? Open questions Does agreement of left and right union characterise constants over distributive lattices? If left and right priority agree, a shared position cannot have 2 distinguishable labels. It remains open whether the possible unions are exactly constant functors over distributive lattices."
   },
   "one-face": {
     "requires": [
@@ -281,7 +299,7 @@ export const road = {
     "unlocks": [
       "note/closed-representation"
     ],
-    "text": "22 / Ahead One Face Can we derive each presentation of a class from the other? Open questions Does oplax closure characterise representability? A representable functor recovers wrapped functions key by key. Which laws for this operation would guarantee representability in turn? A container such as ZipList may have no value at a requested index."
+    "text": "24 / Ahead One Face Can we derive each presentation of a class from the other? Open questions Does oplax closure characterise representability? A representable functor recovers wrapped functions key by key. Which laws for this operation would guarantee representability in turn? A container such as ZipList may have no value at a requested index."
   },
   "ignition": {
     "requires": [
@@ -293,7 +311,7 @@ export const road = {
       "cell/id-product.id-sum",
       "cell/dual-product.dual-sum"
     ],
-    "text": "23 / Ahead Ignition Which programs fit an operation’s type, and on which inputs do they agree? Open questions Does preventing duplication of positions and annotations make the 2 pairings agree? Even without element positions a constant functor can duplicate its annotation. Would ruling out both forms of duplication force the 2 pairings to agree? SumApply . Build an effectful pair from just 1 effect. A Left value has no b to contribute. A constant functor can ignore the payload. Can a functor carry positions and still supply the missing half naturally? SumUnapply . Select 1 effectful projection of a pair. Mapping fst or snd is easy. A total unit would have to produce a value of Void, which has no values. The gap distinguishes a binary operation from a unital structure."
+    "text": "25 / Ahead Ignition Which programs fit an operation’s type, and on which inputs do they agree? Open questions Does preventing duplication of positions and annotations make the 2 pairings agree? Even without element positions a constant functor can duplicate its annotation. Would ruling out both forms of duplication force the 2 pairings to agree? SumApply . Build an effectful pair from just 1 effect. A Left value has no b to contribute. A constant functor can ignore the payload. Can a functor carry positions and still supply the missing half naturally? SumUnapply . Select 1 effectful projection of a pair. Mapping fst or snd is easy. A total unit would have to produce a value of Void, which has no values. The gap distinguishes a binary operation from a unital structure."
   },
   "echo": {
     "requires": [
@@ -302,7 +320,7 @@ export const road = {
     "unlocks": [
       "note/primitive"
     ],
-    "text": "24 / Ahead Echo How many laws found by hand can an automatic search recover? Open questions Which list operations suffice to derive cyclic pairing and sampling? Append, positional zip, repetition, prefix removal, folding and counting are candidates. It remains to check which laws ensure that changing the labels commutes with the derived operations."
+    "text": "26 / Ahead Echo How many laws found by hand can an automatic search recover? Open questions Which list operations suffice to derive cyclic pairing and sampling? Append, positional zip, repetition, prefix removal, folding and counting are candidates. It remains to check which laws ensure that changing the labels commutes with the derived operations."
   },
   "far-side": {
     "requires": [
@@ -317,13 +335,13 @@ export const road = {
       "cell/id-product.dual-sum",
       "cell/id-sum.dual-sum"
     ],
-    "text": "25 / Ahead Far Side Which laws can a search find for comonads, contravariant functors and invariant functors? Open questions Which phantom functors split into a sum? Even a container with no element positions must select an alternative when the output is an Either . Which constant functors can do that while obeying the laws? Which contravariant monoid handles a left value, a right value or both? A consumer for These would need to route either input separately and both together. Which associative operation and unit do that? The indexed classes have no name for this combination. Keeping the first input is associative but has no left identity. Do the resulting Day semigroups reduce to projection choices? Keeping the first input is associative. It has no identity on the left, since a fixed left input always replaces the right input. It remains open whether the resulting Day semigroups reduce to projection choices. SumDecide . Turn either consumer into a consumer of both alternatives. Contramapping a projection works for products. A sum can present the unhandled branch. This asks how a consumer can decline an input it cannot handle. Undivise . Separate a consumer of pairs into 2 consumers. Feeding it just an a needs a b as well. No generic default is available. A solution would identify when a joint test contains independent tests. SumUndivise . Recover just 1 consumer from a consumer of pairs. Choosing a side still leaves the other argument missing. The unit would have to turn a consumer of unit values into a value of Void. Do the unit and the binary operation force the input type to be empty? SumUndecide . Select 1 branch of a consumer of alternatives. Contramapping the injections gives both consumers. The unit would have to produce a value of Void from a consumer of Void. Which choices of branch respect both unit laws?"
+    "text": "27 / Ahead Far Side Which laws can a search find for comonads, contravariant functors and invariant functors? Open questions Which phantom functors split into a sum? Even a container with no element positions must select an alternative when the output is an Either . Which constant functors can do that while obeying the laws? Which contravariant monoid handles a left value, a right value or both? A consumer for These would need to route either input separately and both together. Which associative operation and unit do that? The indexed classes have no name for this combination. Keeping the first input is associative but has no left identity. Do the resulting Day semigroups reduce to projection choices? Keeping the first input is associative. It has no identity on the left, since a fixed left input always replaces the right input. It remains open whether the resulting Day semigroups reduce to projection choices. SumDecide . Turn either consumer into a consumer of both alternatives. Contramapping a projection works for products. A sum can present the unhandled branch. This asks how a consumer can decline an input it cannot handle. Undivise . Separate a consumer of pairs into 2 consumers. Feeding it just an a needs a b as well. No generic default is available. A solution would identify when a joint test contains independent tests. SumUndivise . Recover just 1 consumer from a consumer of pairs. Choosing a side still leaves the other argument missing. The unit would have to turn a consumer of unit values into a value of Void. Do the unit and the binary operation force the input type to be empty? SumUndecide . Select 1 branch of a consumer of alternatives. Contramapping the injections gives both consumers. The unit would have to produce a value of Void from a consumer of Void. Which choices of branch respect both unit laws?"
   },
   "beyond": {
     "requires": [
       "far-side"
     ],
     "unlocks": [],
-    "text": "26 / Ahead Beyond Which laws can a search find for profunctors and functors on functors?"
+    "text": "28 / Ahead Beyond Which laws can a search find for profunctors and functors on functors?"
   }
 }

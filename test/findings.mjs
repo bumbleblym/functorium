@@ -18,6 +18,7 @@ import issued from '../dist/planets.json' with { type: 'json' }
 import {novel,upstream,road,publishedDesigns} from './reviewed.mjs'
 import {findingViews, readRoute, writeRoute} from '../dist/model.js'
 import {review} from './citations.mjs'
+import {guideArticle} from '../dist/articles.js'
 import {proposalDetails} from '../dist/hierarchy.js'
 import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 
@@ -25,7 +26,7 @@ import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 // The local rendering of an ISO midnight must be a different calendar day.
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
-const {sourcePassages,readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
+const {sourcePassages,revisionFiles,readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
@@ -723,6 +724,61 @@ for (const {basis,date,conclusions} of lawBook.statements) {
   }
 }
 
+// A new milestone without research of its own must not move the existing
+// findings. This would have reassigned them to a new archival milestone.
+{
+  const stops=journey.milestones
+  const probe={id:'unplaced',subject:'No introduction'}
+  const at=stops.findLastIndex(m=>m.reached)
+  const active={id:'with research',reached:true,unlocks:['a question']}
+  stops.splice(at+1,0,active,{id:'archive',reached:true,unlocks:[]})
+  try {
+    const home=itinerary([probe]).find(m=>m.stars.includes(probe))
+    assert.equal(home.id,active.id)
+  } finally { stops.splice(at+1,2) }
+}
+
+assert.match(guideArticle(),/Bifrost[^<]+UTC\+8/)
+function verifyExtensions(m,source,html){
+  const later=source.extensions??[]
+  assert.equal(m.extensions?.length??0,later.length,'Omitted revision')
+  assert.equal(html.includes('Later work'),!!later.length)
+  for(const [i,change] of later.entries()){
+    const {revision,date,summary,entities,changed}=change
+    const step=m.extensions[i]
+    assert.equal(step.revision,revision,'Wrong revision')
+    assert(html.includes('href="https://github.com/bumbleblym/functorium/commit/'+revision+'"'))
+    assert(html.includes(esc(summary))&&html.includes('UTC+8'))
+    const label=html.match(new RegExp('<time datetime="'+date+'">([^<]+)</time>'))?.[1]
+    assert.equal(Date.parse(label+' UTC'), Date.parse(date))
+    const files=revisionFiles(step)
+    for(const path of changed){
+      const url='https://github.com/bumbleblym/functorium/blob/'+revision+'/'+encodeURI(path)
+      assert(files.includes('href="'+url+'"'),path)
+      for(const [name,line] of Object.entries(entities[path]??{}))
+        assert(files.includes('href="'+url+'#L'+line+'">'+esc(name)+'</a>'),'Missing definition '+name)
+    }
+  }
+}
+
+// The same file and name can have a different address in a later change.
+{
+  const original=journey.milestones[0]
+  const fixture={...original,extensions:['a','b'].map((k,i)=>({
+    revision:k.repeat(40),date:'2027-01-0'+(i+1),summary:'Work '+k,
+    changed:['web/a.js','web/a.css'],entities:{'web/a.js':{setup:i+2}},
+  }))}
+  const html=milestone(fixture,0,new Map())
+  verifyExtensions(fixture,fixture,html)
+  const broken=structuredClone(fixture)
+  broken.extensions[1].entities['web/a.js'].setup=2
+  assert.throws(()=>verifyExtensions(broken,fixture,html),/Missing definition/)
+  broken.extensions[0].revision=broken.extensions[1].revision
+  assert.throws(()=>verifyExtensions(broken,fixture,html),/Wrong revision/)
+  broken.extensions.pop()
+  assert.throws(()=>verifyExtensions(broken,fixture,html),/Omitted revision/)
+}
+
 function auditRoad(plan){
   const seen=new Set(),placed=new Set()
   const byId=new Map(rows.map(r=>[r.id,r]))
@@ -754,6 +810,7 @@ function auditRoad(plan){
       const rendered=text(html)
       for(const topic of m.introduced)assert(rendered.includes(topic))
       const source=findings.journey.milestones.find(s=>s.id===m.id)
+      verifyExtensions(m,source,html)
       for(const {path,name,line} of m.entities){
         assert(m.changed.includes(path) && line>0 && source.entities[path][name]===line)
       }

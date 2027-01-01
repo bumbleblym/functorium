@@ -141,8 +141,8 @@ function milestoneFor(r){
   const explicit=stops.find(m=>m.unlocks.includes(r.id))
   const introduction=k=>stops.find(m=>m.introduced?.some(t=>t.split(/[^\w]+/).includes(k)))
   return explicit??introduction(r.subject)??r.cites?.map(k=>introduction(k.split('/')[1])).find(Boolean)??
-    // A reading does not inherit unrelated research by being published last.
-    stops.findLast(m=>m.reached&&!m.reading)
+    // A gain without any findings of its own leaves earlier research in place.
+    stops.findLast(m=>m.reached&&m.unlocks.length)
 }
 
 export function itinerary(list){
@@ -150,17 +150,43 @@ export function itinerary(list){
   return journey.milestones.map(m=>({...m,stars:stars.get(m)??[]}))
 }
 
-// Git records a calendar day. Keep it the same day in every viewer's zone.
+// The journey already records the UTC+8 calendar day. Format its ISO
+// midnight in UTC so a viewer west of Greenwich still sees that day.
 const day=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
 const milestoneStar=reached=>`<svg class="milestoneStar" viewBox="-12 -12 24 24"
   role="img" aria-label="${reached?'Reached':'Ahead'}"><path d="M0-10Q1-2 10 0Q1 2 0 10Q-1 2-10 0Q-1-2 0-10Z"/></svg>`
-const stopName=({title,date})=>esc(title)+(date?' <time datetime="'+esc(date)+'">'+day.format(new Date(date))+'</time>':'')
+const dateLabel=date=>'<time datetime="'+esc(date)+'">'+day.format(new Date(date))+'</time>'
+const stopName=({title,date})=>esc(title)+(date?' '+dateLabel(date):'')
 
 // Readings have their own documents. Their milestones supply both
 // entrances, so they never enter the registry of filterable views.
 export function readingLinks(stops) {
   return stops.filter(m=>m.reading).map(m=>
     `<a class="frontierReading" href="${esc(m.reading)}" title="${esc(m.introduced.join(', '))}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/><path d="m5 5 1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></svg>${esc(m.title)}</a>`).join('')
+}
+
+const repository='https://github.com/bumbleblym/functorium'
+const revisionLink=rev=>`<a class="findingSource" href="${repository}/commit/${rev}">View revision ${rev.slice(0,7)}\u00a0↗︎</a>`
+
+// A name can move between edits. Resolve each definition in the postimage
+// of its own change. Build this list only when the reader requests it.
+export function revisionFiles({changed,entities,revision}){
+  return '<ul class="findingCites">'+changed.map(path=>{
+    const url=repository+'/blob/'+revision+'/'+path.split('/').map(encodeURIComponent).join('/')
+    const names=Object.entries(entities[path]??{}).map(([name,line])=>
+      '<a href="'+url+'#L'+line+'">'+esc(name)+'</a>')
+    return '<li><a href="'+url+'">'+esc(path)+'</a>'+
+      (names.length?'<div><code>'+names.join(', ')+'</code></div>':'')+'</li>'
+  }).join('')+'</ul>'
+}
+
+function laterWork(changes){
+  if(!changes?.length)return ''
+  return `<details class="laterWork"><summary>Later work</summary><small>Dates in UTC+8</small>
+    ${changes.map(({date,revision,summary})=>`<div>
+      ${dateLabel(date)} <p>${esc(summary)}</p>${revisionLink(revision)}
+      <details data-changes="${revision}"><summary>Files and definitions</summary></details>
+    </div>`).join('')}</details>`
 }
 
 export function milestone(m,i,byId) {
@@ -176,7 +202,7 @@ export function milestone(m,i,byId) {
   return `<header data-milestone="${m.id}"><small>${String(i+1).padStart(2,'0')} / ${m.reached?'Reached':'Ahead'}</small>
     <h2>${stopName(m)}</h2><p>${esc(m.summary)}</p>
     ${m.reached?`<p class="introduced">${topics.join(', ')}</p>
-      <a class="findingSource" href="https://github.com/bumbleblym/functorium/commit/${m.revision}">View revision ${m.revision.slice(0,7)}\u00a0↗︎</a>`:''}
+      ${revisionLink(m.revision)}${laterWork(m.extensions)}`:''}
     ${notes.length?'<details><summary>Open questions</summary>'+notes.join('')+'</details>':''}</header>`
 }
 export function landing(stop,i,walk,byId,empty=false) {
@@ -398,7 +424,14 @@ export function showFrontier(root,{mode,finding}){
   root.scrollTop=0
   const body=root.querySelector('.findBody')
   body.addEventListener('toggle',({target})=>{
-    if(!target.matches('[data-passages]')||!target.open||target.childElementCount>1)return
+    if(!target.open||target.childElementCount>1)return
+    if(target.matches('[data-changes]')){
+      const stop=journey.milestones.find(m=>m.id===target.closest('[data-milestone]').dataset.milestone)
+      const change=stop.extensions.find(c=>c.revision===target.dataset.changes)
+      target.insertAdjacentHTML('beforeend',revisionFiles(change))
+      return
+    }
+    if(!target.matches('[data-passages]'))return
     const row=byId.get(target.closest('[data-finding]').dataset.finding)
     target.insertAdjacentHTML('beforeend',sourcePassages(row))
   },true)

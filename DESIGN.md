@@ -160,9 +160,18 @@ class or operation.
 
 Mondrian groups by kind. Keep a correction with the kind of claim it
 corrects. Distinguish kind, strength of support and prior discovery
-independently. Bifrost follows the project through time. Preserve the
-identity of a milestone and distinguish a reached destination from a
-plan. Let readers reach the questions still open.
+independently.
+
+Bifrost follows what the catalogue gained. A milestone marks a discovery,
+a new capability or a structure readers can see for the first time.
+Keep later refinements with that milestone. For example, Tesseract
+includes the cube’s projections and controls. Work on tests and build
+times alone earns no stop. A day can have several milestones or none.
+
+Date each gain and its later work in UTC+8, the project’s calendar,
+wherever the reader lives. Keep the first appearance visible and link
+each later change to its own [revision](README.md#journeys). Distinguish
+reached destinations from plans and let readers reach the open questions.
 
 Keep the reading and the journey in agreement. Search, preview and
 cancellation must preserve the reader's place. A direct link takes

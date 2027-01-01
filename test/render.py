@@ -6268,6 +6268,23 @@ def findings_journey(browser, url, w, h):
         to_stars()
         page.evaluate("()=>{Math.random=originalRandom}")
         assert all(a!=b for a,b in zip(first_sky,places(),strict=True))
+        # Link the first extension to the files as they were at the time.
+        # The file list is populated only when that revision is opened.
+        later = page.locator('.laterWork').first
+        jump(int(later.evaluate("d=>d.closest('[data-stage]').dataset.stage")))
+        revision = later.locator('[data-changes]').first
+        assert not revision.locator('a').count()
+        later.locator(':scope > summary').click()
+        revision.locator('summary').click()
+        revision.locator('a').first.wait_for()
+        assert revision.evaluate("""el=>{
+          const source=el.parentElement.querySelector('.findingSource')
+          const hash=new URL(source.href).pathname.split('/').at(-1)
+          return el.scrollWidth<=el.clientWidth+1 && [...el.querySelectorAll('a')].every(
+            a=>new URL(a.href).pathname.includes('/blob/'+hash+'/'))
+        }"""), 'Wrong source revision or clipped file list'
+        revision.locator('summary').click()
+        later.locator(':scope > summary').click()
         page.emulate_media(reduced_motion="no-preference")
         jump(0)
         page.emulate_media(reduced_motion="reduce")
