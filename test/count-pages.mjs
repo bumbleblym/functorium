@@ -29,6 +29,12 @@ async()=>{
   check(issued.length > 0 && document.querySelector('.moreMethods summary[aria-label]')?.getAttribute('aria-label').includes('\uE000'),
     'Missing initial count instrumentation')
 
+  // These are literal inputs, so absence from the site cannot reject them.
+  const {admissible}=globalThis.countAudit
+  check(admissible('1–2 for each Boolean'),'A range can be a length')
+  for(const phrase of ['1 for rows','2 for row','2 for each Booleans'])
+    check(!admissible(phrase),'Accepted '+phrase)
+
   // Deliberately change the live DOM. Each mutation must fail independently.
   const fixture=document.createElement('div')
   document.body.append(fixture)

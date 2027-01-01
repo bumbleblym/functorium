@@ -17,16 +17,26 @@ function install(strict) {
   // Only literal quantities in the site can be authored. Dynamic counts
   // still have to carry the marker of their individual inflection call.
   const authored=new Map()
-  for(const phrase of /*authored*/[]){
+  function admissible(phrase){
     const [amount,word,...more]=phrase.split(/[- ]/)
-    const key=amount+' '+word
     const n=amount.split('–').at(-1)
     // A number can be a value (4 and 6), or govern a compound
     // (2 optional numbers). Do not admit a literal solely on its origin.
-    if(!/^(and|or|at|on|by|into|with|for|in|from|to|as|are|can|give|the|has|using|that|repeated)$/.test(word)){
-      const agrees=head=>inflect(head,+n)===head
-      if(!agrees(word) && (+n===1 || !more.some(agrees)))continue
+    // In “1–2 for each Boolean”, each governs a singular noun.
+    // A bare “for” does not by itself establish a value use.
+    if(word==='for'){
+      const each=more[0]==='each', noun=more[each?1:0]
+      return !!noun && inflect(noun,each?1:+n)===noun
     }
+    if(!/^(and|or|at|on|by|into|with|in|from|to|as|are|can|give|the|has|using|that|repeated)$/.test(word)){
+      const agrees=head=>inflect(head,+n)===head
+      if(!agrees(word) && (+n===1 || !more.some(agrees)))return false
+    }
+    return true
+  }
+  for(const phrase of /*authored*/[]){
+    if(!admissible(phrase))continue
+    const key=phrase.split(/[- ]/).slice(0,2).join(' ')
     if(!authored.has(key))authored.set(key,[])
     authored.get(key).push(phrase)
   }
@@ -142,7 +152,7 @@ function install(strict) {
   const observer=new MutationObserver(changed)
   observer.observe(document,{childList:true,characterData:true,subtree:true,attributeFilter:labels})
   if(document.documentElement)scan(document.documentElement)
-  globalThis.countAudit={errors,scan,flush:()=>changed(observer.takeRecords()),issued,at:hash=>{route=hash}}
+  globalThis.countAudit={errors,scan,admissible,flush:()=>changed(observer.takeRecords()),issued,at:hash=>{route=hash}}
 }
 try { install(globalThis.strictCounts) } catch (error) {
   console.error("Count audit: "+error.stack)
