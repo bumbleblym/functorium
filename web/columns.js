@@ -11,6 +11,22 @@ export function mapTables(data, convert) {
   }
 }
 
+// A type recurs across several tables. Share one dictionary across them,
+// without rewriting the public download or deriving identity from labels.
+export function mapSignatures(atlas, convert) {
+  const row = r => ({ ...r, term: convert(r.term),
+    ...('unitTerm' in r && { unitTerm: convert(r.unitTerm) }) })
+  return {
+    ...atlas,
+    operations: atlas.operations.map(row),
+    provisions: atlas.provisions.map(row),
+    parallel: { ...atlas.parallel, bags: atlas.parallel.bags.map(row) },
+    slices: atlas.slices.map(s => s.cells
+      ? { ...s, cells: s.cells.map(row) }
+      : { ...s, rows: s.rows.map(row) }),
+  }
+}
+
 function unpack({ size, columns }) {
   const rows = Array.from({ length: size }, () => ({}))
   for (const [key, { values, indices }] of Object.entries(columns)) {
@@ -25,7 +41,7 @@ function unpack({ size, columns }) {
   return rows
 }
 
-export function unpackViews({ instances, concepts, ...data }) {
+export function unpackViews({ instances, concepts, signatures, ...data }) {
   const classes = Object.fromEntries(Object.entries(concepts).map(([id, c]) =>
     [id, { ...c, instances: [] }]))
   for (const { owner, type, ...row } of unpack(instances)) {
@@ -35,5 +51,10 @@ export function unpackViews({ instances, concepts, ...data }) {
   for (const [id, c] of Object.entries(classes)) {
     if (c.instances.length !== concepts[id].instances) throw Error('Wrong instance count for ' + id)
   }
-  return { ...mapTables(data, unpack), concepts: classes }
+  const views = mapTables(data, unpack)
+  const atlas = mapSignatures(views.atlas, i => {
+    if (!Number.isInteger(i) || !signatures[i]) throw Error('Unknown signature ' + i)
+    return signatures[i]
+  })
+  return { ...views, atlas, concepts: classes }
 }

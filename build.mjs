@@ -1,22 +1,26 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { polaris } from './polaris.mjs'
-import { mapTables } from './web/columns.js'
+import { mapTables, mapSignatures } from './web/columns.js'
 
-// A column stores each distinct JSON value once. An absent property
-// uses -1 so it remains distinct from null, false and an empty string.
+function dictionary() {
+  const indices = new Map(), values = []
+  function index(value) {
+    const key = JSON.stringify(value)
+    if (!indices.has(key)) {
+      indices.set(key, values.length)
+      values.push(value)
+    }
+    return indices.get(key)
+  }
+  return { index, values }
+}
+
+// An absent property uses -1 so it remains distinct from null, false and an empty string.
 function pack(rows) {
   const keys = new Set(rows.flatMap(Object.keys))
   const columns = Object.fromEntries(Array.from(keys, key => {
-    const dictionary = new Map(), values = []
-    const indices = rows.map(row => {
-      if (!Object.hasOwn(row, key)) return -1
-      const value = row[key], encoded = JSON.stringify(value)
-      if (!dictionary.has(encoded)) {
-        dictionary.set(encoded, values.length)
-        values.push(value)
-      }
-      return dictionary.get(encoded)
-    })
+    const { index, values } = dictionary()
+    const indices = rows.map(row => Object.hasOwn(row, key) ? index(row[key]) : -1)
     return [key, { values, indices }]
   }))
   return { size: rows.length, columns }
@@ -34,7 +38,9 @@ export function buildViews() {
     return [owner, { ...concept, instances: concept.instances.length }]
   }))
   const views = mapTables({ ...shared, concepts }, pack)
-  writeFileSync('dist/views.json', JSON.stringify({ ...views, instances: pack(rows) }))
+  const { index, values: signatures } = dictionary()
+  const atlas = mapSignatures(views.atlas, index)
+  writeFileSync('dist/views.json', JSON.stringify({ ...views, atlas, signatures, instances: pack(rows) }))
   writeFileSync('dist/frontier.json', JSON.stringify(findings))
 }
 

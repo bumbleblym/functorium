@@ -398,6 +398,11 @@ the published identities. It relies on the producer for the validity of
 trials and certificates. The build also renders the [Philosophy](PHILOSOPHY.md)
 tree directly into the standalone Polaris article.
 
+Each distinct operation type travels once in the shared page data.
+Operations, provisions, method bags and slice entries refer to it by
+index. Unpacking must reproduce the complete published type trees,
+including the units and all local binders.
+
 The initial route determines which renderers load. A direct Frontier
 visit loads its complete reading and leaves the cube, hierarchy layout
 and comparisons until the reader requests them. A visit to Atlas

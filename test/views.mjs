@@ -8,6 +8,18 @@ const asset = name => JSON.parse(readFileSync('dist/' + name + '.json', 'utf8'))
 const views = asset('views'), findings = asset('frontier'), catalogue = asset('catalogue')
 assert(!Object.hasOwn(views, 'findings'))
 assert.deepStrictEqual({ ...unpackViews(views), findings }, catalogue)
+// A signature can occur on more than one operation, slice or provision.
+// Store its complete type once, even if the printed labels happen to agree.
+const signatures = new Set(views.signatures.map(t => JSON.stringify(t)))
+assert.equal(signatures.size, views.signatures.length)
+const { operations, provisions, parallel, slices } = catalogue.atlas
+const rows = [...operations, ...provisions, ...parallel.bags, ...slices.flatMap(s => s.cells ?? s.rows)]
+const expected = rows.flatMap(r => [r.term, r.unitTerm]).filter(Boolean).map(t => JSON.stringify(t))
+assert.deepEqual(signatures, new Set(expected))
+assert(expected.length > signatures.size)
+const broken = structuredClone(views)
+broken.atlas.provisions[0].term = signatures.size
+assert.throws(() => unpackViews(broken), /Unknown signature/)
 const lawBook = { ...views.lawBook, shapeTrials: structuredClone(views.lawBook.shapeTrials) }
 const corrupt = { ...views, lawBook }
 const { indices, values } = corrupt.lawBook.shapeTrials.columns.law
