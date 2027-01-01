@@ -235,16 +235,14 @@
         };
         evidence = library pkgs {
           pname = "functorium-evidence";
-          # The installed evidence library differed between parallel GHC
-          # builds on ARM64. Fix the schedule for this library alone.
+          # One worker keeps evidence interfaces and objects reproducible on ARM64.
           serial = true;
           src = source ./src/evidence (fs.difference ./src/evidence ./src/evidence/exclusions.jsonl);
           file = ./src/evidence/functorium-evidence.cabal;
         };
         laws = library pkgs {
           pname = "functorium-laws";
-          # The installed law objects differed between parallel builds
-          # of the same derivation after adding the slot splices.
+          # Compile the law splices in a stable order for reproducible objects.
           serial = true;
           src = source ./src/laws (fs.difference ./src/laws
             (fs.fileFilter (f: f.hasExt "json") ./src/laws));
