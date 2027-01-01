@@ -249,7 +249,7 @@ def check_focus(render):
 
 def check_load_start():
     from threading import Event
-    from load import release_drivers
+    from load import Phone, release_drivers
 
     # Chrome acknowledged both windows, but only the first reached /start.
     # Expire the deadline without sleeping. No load may have been released.
@@ -265,6 +265,18 @@ def check_load_start():
     phones['late'].arrived.set()
     release_drivers(phones, ready, 0)
     assert ready.is_set() and phones["early"].start == phones["late"].start
+
+    # Execute the actual request handler at and beyond a shared deadline.
+    # Time spent waiting for a handler must come out of its stagger.
+    phone = Phone.__new__(Phone)
+    phone.path = "/start"
+    phone.server = SimpleNamespace(start=10, delay=3, arrived=Event(), ready=ready)
+    for now, remaining in [(11, 2), (15, 0)]:
+        with patch("load.monotonic", return_value=now), patch("load.sleep") as wait, \
+                patch.object(phone, "send_response") as status, patch.object(phone, "end_headers"):
+            phone.do_GET()
+            wait.assert_called_once_with(remaining)
+            status.assert_called_once_with(204)
 
 
 def check_timing_policy():
