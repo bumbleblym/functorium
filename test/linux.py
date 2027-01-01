@@ -176,6 +176,8 @@ def verify(run, arch, component, checks=None):
         run.task("promotion-controls", "python3", "-B", "test/promote_test.py")
         run.task("browser-input-controls", "python3", "-B", "-m", "unittest", "discover",
                  "-s", "test", "-p", "browser_*_test.py")
+        run.task("nix-output-controls", "python3", "-B", "-m", "unittest", "discover",
+                 "-s", "test", "-p", "nix_*_test.py")
         run.task("haddock-controls", "python3", "-B", "test/haddock.py")
         run.task("dependency-controls", "python3", "-B", "test/components.py")
         run.task("predecessor", "python3", "-B", "test/release_range.py")

@@ -123,8 +123,10 @@ def native(path, arch, failures, component="native"):
                 expected.append(name)
                 assert f".#checks.{platform.machine()}-linux.{name}" in calls[name]
         expected += ["haskell", "combined", "flake", "wrapper-controls", "promotion-controls",
-                     "browser-input-controls", "haddock-controls", "dependency-controls", "versions-controls", "predecessor",
-                     "documents", "reservations", "receipts"]
+                     "browser-input-controls", "nix-output-controls", "haddock-controls", "dependency-controls",
+                     "versions-controls", "predecessor", "documents", "reservations", "receipts"]
+        assert calls["nix-output-controls"] == ("python3", "-B", "-m", "unittest", "discover",
+                                                 "-s", "test", "-p", "nix_*_test.py")
         expected.append("pinned-editions")
         assert calls["pinned-editions"] == ("nix", "run", "--no-update-lock-file", ".#sources.fetch")
     assert not any("--external" in command for command in calls.values())

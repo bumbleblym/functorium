@@ -54,7 +54,7 @@ def guard(workflow):
     assert '    if: *verify' in review
     steps = review[review.index('    steps:')+1:]
     assert [s for s in steps if s.startswith('      - name: ')] == ['      - name: ' + s for s in REVIEW_STEPS]
-    assert '          COMPONENT: native' in steps
+    assert '      COMPONENT: native' in review[:review.index('    steps:')]
     assert '        run: *verify-component' in steps
     upload = steps.index('      - name: ' + REVIEW_STEPS[-1])
     assert steps[upload+1] == "        if: ${{ !cancelled() }}"
@@ -62,8 +62,27 @@ def guard(workflow):
     assert '          name: catalogue-review' in steps[upload:]
     assert '          path: ${{ runner.temp }}/catalogue-review' in steps[upload:]
     assert '          if-no-files-found: error' in steps[upload:]
-    for lane in (component, review):
+    # Cache availability never decides whether verification runs. Both
+    # architectures use the same commands around the required step.
+    assert '      COMPONENT: ${{ matrix.component }}' in component[:component.index('    steps:')]
+    for lane, marker, verify in [(component, '&', 'Verify ${{ matrix.component }} checks'),
+                                 (review, '*', REVIEW_STEPS[0])]:
         assert not any('continue-on-error' in line for line in lane)
+        ordered = ['      - ' + marker + 'restore',
+                   '      - name: ' + verify,
+                   '      - ' + marker + 'stage',
+                   '      - ' + marker + 'save']
+        assert [line for line in lane if line in ordered] == ordered
+    assert '      actions: read' in component and '    permissions: *read-artifacts' in review
+    assert component.count('          GH_TOKEN: ${{ github.token }}') == 1
+    assert not any('GH_TOKEN' in line for line in review)
+    start = component.index('      - &restore')
+    stop = component.index('      - name: Verify ${{ matrix.component }} checks')
+    assert '          GH_TOKEN: ${{ github.token }}' in component[start:stop]
+    assert '        name: Save native Nix outputs' in component
+    assert '        id: stage' in component
+    assert any(line.startswith('          name: ${{ steps.stage.outputs.artifact ') for line in component)
+    assert any(line.startswith('          path: ${{ runner.temp }}/') and "'nix-outputs'" in line for line in component)
     browser = job('browser')
     assert '    needs: web' in browser
     assert "    if: ${{ !cancelled() && needs.web.result == 'success' }}" in browser
@@ -99,6 +118,35 @@ def guard(workflow):
 
 workflow = Path('.github/workflows/ci.yml').read_text()
 browser_step = guard(workflow)
+
+
+def exercise_native():
+    # Exercise the actual shell commands with a stand-in interpreter. The
+    # site lane must never import or save native outputs. Even with a hit,
+    # a failing verification has to reach the runner.
+    arm = workflow.split('      - &restore\n', 1)[1].split('      - &save\n', 1)[0]
+    restore, verify, save = re.findall(r'^        run: .*?\|\n((?:          .*\n)+)', arm, re.M)
+    with tempfile.TemporaryDirectory() as tmp:
+        python = Path(tmp) / 'python3'
+        python.write_text('#!/bin/sh\necho "$@"\nexit "$STATUS"\n')
+        python.chmod(0o755)
+
+        def run(script, component, status=0):
+            env = dict(COMPONENT=component, STATUS=str(status), PATH=tmp)
+            return subprocess.run(['/bin/bash', '-ec', script], cwd=tmp, env=env, capture_output=True, text=True)
+
+        for component in ('native', 'site'):
+            for script, mode in [(restore, 'restore'), (save, 'save')]:
+                step = run(script, component)
+                assert step.returncode == 0, step
+                expected = f'-B test/nix_outputs.py {mode}\n' if component == 'native' else ''
+                assert step.stdout == expected, step
+            failed = run(verify, component, 17)
+            assert failed.stdout == f'-B test/linux.py --component {component}\n', failed
+            assert failed.returncode == 17, failed
+
+
+exercise_native()
 
 
 def exercise_hosted():
@@ -178,6 +226,12 @@ reject_change(verify, "      - name: Fetch editions\n        if: matrix.componen
 reject_change('if: ${{ !cancelled() }}', 'if: ${{ success() }}')
 reject_change('COMPONENT: native', 'COMPONENT: site')
 reject_change('component: [native, site]', 'component: [native]')
+reject_change('      - *restore', '')
+reject_change('      - *stage', '      - *save')
+reject_change('      - *save', '')
+reject_change('COMPONENT: ${{ matrix.component }}', 'COMPONENT: site')
+reject_change('steps.stage.outputs.artifact', 'github.ref')
+reject_change('name: Save native Nix outputs', 'name: Save unverified files')
 reject_change('        run: *verify-component', '        if: false\n        run: *verify-component')
 for condition in ('!cancelled() && needs.web.result', 'always()'):
     line, = [line for line in workflow.splitlines(True) if condition in line]

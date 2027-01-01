@@ -51,6 +51,11 @@ jobs:
     name: Check ${{ matrix.component }} (ubuntu-24.04-arm)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
+    permissions: &read-artifacts
+      contents: read
+      actions: read
+    env:
+      COMPONENT: ${{ matrix.component }}
     strategy:
       fail-fast: false
       matrix:
@@ -65,11 +70,34 @@ jobs:
         with:
           install_url: https://releases.nixos.org/nix/nix-2.35.2/install
           install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
-      - name: Verify ${{ matrix.component }} checks
+      # Keep the site job independent. Both roles run every step, but only
+      # native checks can restore or produce an archive.
+      - &restore
+        name: Restore native Nix outputs
         env:
-          COMPONENT: ${{ matrix.component }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$COMPONENT" == native ]]; then
+            python3 -B test/nix_outputs.py restore
+          fi
+      - name: Verify ${{ matrix.component }} checks
         run: &verify-component |
           exec python3 -B test/linux.py --component "$COMPONENT"
+      - &stage
+        name: Prepare native Nix outputs
+        id: stage
+        run: |
+          if [[ "$COMPONENT" == native ]]; then
+            python3 -B test/nix_outputs.py save
+          fi
+      - &save
+        name: Save native Nix outputs
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.stage.outputs.artifact || format('empty-{0}-{1}', runner.arch, env.COMPONENT) }}
+          path: ${{ runner.temp }}/${{ steps.stage.outputs.artifact && 'nix-outputs' || 'no-outputs' }}/
+          if-no-files-found: ${{ steps.stage.outputs.artifact && 'error' || 'ignore' }}
+          retention-days: 7
 
   # Compare the locked producer with the release in the native x64 store.
   # Preserve the diff even if the release policy rejects the change.
@@ -79,16 +107,20 @@ jobs:
     name: Check native (ubuntu-24.04)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions: *read-artifacts
+    env:
+      COMPONENT: native
     concurrency:
       group: ${{ github.workflow }}-${{ github.ref }}-x64-native
       cancel-in-progress: true
     steps:
       - *checkout
       - *nix
+      - *restore
       - name: Verify native checks
-        env:
-          COMPONENT: native
         run: *verify-component
+      - *stage
+      - *save
       - name: Publish catalogue review
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

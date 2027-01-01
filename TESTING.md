@@ -315,8 +315,9 @@ points to a failure outside the completed work.
 [Focused checks](#focused-checks) and the [Hosted probe](#hosted-probe)
 inform development.
 For a settled candidate, the [Local Linux workflow](#local-linux-workflow)
-and hosted CI run concurrently. [Release gates](#release-gates) determine
-eligibility for [Promotion](#promotion).
+and hosted CI run concurrently. [Native Nix outputs](#native-nix-outputs)
+can carry over between releases. [Release gates](#release-gates)
+determine eligibility for [Promotion](#promotion).
 [Interpreting timings](#interpreting-timings) separates the cost of
 verification from the work of the page.
 
@@ -405,6 +406,34 @@ rebuilds. Simultaneous failures must survive in the branch results and
 the aggregate. [Phase controls](test/haddock.py) exercise
 documentation links and inputs, and check that a failing installed
 suite survives a later success.
+
+### Native Nix outputs
+
+[Testing](#testing) › [Release workflow](#release-workflow) › Native Nix outputs
+
+Each hosted Linux architecture can reuse [native outputs](test/nix_outputs.py)
+from the deployed revision at `origin/main`. A successful native job on
+a first-attempt candidate push saves an Actions artifact for seven days.
+Before using it, [verify its origin](test/nix_origin.py), including ancestry,
+repository, architecture, workflow, candidate checks, publication from
+main and the archive digest. An absent, expired or uncertain result leaves
+the ordinary checks to build what they need.
+
+Evaluate the candidate’s locked flake. Match each derivation path and
+all its output paths together, including documentation. A component
+that changes can still share unchanged dependencies. Check each selected
+Nix archive’s size and hash. Nix verifies signatures with the public
+key in the authenticated artifact. The signing key is disposable and
+stays out of the upload. Only the restore command sees the temporary
+substituter and public key. Recheck the fixed-output editions against
+the current source pin before adding them to the store.
+
+Always run the [Linux workflow](#local-linux-workflow), including every
+deliberate rebuild, independent shell check and release comparison.
+Build and verify the revision-stamped site separately. The
+[origin controls](test/nix_origin_test.py) reject untrusted runs and
+the [store controls](test/nix_outputs_test.py) exercise signed outputs
+and damaged archives in disposable Nix stores.
 
 ### Release gates
 

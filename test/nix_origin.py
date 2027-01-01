@@ -1,0 +1,80 @@
+"""Authenticate a native output archive from the published tip of main."""
+from hashlib import sha256
+import json
+import os
+import platform
+import re
+import subprocess
+
+from browser_reuse import published
+from promote import actions, candidate, complete, require_steps
+
+
+MAX_ARCHIVE = 256 * 1024 * 1024
+NATIVE = {"aarch64-linux": "Check native (ubuntu-24.04-arm)", "x86_64-linux": "Check native (ubuntu-24.04)"}
+
+
+def name(system, sha):
+    if system not in NATIVE or not re.fullmatch("[0-9a-f]{40}", sha):
+        raise ValueError("Invalid native artifact identity")
+    return f"nix-outputs-{system}-{sha}"
+
+
+def revision(ref):
+    return subprocess.check_output(["git", "rev-parse", "--verify", ref], text=True).strip()
+
+
+def candidate_revision():
+    env = os.environ
+    sha = env.get("GITHUB_SHA", "")
+    if (env.get("GITHUB_ACTIONS") != "true" or env.get("GITHUB_EVENT_NAME") != "push"
+            or env.get("GITHUB_RUN_ATTEMPT") != "1" or not re.fullmatch("[0-9a-f]{40}", sha)
+            or env.get("GITHUB_REF") != "refs/heads/candidate/" + sha or revision("HEAD") != sha):
+        raise ValueError("Expected a first-attempt candidate checkout")
+    return sha
+
+
+def fetch(system):
+    """Return the verified ZIP, or None when the previous release provided no archive."""
+    head = candidate_revision()
+    if system != platform.machine() + "-" + platform.system().lower() or not os.environ.get("GH_TOKEN"):
+        raise ValueError("Unknown runner or credentials")
+    repo = os.environ["GITHUB_REPOSITORY"]
+    repo_id = int(os.environ["GITHUB_REPOSITORY_ID"])
+    sha = revision("refs/remotes/origin/main")
+    expected = name(system, sha)
+    if sha == head or subprocess.run(["git", "merge-base", "--is-ancestor", sha, head]).returncode:
+        raise ValueError("Expected main to precede the candidate")
+
+    def get(path):
+        return json.loads(actions(repo, path, timeout=10))
+
+    report = get(f"artifacts?name={expected}&per_page=2")
+    if report["total_count"] == 0 and report["artifacts"] == []:
+        return None
+    item, = report["artifacts"]
+    origin = item["workflow_run"]
+    run_id, size = origin["id"], item["size_in_bytes"]
+    if (report["total_count"] != 1 or item["name"] != expected or item["expired"] is not False
+            or origin["head_sha"] != sha or origin["head_branch"] != "candidate/" + sha
+            or origin["repository_id"] != repo_id or origin["head_repository_id"] != repo_id
+            or any(type(n) is not int or n <= 0 for n in (run_id, item["id"], size)) or size > MAX_ARCHIVE):
+        raise ValueError("Invalid native artifact metadata")
+
+    run = get(f"runs/{run_id}")
+    if (run["id"] != run_id or run["repository"]["id"] != repo_id
+            or run["repository"]["full_name"] != repo or run["head_repository"]["id"] != repo_id
+            or not candidate(run, repo, sha)):
+        raise ValueError("Invalid native candidate")
+    jobs = get(f"runs/{run_id}/jobs?per_page=100")
+    job, = [j for j in jobs["jobs"] if j["name"] == NATIVE[system]]
+    if (job["run_id"] != run_id or job["head_sha"] != sha or job["run_attempt"] != 1
+            or not complete(jobs)):
+        raise ValueError("Incomplete native verification")
+    require_steps(job, ("Verify native checks", "Save native Nix outputs"))
+    published(get, repo, sha)
+
+    archive = actions(repo, f"artifacts/{item['id']}/zip", timeout=60)
+    if len(archive) != size or item["digest"] != "sha256:" + sha256(archive).hexdigest():
+        raise ValueError("Native artifact digest mismatch")
+    return sha, archive

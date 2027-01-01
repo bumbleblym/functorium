@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import re
 import subprocess
 from linux import inventory
+from nix_outputs import targets
 
 def expected_edges(checks):
     # The installed target and check are typically identical. A check
@@ -125,6 +126,12 @@ def main():
     raw = subprocess.check_output(["nix", "derivation", "show", "--no-update-lock-file", *packages, *checks])
     drvs = json.loads(raw)["derivations"]
     check_derivations(drvs, edges)
+    # Independently enumerate every output, including documentation, from
+    # the actual native build and check graph. The site is revision-stamped.
+    expected = {f"/nix/store/{drv}": sorted("/nix/store/" + o["path"] for o in d["outputs"].values())
+                for drv, d in drvs.items() if package(d["name"], edges) != "web"}
+    builds, _ = targets(system)
+    assert builds == expected, (builds, expected)
     input_controls(system, edges)
     print("Shared native derivations, independent source and web checks and catalogue pin verified")
 
