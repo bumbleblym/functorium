@@ -58,13 +58,13 @@ export function projectViews(data) {
   const judgements = new Map(), support = new Map(), ours = new Map(), notes = new Map(), summary = new Map()
   const selections = new Map()
   function passages(ps,publication,origin) {
-    return ps.map(([q,links,site]) => {
+    return ps.map(([q,links,site,sourceRef]) => {
       const quotationText = quotations[q]
       if (!quotationText) throw new Error('Unknown quotation ' + q)
       const assertions = links.map(i => {
         const disposition = facts[i]
         const {kind,contents} = disposition
-        const entry = {pin:site.via ?? origin, firstLine:site.firstLine}
+        const entry = {sourceRef,pin:site.via ?? origin, firstLine:site.firstLine}
         if (kind === 'written') {
           const [ref,wording,review] = contents
           entry.equation = review.raw

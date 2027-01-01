@@ -1,7 +1,7 @@
 import { glide, prepareWheel, stopWheel } from './transit.js'
 import { questions } from './questions.js'
-import { catalogue } from './data.js'
-import { inventory, citation, journey, levelKinds } from './findings.js'
+import { catalogue, pinLink } from './data.js'
+import { inventory, findingPassage, citation, journey, levelKinds } from './findings.js'
 import { findingViews, writeRoute } from './model.js'
 import { prose, esc, numerals } from './markup.js'
 import { icon } from './icons.js'
@@ -108,6 +108,23 @@ function fold(r,byId){
     ${reading(r,byId)}</details>`
 }
 
+// Populate source text only when requested. It may include the same
+// law under several pins and a separate judgement at each publication.
+export function sourcePassages(row) {
+  function render(ref) {
+    const {pin,firstLine,passage,rationale,date}=findingPassage(ref)
+    const link=pin&&pinLink(pin,undefined,firstLine,passage)
+    const origin=link?'<a class="findingSource" href="'+esc(link[1])+'">'+esc(link[0])+' ↗︎</a>':'Functorium · '+esc(date)
+    const [address,revision]=ref
+    return '<li>'+origin+'<small>Passage <code>'+esc(address)+'</code> · Judgement '+revision+
+      '</small><blockquote>'+esc(passage??rationale)+'</blockquote></li>'
+  }
+  return [row,...row.children].map(r=>{
+    const list='<ul>'+r.sourceRefs.map(render).join('')+'</ul>'
+    return row.children.length?'<details><summary>'+esc(r.heading)+'</summary>'+list+'</details>':list
+  }).join('')
+}
+
 export function card(row,mode,byId){
   const {id,heading,floor,href,kind,status}=row
   const atlas=href.startsWith('#atlas')
@@ -120,6 +137,7 @@ export function card(row,mode,byId){
     ${reading(row,byId)}
     ${full.children.map(n=>fold(n,byId)).join('')}
     <a class="findingPlace" href="${esc(href)}">${icon(atlas?'cube':'orion')}${atlas?'Atlas':esc(row.subject)+' in Orion'} →</a>
+    <details class="notes" data-passages><summary>Source passages</summary></details>
     </div>
   </article>`
 }
@@ -387,6 +405,11 @@ export function showFrontier(root,{mode,finding}){
     ${climb&&!single?moduleGuide():''}`
   root.scrollTop=0
   const body=root.querySelector('.findBody')
+  body.addEventListener('toggle',({target})=>{
+    if(!target.matches('[data-passages]')||!target.open||target.childElementCount>1)return
+    const row=byId.get(target.closest('[data-finding]').dataset.finding)
+    target.insertAdjacentHTML('beforeend',sourcePassages(row))
+  },true)
   if(single){ body.innerHTML='<div class="findingCards single">'+card(row,mode,byId)+'</div>';return }
   const menu=root.querySelector('#destinations')
   const picker=root.querySelector('.position')

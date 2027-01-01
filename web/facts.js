@@ -33,10 +33,10 @@ export function sourceViews(data) {
     if (!address || sources.has(address) || !Number.isInteger(revision) || revision < 1)
       throw Error('Invalid source reference')
     sources.set(address,{p,items,local})
-    if (local) return {rationale:p.quotationTextAt,conclusions:items}
+    if (local) return {sourceRef:p.sourceRef,rationale:p.quotationTextAt,conclusions:items}
     let i = quotations.indexOf(p.quotationTextAt)
     if (i<0) i=quotations.push(p.quotationTextAt)-1
-    return [i,items,p.position]
+    return [i,items,p.position,p.sourceRef]
   }
   const ps = xs=>xs?.map(p=>passage(p)) ?? null
   const pairs = xs=>xs.map(([k,x])=>[k,ps(x)])

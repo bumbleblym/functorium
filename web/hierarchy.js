@@ -29,7 +29,7 @@ const proposalLabel = (key,assessment) => levelChange(assessment) +
 const proposedOn = new Map()
 function read(passages, publication) {
   for (const row of passages) {
-    const [q,ids,site] = Array.isArray(row) ? row : []
+    const [q,ids,site,sourceRef] = Array.isArray(row) ? row : []
     const statements = row.conclusions ?? ids.map(i => lawBook.claims[i])
     for (const disposition of statements) {
       if (disposition.kind !== 'proposes') continue
@@ -40,7 +40,7 @@ function read(passages, publication) {
         if (!assessment) return // unchanged GHC prerequisite
         if (!claims.has(key)) claims.set(key,{ids,title,assessment,sources:[],key})
         const [credit,url] = site ? pinLink(site.via ?? publication.pin,undefined,site.firstLine,text) : []
-        claims.get(key).sources.push({text,dated:row.date,publication:url ? {...publication,url,title:credit} : publication,...extra})
+        claims.get(key).sources.push({sourceRef:row.sourceRef ?? sourceRef,text,dated:row.date,publication:url ? {...publication,url,title:credit} : publication,...extra})
       }
       const parent = (from,to) => link(edgeKey(from,to),[from,to],from+' → '+to)
       switch (kind) {

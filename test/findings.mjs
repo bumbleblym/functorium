@@ -1,10 +1,11 @@
+import wire from '../dist/catalogue.json' with { type: 'json' }
 import findings from '../dist/frontier.json' with { type: 'json' }
 import {glide,nearestStop} from '../dist/transit.js'
 // Build the expected keys from the catalogue relations, without the
 // page generators or their membership and status predicates.
 import assert from 'node:assert/strict'
 import {catalogue as c, lawAddress, lawReadings} from '../dist/data.js'
-import {inventory,renderInventory,citation,journey,credit,result,levelKinds} from '../dist/findings.js'
+import {inventory,renderInventory,findingPassage,citation,journey,credit,result,levelKinds} from '../dist/findings.js'
 import {course,dock,bearing,allocateModules,allocate,world,road as starMap,duration,ease,sky,planet,navigate,starField,trailPath} from '../dist/stations.js'
 import { journeyAssets } from '../build.mjs'
 import reservedModules from '../web/modules.json' with { type: 'json' }
@@ -21,7 +22,7 @@ import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 // The local rendering of an ISO midnight must be a different calendar day.
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
-const {readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
+const {sourcePassages,readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 
@@ -123,6 +124,56 @@ for(const {ref,status} of c.reports) {
   if(status!=='Reported but not reproduced'&&!cited.includes(key))expected.add('law/'+key)
 }
 const rows=inventory()
+// Walk the publication, independently of the projection through law
+// cards. A valid address for another law is still a broken citation.
+{
+  const {readings,propositions}=wire.lawBook.facts
+  const sources=new Map()
+  function index(x){
+    if(!x||typeof x!=='object')return
+    if(x.sourceRef)sources.set(x.sourceRef[0],x)
+    else Object.values(x).forEach(index)
+  }
+  index(readings)
+  const log=readings.find(r=>r.functorium).functorium
+  const superseded=new Set(log.map(s=>s.supersedes))
+  const claims=new Map()
+  for(const {proposition:{kind,contents},attributions} of propositions){
+    const id=kind==='lawAt'?'law/'+lawAddress(contents[0]).join('/'):
+      kind==='modelAt'?contents[0]:contents.kind==='introduce'?'class/'+contents.contents[0]:undefined
+    if(!id)continue
+    if(!claims.has(id))claims.set(id,new Set())
+    for(const [a] of attributions)if(!superseded.has(a))claims.get(id).add(a)
+  }
+  function trace(r){
+    const refs=new Map(r.sourceRefs)
+    assert(refs.size && refs.size===r.sourceRefs.length,r.id)
+    for(const [a,n] of refs){
+      const source=sources.get(a)
+      assert.equal(source.sourceRef[1],n)
+      const p=findingPassage([a,n])
+      assert.equal(p.passage??p.rationale,source.quotationTextAt)
+    }
+    for(const key of [r.id,...r.cites??[]])
+      for(const a of claims.get(key)??[])assert(refs.has(a),'Missing judgement for '+key+' at '+r.id)
+    if(r.kind==='LawErratum')assert(refs.size===1&&propositions.some(({proposition:p,attributions})=>
+      p.kind==='lawAt'&&lawAddress(p.contents[0]).join('/')===r.subject+'/'+r.lawName&&
+      attributions.some(([a,{review}])=>refs.has(a)&&review?.raw===r.before&&review.reasons.some(x=>x.kind==='erratum'))),r.id)
+  }
+  for(const r of rows){
+    const html=sourcePassages(r)
+    for(const child of [r,...r.children]){
+      trace(child)
+      for(const [a] of child.sourceRefs)assert(html.includes(esc(sources.get(a).quotationTextAt)))
+    }
+  }
+  const sample=rows.find(r=>r.id.startsWith('law/'))
+  const [a,n]=sample.sourceRefs[0]
+  assert.throws(()=>findingPassage([a,n+1]),/Unknown finding judgement/)
+  const foreign=rows.flatMap(r=>r.sourceRefs).find(([id])=>!new Map(sample.sourceRefs).has(id))
+  assert.throws(()=>trace({...sample,sourceRefs:[foreign]}),/Missing judgement/)
+}
+
 account(findings.notes,rows)
 const find=id=>rows.find(r=>r.id===id)
 assert(credit({related:['brown']}).novel)

@@ -263,18 +263,70 @@ function* findingsOnly(){
     const heading=findings.review.repairs[owner+'/'+name]
     if(!heading)throw Error('Missing correction for '+owner+'/'+name)
     yield {id,kind:'LawErratum',heading,status:'Argued',subject:owner,novel:true,lawName:name,
-      before:entry.equation,formula:entry.printed,source:link,
+      before:entry.equation,formula:entry.printed,source:link,sourceRef:entry.sourceRef,
       known:'The '+owner+' documentation states the original law.',
       contribution:'Functorium proposes a correction to the '+owner+' documentation.',
       text:entry.reasons.filter(r=>r.kind==='erratum').map(r=>numerals(r.contents)).join(' ')}
   }
 }
 
+// The same law can be stated, qualified and challenged at different
+// passages. Keep those judgements separate even when their words agree.
+const lawId = ref => 'law/'+lawAddress(ref).join('/')
+const origins = new Map()
+const passageIndex = new Map()
+function cite(key,sourceRef) {
+  if(!origins.has(key))origins.set(key,[])
+  origins.get(key).push(sourceRef)
+}
+for(const {entries} of lawReadings)for(const entry of entries){
+  const {sourceRef,disposition:{kind,contents}}=entry
+  passageIndex.set(sourceRef[0],entry)
+  if(kind==='written')cite(lawId(contents),sourceRef)
+  if(kind==='explains')cite('explains/'+contents,sourceRef)
+}
+for(const row of lawBook.statements){
+  const {conclusions,sourceRef}=row
+  passageIndex.set(sourceRef[0],row)
+  for(const {kind,contents} of conclusions){
+    if(kind==='original'||kind==='judges')cite(lawId(contents[0]),sourceRef)
+    if(kind==='supports')cite(lawId(contents[1]),sourceRef)
+    if(kind==='explains')cite('explains/'+contents,sourceRef)
+    if(kind==='models')cite(contents[0],sourceRef)
+    if(kind==='proposes'&&contents.kind==='usesWitness')cite(contents.contents[0],sourceRef)
+  }
+}
+for(const [key,p] of proposals)for(const {sourceRef} of p.sources)cite(key,sourceRef)
+
+export function findingPassage([address,revision]){
+  const source=passageIndex.get(address)
+  if(!source||source.sourceRef[1]!==revision)throw Error('Unknown finding judgement '+address)
+  return source
+}
+
+function trace(r){
+  const byAddress=new Map()
+  function add(ref){
+    findingPassage(ref)
+    byAddress.set(ref[0],ref)
+  }
+  if(r.sourceRef)add(r.sourceRef)
+  const note=r.id.startsWith('note/')&&notes.get(r.id.slice('note/'.length))
+  const relation=note&&relations[note.slug]
+  const related=[...(r.cites??[]),...(r.contextIds??[]).flatMap(s=>notes.get(s).cites)]
+  if(relation?.modelsFor)related.push(relation.modelsFor)
+  for(const address of relation?.positions??[])related.push('law/'+address.join('/'))
+  for(const key of relation?.trials??[])related.push(lawId(trialIndex.get(JSON.stringify(key)).law))
+  for(const key of [r.id,...related])for(const ref of origins.get(key)??[])add(ref)
+  if(!byAddress.size)throw Error('No judgement for '+r.id)
+  return [...byAddress.values()]
+}
+
 function locateRow(r){
   const erratum=r.kind.endsWith('Erratum')
   const pages=erratum?['errata']:['mondrian','bifrost']
   const lines=[...r.proofs??[],...(r.checks??[]).map(t=>[t.text,t.domain,t.code].filter(Boolean).join(' '))]
-  return {...r,lines,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
+  return {...r,sourceRefs:trace(r),lines,pages,children:(r.children??[]).map(locateRow),universe:universe(r.subject),floor:floorOf(r.kind),
     stance:r.stance??(erratum?'Contradicting':r.novel?'Novel':'Restating'),href:orion(r.subject)}
 }
 export const renderInventory=()=>Array.from(findingsOnly(),locateRow)
