@@ -55,6 +55,21 @@ def relative(record):
     return data
 
 
+def extends(before, after):
+    # The only pending lists in a reading are unvisited docs. A visit
+    # may fill one, or append subjects or passages. An address, a pin,
+    # a location and every existing quotation remain indivisible.
+    if before is None:
+        return after is None or isinstance(after, list)
+    if isinstance(before, list):
+        return (isinstance(after, list) and len(after) >= len(before)
+                and all(extends(a, b) for a, b in zip(before, after)))
+    if isinstance(before, dict) and not before.keys() & {"address", "kind"}:
+        return (isinstance(after, dict) and before.keys() == after.keys()
+                and all(extends(a, after[k]) for k, a in before.items()))
+    return before == after
+
+
 def preserve(old, prior, new, batches):
     if batches[:len(prior)] != prior:
         raise ValueError("Edited judgement history. Append a superseding revision.")
@@ -66,7 +81,7 @@ def preserve(old, prior, new, batches):
             entries = before["functorium"]
             if any(r.get("functorium", [])[:len(entries)] == entries for r in new["readings"]):
                 continue
-        elif before in successors:
+        elif any(extends(before, after) for after in successors):
             continue
         raise ValueError("Edited or removed source reading. Retain the earlier edition.")
     documents = [(r["document"]["documentId"], r["document"]["pin"]) for r in successors if "document" in r]
@@ -110,6 +125,14 @@ def check_layers(git):
 
 def controls(record, ledger):
     rejects = TestCase().assertRaisesRegex
+    # A pending visit can be completed, even when it finds no law.
+    pending = deepcopy(record)
+    slot = next(f for r in pending["readings"] if "module" in r
+                for f in r["module"]["functions"] if f[1] is None)
+    slot[1] = []
+    preserve(record, ledger, pending, ledger)
+    with rejects(ValueError, "Edited or removed"):
+        preserve(pending, ledger, record, ledger)
     changed = deepcopy(record)
     _, p = next(passages(changed))
     p["quotationText"] += " "
