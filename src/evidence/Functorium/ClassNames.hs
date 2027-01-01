@@ -6,7 +6,7 @@ module Functorium.ClassNames (declareClasses) where
 
 import Control.Monad (forM, unless)
 import Data.Data (Data)
-import Data.List (nub)
+import Data.List (nub, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text, pack)
 import GHC.Generics (Generic)
@@ -20,28 +20,42 @@ declareClasses :: QuasiQuoter
 declareClasses = QuasiQuoter rejected rejected rejected declarations
   where rejected _ = fail "Expected a list of class declarations"
 
+-- Within an occurrence group prefer the shallowest public module,
+-- breaking ties in favour of an eponymous module. A rival takes the
+-- nearest distinguishing component, abbreviated to six letters when
+-- unique. Longer components and full paths resolve abbreviated clashes.
+prefixes :: [(String,String)] -> Map.Map String String
+prefixes choices = case sortOn (\(m,occ) -> (length (parts m),last (parts m) /= occ,m)) choices of
+  [] -> Map.empty
+  ((home,_):others) -> Map.insert home "" (Map.fromList (map qualify others))
+    where
+      key m = case [p | p <- reverse (parts m), p `notElem` parts home] of
+        p:_ -> p
+        [] -> last (parts m)
+      qualify (m,_) =
+        let short = take 6 (key m)
+            unique f = all (\(other,_) -> m == other || f m /= f other) others
+        in (m, if unique (take 6 . key) then short else if unique key then key m else concat (parts m))
+
+parts :: String -> [String]
+parts name = case break (== '.') name of
+  (part,[]) -> [part]
+  (part,_:rest) -> part : parts rest
+
 declarations :: String -> Q [Dec]
 declarations quoted = do
   ModuleInfo imports <- reifyModule =<< thisModule
   resolved <- forM (words quoted) $ \qualified -> do
     cls <- lookupTypeName qualified >>= maybe (fail ("Unknown class " ++ qualified)) pure
-    let qualifier = take (length qualified - length (nameBase cls) - 1) qualified
-        units m = [unit | Module (PkgName unit) (ModName home) <- imports, home == m]
-        -- A short import alias can stand for the declaring module.
-        -- A public re-export names its import module explicitly.
-        source = case (units qualifier,nameModule cls) of
-          ([],Just home) -> home
-          _ -> qualifier
-    case units source of
-      [unit] -> pure (qualifier,unit,source,cls)
-      _ -> fail ("Expected one import for " ++ qualified)
-  let counts = Map.fromListWith (+) [(nameBase n,1::Int) | (_,_,_,n) <- resolved]
-      -- Qualify only a colliding occurrence. An ordinary qualified
-      -- import supplies the bare name, an alias supplies its namespace.
-      identify (qualifier,pkg,source,cls) =
+    let source = take (length qualified - length (nameBase cls) - 1) qualified
+    case [unit | Module (PkgName unit) (ModName home) <- imports, home == source] of
+      [unit] -> pure (unit,source,cls)
+      _ -> fail ("Expected one public module import for " ++ qualified)
+  let groups = Map.map prefixes $ Map.fromListWith (++)
+        [(nameBase n,[(source,nameBase n)]) | (_,source,n) <- resolved]
+      identify (pkg,source,cls) =
         let base = nameBase cls
-            prefix | counts Map.! base > 1 && qualifier /= source = qualifier
-                   | otherwise = ""
+            prefix = groups Map.! base Map.! source
             label = if null prefix then base else prefix ++ "." ++ base
         in (mkName (prefix ++ base),label,pkg,source,cls)
       rows = map identify resolved
@@ -65,4 +79,10 @@ declarations quoted = do
   labels <- funD display $
     [clause [conP c []] (normalB [|pack $(stringE label)|]) [] | (c,label,_,_,_) <- rows] ++
     [clause [conP external [varP t]] (normalB (varE t)) []]
-  pure [decl,sig,values,labelSig,labels]
+  let namespace = mkName "classNamespace"
+  prefixSig <- sigD namespace [t| $(conT ty) -> String |]
+  prefixBody <- funD namespace $
+    [clause [conP c []] (normalB (stringE (groups Map.! nameBase n Map.! source))) []
+      | (c,_,_,source,n) <- rows] ++
+    [clause [conP external [wildP]] (normalB (stringE "")) []]
+  pure [decl,sig,values,labelSig,labels,prefixSig,prefixBody]

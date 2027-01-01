@@ -3,6 +3,7 @@ module Main where
 import qualified Data.Map.Strict as Map
 import qualified Functorium.Ty as T
 import qualified Functorium.Identifiers as I
+import Functorium.Constructors (reifiedConstructor)
 import Functorium.Reification (validClosure)
 import qualified Language.Haskell.TH as TH
 import Language.Haskell.TH.Syntax (mkNameG_tc)
@@ -41,6 +42,15 @@ main = do
           and (Map.elems (Map.mapWithKey separate grouped)) &&
           all (\(n,xs) -> not (separate n (n:xs))) (Map.toList grouped))
     (fail "Lost the public source of a class or merged homonyms")
+  -- Homonymous associated families share the namespace of their class.
+  let families = [(n,classId d) | d <- declarations, Associated n _ _ <- associatedTypes d]
+      rivals n = [c | (m,c) <- families, TH.nameBase m == TH.nameBase n]
+      peers = [(n,c) | (n,c) <- families, length (rivals n) > 1]
+      familyName n c = Text.intercalate "." (init (Text.splitOn "." (classLabel c)) ++ [Text.pack (TH.nameBase n)])
+      agrees (n,c) = (T.constructorName <$> reifiedConstructor n) == Just (familyName n c)
+  unless (not (null peers) && all agrees peers &&
+          any (\(n,c) -> any (\other -> not (agrees (n,other)) && c /= other) (rivals n)) peers)
+    (fail "Associated family lost the namespace of its class")
   let kindAt n = lookup n externalClasses >>= (\c -> Map.lookup (className c) classKinds)
   unless (kindAt ''Eq == Just [T.Type] && kindAt ''Ord == Just [T.Type] &&
           fmap classLabel (lookup ''Coercible externalClasses) == Just (Text.pack (TH.nameBase ''Coercible)) &&

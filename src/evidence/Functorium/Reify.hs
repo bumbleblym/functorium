@@ -7,9 +7,7 @@ module Functorium.Reify
 import Control.Monad (forM, unless)
 import Data.Data (Data, cast, gmapQ)
 import qualified Data.ByteString as BS
-import qualified Data.Functor.Contravariant.Rep as Contra
-import qualified Data.Functor.Rep as Cov
-import Data.List (nub, sortOn, isPrefixOf)
+import Data.List (nub, sortOn, isPrefixOf, unzip4)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, catMaybes)
 import qualified Data.Set as Set
@@ -72,8 +70,8 @@ packageOf homes n = case namePackage n >>= (`Map.lookup` homes) of
   Just pkg -> pkg
   Nothing -> error ("No installed unit for " ++ show n ++ " " ++ show (namePackage n))
 
-labels :: Homes -> [Name] -> Q [(Name,Text.Text)]
-labels homes ns = forM ns $ \n -> do
+labels :: Homes -> Map.Map Name C.ClassId -> [Name] -> Q [(Name,Text.Text)]
+labels homes families ns = forM ns $ \n -> do
   public <- lookupTypeName (nameBase n)
   pure (n,Text.pack (label public n))
   where
@@ -81,8 +79,10 @@ labels homes ns = forM ns $ \n -> do
     counts = Map.fromListWith (+) [(nameBase n,1::Int) | n <- ns]
     label public n
             | n == ''[] = "[]"
-            | n == ''Cov.Rep = "Rep"
-            | n == ''Contra.Rep = "Contra.Rep"
+            | Just cls <- Map.lookup n families, Map.lookup (nameBase n) counts /= Just 1 =
+                case C.classNamespace cls of
+                  "" -> nameBase n
+                  prefix -> prefix ++ "." ++ nameBase n
             | Just n == public = nameBase n
             | Map.lookup (nameBase n) counts == Just 1 = nameBase n
             | Map.lookup (show n) modules == Just 1 = show n
@@ -185,7 +185,7 @@ inClosure units x = case cast x of
   Just n -> maybe True (`Set.member` units) (namePackage n)
   Nothing -> and (gmapQ (inClosure units) x)
 
-readClass :: Set.Set String -> ClassNames -> Source -> Q ([Name],[Name],Reader)
+readClass :: Set.Set String -> ClassNames -> Source -> Q ([Name],[Name],[(Name,C.ClassId)],Reader)
 readClass units classes (cls,pkg,source,n) = do
   ClassI (ClassD supers clsName bs fds ds) _ <- reify n
   unless (clsName == n) (fail ("unexpected class identity " ++ show clsName))
@@ -218,7 +218,7 @@ readClass units classes (cls,pkg,source,n) = do
       methodPredicates t = concatMap methodPredicates (snd (unwind t))
       constraints = concatMap predicates supers ++ concatMap (methodPredicates . snd) signatures ++
         [m | InstanceD _ ctx _ _ <- inst, m <- concatMap predicates ctx]
-  pure (roots,constraints,\visible heads -> do
+  pure (roots,constraints,[(f,cls) | Associated f _ _ <- associated],\visible heads -> do
     ps <- forM (sortOn (map qualified . mentions . bodyOf) supers) $ \s -> do
       let (locals,cs,body) = split s
       let (bindings,inner) = introduce scope locals
@@ -306,7 +306,7 @@ collect :: Homes -> [Source] -> Q ([(Name,T.Constructor,Origin)],[ClassDecl],[Na
 collect homes sources = do
   let units = Map.keysSet homes
   let classes = [(n,c) | (c,_,_,n) <- sources]
-  (roots,contexts,readers) <- unzip3 <$> traverse (readClass units classes) sources
+  (roots,contexts,families,readers) <- unzip4 <$> traverse (readClass units classes) sources
   let others = sortOn qualified (Set.toList (Set.fromList (concat contexts)))
   visible <- forM others $ \n -> do
     bare <- barePredicate homes n
@@ -316,7 +316,7 @@ collect homes sources = do
       -- those against the skeleton, then elaborate every class with solved kinds.
       directional = [r | ((_,c),r) <- zip classes readers, c `elem` map fst directionalClasses]
       elaborate rs cs = let env = Map.fromList (zip ns cs) in traverse (\readDecl -> readDecl visible env) rs
-  heads <- labels homes ns
+  heads <- labels homes (Map.fromList (concat families)) ns
   rows <- inferConstructors heads (elaborate directional)
   ds <- elaborate readers [c | (_,c,_) <- rows]
   pure (rows,sortOn (qualified . classNameGHC) ds,others)
