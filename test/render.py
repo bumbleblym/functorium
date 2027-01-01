@@ -6698,6 +6698,10 @@ def check_nested_wires(page):
     check_wires(page, "nested", 32)
 
 
+# Independent hang limits in seconds. Only corners runs both journeys at
+# six sizes. See TESTING.md for the hosted samples behind these limits.
+FRONTIER_TIMEOUTS = dict(corners=80, mobile_globe=25, flight_search=25, wheel_header=20)
+
 # Each group starts with an independent session. Ordered page checks within
 # a group can share a gesture sequence (e.g. entering Nested then inspecting it).
 # Browser checks already create contexts with their own media and input options.
@@ -6790,7 +6794,8 @@ def run_group(browser, url, engine, group, sizes, publication):
                             raise
                 run_all(sizes, coordinate)
                 continue
-            with timed(label, command):
+            limit = {"timeout": FRONTIER_TIMEOUTS[case]} if group == 'frontier_controls' else {}
+            with timed(label, command, **limit):
                 if group == 'frontier_controls':
                     # Each of these checks loads a fresh document. Share the
                     # clock and context, but scope the hang watchdog to each

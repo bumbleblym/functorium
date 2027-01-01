@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+from math import ceil
 from pathlib import Path
 import os
 import subprocess
@@ -217,7 +218,13 @@ def check_watchdogs(render):
          redirect_stdout(StringIO()):
         render.run_group(SimpleNamespace(browser_type='webkit', version='fixture'), '', 'webkit', group, [], None)
     assert tuple(visited) == actions and len(visited) > 1
-    assert armed == [(120, True)] * len(actions)
+    # The longest observed completed cases across the three engines,
+    # in seconds. A stalled case cannot take the other cases’ allowance.
+    slowest = dict(corners=63.4, mobile_globe=19.9, flight_search=17.2, wheel_header=16.0)
+    assert [action.__name__.removeprefix("check_") for action in visited] == list(slowest)
+    for (deadline, kills), elapsed in zip(armed, slowest.values(), strict=True):
+        assert kills and deadline == 5 * ceil(elapsed * 1.25 / 5), (deadline, elapsed)
+    assert sum(deadline for deadline, _ in armed) <= 150
 
 
 def check_focus(render):

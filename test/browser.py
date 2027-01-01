@@ -78,11 +78,11 @@ def worker_option(parser):
 
 
 @contextmanager
-def timed(label, command):
+def timed(label, command, *, timeout=120):
     print(f"Start {label}", flush=True)
     start = time.monotonic()
     # page.evaluate can otherwise wait forever on a stalled animation frame.
-    faulthandler.dump_traceback_later(120, exit=True)
+    faulthandler.dump_traceback_later(timeout, exit=True)
     try:
         yield
     except Exception as exc:

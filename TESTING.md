@@ -271,6 +271,37 @@ own visibility rules. For a wheel preview, observe the pending selection
 and committed destination separately through confirmation, cancellation
 and focus restoration. Include keyboard, touch and reduced motion.
 
+Each Frontier control case has its own hang watchdog. The
+[baseline WebKit run](https://github.com/bumbleblym/functorium/actions/runs/53146041437/job/164574686420)
+finished the group in 79.8 s on a Xeon 8573C. The
+[EPYC 7763 run](https://github.com/bumbleblym/functorium/actions/runs/53152974634/job/164596496939)
+hit the group limit at 120 s. It gives no completion time or case
+breakdown. The 56% increase was measured on the count walk and branch
+check. All 11 completed checks took longer on identical site
+bytes, with the same four workers. Shaped transfers differed by at most
+1 ms, while cold WebKit process CPU per submitted launch frame rose from
+38 to 54 ms on Mondrian and 47 to 70 ms on Bifrost. The slowdown spans
+the runner’s rendering workload. These samples cannot separate processor
+speed from contention.
+
+With [individual timings on EPYC](https://github.com/bumbleblym/functorium/actions/runs/53154397905/job/164600928019)
+the group took 114.3 s, versus [69.8 s on Xeon 6975P-C](https://github.com/bumbleblym/functorium/actions/runs/53159665500/job/164617436032).
+For each case allow 25% above the slowest completed sample across the
+three Playwright engines, rounded up to 5 s. The first three maxima
+came from that EPYC run and the last from
+[Firefox](https://github.com/bumbleblym/functorium/actions/runs/53159665500/job/164617435993).
+
+| Case | Longest sample | Hang limit |
+|---|---:|---:|
+| Corners across six viewports | 63.4 s | 80 s |
+| Mobile globe | 19.9 s | 25 s |
+| Flight search | 17.2 s | 25 s |
+| Wheel header | 16.0 s | 20 s |
+
+The limits total 150 s. Each case keeps its own deadline even if earlier
+ones finish early. [Worker controls](test/workers.py) check the timers
+the harness actually arms.
+
 ### Browser performance budgets
 
 [Testing](#testing) › [Browser checks](#browser-checks) › Browser performance budgets
