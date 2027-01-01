@@ -21,8 +21,12 @@ changes separate and each commit buildable. Integrate in dependency order
 on a linear history. Resolve overlaps and review the integrated diff.
 
 We value a short feedback loop. A 20–30 minute iteration from inspection
-to the live check is a useful benchmark. Keep every gate and explain
-where the time went when a release takes longer.
+to the live check is a useful benchmark. Keep every gate.
+
+Profile, optimise performance or report performance gains and regressions
+only when the user explicitly requests that work. This applies to the
+application, development workflow and CI. Always run the required tests,
+including performance checks.
 
 ## Check the change
 
@@ -55,8 +59,9 @@ reuse. Keep all reproducibility checks. Check the integrated site,
 including the count walk for every UI change. After late changes reuse
 only results with identical inputs and repeat the affected checks.
 
-Isolate timing probes from CPU-heavy work. Investigate every local timing
-warning before submission and record the evidence and any uncertainty.
+Isolate timing probes from CPU-heavy work. Check every local timing
+warning against the release gates before submission. Retain the evidence
+and record any uncertainty.
 Use the [Hosted probe](TESTING.md#hosted-probe) during WebKit timing work.
 Keep local timing diagnostic and every other local check mandatory.
 Reserve a full local browser matrix for problems that require it.
@@ -77,7 +82,4 @@ exit statuses in the final `result.json` before promotion.
 Apply the [Release gates](TESTING.md#release-gates) before fast-forwarding
 main. Diagnose failures from the logs before trying a fix. Never rerun
 solely to measure speed or get a faster runner. Verify the deployment
-against the tested site and clean up the temporary branches. Report
-timings from required runs only, including local diagnostics. Distinguish
-elapsed time, rendering work and scheduler delay as in
-[Interpreting timings](TESTING.md#interpreting-timings).
+against the tested site and clean up the temporary branches.

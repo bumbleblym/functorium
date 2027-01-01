@@ -351,13 +351,9 @@ These selections only shorten feedback during development. Every hosted
 browser job must establish full coverage under the [release gates](#release-gates).
 
 The [focused runner](test/focus.py) repeats local diagnostics at the end,
-even when another check fails. Inspect the original samples before pushing.
-For load, compare transferred bytes, request timing and time to visible
-content. For motion, compare page work with scheduling and delivery using
-[Interpreting timings](#interpreting-timings). Fix identifiable regressions
-and check the changed inputs. Record the affected view, measurement,
-likely cause and any unresolved risk. Keep unexplained variation visible
-and let the [release gates](#release-gates) decide eligibility.
+even when another check fails. Inspect the original samples before pushing
+and apply the [release gates](#release-gates). Follow the
+[project instructions](AGENTS.md#plan-the-work) for performance work.
 
 ### Hosted probe
 
@@ -419,9 +415,9 @@ traces, cold isolation, visible motion, pixel checks, every controlled
 compositor refresh, asset integrity and byte limits. A failed control,
 timeout or process failure blocks a release. Real-time cadence, frame
 counts, means, percentiles and shorter delivery gaps are diagnostic.
-Report recurring misses. A warning alone cannot block release. Keep
-every sample. Neither a retry nor a comparison with another build can
-clear a failure.
+Keep every sample and flag recurring misses in the logs. A warning alone
+cannot block release. Neither a retry nor a comparison with another build
+can clear a failure.
 
 **On GitHub Actions**, also enforce load and action deadlines, page CPU
 limits and the severe stall limit on every live sample, including press
@@ -499,7 +495,8 @@ the tested site. See [Publication](README.md#publication).
 
 [Testing](#testing) › [Release workflow](#release-workflow) › Interpreting timings
 
-Use required runs. Measure elapsed time through deployment on the
+For an explicitly requested performance analysis, use required runs,
+including local diagnostics. Measure elapsed time through deployment on the
 critical path and total runner time by summing whole job durations.
 Nested check times overlap. A concurrent rebuild adds runner time even
 when it finishes before the work holding up deployment.
@@ -510,7 +507,8 @@ new Nix build from compilation inside Cabal and from a splice rerun
 under Haddock. A compile-time sample printed by a test executable
 describes its build. Unchanged stages help estimate runner variation.
 
-For a slow frame compare elapsed time, page thread CPU and time runnable
+For load, compare transferred bytes, request timing and time to visible
+content. For a slow frame compare elapsed time, page thread CPU and time runnable
 but waiting to be scheduled over the same interval. Count overlapping
 task spans once. A long gap with little foreground CPU can include
 compositing or display waits. Machine-wide counters alone cannot assign
