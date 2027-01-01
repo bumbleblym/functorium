@@ -1,23 +1,13 @@
 """Check release order using the first-parent pin history, also on a release tag."""
+from argparse import ArgumentParser
 from datetime import datetime, timezone
 from functools import lru_cache
-from hashlib import sha256
 import json
 from unittest import TestCase
 import re
 from pathlib import Path
-from subprocess import check_output
 
-
-def git(*args):
-    return check_output(['git', *args], text=True).strip()
-
-
-def check(pin, current, prior):
-    if pin['tag'] == current or pin['tag'] != prior or pin['sha256'] == current:
-        raise ValueError(f"Expected the immediately preceding publication {prior}, got {pin}")
-
-
+from release_range import DRAFT, PREVIOUS, WEB, check_range, git, predecessor
 from record_history import check_layers, edition
 
 
@@ -155,27 +145,30 @@ def verify_planets(editions):
 
 
 def history():
-    path = 'published/export.json'
-    current = json.loads(Path(path).read_text())['sha256']
-    previous = json.loads(Path('published/previous.json').read_text())
-    for commit in git('log', '--first-parent', '--format=%H', '--', path).splitlines():
-        prior = json.loads(git('show', commit + ':' + path))['sha256']
-        if prior != current:
-            break
+    current = json.loads(Path(WEB).read_text())['sha256']
+    previous = json.loads(Path(PREVIOUS).read_text())
+    if Path(DRAFT).exists():
+        prior, current = current, json.loads(Path(DRAFT).read_text())['sha256']
     else:
-        raise ValueError("No earlier publication in checkout. Fetch full history and release tags.")
-    check(previous, current, prior)
-    ref = 'refs/tags/catalogue-' + prior
-    revision = git('rev-parse', '--verify', ref)
-    git('merge-base', '--is-ancestor', revision, 'HEAD')
-    if (sha256(f'{revision}\t{ref}\n'.encode()).hexdigest() != previous['refHash'] or
-            json.loads(git('show', revision + ':' + path))['sha256'] != prior):
-        raise ValueError("Previous tag does not publish the preceding pin")
+        for commit in git('log', '--first-parent', '--format=%H', '--', WEB).splitlines():
+            prior = json.loads(git('show', commit + ':' + WEB))['sha256']
+            if prior != current:
+                break
+        else:
+            raise ValueError("No earlier publication in checkout. Fetch full history and release tags.")
+    revision = predecessor(previous, current, prior, 'HEAD')
     print("Verified previous publication", revision)
 
 
 if __name__ == '__main__':
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--publish', action='store_true')
+    if parser.parse_args().publish:
+        check_range('origin/main', 'HEAD', publish=True)
     import documents
+    import release_range_test
+
+    release_range_test.controls()
     documents.verify()
     check_layers(git)
     check_bases()
