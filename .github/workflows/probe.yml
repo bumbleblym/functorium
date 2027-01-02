@@ -27,11 +27,9 @@ jobs:
           set -euo pipefail
           nix build --no-update-lock-file -L .#web &
           build=$!
-          envdir="$RUNNER_TEMP/browsers"
-          python3.12 -m venv --without-pip "$envdir"
-          python3 test/ubuntu.py webkit "$envdir"
+          nix build --no-update-lock-file --out-link "$RUNNER_TEMP/browsers" .#browser-webkit
           wait "$build"
           cp -rL result/share/functorium dist
           test "$(cat dist/revision.txt)" = "$GITHUB_SHA"
       - name: Measure WebKit motion and load
-        run: exec "$RUNNER_TEMP/browsers/bin/python" -B test/probe.py
+        run: exec "$RUNNER_TEMP/browsers/bin/browser" python3 -B test/probe.py

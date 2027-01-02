@@ -204,16 +204,14 @@ Check document structure and links with `python3 -B test/documents.py`.
 
 [Functorium](#functorium) › [Commands](#commands) › [Verification](#verification) › Browser checks
 
-Build the site with `nix develop .#web -c npm run build`. For Playwright,
-use Python 3.11 or newer in a separate environment with the native
-browser dependencies installed. The Chrome harness uses an installed
-Chrome executable.
+Build the site with `nix develop .#web -c npm run build`. The
+[locked browser environment](nix/browsers.nix) supplies the Playwright
+driver, browsers, Node and Python bindings. On Linux it includes Google
+Chrome for the separate native harness. CI selects one engine per job.
+Enter the combined environment to run the examples below.
 
 ```sh
-python3 -m venv ../functorium-browsers
-. ../functorium-browsers/bin/activate
-python3 -m pip install -r test/requirements.txt
-python3 -m playwright install chromium firefox webkit
+nix run --no-update-lock-file .#browsers -- bash --noprofile --norc
 ```
 
 Use `test/render.py` to select individual groups on the same built site.

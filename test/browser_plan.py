@@ -10,8 +10,6 @@ class Chrome(NamedTuple):
 
 class Playwright(NamedTuple):
     runner: str = "test/render.py"
-    installer: str = "test/prepare-browser.cjs"
-    requirements: str = "test/requirements-linux.txt"
     counts: str = "test/counts.mjs"
     pages: str = "test/count-pages.mjs"
     accessibility: str = "test/accessibility.mjs"

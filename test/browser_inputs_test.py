@@ -76,7 +76,7 @@ class Inputs(unittest.TestCase):
 
         git("init", "-q")
         # Compare actual browser files at two Git revisions. Include a lazy,
-        # cyclic import and a nested requirements file outside the existing set.
+        # cyclic import outside the existing set.
         shutil.copytree(ROOT / "test", "test", ignore=shutil.ignore_patterns("__pycache__"))
         Path(".github/workflows").mkdir(parents=True)
         ci = Path(".github/workflows/ci.yml")
@@ -85,12 +85,6 @@ class Inputs(unittest.TestCase):
         helper.write_text("import timing\nraise AssertionError('never run historical code')\n")
         with Path("test/timing.py").open("a") as out:
             out.write("\ndef later():\n    import helper\n")
-        lock = Path("test/new/extra.txt")
-        lock.parent.mkdir()
-        lock.write_text("wheel==1\n")
-        with Path("test/requirements.txt").open("a") as out:
-            out.write("\n-r new/extra.txt\n")
-
         previous = commit()
         baseline = harness_digest("webkit")
         # Changes like the last release's native build, publication and
@@ -108,10 +102,9 @@ class Inputs(unittest.TestCase):
             stage("webkit", baseline, root)
             self.assertTrue((root / "dist").samefile("dist"))
             self.assertEqual((root / helper).read_bytes(), helper.read_bytes())
-            self.assertTrue((root / lock).is_file())
             self.assertFalse((root / "test/linux.py").exists())
             self.assertFalse((root / "test/firefox.py").exists())
-        for path in (helper, lock, Path("test/counts.mjs")):
+        for path in (helper, Path("test/counts.mjs")):
             with self.subTest(path=path):
                 before = path.read_bytes()
                 path.write_bytes(before + b"\n")
@@ -154,8 +147,7 @@ class Inputs(unittest.TestCase):
             ("load.py", set(ENGINES)),
         ]:
             self.assertEqual({e for e, selected in sources.items() if "test/"+path in selected}, engines, path)
-        for path in ("ubuntu.py", "requirements-linux.txt", "requirements.txt", "prepare-browser.cjs",
-                     "counts.mjs", "accessibility.mjs", "count-pages.mjs"):
+        for path in ("counts.mjs", "accessibility.mjs", "count-pages.mjs"):
             self.assertEqual({e for e, selected in sources.items() if "test/"+path in selected},
                              set(ENGINES) - {"chrome"}, path)
         for edit in (workflow.replace(b"tar -xf", b"tar -xvf"),
@@ -175,9 +167,6 @@ class Inputs(unittest.TestCase):
         reject("test/press/__init__.py", b"ambiguous")
         reject("test/press.py", b"from missing import value")
         reject("test/press.py", b"__import__(target)")
-        reject("test/requirements.txt", b"-r does-not-exist.txt")
-        reject("test/requirements.txt", b"-r ../outside")
-        reject("test/requirements.txt", b"--editable local")
 
 
 if __name__ == "__main__":

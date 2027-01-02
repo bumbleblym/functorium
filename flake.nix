@@ -391,7 +391,7 @@
             license = pkgs.lib.licenses.mit;
           };
         };
-      });
+      } // import ./nix/browsers.nix { inherit pkgs nixpkgs; });
 
       apps = eachSystem (system: {
         default = {

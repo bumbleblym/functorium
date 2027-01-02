@@ -24,7 +24,7 @@ def candidate(run, repo, sha):
 
 
 CHECKOUT = 'Check out the tested revision'
-BROWSER_STEPS = (CHECKOUT, "Fetch this run's Pages archive and prepare the browser",
+BROWSER_STEPS = (CHECKOUT, 'Install Nix for the browser', "Fetch this run's Pages archive and prepare the browser",
                  'Verify browser coverage for these inputs', 'Record browser result')
 REVIEW_STEPS = ('Verify native checks', 'Publish catalogue review')
 GATE = 'Require complete verification'

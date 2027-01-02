@@ -1,0 +1,52 @@
+# Keep the branded Chrome pipe test distinct from Playwright's headless shell.
+{ pkgs, nixpkgs }:
+let
+  inherit (pkgs) lib playwright-driver;
+  system = pkgs.stdenv.hostPlatform.system;
+  chrome = (import nixpkgs {
+    inherit system;
+    config.allowUnfreePredicate = pkg: lib.getName pkg == "google-chrome";
+  }).google-chrome;
+  engines = [ "chromium" "firefox" "webkit" ];
+  fonts = pkgs.makeFontsConf {
+    fontDirectories = with pkgs; [ dejavu_fonts liberation_ttf noto-fonts noto-fonts-color-emoji ];
+  };
+  runtime = name: selected: branded:
+    let
+      browsers = playwright-driver.selectBrowsers {
+        withChromium = false;
+        withChromiumHeadlessShell = builtins.elem "chromium" selected;
+        withFirefox = builtins.elem "firefox" selected;
+        withWebkit = builtins.elem "webkit" selected;
+        withFfmpeg = false;
+      };
+      python = if selected == [] then pkgs.python3 else
+        pkgs.python3.withPackages (ps: [ ps.playwright ps.pillow ]);
+      bins = [ python pkgs.nodejs_24 ] ++ lib.optional branded chrome;
+    in pkgs.writeShellScriptBin "browser" ''
+      export FUNCTORIUM_BROWSER_RUNTIME="$(dirname "$(dirname "$(realpath "$0")")")"
+      export FUNCTORIUM_BROWSER_ENGINE=${name}
+      export PATH=${lib.makeBinPath bins}:$PATH
+      unset NODE_PATH NODE_OPTIONS PYTHONPATH PYTHONHOME PLAYWRIGHT_NODEJS_PATH PLAYWRIGHT_HOST_PLATFORM_OVERRIDE
+      ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux "unset CHROMIUM WEBKIT FIREFOX"}
+      export PYTHONNOUSERSITE=1
+      ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+        export FONTCONFIG_FILE=${fonts}
+        ${lib.optionalString (builtins.elem "webkit" selected) ''
+          # Headless WPE needs a Mesa EGL vendor even without a display server.
+          export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
+          export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri
+        ''}
+      ''}
+      ${lib.optionalString (selected != []) ''
+        export FUNCTORIUM_DRIVER=${playwright-driver}
+        export PLAYWRIGHT_BROWSERS_PATH=${browsers}
+      ''}
+      exec "$@"
+    '';
+in lib.listToAttrs (map (engine: lib.nameValuePair "browser-${engine}"
+  (runtime engine [ engine ] false)) engines) // {
+  browsers = runtime "all" engines pkgs.stdenv.hostPlatform.isLinux;
+} // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+  browser-chrome = runtime "chrome" [] true;
+}

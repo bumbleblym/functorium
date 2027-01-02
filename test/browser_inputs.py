@@ -80,7 +80,7 @@ def _workflow(data):
     # The matrix comes from browsers.py. The upstream web job's product
     # has its own digest. Reject references that could reach other inputs.
     if (not body or re.search(r"[*&][\w-]|needs\s*\[|uses:\s*['\"]?\.", front + body)
-            or set(re.findall(r"test/[^\s]+", body)) != {"test/browser_reuse.py", "test/ubuntu.py"}
+            or set(re.findall(r"test/[^\s]+", body)) != {"test/browser_reuse.py"}
             or set(re.findall(r"needs\.([\w.-]+)", body)) != {"web.outputs.engines", "web.result"}):
         raise ValueError("Unsupported browser job dependency")
     return (front + "\njobs:\n  browser:\n" + body).encode()
@@ -139,26 +139,11 @@ def _imports(path, data, tree):
                 raise ValueError(f"Unresolved import {name} in {path}")
 
 
-def _requirements(path, data):
-    for line in data.decode().splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if match := re.fullmatch(r"(?:-r|--requirement|-c|--constraint)\s+([\w./-]+)", line):
-            yield str(Path(path).parent / match[1])
-        elif not re.fullmatch(r"[\w.-]+==[\w.]+(?: --hash=sha256:[\da-f]{64})*", line):
-            raise ValueError(f"Unresolved dependency in {path}")
-
-
 def _harness(engine, tree):
     # The launch plan also drives the actual commands and fixture reads.
     # Never import or execute anything from a previous revision.
     files = CHROME if engine == "chrome" else PLAYWRIGHT
     pending = [*files, *("test/" + script[0] for script in probes(engine)), "test/browser_reuse.py"]
-    locks = set()
-    if engine != "chrome":
-        pending.append("test/ubuntu.py")
-        locks.add(PLAYWRIGHT.requirements)
     mode, data = tree[WORKFLOW]
     yield WORKFLOW, mode, _workflow(data)
     seen = set()
@@ -173,10 +158,6 @@ def _harness(engine, tree):
         yield path, mode, data
         if path.endswith(".py"):
             pending.extend(_imports(path, data, tree))
-        elif path in locks:
-            for dep in _requirements(path, data):
-                locks.add(dep)
-                pending.append(dep)
 
 
 def harness_digest(engine, revision=None):

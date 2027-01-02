@@ -49,7 +49,4 @@ jobs:
         env:
           CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
         run: |
-          python3 -m venv "$RUNNER_TEMP/typography"
-          source "$RUNNER_TEMP/typography/bin/activate"
-          python -m pip install -r test/requirements.txt
-          python -B test/render.py chromium --typography
+          nix run --no-update-lock-file .#browser-chromium -- python3 -B test/render.py chromium --typography

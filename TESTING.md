@@ -551,11 +551,12 @@ The key covers
 - the workflow settings and browser job, plus the files used by that
   engine’s setup, verification, harness and probes
 - the engine, hosted image, architecture, kernel, installed package versions,
-  browser payloads, Python, isolated wheels and rendering settings.
+  rendering settings and the installed Nix closure of the engine launcher,
+  including the NAR hashes of the browser, driver, Python and fonts.
 
 The [launch plan](test/browser_plan.py) supplies the commands and fixtures
 to both the runners and the fingerprint. Follow local Python imports,
-including imports inside functions, and nested requirements files.
+including imports inside functions. The flake supplies runtime dependencies.
 Compare paths, modes and contents against the checkout and independently
 read the original Git tree without executing historical code. Unrelated
 jobs and tests can change without invalidating a result.

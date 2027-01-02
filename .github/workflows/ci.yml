@@ -177,27 +177,21 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Install Nix for the browser
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.35.2/install
+          install_sha256: 9adda97297d9e8ab360df95c729eabff4f4f93d6db091953c3a68f29e3fb130c
       - name: Fetch this run's Pages archive and prepare the browser
         env:
           GH_TOKEN: ${{ github.token }}
           ENGINE: ${{ matrix.engine }}
         run: |
           set -euo pipefail
-          # Only gh needs the token. Install into an isolated environment
-          # using the runner's pip while the archive is in flight.
-          time_setup() {
-            local TIMEFORMAT="$1 took %3R seconds"
-            shift
-            time "$@"
-          }
-          time_setup Archive gh run download "$GITHUB_RUN_ID" -n github-pages -D "$RUNNER_TEMP/pages" &
+          gh run download "$GITHUB_RUN_ID" -n github-pages -D "$RUNNER_TEMP/pages" &
           archive=$!
           unset GH_TOKEN
-          if [[ "$ENGINE" != chrome ]]; then
-            envdir="$RUNNER_TEMP/browsers"
-            time_setup Environment python3.12 -m venv --without-pip "$envdir"
-            python3 test/ubuntu.py "$ENGINE" "$envdir"
-          fi
+          nix build --no-update-lock-file --out-link "$RUNNER_TEMP/browsers" ".#browser-$ENGINE"
           wait "$archive"
           mkdir dist
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C dist
@@ -208,11 +202,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ENGINE: ${{ matrix.engine }}
         run: |
-          python=python3
-          if [[ "$ENGINE" != chrome ]]; then
-            python="$RUNNER_TEMP/browsers/bin/python"
-          fi
-          exec "$python" -B test/browser_reuse.py "$ENGINE"
+          exec "$RUNNER_TEMP/browsers/bin/browser" python3 -B test/browser_reuse.py "$ENGINE"
       - name: Record browser result
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

@@ -94,10 +94,11 @@ def guard(workflow):
     assert '        engine: ${{ fromJSON(needs.web.outputs.engines) }}' in browser
     assert browser.count('          ENGINE: ${{ matrix.engine }}') == 2
     unconditional(browser, BROWSER_STEPS)
+    assert '          nix build --no-update-lock-file --out-link "$RUNNER_TEMP/browsers" ".#browser-$ENGINE"' in browser
     render = browser.index('      - name: ' + BROWSER_STEPS[-2])
     upload = browser.index('      - name: ' + BROWSER_STEPS[-1])
     script = browser[browser.index('        run: |', render)+1:upload]
-    assert script[-1].strip() == 'exec "$python" -B test/browser_reuse.py "$ENGINE"'
+    assert script[-1].strip() == 'exec "$RUNNER_TEMP/browsers/bin/browser" python3 -B test/browser_reuse.py "$ENGINE"'
     assert '          fetch-depth: 0' in browser[:render]
     assert '          GH_TOKEN: ${{ github.token }}' in browser[render:upload]
     assert '          name: ${{ steps.coverage.outputs.artifact }}' in browser[upload:]
@@ -157,9 +158,10 @@ def exercise_hosted():
     # must fail even when an incomplete harness exits successfully.
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        python = root / 'browsers/bin/python'
+        python = root / 'browsers/bin/browser'
         python.parent.mkdir(parents=True)
-        python.symlink_to(sys.executable)
+        python.write_text('#!/bin/sh\nexec "$@"\n')
+        python.chmod(0o755)
         test = root / 'test'
         test.mkdir()
         (test / 'browser_reuse.py').symlink_to(Path('test/browser_reuse.py').resolve())
@@ -243,6 +245,7 @@ key, names = subprocess.check_output(['python3','-B','test/browsers.py','--engin
 assert key == "engines" and sorted(json.loads(names)) == sorted(ENGINES)
 reject_change('engine: ${{ fromJSON(needs.web.outputs.engines) }}', 'engine: [chrome]')
 reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
+reject_change('.#browser-$ENGINE', '.#browser-webkit')
 reject_change('test/browser_reuse.py "$ENGINE"', 'test/browser_reuse.py chrome')
 reject_change('steps.coverage.outputs.artifact', 'matrix.engine')
 reject_change('if-no-files-found: error', 'if-no-files-found: warn')
