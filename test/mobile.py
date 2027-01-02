@@ -386,8 +386,7 @@ def run_visits(launch, check):
                           # Six tiles cover the phone instead of twelve,
                           # without changing the backing store or scale.
                           "WEBKIT_LAYERS_TILE_SIZE": "768x768",
-                          "GALLIVM_PERF": "", "LP_NUM_THREADS": "4", "WEBKIT_SKIA_CPU_PAINTING_THREADS": "4",
-                          "WEBKIT_SKIA_GPU_PAINTING_THREADS": "2"}) as browser):
+                          "GALLIVM_PERF": "", "LP_NUM_THREADS": "4", "WEBKIT_SKIA_CPU_PAINTING_THREADS": "4"}) as browser):
             yield browser
 
     def process(visits):

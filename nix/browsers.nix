@@ -65,6 +65,9 @@ let
         export FONTCONFIG_FILE=${fonts}
         ${lib.optionalString (builtins.elem "webkit" selected) ''
           ${lib.optionalString withPython "export FUNCTORIUM_DISPLAY=${observer}"}
+          # Paint tiles on the CPU. The headless runners have no GPU.
+          # Keep native compositing through EGL, including cold shaders.
+          export WEBKIT_SKIA_ENABLE_CPU_RENDERING=1
           # Headless WPE needs a Mesa EGL vendor even without a display server.
           export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
           export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri

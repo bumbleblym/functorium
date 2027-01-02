@@ -39,7 +39,8 @@ class BrowserRuntime(TestCase):
         for name, row in self.store.items():
             with self.subTest(path=name), patch.dict(row, narHash="sha256-" + "b"*43 + "="):
                 self.assertNotEqual(key, fingerprint())
-        for name, value in (("ImageVersion", "20261201.1.1"), ("LANG", "de_DE.UTF-8")):
+        for name, value in (("ImageVersion", "20261201.1.1"), ("LANG", "de_DE.UTF-8"),
+                            ("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1")):
             with patch.dict(os.environ, {name: value}):
                 self.assertNotEqual(key, fingerprint())
         self.packages = self.packages.replace("noto\t1", "noto\t2")
