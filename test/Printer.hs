@@ -1,5 +1,5 @@
 -- Printer fixtures run once. Skip optimising the literal term trees.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE OverloadedStrings #-}
 module Printer (checkPrinter) where
 

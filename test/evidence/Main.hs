@@ -3,7 +3,7 @@
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
 -- Run each assertion once. Avoid inlining the generated test fixtures.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 
 -- Declared witnesses name imported class methods. Only derived witnesses
 -- need local definitions for the splice to reify.

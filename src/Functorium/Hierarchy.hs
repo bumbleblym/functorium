@@ -1,6 +1,6 @@
 {-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
 -- Project two small graphs once per export. Avoid specialising the graph and JSON traversals.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 -- | A second reading of prerequisites. No proposed constraint participates
 -- in instance discovery, law resolution or the operation index.
 module Functorium.Hierarchy

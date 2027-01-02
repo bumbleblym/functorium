@@ -1,5 +1,5 @@
 -- The two tiny coordinate graphs are exported once. Skip optimiser work on the builders.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Geometry describes differences. No implication or law is inferred.

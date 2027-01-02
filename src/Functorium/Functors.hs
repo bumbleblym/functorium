@@ -1,5 +1,5 @@
 -- These articles are static data. Inlining the constructors enlarges the generated modules.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | Additional unary functor interfaces, their constraints and examples.

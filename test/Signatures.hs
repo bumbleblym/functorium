@@ -1,6 +1,6 @@
 {-# LANGUAGE GADTs, OverloadedStrings, TemplateHaskell #-}
 -- Signature fixtures use the shared compiled index. Avoid inlining each expected type.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 
 module Signatures (checkSignatures) where
 

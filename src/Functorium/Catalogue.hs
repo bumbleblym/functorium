@@ -1,5 +1,5 @@
 -- The exporter assembles these static articles once. Avoid inlining their literal text.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 
 -- | Canonical definitions, laws, instances, links and comparison notes.

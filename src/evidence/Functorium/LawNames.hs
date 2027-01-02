@@ -1,6 +1,6 @@
 {-# LANGUAGE TemplateHaskell #-}
 -- The splice produces a static symbol table. Avoid optimising every quoted name again.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 
 -- | Resolve the external vocabulary and operator declarations with GHC.
 module Functorium.LawNames

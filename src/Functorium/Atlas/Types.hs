@@ -1,6 +1,6 @@
 {-# LANGUAGE DeriveFunctor, DeriveGeneric, OverloadedStrings #-}
 -- These codecs run once per export. Avoid specialising Aeson for each field.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 
 -- | Public operation identities, methods and coordinates. The same
 -- layout encodes a complete slice and its projection for the edition hash.

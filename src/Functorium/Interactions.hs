@@ -1,5 +1,5 @@
 -- These comparisons are static examples. Avoid expanding each record at its use sites.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Evidence about chosen structures is independent of either coordinate graph.

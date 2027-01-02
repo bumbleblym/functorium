@@ -61,8 +61,8 @@ CI checks the [source proof checksum](nix/source-proofs.json) against the
 current inputs without fetching publishers’ texts. The prover hash
 combines the Nix derivation paths for the source executable and GHC
 lexer on every supported system. Each system builds its own tools and
-checks the same hash. A change to collection also rebuilt the executable
-that proves quotations. After rechecking every source, the [flake](flake.nix)
+checks the same hash. Collection and compiler changes rebuilt the executable
+that proves quotations. After replaying all 98 proofs, the [flake](flake.nix)
 retains the earlier proof identity for that exact set of derivations.
 Any other set gets its own hash. Reading data enters each proof separately.
 

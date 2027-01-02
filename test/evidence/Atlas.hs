@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings, TemplateHaskell #-}
 -- The independent atlas audit runs once. Avoid specialising each JSON projection.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 
 -- | An independent reading of the exported atlas. Start with GHC's
 -- method owners and types, and query the graph without using the

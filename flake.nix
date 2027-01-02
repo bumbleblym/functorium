@@ -21,9 +21,9 @@
           executable = outputs.laws.drvPath;
           lexer = outputs.sources.reader.drvPath;
         }) self.packages)));
-      # The collection-only change was checked against every pinned proof.
+      # The collector and compiler changes were checked against every pinned proof.
       # Preserve the existing commitments for that exact toolchain only.
-      prover = if proverHash == "2e94abca876742e67462165dbad5f48531b70c2f357bb32bd30903b3b70ccaa5"
+      prover = if proverHash == "fb03f497ab9d8871cb4a34a848fe69cfc55d8d7ff69501f1f4cd22a7dce6fb35"
         then "3b424d93be9eba1708c06b014c144b56f86770b91fb8eca2a9cc43b2b4b83c00"
         else proverHash;
       # Sort the two scratch databases after nixpkgs has registered all
@@ -51,7 +51,19 @@
         done
         test -n "$(ls "$out/libexec")"
       '';
-      library = pkgs: { pname, src, file, exporter ? false, serial ? exporter }:
+      # Cabal already calls --make -no-link before linking executables.
+      # Only the latter pass needs a stable HomePackageTable traversal
+      # until GHC includes https://gitlab.haskell.org/ghc/ghc/-/issues/27612.
+      linkOrder = ''
+        case " $* " in
+          *" -no-link "*) ;;
+          *" -outputdir dist/build/"*) set -- "$@" -j1 ;;
+        esac
+      '';
+      # Only the laws library still needs one job. Even with imported
+      # unfoldings retained, Facts.o or Law.o differed across schedules.
+      # See TESTING.md for the reproducer and removal criterion.
+      library = pkgs: { pname, src, file, exporter ? false }:
         let
           deps = dependencies pkgs file;
           runtime = exporter || pname == "functorium-laws";
@@ -91,10 +103,9 @@
           "--ghc-option=-fexternal-interpreter" ++ [
           "--with-ghc=${pkgs.writeShellScript "library-ghc" ''
             case " $* " in
-              # GHC 9.12 can number Shapes constants differently with parallel
-              # workers. The TH-heavy libraries benefit from fewer GC threads.
+              # Keep the TH libraries’ GC settings independent of the worker count.
               *" -outputdir dist/build "*)
-                set -- "$@" ${if serial then "-j1" else "-j2"}${pkgs.lib.optionalString (!exporter) " +RTS -A8m -O128m -F4 -RTS"} ;;
+                set -- "$@" ${if pname == "functorium-laws" then "-j1" else ''-j"$NIX_BUILD_CORES"''}${pkgs.lib.optionalString (!exporter) " +RTS -A8m -O128m -F4 -RTS"} ;;
               *" -o dist/build/"*)
                 # Keep Cabal's installed library path only. Temporary paths
                 # leave runpath padding dependent on the build directory.
@@ -106,12 +117,7 @@
                   set -- "$@" "$arg"
                 done ;;
             esac
-            ${pkgs.lib.optionalString exporter ''
-              # Keep the exporter's link order deterministic too.
-              case " $* " in
-                *" -outputdir dist/build/"*) set -- "$@" -j1 ;;
-              esac
-            ''}exec ghc "$@"
+            ${pkgs.lib.optionalString exporter linkOrder}exec ghc "$@"
           ''}"
         ];
         postBuild = pkgs.lib.optionalString (exporter && pkgs.stdenv.hostPlatform.isLinux) ''
@@ -143,8 +149,8 @@
             "--haddock-option=-A8m"
             "--haddock-option=-RTS"
           ];
-        # Haddock 2.32 interns module names in completion order. Restrict
-        # its -j flag to one worker, leaving GHC and the tests parallel.
+        # Haddock 2.32 orders index links and interface maps by unstable
+        # Name uniques. See test/build-order.mjs for both differences.
         preHaddock = ''
           buildCores="$NIX_BUILD_CORES"
           NIX_BUILD_CORES=1
@@ -194,12 +200,8 @@
             else if pkgs.lib.hasPrefix "functorium-" name
             then local.${pkgs.lib.removePrefix "functorium-" name}
             else pkgs.haskellPackages.${name};
-        # GHC can link local object files in worker completion order,
-        # independently of package order. Fix that order for executables.
         executableCompiler = "--with-ghc=${pkgs.writeShellScript "suite-ghc" ''
-            case " $* " in
-              *" -outputdir dist/build/"*) set -- "$@" -j1 ;;
-            esac
+            ${linkOrder}
             exec ghc "$@"
           ''}";
         fs = pkgs.lib.fileset;
@@ -248,15 +250,11 @@
         };
         evidence = library pkgs {
           pname = "functorium-evidence";
-          # One worker keeps evidence interfaces and objects reproducible on ARM64.
-          serial = true;
           src = source ./src/evidence (fs.difference ./src/evidence ./src/evidence/exclusions.jsonl);
           file = ./src/evidence/functorium-evidence.cabal;
         };
         laws = library pkgs {
           pname = "functorium-laws";
-          # Compile the law splices in a stable order for reproducible objects.
-          serial = true;
           src = source ./src/laws (fs.difference ./src/laws
             (fs.fileFilter (f: f.hasExt "json") ./src/laws));
           file = ./src/laws/functorium-laws.cabal;

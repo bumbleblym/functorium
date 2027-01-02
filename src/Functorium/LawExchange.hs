@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings, DeriveGeneric #-}
 -- The canonical codec runs at publication and in checks. Avoid specialising the nested Aeson instances.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 
 -- | The wire vocabulary. No TH names, quotation lookups, alternative law terms,
 -- reverse links, class verdicts or hierarchy entries cross this boundary.

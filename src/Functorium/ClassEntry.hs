@@ -1,5 +1,5 @@
 -- Class pages are assembled once per export. Avoid specialising their text builders.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 module Functorium.ClassEntry (classEntry, module Functorium.Law.Author,

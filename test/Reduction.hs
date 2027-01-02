@@ -1,6 +1,6 @@
 {-# LANGUAGE DataKinds #-}
 -- Keep each fixture small. The reduction engine under test is optimised in core.
-{-# OPTIONS_GHC -O0 -Werror=incomplete-patterns #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas -Werror=incomplete-patterns #-}
 
 -- Test each judgment where it acts. Later reductions cannot rescue
 -- an incorrect factorisation, distribution or labelled step.

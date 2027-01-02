@@ -1,6 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 -- Run the assertions once per suite. Avoid specialising the many independent fixtures.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 
 module Main (main) where
 

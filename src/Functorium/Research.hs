@@ -1,6 +1,6 @@
 {-# LANGUAGE DeriveGeneric, OverloadedStrings #-}
 -- These editors' codecs run once per export. Avoid specialising Aeson for every field.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 
 -- | Authoring types. Optional columns are absent in the published table
 -- when the relation makes no claim about them.

@@ -570,6 +570,42 @@ The [workaround](nix/PackageDb.hs) sorts registrations by full unit ID in
 both private databases, one for Cabal’s Setup and one for the target.
 It keeps the compiler and package manager views in the same order.
 
+GHC 9.12 shares imported interfaces between modules. An `-O0` module
+loading one first can discard unfoldings needed by an optimised neighbour.
+This changed generated code even before linking, including in Shapes.
+Keep `-fno-ignore-interface-pragmas` on those modules so either order
+retains the same information.
+
+The laws library still uses one worker. With the same flag on every
+`-O0` module, only `Facts.o` differed. The empty-map case in two address
+checks sometimes shared the general comparison and sometimes tested
+for zero directly. Building its dependency chain separately stabilised
+that object but changed the generated code in `Law.o`. The isolated
+map expression did not reproduce the difference. No matching upstream
+report was identified.
+
+To reproduce in a disposable checkout, remove the laws exception in
+[the compiler wrapper](flake.nix), add `-fno-ignore-interface-pragmas`
+after each `-O0` in `src/laws` and run `nix build --cores 4 .#laws`, then
+`nix build --rebuild --keep-failed --cores 1 .#laws`. Compare the members
+of the installed static archives with `ar` and `objdump -dr`. Require
+identical installed outputs before lifting the restriction.
+
+Cabal compiles executables with `-no-link` in parallel.
+Only its final link uses one worker until GHC sorts
+[home modules](https://gitlab.haskell.org/ghc/ghc/-/issues/27612).
+Compare installed binaries with `--rebuild --cores 1` after a parallel build.
+
+Haddock 2.32 still needs one worker. Its interface link map and the HTML
+index for identically named exports traverse names in unstable unique
+order. For example, the two links for `axis` in evidence can swap places.
+Remove this restriction when both outputs agree across worker counts.
+No matching upstream report was identified for the mixed optimisation
+or Haddock cases. Run the [standalone reductions](test/build-order.mjs)
+with `nix develop .#linux -c nix develop .#core -c node test/build-order.mjs`.
+They compare object bytes, interface bytes and index links. Scheduling can
+hide a difference on any given run.
+
 The [registration check](test/package-order.sh) runs two clean builds
 with the same registrations in opposite orders (`nix build .#registration`).
 Verify that the orders differ before sorting. Require byte-identical

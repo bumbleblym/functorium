@@ -1,5 +1,5 @@
 -- The guide is a table of literals read once by the exporter. Keep code generation small.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | Reusable mathematical evidence. The graph's versioned class catalogue

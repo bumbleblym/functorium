@@ -1,6 +1,6 @@
 -- The derived instances are also compiled by Haddock. Keep
 -- their code generation small and share the public-name lookups.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE DeriveDataTypeable #-}
 {-# LANGUAGE DeriveGeneric, PackageImports, QuasiQuotes #-}
 {-# LANGUAGE OverloadedStrings #-}

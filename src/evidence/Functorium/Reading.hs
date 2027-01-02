@@ -1,7 +1,7 @@
 {-# LANGUAGE PackageImports, TemplateHaskell #-}
 -- The large literal is already encoded by the splice. Skip simplification on its decoding wrapper.
 {-# OPTIONS_GHC -F -pgmF ./import-modules #-}
-{-# OPTIONS_GHC -Wno-unused-imports -Wno-deprecations -O0 #-}
+{-# OPTIONS_GHC -Wno-unused-imports -Wno-deprecations -O0 -fno-ignore-interface-pragmas #-}
 
 -- | The preprocessor loads exposed modules in the evidence roots and their dependency closure.
 -- Explicit imports below select public spellings and visible representations.

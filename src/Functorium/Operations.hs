@@ -1,5 +1,5 @@
 -- Only sixteen binary coordinates feed the export. Skip specialising the field builders.
-{-# OPTIONS_GHC -O0 #-}
+{-# OPTIONS_GHC -O0 -fno-ignore-interface-pragmas #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 -- | The sixteen coordinates for binary maps. A point of this space makes no
