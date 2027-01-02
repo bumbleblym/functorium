@@ -457,6 +457,7 @@
           review = pkgs.mkShellNoCC (webInputs // {
             packages = [ local.review pkgs.nodejs_24 pkgs.python3 pkgs.diffutils ];
           });
+          linux = pkgs.mkShellNoCC { packages = [ pkgs.nodejs_24 pkgs.python3 ]; };
           web = pkgs.mkShellNoCC (webInputs // { packages = frontend; });
           default = pkgs.mkShellNoCC (haskell // webInputs // {
             FUNCTORIUM_SOURCES = "${local.laws}/bin/functorium-sources";

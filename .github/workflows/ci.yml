@@ -82,7 +82,7 @@ jobs:
           fi
       - name: Verify ${{ matrix.component }} checks
         run: &verify-component |
-          exec python3 -B test/linux.py --component "$COMPONENT"
+          exec nix develop --no-update-lock-file .#linux -c node test/linux.mjs --component "$COMPONENT"
       - &stage
         name: Prepare native Nix outputs
         id: stage
@@ -144,7 +144,7 @@ jobs:
       - *checkout
       - *nix
       - name: Check the packaged site and pinned publication
-        run: exec python3 -B test/linux.py --component site
+        run: exec nix develop --no-update-lock-file .#linux -c node test/linux.mjs --component site
       - name: Read the browser matrix from the harness
         id: matrix
         run: python3 -B test/promote.py --engines >> "$GITHUB_OUTPUT"

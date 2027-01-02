@@ -5,7 +5,6 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import re
 import subprocess
-from linux import inventory
 from nix_outputs import targets
 
 def expected_edges(checks):
@@ -134,7 +133,8 @@ def main():
     # Nix deduplicates identical derivations. Asking for both the packages and
     # their checks catches a new copy of a library even if its name is unchanged.
     system = platform.machine() + "-linux"
-    checks = inventory(system)
+    checks = json.loads(subprocess.check_output(["nix", "eval", "--no-update-lock-file", "--json",
+        f".#checks.{system}", "--apply", Path("nix/checks.nix").read_text()]))
     edges = expected_edges(checks)
     packages = [".#" + name for name in edges if not name.endswith("-check")]
     checks = [f".#checks.{system}.{name}" for name in checks]

@@ -107,7 +107,7 @@ def check(sources, tracked):
 def controls():
     # Detect the commands even under a new section name. Another section
     # with a valid link cannot cover a reader landing directly here.
-    for command in ("test/linux.py --candidate rev", "git push origin rev:refs/heads/candidate/rev"):
+    for command in ("node test/linux.mjs --candidate rev", "git push origin rev:refs/heads/candidate/rev"):
         page = Path("README.md")
         source = ("# Commands\n[Guide](#guide)\n## Guide\n[Commands](#commands) › Guide\n"
                   "[Rules](AGENTS.md#deliver-the-release)\n```sh\n" + command + "\n```\n")

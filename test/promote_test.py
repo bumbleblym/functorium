@@ -130,6 +130,7 @@ def exercise_native():
         python = Path(tmp) / 'python3'
         python.write_text('#!/bin/sh\necho "$@"\nexit "$STATUS"\n')
         python.chmod(0o755)
+        (Path(tmp) / "nix").symlink_to(python)
 
         def run(script, component, status=0):
             env = dict(COMPONENT=component, STATUS=str(status), PATH=tmp)
@@ -145,7 +146,7 @@ def exercise_native():
                 failure = run(script, component, 17)
                 assert failure.returncode == (17 if component == 'native' else 0), failure
             failed = run(verify, component, 17)
-            assert failed.stdout == f'-B test/linux.py --component {component}\n', failed
+            assert failed.stdout == f'develop --no-update-lock-file .#linux -c node test/linux.mjs --component {component}\n', failed
             assert failed.returncode == 17, failed
 
 

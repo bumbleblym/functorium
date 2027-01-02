@@ -484,8 +484,15 @@ functional matrix nor deployment and produces no promotable archive.
 
 [Testing](#testing) › [Release workflow](#release-workflow) › Local Linux workflow
 
-The [Linux supervisor](test/linux.py) uses the host toolchain for both
-schedules. Only hosted CI tests both architectures. Choose a local
+The [Linux supervisor](test/linux.mjs) passes the selected
+[checks](nix/checks.nix) to one `nix build --keep-going` per native job.
+Nix schedules their dependencies and skips installed outputs. Separate
+`--rebuild` invocations compare installed packages, grouped by worker
+count. A failed build leaves the other checks and comparisons enabled.
+The site has its own build because it needs a result link.
+
+Both local schedules use the host toolchain. Only hosted CI tests both
+architectures. Choose a local
 [component check](README.md#linux-checks) for distinct evidence, such as
 reproducing a registration-order failure. If a change could affect how
 the combined shell builds the site, compare its output with the package.
@@ -497,7 +504,7 @@ to a clean detached worktree and records its revision in `result.json`.
 Use a separate worktree for concurrent edits. The supervisor checks the
 lock, revision and clean tree and serialises writers to shared outputs.
 
-[Supervisor controls](test/linux_test.py) compare the combined workload
+[Supervisor controls](test/linux-controls.mjs) compare the combined workload
 with the independent schedules, preserving the multiplicity of deliberate
 rebuilds. Simultaneous failures must survive in the branch results and
 the aggregate. [Phase controls](test/haddock.py) exercise
@@ -539,7 +546,8 @@ inputs invalidate it. Commands outside those derivations still run.
 Hosted CI runs both Linux architectures. Restoring outputs leaves all
 deliberate rebuilds in place, including byte comparisons of libraries,
 documentation, executables and the packaged site. The x64 job compares
-the reviewer with a single-core rebuild to expose link-order changes.
+the reviewer with a single-core rebuild and the ARM64 job does the same
+for the test executables to expose link-order changes.
 The Haskell, web and combined shells each exercise their own environment.
 The web checks cover development reload and compare the built site with
 the package. The revision stamp is checked separately.

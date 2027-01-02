@@ -262,8 +262,8 @@ choose the core check or a deliberate rebuild of the catalogue producer
 and test executables. Give each run a fresh log directory.
 
 ```sh
-python3 -B test/linux.py --arch X64 --component core --logs ../core-logs
-python3 -B test/linux.py --arch ARM64 --component catalogue --logs ../catalogue-logs
+nix develop --no-update-lock-file .#linux -c node test/linux.mjs --arch X64 --component core --logs ../core-logs
+nix develop --no-update-lock-file .#linux -c node test/linux.mjs --arch ARM64 --component catalogue --logs ../catalogue-logs
 ```
 
 To check whether the combined shell produces the same site as the
