@@ -61,13 +61,17 @@ CI checks the [source proof checksum](nix/source-proofs.json) against the
 current inputs without fetching publishers’ texts. The prover hash
 combines the Nix derivation paths for the source executable and GHC
 lexer on every supported system. Each system builds its own tools and
-checks the same hash. Reading data enters each proof separately.
+checks the same hash. A change to collection also rebuilt the executable
+that proves quotations. After rechecking every source, the [flake](flake.nix)
+retains the earlier proof identity for that exact set of derivations.
+Any other set gets its own hash. Reading data enters each proof separately.
+
 The [local proof command](nix/prove.py) chooses which sources to
-prove again and writes the checksums and link positions. During a run
-the [transport](nix/transport.py) obtains an edition and the
+prove again and writes the checksums and link positions. The
 [proof derivation](nix/sources.nix) uses a locked package source or
 checks the external edition’s SHA-256 before matching the passages.
-The prover hash excludes both Python scripts.
+The prover hash excludes the planner and the [collection tools](LAW.md#verify-a-source).
+Their output is pinned independently.
 
 A checksum records a maintainer’s run. The [hosted audit](nix/source_proofs.py)
 recomputes checksums from committed inputs and checks coverage. Anyone

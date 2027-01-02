@@ -2,7 +2,6 @@
 import argparse
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -31,8 +30,7 @@ def collect(plan, pin, urls):
     with TemporaryDirectory() as tmp:
         spec = Path(tmp, "pin.json")
         spec.write_bytes(data)
-        return json.loads(run(plan / "reader", "--collect", spec,
-                              env=dict(os.environ, FUNCTORIUM_FETCH=str(plan / "transport"))))
+        return json.loads(run(plan / "reader", "--collect", spec))
 
 
 def external(plan, pin, edition, fresh):

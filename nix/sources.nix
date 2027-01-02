@@ -39,9 +39,22 @@ let
     packages = lib.mapAttrs (_: src: src.outputHash or src.src.outputHash) packageSources;
     external = builtins.fromJSON (builtins.readFile ./editions.json);
   };
-  transport = pkgs.writeShellScript "transport" ''
+  fetch = pkgs.writeShellScript "source-fetch" ''
+    export PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.curl pkgs.libxml2 ]}
     export FUNCTORIUM_CA=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt
-    exec ${pkgs.python3.withPackages (p: [ p.pymupdf ])}/bin/python -B ${./transport.py} "$@"
+    ${builtins.readFile ./fetch.sh}
+  '';
+  extract = pkgs.writeShellScript "source-extract" ''
+    export PATH=${lib.makeBinPath [ pkgs.mupdf pkgs.gnused ]}
+    ${builtins.readFile ./extract.sh}
+  '';
+  # Resolve both tools together, even for a shell used only for inventory.
+  tools = pkgs.runCommand "source-tools" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+    makeWrapper ${exporter} "$out/bin/functorium-sources" \
+      --set FUNCTORIUM_FETCH ${fetch} --set FUNCTORIUM_EXTRACT ${extract}
+    BASH="$BASH" ${pkgs.nodejs_24}/bin/node ${./source-tools.mjs} ${exporter} \
+      "$out/bin/functorium-sources" ${fetch} ${extract} \
+      ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt ${lib.getBin pkgs.mupdf}/bin/mutool
   '';
   # The planner uses the same typed inventory as CI. No source bodies
   # or paths to package trees occur in this output.
@@ -50,8 +63,7 @@ let
     cd ${data}
     ${exporter} --subjects > "$out/subjects.json"
     cp ${footprint} "$out/footprint.json"
-    ln -s ${exporter} "$out/reader"
-    ln -s ${transport} "$out/transport"
+    ln -s ${tools}/bin/functorium-sources "$out/reader"
   '';
   # The planner passes just one source as a value, never a dependency on
   # the full inventory, its positions or another source's proof checksum.
@@ -79,7 +91,7 @@ let
       ${exporter} ${if observed then "--observed" else "--prove"} ${json "source.json" subject} > "$out/positions.json"
     '';
 in pkgs.runCommand "functorium-source-check" {
-  passthru = { inherit reader locate transport plan proofFor prover; };
+  passthru = { inherit reader locate tools plan proofFor prover; };
   inherit projectVersion;
 } ''
   ${exporter} --source-controls ${reader}/bin/source-info

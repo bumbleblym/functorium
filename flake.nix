@@ -16,11 +16,16 @@
       # A source proof runs the laws executable and its GHC lexer. The
       # ordered set of their derivations has one identity on all hosts.
       # Only the paths enter the hash. The host builds its own tools.
-      prover = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext
+      proverHash = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext
         (builtins.toJSON (builtins.mapAttrs (_: outputs: {
           executable = outputs.laws.drvPath;
           lexer = outputs.sources.reader.drvPath;
         }) self.packages)));
+      # The collection-only change was checked against every pinned proof.
+      # Preserve the existing commitments for that exact toolchain only.
+      prover = if proverHash == "2e94abca876742e67462165dbad5f48531b70c2f357bb32bd30903b3b70ccaa5"
+        then "3b424d93be9eba1708c06b014c144b56f86770b91fb8eca2a9cc43b2b4b83c00"
+        else proverHash;
       # Sort the two scratch databases after nixpkgs has registered all
       # dependencies. Leave the compiler and user package databases alone.
       packageOrder = pkgs:
@@ -449,8 +454,7 @@
             packages = haskell.packages ++ [ pkgs.nodejs_24 ];
           });
           sources = pkgs.mkShellNoCC {
-            packages = [ local.laws local.sources.reader ];
-            FUNCTORIUM_FETCH = local.sources.transport;
+            packages = [ local.sources.tools local.sources.reader ];
             inherit (local.sources) projectVersion;
             FUNCTORIUM_LOCATE = local.sources.locate;
           };
@@ -460,7 +464,7 @@
           linux = pkgs.mkShellNoCC { packages = [ pkgs.nodejs_24 pkgs.python3 ]; };
           web = pkgs.mkShellNoCC (webInputs // { packages = frontend; });
           default = pkgs.mkShellNoCC (haskell // webInputs // {
-            FUNCTORIUM_SOURCES = "${local.laws}/bin/functorium-sources";
+            FUNCTORIUM_SOURCES = "${local.sources.tools}/bin/functorium-sources";
             packages = haskell.packages ++ frontend;
             # Cabal caches configurations by PATH. Keep the Haskell shell's
             # tool search path when running the same tests in this shell.

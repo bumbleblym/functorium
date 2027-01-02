@@ -5,14 +5,11 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 import json
-import os
-import ssl
 import sys
 
 sys.path.insert(0, str(Path("nix").resolve()))
 from source_proofs import audit, partition, checksum, digest, encoded
 from prove import changed, expression, external, proofs, run
-from transport import tls
 
 
 class ProofInputs(TestCase):
@@ -52,7 +49,7 @@ class ProofInputs(TestCase):
             before = fingerprint()
             description = edit("flake.nix", lambda s: s.replace(b'description = "', b'description = "New '))
             self.assertEqual(description, before, "unrelated flake edit")
-            for name in ("nix/prove.py", "nix/transport.py"):
+            for name in ("nix/prove.py", "nix/fetch.sh", "nix/extract.sh"):
                 self.assertEqual(edit(name, lambda s: s + b"\n# orchestration\n"), before, name)
             # This changes only the Darwin compiler flags, even on a Linux runner.
             darwin = edit("flake.nix", lambda s: s.replace(b"--ghc-option=-fexternal-interpreter",
@@ -130,18 +127,3 @@ class ProofInputs(TestCase):
         with patch("prove.collect", return_value=[["URL", "changed"]]), \
                 self.assertRaisesRegex(ValueError, "Edition digest changed"):
             external(None, self.subjects[0]["pin"], {"sha256": "1"*64}, True)
-
-    def test_ca(self):
-        # Two distinct trust anchors, then an unmounted system bundle.
-        roots = ssl.create_default_context().get_ca_certs(binary_form=True)
-        with TemporaryDirectory() as folder:
-            a, b = [Path(folder, name) for name in ("a", "b")]
-            for path, der in zip([a,b],roots):
-                path.write_text(ssl.DER_cert_to_PEM_cert(der))
-            with patch.dict(os.environ, {"FUNCTORIUM_CA": str(a), "NIX_SSL_CERT_FILE": str(b),
-                                         "SSL_CERT_FILE": str(b)}):
-                self.assertEqual(set(tls().get_ca_certs(True)), set(roots[:2]))
-                b.unlink()
-                self.assertEqual(tls().get_ca_certs(True), [roots[0]])
-                self.assertTrue(tls().check_hostname)
-                self.assertEqual(tls().verify_mode, ssl.CERT_REQUIRED)

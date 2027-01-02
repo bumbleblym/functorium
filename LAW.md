@@ -88,8 +88,14 @@ its numeric comment ID or its permalink with the issue comment fragment.
 The [local proof](nix/prove.py) uses the package sources in the lock,
 including the compiler tree for boot modules. Each other
 [edition](nix/editions.json) pins a separate fixed-output file in the
-local Nix store. The transport verifies the published digest where
-specified, extracts PDF text and selects the cited issue entries.
+local Nix store. The [source wrapper](nix/sources.nix) supplies both
+commands to the locator. `FUNCTORIUM_FETCH` uses [curl](nix/fetch.sh)
+for text, binary downloads and DOI metadata. The locator selects the
+cited issue entries and checks the published digest where specified.
+Only after verifying the PDF bytes does it call `FUNCTORIUM_EXTRACT`.
+The [MuPDF command](nix/extract.sh) reads the local file and removes
+the writer’s block and page separators. The [offline control](nix/source-tools.mjs)
+changes only the extracted text and requires the proof to reject it.
 Keep the edition digests and reviewed context hashes in Git. Never put
 the editions in Git or an Actions artifact.
 

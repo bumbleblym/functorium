@@ -254,7 +254,7 @@ printRecord = do
   batches <- decodeFile "src/laws/judgements.json" :: IO [Batch (Proposition,CreditF Selection)]
   BL.putStrLn . encode =<< locate "src/laws" batches
 
--- The transport bridges HTML metadata, HTTP and the PDF library.
+-- The fetcher handles HTTP and DOI metadata only.
 -- All pin semantics, including the decision to trust bytes, are here.
 fetch :: String -> [Text] -> IO Text
 fetch mode args = do
@@ -274,7 +274,8 @@ paper url digestKey = do
   bracket create removeFile $ \path -> do
     _ <- fetch "binary" [url,T.pack path]
     verifyDigest digestKey =<< BS.readFile path
-    body <- fetch "pdf" [T.pack path]
+    extract <- getEnv "FUNCTORIUM_EXTRACT"
+    body <- T.pack <$> readProcess extract [path] ""
     pure [(url,body)]
 
 -- GitHub issues are collections of independently addressable statements.

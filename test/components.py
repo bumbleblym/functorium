@@ -117,7 +117,9 @@ def input_controls(system, edges):
         gate = {"sources", "publication", "catalogue-check"}
         expect("nix/windows.json", gate)
         expect("nix/source-proofs.json", gate)
-        expect("nix/transport.py", gate)
+        expect("nix/fetch.sh", gate)
+        expect("nix/extract.sh", gate)
+        expect("nix/source-tools.mjs", gate)
         expect("nix/PackageDb.hs", set(edges) - {"web"})
         expect("test/package-order.sh", {"registration"})
         expect("test/Checked.hs", {"tests"} | checked)
