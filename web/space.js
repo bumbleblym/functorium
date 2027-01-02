@@ -1,4 +1,4 @@
-import { defaults } from './settings.js'
+import { defaults, fields } from './settings.js'
 import { incidentOffset, fitAnchor, smoothstep } from './labels.js'
 import { atlas, slices } from './data.js'
 import { resetPose, rotate, axisVector, spatial, lens, projectCamera } from './camera.js'
@@ -130,7 +130,11 @@ export function viewportRadius(
     const dx = Math.max(0, width / 2 - right, left - width / 2)
     clearance = Math.min(clearance, Math.hypot(dx, height / 2 - bottom) - marker)
   }
+  let reserve = 1
   if (compass) {
+    // Stacked charts normally share the corner by fading names. As
+    // the reader enlarges the compass, yield room to its hit targets.
+    if (stacked) reserve = smoothstep(defaults.compassSize, fields.compassSize.max, compass.size)
     // On very tight stages the compass legends can yield to nearer
     // names. Always protect the arms, even with the largest markers.
     const { distance, arm, reach } = compass
@@ -141,7 +145,8 @@ export function viewportRadius(
   const fit = (radius, text) => {
     const reclaim = compact * 0.4 * smoothstep(3, 5.5, width / text)
     const roomX = width / 2 - (0.53 - reclaim) * text - gap - 3
-    const room = Math.min(roomX, roomY, clearance)
+    const available = Math.min(roomX, roomY)
+    const room = available - reserve * Math.max(0, available - clearance)
     return (Math.max(1, room) * Math.sqrt(3 * (1 - lens(perspective) * radius))) / radius
   }
   const outer = boundingRadius(strength * (1 - nested))

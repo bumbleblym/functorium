@@ -16,6 +16,17 @@ import {
   defaultInnerScale,
   viewingAxis,
 } from '../dist/space.js'
+// In a stacked view keep the original cube at normal compass size.
+// Enlarging a compass that would cover it should reclaim space gradually.
+{
+  const { value, max } = fields.compassSize
+  const fit = size => viewportRadius(320, 300, 1, {
+    stacked: true, compass: size && { distance: 120, reach: 74, arm: 30, size },
+  })
+  assert.equal(fit(value), fit())
+  assert(fit(value) > fit((max + value) / 2) && fit((max + value) / 2) > fit(max))
+}
+
 for (const i of [0, 1, 2])
   for (const sign of [-1, 1]) {
     const pose = align(i, sign)

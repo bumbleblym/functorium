@@ -220,7 +220,7 @@ export function setupCamera(drawing, frames, reduced, prefs, charts, compassChan
       return Math.hypot(u * (length + width / 2), v * (length + height / 2)) +
         (u * width + v * height) / 2
     }))
-    camera.compass = { distance: d, reach: prefs.compass === 'Lines only' ? arm : reach, arm }
+    camera.compass = { size: camera.size, distance: d, reach: prefs.compass === 'Lines only' ? arm : reach, arm }
     gizmo.style.left = layout.x + 'px'
     gizmo.style.bottom = layout.y + 'px'
     for (const tip of tips) tip.vector = axisVector(tip.i, tip.sign * layout.lengths[tip.i])
