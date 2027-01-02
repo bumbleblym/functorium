@@ -12,6 +12,7 @@ from unittest.mock import call, patch
 from zipfile import ZipFile
 
 import browser_reuse as coverage
+import browser
 from promote import BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, REVIEW_STEPS
 
 
@@ -115,7 +116,9 @@ class Reuse(TestCase):
             return Path("out").read_text().strip().removeprefix("artifact=")
 
     def test_revision_only(self):
-        name = self.verify(fresh=False)
+        with patch.object(browser.subprocess, "run") as probe:
+            name = self.verify(fresh=False)
+        self.assertEqual([Path(row.args[0][2]).name for row in probe.call_args_list], ["mobile.py", "load.py"])
         self.assertNotIn("fresh", name)
         self.assertEqual(self.harness.call_args_list, [call("webkit"), call("webkit", OLD)])
         self.assertEqual(json.loads(Path(coverage.RESULT).read_bytes()),
@@ -123,6 +126,18 @@ class Reuse(TestCase):
         Path("dist/revision.txt").write_text(OLD + "\n")
         with self.assertRaises(ValueError):
             coverage.verify("webkit")
+
+    def test_live_timing_on_hit(self):
+        calls = []
+        def probe(command, **options):
+            calls.append(Path(command[2]).name)
+            if calls[-1] == "mobile.py":
+                raise ValueError("cold launch failed")
+
+        with patch.object(browser.subprocess, "run", side_effect=probe), self.assertRaises(ExceptionGroup):
+            self.verify(fresh=False)
+        self.assertEqual(calls, ["mobile.py", "load.py"])
+        self.assertFalse(Path("out").exists() or Path(coverage.RESULT).exists())
 
     def test_isolation(self):
         checkout = Path.cwd()

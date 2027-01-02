@@ -535,7 +535,9 @@ and for every browser in the matrix. Require correctness, cold isolation,
 visible motion, pixel checks, every controlled compositor refresh, asset
 integrity and byte limits. Enforce load and action deadlines, page CPU
 limits and the severe stall limit on every live sample, including press
-feedback. Retain the timing samples and verdict on verified reuse. Each
+feedback. Run every applicable motion and load probe live on its hosted
+runner, including on a worker reuse hit. A fresh suite already takes
+these samples before its workers. Never reuse a timing verdict. Each
 browser job checks the new Pages archive’s `revision.txt` against the
 candidate commit even when reusing a result. macOS runs independently
 of Pages.

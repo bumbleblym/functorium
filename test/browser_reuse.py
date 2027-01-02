@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from browser import performance
 from browser_inputs import check_revision, harness_digest, site_digest, stage
 from browser_runtime import runtime_fingerprint
 from browsers import ENGINES, hosted
@@ -148,8 +149,12 @@ def verify(engine):
         if inputs:
             name = artifact_name(inputs)
     else:
+        # A fresh harness already takes every sample before starting workers.
+        # The receipt can replace workers only. Propagate a failed probe
+        # without writing a result or falling back to another sample.
+        performance(engine, Path(__file__).parent, ["google-chrome"] if engine == "chrome" else ())
         link = f"https://github.com/{repo}/actions/runs/{source}"
-        message = f"Reused the [full hosted {engine} result]({link}) for identical inputs."
+        message = f"Reused [hosted {engine} workers]({link}) for identical inputs. Timings ran live."
         print(message, flush=True)
 
     (Path(env["RUNNER_TEMP"]) / RESULT).write_bytes(receipt(inputs, repo, sha, run, source))
