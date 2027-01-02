@@ -190,7 +190,10 @@
    during launch. Keep the rest of the reading in its normal layers:
    changing group opacity rebuilds the whole stream mid-pan in WebKit. */
 :is(.mondrian,.bifrost) .findingStream section:first-of-type .landing{will-change:transform}
-.landing .arrival{display:flex;flex-direction:column;align-items:flex-start;width:100%;will-change:opacity}
+/* The first nonzero alpha needs freshly rasterised text. Commit it
+   with the style update so the compositor has the tiles for that frame. */
+@property --reading-reveal{syntax:"<number>";inherits:false;initial-value:1}
+.landing .arrival{opacity:var(--reading-reveal,1);display:flex;flex-direction:column;align-items:flex-start;width:100%;will-change:opacity}
 :is(.mondrian,.bifrost) .findingStream section{min-height:var(--skyHeight);display:flex;flex-direction:column-reverse}
 
 :is(.mondrian,.bifrost) .findingCards{display:flex;flex-direction:column-reverse}

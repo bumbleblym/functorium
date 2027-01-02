@@ -703,7 +703,7 @@ export function showFrontier(root,{mode,finding}){
       [title,'visibility',p=>p.title?'visible':'hidden'],
       [start,'visibility',p=>p.title?'visible':'hidden']
     ]
-    fixed.push([reading,'opacity',p=>p.reading])
+    fixed.push([reading,'--reading-reveal',p=>p.reading])
     if(walk)fixed.push(
       // Move the road in its texture coordinates. One transform keeps
       // the mask and the road on the same native interpolation at lift-off.
