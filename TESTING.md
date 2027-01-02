@@ -316,7 +316,14 @@ a reversed arrowhead. Compare the painted marker with the last segment.
 For journeys, compare positions relative to other moving objects and to
 the viewport. Inspect the painted transition in both directions, including
 the first reading and the return to the surface. Check each journey's
-own visibility rules. For a wheel preview, observe the pending selection
+own visibility rules. On the [paused departure](test/groups/expedition.mjs),
+hold the first reading’s style reveal at zero at the first visible sample.
+The text must stay transparent. A [direct opacity animation](test/journey.mjs)
+at the same alpha must fail this check because it can advance before the
+text tiles arrive. Check actual frame delivery separately in the
+[browser performance budgets](#browser-performance-budgets).
+
+For a wheel preview, observe the pending selection
 and committed destination separately through confirmation, cancellation
 and focus restoration. Include keyboard, touch and reduced motion.
 

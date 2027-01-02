@@ -77,6 +77,28 @@ export const JOURNEY = `window.journeyProbe=()=>{
     }
     throw Error('Missed '+reason)
   }
+  // A compositor opacity track can show the right alpha yet run ahead
+  // of the first text tiles. At the first visible sample, hold the style
+  // reveal at zero and require the ink to wait for it.
+  function firstInk(){
+    const arrival=reading.querySelector('.arrival')
+    const opacity=()=>+getComputedStyle(arrival).opacity
+    const ink=opacity()
+    if(!(ink>0 && ink<1))throw Error('Missing first reading fade')
+    function coupled(){
+      if(change(arrival,'--reading-reveal',0,opacity)!==0)
+        throw Error('Reading opacity independent of style reveal')
+    }
+    coupled()
+    // Recreate the direct fade at the same alpha on the real landing.
+    const direct=arrival.animate({opacity:[0,1]},1000)
+    try{
+      direct.pause()
+      direct.currentTime=1000*ink
+      reject('Reading opacity independent of style reveal',coupled)
+    }finally{direct.cancel()}
+    if(opacity()!==ink)throw Error('Reading fade did not recover')
+  }
   function controls(){
     const still=pose()
     change(stream,'clip-path','inset(0)',pose)
@@ -305,7 +327,7 @@ export const JOURNEY = `window.journeyProbe=()=>{
     }finally{animations.forEach((a,i)=>a.currentTime=times[i])}
     check('wheel',frames)
   }
-  return {pose,check,controls,change,trip,trace,wheel,requireStream,alpha,scene,sequence,scan,leaveGantry}
+  return {pose,check,controls,firstInk,change,trip,trace,wheel,requireStream,alpha,scene,sequence,scan,leaveGantry}
 }`
 
 // The page clock owns rAF but leaves the document timeline running.

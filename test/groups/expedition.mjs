@@ -627,6 +627,10 @@ async function checkLaunchMotion(page) {
       for (let t = 0; t < duration; t += 8) sample(t)
       sample(duration)
       if (map && levels.size < 3) throw Error('Missing gradual planet reveal')
+      const reveal = path.find((row) => row.reading > 0)
+      if (!reveal) throw Error('Missing reading during departure')
+      for (const a of effects) a.currentTime = reveal.time
+      monitor.firstInk()
       // Move each actual layer for one frame as the title vanishes.
       const cut = path.findIndex((p) => !p.fades[0])
       const faults = [
