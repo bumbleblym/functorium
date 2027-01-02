@@ -585,6 +585,8 @@ The key covers
 - the engine, hosted image, architecture, kernel, installed package versions,
   rendering settings and the installed Nix closure of the engine launcher,
   including the NAR hashes of the browser, driver, Python and fonts.
+  Native Chrome can also use Ubuntu’s installed sandbox helper. Check
+  its owner, mode and bytes separately.
 
 The [launch plan](test/browser_plan.py) supplies the commands and fixtures
 to both the runners and the fingerprint. Follow local Python imports,

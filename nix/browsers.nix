@@ -3,10 +3,17 @@
 let
   inherit (pkgs) lib playwright-driver;
   system = pkgs.stdenv.hostPlatform.system;
-  chrome = (import nixpkgs {
+  brandedChrome = (import nixpkgs {
     inherit system;
     config.allowUnfreePredicate = pkg: lib.getName pkg == "google-chrome";
   }).google-chrome;
+  # Chrome prefers user namespaces. On restricted Ubuntu hosts it needs
+  # the system's privileged helper. A Nix store file cannot be setuid.
+  chrome = brandedChrome.overrideAttrs (old: {
+    postFixup = (old.postFixup or "") + ''
+      ln -sfn /opt/google/chrome/chrome-sandbox "$out/share/google/chrome/chrome-sandbox"
+    '';
+  });
   engines = [ "chromium" "firefox" "webkit" ];
   observer = pkgs.runCommandCC "wpe-display.so" {
     nativeBuildInputs = [ pkgs.pkg-config ];

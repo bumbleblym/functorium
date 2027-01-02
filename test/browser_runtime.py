@@ -68,6 +68,13 @@ def native_packages():
     return installed
 
 
+def chrome_helper():
+    # This is the one Chrome file that must live outside the store.
+    helper = Path("/opt/google/chrome/chrome-sandbox")
+    info = helper.stat()
+    return info.st_uid, info.st_mode, sha256(helper.read_bytes()).hexdigest()
+
+
 def runtime_fingerprint(engine):
     env = os.environ
     hosted = dict(GITHUB_ACTIONS="true", RUNNER_OS="Linux", RUNNER_ARCH="X64", ImageOS="ubuntu24")
@@ -87,4 +94,5 @@ def runtime_fingerprint(engine):
     return digest(dict(engine=engine, image=(env["ImageOS"], env["ImageVersion"]),
                        platform=(platform.system(), platform.machine(), platform.release()),
                        settings=settings, native=native, python=sys.version,
+                       sandbox=chrome_helper() if engine == "chrome" else None,
                        runtime=closure(engine, runtime_paths(engine))))
