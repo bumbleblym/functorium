@@ -16,6 +16,16 @@ worktrees from the same main. Assign one owner per shared file or output.
 Keep unrelated changes separate, commits buildable and history linear.
 Review the integrated diff. Aim for 20–30 minutes with every gate intact.
 
+Choose the language for each new capability by the work it does.
+
+- Use Haskell for work on the record or catalogue to share their types.
+- Use Node for driving processes, CI or the browser.
+- Use Python only when the standard tools for the work are Python tools
+  and neither Haskell nor Node has a comparable option. In the commit body,
+  name those tools and explain why the alternatives fall short.
+
+Existing Python may still be fixed, moved or removed.
+
 Profile, optimise performance or report gains and regressions only on
 explicit request. Keep required performance checks.
 
