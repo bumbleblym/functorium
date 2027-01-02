@@ -139,22 +139,12 @@ publishedRecord raw ledger (F.Normal sources _ _) = reviewed raw ledger
   [(text,at,key) | source <- sources,WordsAt (key,_) text (Just at) _ _ <- toList source]
 
 stored :: RecordFiles -> Names -> F.Normal -> Either String Layers
-stored (RecordFiles source ledger raw rows) names facts = do
+stored (RecordFiles source ledger rows) names facts = do
   let normal = sorted . map (over "judgements" (sorted . items)) . items
   record <- publishedRecord source ledger facts
-  -- The publication derives a URL from a Git or release pin. Preserve
-  -- whether the original citation actually contained that field.
-  let authored = M.fromList [((get d "documentId",get d "pin"),get d "citation") |
-                    part <- ["readings","archive"],r <- many part raw,Just d <- [opt r "document"]]
-      preserve (k@["document",name,pin],v) =
-        let cite = authored M.! (name,pin)
-        in (k,over "citation" (if opt cite "url" == Nothing then without ["url"] else id) v)
-      preserve fact = fact
-      original r = over "document" (\d -> put "citation" (authored M.! (get d "documentId",get d "pin")) d) r
-      input = over "readings" (values original) (over "archive" (values original) (unmark (toJSON record)))
-  lines' <- checked (map preserve (recordFacts record))
+  lines' <- checked (recordFacts record)
   decoded <- parseRows lines'
-  unless (unordered (restore decoded) == unordered input) (Left "Reading lost data in print")
+  unless (unordered (restore decoded) == unordered (public record)) (Left "Reading lost data in print")
   let qualifyDecision d = d {statements = fmap (qualifyStatement names) (statements d)}
       resolved = [b {judgements = fmap qualifyDecision (judgements b)} | b <- ledger]
   decisions <- checked (revisions resolved)

@@ -37,16 +37,16 @@ pairParameters = [(k,l,v) | (k,l,v,ms) <- operationParameters,(Zip,"zip") `elem`
 type Ledger = [Batch (Proposition,CreditF Selection)]
 
 -- Preserve authored spelling for the independent round-trip checks.
-data RecordFiles = RecordFiles Source Ledger Value Value
+data RecordFiles = RecordFiles Source Ledger Value
 
 readBatchesAt :: (FilePath -> IO BS.ByteString) -> FilePath -> IO (Ledger,Value)
 readBatchesAt reader dir = readTyped reader (dir </> "judgements.json")
 
 readRecordFiles :: (FilePath -> IO BS.ByteString) -> FilePath -> IO RecordFiles
 readRecordFiles reader dir = do
-  (source,raw) <- readSourceAt reader dir
+  source <- readSourceAt reader dir
   (ledger,rows) <- readBatchesAt reader dir
-  pure (RecordFiles source ledger raw rows)
+  pure (RecordFiles source ledger rows)
 
 loadBatches :: FilePath -> IO Ledger
 loadBatches dir = fst <$> readBatchesAt BS.readFile dir

@@ -8,7 +8,7 @@ module Functorium.Law.Reading
   ( Owner (..), Attitude(..), Polarity(..), Extent(..), Precision(..), Wording (..), NamedHead (..), ScopeRule (..), Decision (..), Finding (..), decisions, atCarrier, mappingLevel, binds, editorialClaims, Pin (..), validateEvidence
   , Subject (..), Level (..), WitnessScope (Sampled,GenericProbe), Disposition(..), coverageGaps, provedTrial, checkInputs, Derivation (..), derives, exhaustive, assessHead, Outcome (..), Expectation (..), modelId, SlotTrial(..), validMeasurement, caseOutcome, Observation (..), LawRecord (..), Reading (..), Dated (..), IntroductionBasis (..), activeEntries, assemble, documents, recordPackages, PackageRecord (..)
   , ModuleDocs, ModuleF (..), ClassDocs, ClassF (..), OtherClass (..), ModuleName
-  , Document, DocumentF (..), DocumentLocation (..), Citation (..)
+  , Document, DocumentF (..), DocumentLocation (..), Citation (..), Link(Supplied), linkText, publicationLinks
   , Passage (..), EditorialStatement (..), Site (..), Review (..), renderHaddock, Reason (..), flatten, editorial, lawLocations, Target (..)
   , opts, presentFields, closedTag, validPin, validDate, validTime, namedKey, validateReview, pinKinds
   , Location (..), Origin (..), LawRef (..), ReadingItem (..), Proposal (..), Binding (..), Gap (..), Omission (..)
@@ -31,6 +31,7 @@ import Data.List (nub, sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import Data.String (IsString(..))
 import Data.Text (Text)
 import qualified Data.Text as Text
 import GHC.Generics (Generic)
@@ -105,8 +106,25 @@ pinKinds = [Text.pack (constructorTagModifier opts (showConstr c)) |
 
 data DocumentLocation = Section Text | Page Int | Equation Text | File Text | Issue Int | Comment Int
   deriving (Eq,Ord,Show,Generic)
-data Citation = Citation { title :: Text, authors :: [Text], year :: Maybe Int, url :: Text }
+-- Review preserves a missing URL even when the pin determines its value.
+-- Only the published tree materialises it as an explicit link.
+data Link = Supplied { linkText :: Text } | FromPin { linkText :: Text }
+  deriving (Eq,Ord,Show)
+instance IsString Link where fromString = Supplied . Text.pack
+instance FromJSON Link where parseJSON v = Supplied <$> parseJSON v
+instance ToJSON Link where
+  toJSON = String . linkText
+  omitField FromPin{} = True
+  omitField Supplied{} = False
+
+data Citation = Citation { title :: Text, authors :: [Text], year :: Maybe Int, url :: Link }
   deriving (Eq,Ord,Show,Generic)
+
+publicationLinks :: Reading p -> Reading p
+publicationLinks (DocumentReading d) =
+  let c = citation d
+  in DocumentReading d { citation = c { url = Supplied (linkText (url c)) } }
+publicationLinks r = r
 
 -- A credit identifies a precise location. A cross-reference addresses the
 -- whole class, module or document, even when it has no separate laws section.
@@ -517,9 +535,10 @@ portableInventory record = do
   unless (all nonblank ids && ids == nub ids && nub (map pin ds) == map pin ds) (Left "Duplicate document")
   forM_ ds $ \d -> do
     let c = citation d
+        link = linkText (url c)
     unless (not (origin (pin d))) (Left "Place module passages in their module reading")
     unless (all ((== Nothing) . via . site) d) (Left "A document cannot redirect a quotation")
-    unless (validPin (pin d) && nonblank (title c) && nonblank (url c) && not ("#page=" `Text.isInfixOf` url c) &&
+    unless (validPin (pin d) && nonblank (title c) && nonblank link && not ("#page=" `Text.isInfixOf` link) &&
             all nonblank (authors c) &&
             all (>0) (year c) && all (valid . fst) (entries d))
       (Left "Missing document citation or location")
@@ -956,8 +975,14 @@ instance FromJSON p => FromJSON (DocumentF p) where
       Nothing -> genericParseJSON opts (Object o)
       Just link -> do
         c <- o .: "citation"
-        unless (maybe True (==String link) (KeyMap.lookup "url" c)) (fail "Stale source citation")
-        genericParseJSON opts (Object (KeyMap.insert "citation" (Object (KeyMap.insert "url" (String link) c)) o))
+        case KeyMap.lookup "url" c of
+          Just value -> do
+            unless (value == String link) (fail "Stale source citation")
+            genericParseJSON opts (Object o)
+          Nothing -> do
+            let filled = Object (KeyMap.insert "url" (String link) c)
+            d <- genericParseJSON opts (Object (KeyMap.insert "citation" filled o))
+            pure d {citation = (citation d) {url = FromPin link}}
 instance ToJSON Citation where toJSON = genericToJSON opts
 instance FromJSON Citation where parseJSON = presentFields $ genericParseJSON opts
 instance ToJSON Target where toJSON = genericToJSON opts

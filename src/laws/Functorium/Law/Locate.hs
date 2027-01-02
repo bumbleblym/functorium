@@ -156,7 +156,8 @@ locate root ledger = do
   let (now,old) = subjects input
       resolveAt (Own i day,q) = local ledger i day q
       resolveAt (slot,q) = position places slot q
-  either fail pure $ Record <$> traverse (traverse resolveAt) now <*> traverse (traverse resolveAt) old <*> pure waiting
+      publish = traverse (fmap publicationLinks . traverse resolveAt)
+  either fail pure $ Record <$> publish now <*> publish old <*> pure waiting
 
 -- Each proof sees only the pinned source that supplies the quotation.
 -- Re-exports still name the subject of the public import.

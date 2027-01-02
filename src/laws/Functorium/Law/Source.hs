@@ -61,11 +61,11 @@ readTyped reader path = do
     typed <- parseEither parseJSON value
     pure (typed,value)
 
-readSourceAt :: (FilePath -> IO BS.ByteString) -> FilePath -> IO (Source,Value)
-readSourceAt reader root = readTyped reader (root </> "readings.json")
+readSourceAt :: (FilePath -> IO BS.ByteString) -> FilePath -> IO Source
+readSourceAt reader root = fst <$> readTyped reader (root </> "readings.json")
 
 load :: FilePath -> IO Source
-load root = fst <$> readSourceAt BS.readFile root
+load = readSourceAt BS.readFile
 
 -- The first two alternatives have a pin and a subject. Only an instance
 -- slot can quote the implementation itself instead of a Haddock comment.

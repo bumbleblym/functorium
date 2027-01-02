@@ -6,6 +6,7 @@ module Review.Controls (check) where
 import Control.Exception (ErrorCall,displayException,evaluate,try)
 import Control.Monad (unless)
 import Data.Aeson
+import qualified Data.ByteString.Lazy as BL
 import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty(..))
 import qualified Data.Map.Strict as M
@@ -82,6 +83,32 @@ check = do
   _ <- L.readRecordFiles (files source "[]") "record"
   refused "readings.json" (files "{\"future\":true}" "[]")
   refused "judgements.json" (files source "[{\"future\":true}]")
+  -- A release URL may be given or inferred. Keep the author's choice
+  -- across active and archived documents even when their names coincide.
+  let release version = object ["documentId" .= String "release", "pin" .= C.Release "base" version,
+          "citation" .= C.Citation "Title" [] Nothing "https://hackage.haskell.org/package/base-1",
+          "entries" .= ([] :: [Value])]
+      explicit = release "1"
+      inferred = over "citation" (without ["url"]) (release "2")
+      documents active old = object ["readings" .= [object ["document" .= active]],
+                      "archive" .= [object ["document" .= old]],"unread" .= ([] :: [Value])]
+      readDocs active old = files (BL.toStrict (encode (documents active old))) "[]"
+  mapM_ (\k -> refused "readings.json" (readDocs (rename k explicit) inferred))
+    ["documentId","pin","citation"]
+  refused "readings.json" (readDocs inferred (over "citation" (rename "url") explicit))
+  refused "readings.json" (readDocs (release "2") inferred)
+  refused "readings.json" (readDocs explicit (put "pin" (toJSON (C.Doi "paper" "digest")) inferred))
+  docs@(L.RecordFiles tree logRows _) <- L.readRecordFiles (readDocs explicit inferred) "record"
+  let emptyBook = F.Normal [] [] []
+      expectedReadings = documents explicit inferred
+  decoded <- either fail pure (publishedRecord tree logRows emptyBook)
+  expect (restore (recordFacts decoded) == expectedReadings) "Typed record lost authored citation URLs"
+  let linked = over "citation" (put "url" "https://hackage.haskell.org/package/base-2") inferred
+  expect (map (toJSON . C.publicationLinks) (R.archive decoded) == [object ["document" .= linked]])
+    "Publication lost its pinned citation URL"
+  printed <- either fail pure (stored docs M.empty emptyBook)
+  restored <- either fail pure (maybe (Left "Missing record") parseRows (M.lookup "record" printed))
+  expect (restore restored == expectedReadings) "Review changed authored citation URLs"
   let absent :: FromJSON a => T.Text -> a -> Value -> Bool
       absent field witnessValue original =
         case fromJSON (put field Null original) `asTypeOf` Success witnessValue of

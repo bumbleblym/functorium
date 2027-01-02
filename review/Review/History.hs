@@ -135,8 +135,8 @@ check = do
   base <- getEnv "FUNCTORIUM_BASE"
   require (length base == 40 && all isHexDigit base) "Expected full published revision"
   _ <- git ["merge-base","--is-ancestor",base,"HEAD"]
-  L.RecordFiles priorTree priorLog _ _ <- editionAt base
-  L.RecordFiles raw batches _ _ <- L.readRecordFiles BS.readFile "src/laws"
+  L.RecordFiles priorTree priorLog _ <- editionAt base
+  L.RecordFiles raw batches _ <- L.readRecordFiles BS.readFile "src/laws"
   either fail pure (retain (priorTree,priorLog) (raw,batches))
   catalogue <- getEnv "FUNCTORIUM_CATALOGUE" >>= Source.decodeFile
   let journey = N.publishedJourney (C.findings catalogue)
