@@ -245,6 +245,16 @@ def painted(name, images):
         assert x!=y, (name,'repeated image',i)
 
 
+def inspect_action(key, series, data, images):
+    a,b = data[0][key+'-start'], data[0][key+'-end']
+    checks = {'presentation': lambda: assess(key, series, *data)}
+    if key in ('launch','open','reopen','confirm','cancel'):
+        checks['pixels'] = lambda: painted(key, images[a:b+1])
+    if key in ('open','reopen'):
+        checks['press'] = lambda: painted(key+' press', images[a-2:a])
+    run_all(checks, lambda name: checks[name]())
+
+
 def check_receipts():
     # A callback or a receipt from a different frame must never count
     # as delivery of a missing image.
@@ -260,6 +270,19 @@ def check_receipts():
     for wrong in (receipt(layer_tree_host_id=6), receipt(frame_sequence=13),
                   receipt(has_missing_content=True), receipt(state='STATE_NO_UPDATE_DESIRED')):
         assert not presentations([*display, draw, wrong], [True])
+    # A missing receipt must not hide whether the captured pixels
+    # also stalled. Diagnose both faults even on the same tick.
+    series = [0, 1, 2, 3]
+    marks = {'launch-start': 0, 'launch-end': 3}
+    try:
+        inspect_action('launch', series, (marks, {0:1, 1:2, 3:4}, {}),
+                       ['pad','rising','rising','reading'])
+    except ExceptionGroup as e:
+        assert [err.args for err in e.exceptions] == [
+            (('launch', 'missing presentations', [2]),),
+            (('launch', 'repeated image', 1),)]
+    else:
+        raise AssertionError('Lost a launch failure')
     # A moving computed pose can still give us the previous screenshot.
     try:
         painted('launch', ['pad','rising','rising','reading'])
@@ -273,7 +296,11 @@ def check_receipts():
 def reference(pw, origin):
     check_receipts()
     def journey(mode):
+        # Keep just one frame in flight on the controlled timeline.
+        # The next main frame must wait for the pending tree to activate.
+        # The separate real-time probe keeps Chromium's usual scheduling.
         with pw.chromium.launch(args=['--enable-begin-frame-control',
+                                      '--disable-main-frame-before-activation',
                                       '--run-all-compositor-stages-before-draw']) as browser:
             page = browser.new_page(viewport=dict(width=390,height=664), is_mobile=True,
                                     has_touch=True, reduced_motion='no-preference')
@@ -288,12 +315,7 @@ def reference(pw, origin):
             data = frames(events, ticks, damage)
             @measurements()
             def check(key):
-                assess(key, poses[key], *data)
-                a,b = data[0][key+'-start'], data[0][key+'-end']
-                if key in ('launch','open','reopen','confirm','cancel'):
-                    painted(key, images[a:b+1])
-                if key in ('open','reopen'):
-                    painted(key+' press', images[a-2:a])
+                inspect_action(key, poses[key], data, images)
             run_all(ACTIONS, check)
 
     run_all(('mondrian','bifrost'), journey)

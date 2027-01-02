@@ -394,7 +394,10 @@ Require an ordered trace for the intended surface. Unexplained missing
 samples invalidate the measurement. On a controlled timeline, account
 for every refresh and check the pixels as well as the work per frame.
 Live samples still matter because the controlled clock cannot expose
-all real delays.
+all real delays. The [controlled Chromium check](test/smoothness.py)
+waits for activation before starting another main frame. Check presentation
+receipts and captured images independently so a missing draw cannot hide a
+repeated image. The live probe uses ordinary scheduling.
 
 ### Completion
 
