@@ -1,9 +1,22 @@
 // Exercise exactly the limits and clocks used by all three motion probes.
 import assert from 'node:assert/strict'
-import { measurements, PREFIX } from './timing.mjs'
+import { measurements, PREFIX, runAll } from './timing.mjs'
 import { Outliers, verify } from './outliers.mjs'
 import { deadline, frameP90, frameWork, motionSamples, wheelBudget, frameIntervals } from './performance.mjs'
 import { budget } from './mobile.mjs'
+
+// Uncaught Node errors abbreviate deep cause chains. A failed journey
+// must name each lost observation in the supervisor's own message.
+await assert.rejects(runAll(['phone'], device =>
+  runAll(['flight'], route =>
+    runAll(['launch'], motion =>
+      runAll(['presentation','pixels'], check => {
+        throw Error('missing frame')
+      })))), error => {
+  for (const label of ['phone','flight','launch','presentation','pixels','missing frame'])
+    assert(error.message.includes(label), 'Lost '+label+' in nested failure')
+  return true
+})
 
 function tick(ms, cpu, pid=1, tid=1) {
   const event = {name:'DrawFrame',ts:ms*1000,pid,tid}

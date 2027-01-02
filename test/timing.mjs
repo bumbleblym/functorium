@@ -33,10 +33,10 @@ export async function runAll(items, check) {
     try {
       await check(item)
     } catch (cause) {
-      errors.push(new Error(String(item), {cause}))
+      errors.push(new Error(item+' — '+(cause.message ?? String(cause)), {cause}))
     }
   }
-  if (errors.length) throw new AggregateError(errors, 'Browser checks failed')
+  if (errors.length) throw new AggregateError(errors, 'Browser checks failed\n'+errors.map(e => e.message).join('\n'))
 }
 
 export const sum = values => values.reduce((s, x) => s + x, 0)
