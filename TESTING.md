@@ -132,8 +132,8 @@ must invalidate every proof. Editing the flake description must leave
 them valid. All supported platforms must agree on the prover hash.
 Adding a passage to one source must change only its checksum and proof
 derivation. The hosted command plan and its derivation closures exclude
-edition downloads. CI can check the inputs of a proof without being
-able to attest who ran it.
+edition downloads. CI cannot establish that a proof ran. A maintainer
+checks the result against the pinned source during [law review](README.md#law-review).
 
 Vary the passage, its quoted span, the rendering and the printed law
 independently. Check that disagreements require an explanation. The

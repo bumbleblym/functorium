@@ -62,16 +62,18 @@ current inputs without fetching publishers’ texts. The prover hash
 combines the Nix derivation paths for the source executable and GHC
 lexer on every supported system. Each system builds its own tools and
 checks the same hash. Reading data enters each proof separately.
-The [planner](nix/prove.py) selects sources and schedules derivations.
-The [transport](nix/transport.py) obtains an edition. Neither decides
-whether a passage matches. The [proof derivation](nix/sources.nix)
-takes a package source from the lock or checks the external edition’s
-own SHA-256 before the executable reads it. Changing collection can
-prevent obtaining those bytes, but cannot substitute a different text
-under that digest. The [audit](nix/source_proofs.py) independently
-reconstructs the required sources and checks coverage and positions.
-A checksum records a proof run. Only a maintainer who has run the prover
-can vouch for it.
+The [local proof command](nix/prove.py) chooses which sources to
+prove again and writes the checksums and link positions. During a run
+the [transport](nix/transport.py) obtains an edition and the
+[proof derivation](nix/sources.nix) uses a locked package source or
+checks the external edition’s SHA-256 before matching the passages.
+The prover hash excludes both Python scripts.
+
+A checksum records a maintainer’s run. The [hosted audit](nix/source_proofs.py)
+recomputes checksums from committed inputs and checks coverage. Anyone
+can compute those checksums by hand. CI cannot tell whether the proof ran
+or attest the positions against the source. The maintainer’s independent
+[recheck](README.md#law-review) supplies that assurance.
 The judgement log separately records what the reader concluded.
 [Live source review](LAW.md#verify-a-source) compares current upstream
 texts on explicit request.
