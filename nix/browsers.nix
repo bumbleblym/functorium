@@ -3,17 +3,19 @@
 let
   inherit (pkgs) lib playwright-driver;
   system = pkgs.stdenv.hostPlatform.system;
-  brandedChrome = (import nixpkgs {
+  chrome = (import nixpkgs {
     inherit system;
     config.allowUnfreePredicate = pkg: lib.getName pkg == "google-chrome";
   }).google-chrome;
-  # Chrome prefers user namespaces. On restricted Ubuntu hosts it needs
-  # the system's privileged helper. A Nix store file cannot be setuid.
-  chrome = brandedChrome.overrideAttrs (old: {
-    postFixup = (old.postFixup or "") + ''
-      ln -sfn /opt/google/chrome/chrome-sandbox "$out/share/google/chrome/chrome-sandbox"
-    '';
-  });
+  # Ubuntu restricts unprivileged user namespaces by executable path.
+  # Use the same sandbox facility for this build as for /opt/google/chrome.
+  chromeProfile = pkgs.writeText "functorium-chrome.apparmor" ''
+    abi <abi/4.0>,
+    include <tunables/global>
+    profile functorium-chrome ${chrome}/share/google/chrome/chrome flags=(unconfined) {
+      userns,
+    }
+  '';
   engines = [ "chromium" "firefox" "webkit" ];
   observer = pkgs.runCommandCC "wpe-display.so" {
     nativeBuildInputs = [ pkgs.pkg-config ];
@@ -59,6 +61,7 @@ let
       ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux "unset CHROMIUM WEBKIT FIREFOX"}
       export PYTHONNOUSERSITE=1
       ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+        ${lib.optionalString branded "export FUNCTORIUM_CHROME_PROFILE=${chromeProfile}"}
         export FONTCONFIG_FILE=${fonts}
         ${lib.optionalString (builtins.elem "webkit" selected) ''
           ${lib.optionalString withPython "export FUNCTORIUM_DISPLAY=${observer}"}

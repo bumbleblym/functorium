@@ -585,8 +585,6 @@ The key covers
 - the engine, hosted image, architecture, kernel, installed package versions,
   rendering settings and the installed Nix closure of the engine launcher,
   including the NAR hashes of the browser, driver, Python and fonts.
-  Native Chrome can also use Ubuntu’s installed sandbox helper. Check
-  its owner, mode and bytes separately.
 
 The [launch plan](test/browser_plan.py) supplies the commands and fixtures
 to both the runners and the fingerprint. Follow local Python imports,
@@ -602,6 +600,11 @@ without issuing a reusable receipt. The [input controls](test/browser_inputs_tes
 exercise these boundaries across commits. The runtime identifies a
 software environment. Processor model and scheduling can still vary
 between hosted machines.
+
+On Ubuntu runners with restricted user namespaces, the Chrome job loads
+an AppArmor rule for the exact locked executable. This lets Chrome create
+its namespace sandbox without a setuid file in the Nix store or a change
+to the machine-wide namespace setting.
 
 Only a fresh pass of the corresponding group or workers can supply a reusable result. Check its immutable
 artifact against the Actions digest and the exact expected contents.

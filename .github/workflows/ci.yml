@@ -192,6 +192,10 @@ jobs:
           archive=$!
           unset GH_TOKEN
           nix build --no-update-lock-file --out-link "$RUNNER_TEMP/browsers" ".#browser-$ENGINE"
+          if [[ "$ENGINE" == chrome ]] && grep -qx 1 /proc/sys/kernel/apparmor_restrict_unprivileged_userns; then
+            profile=$("$RUNNER_TEMP/browsers/bin/browser" printenv FUNCTORIUM_CHROME_PROFILE)
+            sudo apparmor_parser -a < "$profile"
+          fi
           wait "$archive"
           mkdir dist
           tar -xf "$RUNNER_TEMP/pages/artifact.tar" -C dist

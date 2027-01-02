@@ -95,6 +95,7 @@ def guard(workflow):
     assert browser.count('          ENGINE: ${{ matrix.engine }}') == 3
     unconditional(browser, BROWSER_STEPS)
     assert '          nix build --no-update-lock-file --out-link "$RUNNER_TEMP/browsers" ".#browser-$ENGINE"' in browser
+    assert '            sudo apparmor_parser -a < "$profile"' in browser
     render = browser.index('      - name: ' + BROWSER_STEPS[-4])
     upload = browser.index('      - name: ' + BROWSER_STEPS[-3])
     script = browser[browser.index('        run: |', render)+1:upload]
@@ -251,6 +252,7 @@ assert key == "engines" and sorted(json.loads(names)) == sorted(ENGINES)
 reject_change('engine: ${{ fromJSON(needs.web.outputs.engines) }}', 'engine: [chrome]')
 reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
 reject_change('.#browser-$ENGINE', '.#browser-webkit')
+reject_change('sudo apparmor_parser -a', 'echo')
 reject_change('test/browser_reuse.py "$ENGINE"', 'test/browser_reuse.py chrome')
 reject_change('test/browser_groups.py "$ENGINE"', 'test/browser_groups.py chrome')
 reject_change('steps.groups.outputs.artifact', 'matrix.engine')

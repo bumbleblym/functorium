@@ -63,16 +63,6 @@ class BrowserRuntime(TestCase):
 
     def test_chrome_payload_beside_the_launcher(self):
         os.environ.update(FUNCTORIUM_BROWSER_ENGINE="chrome")
-        helper = self.paths[1] / "chrome-sandbox"
-        self.enterContext(patch.object(runtime, "Path", side_effect=lambda p:
-                          helper if str(p) == "/opt/google/chrome/chrome-sandbox" else Path(p)))
-        helper.write_bytes(b"helper")
-        key = runtime.runtime_fingerprint("chrome")
-        helper.write_bytes(b"replacement")
-        self.assertNotEqual(key, runtime.runtime_fingerprint("chrome"))
-        helper.write_bytes(b"helper")
-        helper.chmod(0o755)
-        self.assertNotEqual(key, runtime.runtime_fingerprint("chrome"))
         key = runtime.runtime_fingerprint("chrome")
         self.store[str(self.paths[2])]["narHash"] = "sha256-" + "c"*43 + "="
         self.assertNotEqual(key, runtime.runtime_fingerprint("chrome"))
