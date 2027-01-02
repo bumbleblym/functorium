@@ -134,6 +134,9 @@ def exercise_native():
 
         def run(script, component, status=0):
             env = dict(COMPONENT=component, STATUS=str(status), PATH=tmp)
+            # Hosted shell startup can put the real Nix ahead of the fixture.
+            # Bind both commands inside Bash, including the exec path.
+            script = 'hash -p "$PWD/nix" nix\nhash -p "$PWD/python3" python3\n' + script
             return subprocess.run(['/bin/bash', '-ec', script], cwd=tmp, env=env, capture_output=True, text=True)
 
         for component in ('native', 'site'):
