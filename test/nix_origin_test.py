@@ -16,6 +16,7 @@ from urllib.request import HTTPRedirectHandler
 
 import nix_origin
 import nix_outputs
+import promote
 from browser_receipts_test import passed, report
 from promote import BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, REVIEW_STEPS
 
@@ -117,6 +118,34 @@ class Origin(TestCase):
         os.environ.update(GITHUB_SHA=current, GITHUB_REF="refs/heads/candidate/" + current)
         self.assertIsNone(nix_origin.fetch(self.system))
         self.api.assert_not_called()
+
+    def test_new_verifier_inputs(self):
+        # Both revisions use the same extended verifier. Only an imported
+        # helper or the data it reads changes between release and candidate.
+        verifier = Path("test/promote.py").resolve()
+        verifier.parent.mkdir()
+        verifier.write_text(Path(promote.__file__).read_text() + "\nimport policy\n")
+        verifier.with_name("engines.json").write_text(json.dumps(dict.fromkeys(ENGINES)))
+        helper = verifier.with_name("policy.py")
+        helper.write_text("from pathlib import Path\nrequired = Path('steps.txt').read_text()\n")
+        plan = Path("steps.txt")
+        plan.write_text("Review")
+        self.enterContext(patch.object(promote, "__file__", str(verifier)))
+
+        git("add", ".")
+        git("commit", "-qm", "Extended verifier")
+        for changed, lookups in ((helper, 0), (plan, 0), (Path("unrelated.txt"), 1)):
+            with self.subTest(changed=changed):
+                git("update-ref", "refs/remotes/origin/main", git("rev-parse", "HEAD"))
+                with changed.open("a") as output:
+                    output.write("\n")
+                git("add", ".")
+                git("commit", "-qm", "Change one input")
+                current = git("rev-parse", "HEAD")
+                os.environ.update(GITHUB_SHA=current, GITHUB_REF="refs/heads/candidate/" + current)
+                with patch.object(nix_origin, "request", return_value=b'{"total_count":0,"artifacts":[]}') as lookup:
+                    self.assertIsNone(nix_origin.fetch(self.system))
+                    self.assertEqual(lookup.call_count, lookups)
 
     def test_obsolete_archive_never_downloaded(self):
         self.responses[self.jobs]["jobs"][-2]["steps"][-1]["name"] = "Save native Nix outputs"

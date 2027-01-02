@@ -2,13 +2,16 @@
 from hashlib import sha256
 import json
 import os
+from pathlib import Path
 import platform
 import re
 import subprocess
+import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from promote import VERIFIER_INPUTS, published, candidate, complete, require_steps
+import promote
+from promote import published, candidate, complete, require_steps
 
 
 MAX_ARCHIVE = 256 * 1024 * 1024
@@ -65,6 +68,16 @@ def request(repo, path, *, timeout):
         return response.read()
 
 
+def verifier_inputs():
+    script = Path(promote.__file__).resolve()
+    probe = Path(__file__).with_name("verifier_inputs.py")
+    paths = json.loads(subprocess.check_output(
+        [sys.executable, "-I", "-B", "-S", probe, script], cwd=script.parent.parent))
+    if str(script.relative_to(script.parent.parent)) not in paths:
+        raise ValueError("Missing promotion verifier source")
+    return paths
+
+
 def fetch(system):
     """Return the verified ZIP, or None when the previous release provided no archive."""
     head = candidate_revision()
@@ -79,7 +92,8 @@ def fetch(system):
 
     # A release verified under an older gate need not have the steps the
     # new verifier requires. Rebuild locally before considering its archive.
-    if subprocess.check_output(["git", "diff", "--name-only", sha, head, "--", *VERIFIER_INPUTS]):
+    diff = ["git", "--literal-pathspecs", "diff", "--name-only", sha, head, "--"]
+    if subprocess.check_output([*diff, *verifier_inputs()]):
         return None
 
     def get(path):

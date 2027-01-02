@@ -503,8 +503,10 @@ allows a local build with a notice. An HTTP error, interrupted response,
 invalid metadata, digest mismatch or invalid signature fails the job.
 Local Git and Nix errors also fail the job. Skip archives from the earlier
 uploader before downloading them. When the [promotion verifier](test/promote.py)
-itself changes, build locally. The previous workflow may lack newly
-required steps.
+or any of its inputs change, build locally. The previous workflow may
+lack newly required steps. Load repository policy at import time. A
+[fresh interpreter](test/verifier_inputs.py) observes the modules and data
+opened then, before the archive lookup.
 
 Evaluate the candidate’s locked flake. Match each derivation path and
 all its output paths together, including documentation. A component

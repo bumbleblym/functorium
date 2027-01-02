@@ -9,12 +9,9 @@ import sys
 import tarfile
 import zipfile
 
-# Keep the gate self-contained. The job matrix and the verifier read
-# this same plan. Include its source when authenticating older outputs.
-script = Path(__file__).resolve()
-plan = script.with_name('engines.json')
-ENGINES = tuple(json.loads(plan.read_text()))
-VERIFIER_INPUTS = tuple(str(p.relative_to(script.parent.parent)) for p in (script, plan))
+# Load all repository policy inputs at import time so native reuse can
+# observe them before contacting Actions.
+ENGINES = tuple(json.loads(Path(__file__).with_name('engines.json').read_text()))
 
 
 def successful_push(run, repo, sha, branch):
