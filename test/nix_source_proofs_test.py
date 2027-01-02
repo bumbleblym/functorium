@@ -52,6 +52,8 @@ class ProofInputs(TestCase):
             before = fingerprint()
             description = edit("flake.nix", lambda s: s.replace(b'description = "', b'description = "New '))
             self.assertEqual(description, before, "unrelated flake edit")
+            for name in ("nix/prove.py", "nix/transport.py"):
+                self.assertEqual(edit(name, lambda s: s + b"\n# orchestration\n"), before, name)
             # This changes only the Darwin compiler flags, even on a Linux runner.
             darwin = edit("flake.nix", lambda s: s.replace(b"--ghc-option=-fexternal-interpreter",
                                                           b"--ghc-option=-fno-external-interpreter"))
