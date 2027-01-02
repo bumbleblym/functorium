@@ -495,7 +495,9 @@ main and the archive digest. A verified empty listing or no response
 allows a local build with a notice. An HTTP error, interrupted response,
 invalid metadata, digest mismatch or invalid signature fails the job.
 Local Git and Nix errors also fail the job. Skip archives from the earlier
-uploader before downloading them.
+uploader before downloading them. When the [promotion verifier](test/promote.py)
+itself changes, build locally. The previous workflow may lack newly
+required steps.
 
 Evaluate the candidate’s locked flake. Match each derivation path and
 all its output paths together, including documentation. A component

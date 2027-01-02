@@ -78,6 +78,11 @@ def fetch(system):
     if sha == head or subprocess.run(["git", "merge-base", "--is-ancestor", sha, head]).returncode:
         raise ValueError("Expected main to precede the candidate")
 
+    # A release verified under an older gate need not have the steps the
+    # new verifier requires. Rebuild locally before considering its archive.
+    if subprocess.check_output(["git", "diff", "--name-only", sha, head, "--", "test/promote.py"]):
+        return None
+
     def get(path):
         return json.loads(request(repo, path, timeout=10))
 

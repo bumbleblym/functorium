@@ -1,6 +1,7 @@
 """Exercise the trust boundary with a local Git history and an offline Actions service."""
 from contextlib import chdir, redirect_stdout
 from io import BytesIO, StringIO
+from pathlib import Path
 from copy import deepcopy
 from hashlib import sha256
 import json
@@ -96,6 +97,16 @@ class Origin(TestCase):
         self.assertEqual(nix_origin.fetch(self.system), (self.old, self.blob))
         self.responses[self.lookup] = dict(total_count=0, artifacts=[])
         self.assertIsNone(nix_origin.fetch(self.system))
+
+    def test_previous_verification_contract(self):
+        Path("test").mkdir()
+        Path("test/promote.py").write_text("required = ['new browser step']")
+        git("add", "test/promote.py")
+        git("commit", "-qm", "Require new browser step")
+        current = git("rev-parse", "HEAD")
+        os.environ.update(GITHUB_SHA=current, GITHUB_REF="refs/heads/candidate/" + current)
+        self.assertIsNone(nix_origin.fetch(self.system))
+        self.api.assert_not_called()
 
     def test_obsolete_archive_never_downloaded(self):
         self.responses[self.jobs]["jobs"][-2]["steps"][-1]["name"] = "Save native Nix outputs"
