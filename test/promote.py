@@ -25,7 +25,8 @@ def candidate(run, repo, sha):
 
 CHECKOUT = 'Check out the tested revision'
 BROWSER_STEPS = (CHECKOUT, 'Install Nix for the browser', "Fetch this run's Pages archive and prepare the browser",
-                 'Verify browser coverage for these inputs', 'Record browser result')
+                 'Verify browser coverage for these inputs', 'Record browser result',
+                 'Verify deterministic browser groups', 'Record deterministic browser groups')
 REVIEW_STEPS = ('Verify native checks', 'Publish catalogue review')
 GATE = 'Require complete verification'
 GATE_STEPS = (CHECKOUT, 'Require native, site and browser coverage or verified promotion')

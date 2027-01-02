@@ -214,7 +214,17 @@ Enter the combined environment to run the examples below.
 nix run --no-update-lock-file .#browsers -- bash --noprofile --norc
 ```
 
-Use `test/render.py` to select individual groups on the same built site.
+Run a deterministic [Node group](TESTING.md#browser-checks) from the
+repository with the same built `dist/` as its input. For example, run
+the entire WebKit coordinate matrix through Nix, or just one viewport
+directly in the browser environment.
+
+```sh
+nix build -L --no-link -f nix/browser-check.nix --argstr engine webkit --argstr group coordinates
+node test/coordinates.mjs webkit --viewport 320x568
+```
+
+Use `test/render.py` to select the remaining Python groups.
 For example, check the journey controls in WebKit or a change to
 quantities and label layout in Chromium.
 
@@ -225,7 +235,7 @@ python3 -B test/render.py chromium --group counts --group layout
 ```
 
 When the count walk and several other groups apply, `test/focus.py`
-bundles them by behaviour. It always includes `counts`. Preview with
+runs both harnesses as needed. It always includes `counts`. Preview with
 `--plan`. Use
 `--engine` for Playwright and put the native Chrome command last.
 

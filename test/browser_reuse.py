@@ -76,12 +76,15 @@ def previous(inputs, repo, revision):
         raise ValueError("Untrusted origin")
     for ref in (revision, "origin/main"):
         subprocess.run(["git", "merge-base", "--is-ancestor", sha, ref], check=True)
-    try:
-        historical = harness_digest(inputs["engine"], sha)
-    except Exception as exc:
-        raise UnverifiedHarness(f"Cannot identify the harness at {sha}: {exc}") from exc
-    if historical != inputs["harness"]:
-        raise UnverifiedHarness("Different historical test inputs")
+    # A Nix result names the immutable derivation built by the original
+    # job. Python workers still require a historical harness comparison.
+    if "derivation" not in inputs:
+        try:
+            historical = harness_digest(inputs["engine"], sha)
+        except Exception as exc:
+            raise UnverifiedHarness(f"Cannot identify the harness at {sha}: {exc}") from exc
+        if historical != inputs["harness"]:
+            raise UnverifiedHarness("Different historical test inputs")
 
     run = get(f"runs/{run_id}")
     if (run["id"] != run_id or not candidate(run, repo, sha)

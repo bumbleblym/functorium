@@ -210,6 +210,19 @@ jobs:
           path: ${{ runner.temp }}/browser-result.json
           if-no-files-found: error
           retention-days: 30
+      - name: Verify deterministic browser groups
+        id: groups
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENGINE: ${{ matrix.engine }}
+        run: python3 -B test/browser_groups.py "$ENGINE"
+      - name: Record deterministic browser groups
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.groups.outputs.artifact }}
+          path: ${{ runner.temp }}/coordinates/browser-result.json
+          if-no-files-found: error
+          retention-days: 30
 
   verification:
     name: Require complete verification

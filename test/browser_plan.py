@@ -10,6 +10,7 @@ class Chrome(NamedTuple):
 
 class Playwright(NamedTuple):
     runner: str = "test/render.py"
+    authored: str = "test/authored.mjs"
     counts: str = "test/counts.mjs"
     pages: str = "test/count-pages.mjs"
     accessibility: str = "test/accessibility.mjs"

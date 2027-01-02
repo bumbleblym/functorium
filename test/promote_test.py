@@ -92,11 +92,11 @@ def guard(workflow):
     matrix = web.index('        id: matrix')
     assert web[matrix+1].strip() == 'run: python3 -B test/browsers.py --engines >> "$GITHUB_OUTPUT"'
     assert '        engine: ${{ fromJSON(needs.web.outputs.engines) }}' in browser
-    assert browser.count('          ENGINE: ${{ matrix.engine }}') == 2
+    assert browser.count('          ENGINE: ${{ matrix.engine }}') == 3
     unconditional(browser, BROWSER_STEPS)
     assert '          nix build --no-update-lock-file --out-link "$RUNNER_TEMP/browsers" ".#browser-$ENGINE"' in browser
-    render = browser.index('      - name: ' + BROWSER_STEPS[-2])
-    upload = browser.index('      - name: ' + BROWSER_STEPS[-1])
+    render = browser.index('      - name: ' + BROWSER_STEPS[-4])
+    upload = browser.index('      - name: ' + BROWSER_STEPS[-3])
     script = browser[browser.index('        run: |', render)+1:upload]
     assert script[-1].strip() == 'exec "$RUNNER_TEMP/browsers/bin/browser" python3 -B test/browser_reuse.py "$ENGINE"'
     assert '          fetch-depth: 0' in browser[:render]
@@ -104,6 +104,11 @@ def guard(workflow):
     assert '          name: ${{ steps.coverage.outputs.artifact }}' in browser[upload:]
     assert '          path: ${{ runner.temp }}/browser-result.json' in browser[upload:]
     assert '          if-no-files-found: error' in browser[upload:]
+    groups = browser.index('      - name: ' + BROWSER_STEPS[-2])
+    assert '        run: python3 -B test/browser_groups.py "$ENGINE"' in browser[groups:]
+    assert '          name: ${{ steps.groups.outputs.artifact }}' in browser[groups:]
+    assert '          path: ${{ runner.temp }}/coordinates/browser-result.json' in browser[groups:]
+    assert '          if-no-files-found: error' in browser[groups:]
     gate = job('verification')
     assert '    name: ' + GATE in gate
     assert '    if: ${{ always() }}' in gate
@@ -247,6 +252,8 @@ reject_change('engine: ${{ fromJSON(needs.web.outputs.engines) }}', 'engine: [ch
 reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
 reject_change('.#browser-$ENGINE', '.#browser-webkit')
 reject_change('test/browser_reuse.py "$ENGINE"', 'test/browser_reuse.py chrome')
+reject_change('test/browser_groups.py "$ENGINE"', 'test/browser_groups.py chrome')
+reject_change('steps.groups.outputs.artifact', 'matrix.engine')
 reject_change('steps.coverage.outputs.artifact', 'matrix.engine')
 reject_change('if-no-files-found: error', 'if-no-files-found: warn')
 for key in ('component', 'review', 'browser', 'verification'):

@@ -12,6 +12,7 @@ from unittest.mock import call, patch
 from zipfile import ZipFile
 
 import browser_reuse as coverage
+import browser_groups as groups
 import browser
 from promote import BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, REVIEW_STEPS
 
@@ -114,6 +115,38 @@ class Reuse(TestCase):
             self.assertFalse(Path("out").exists() or Path(coverage.RESULT).exists())
         else:
             return Path("out").read_text().strip().removeprefix("artifact=")
+
+    def test_derivation_receipt(self):
+        directory = Path("coordinates")
+        def verify():
+            os.environ["GH_TOKEN"] = "secret"
+            groups.verify("webkit")
+            result = (directory / coverage.RESULT).read_bytes()
+            (directory / coverage.RESULT).unlink()
+            directory.rmdir()
+            return result
+
+        with patch.object(groups, "derivation", return_value="original.drv") as drv, \
+             patch.object(groups, "subprocess") as cmd:
+            cmd.check_output.return_value = NEW
+            inputs = dict(engine="webkit", group="coordinates", derivation="original.drv")
+            name = coverage.artifact_name(inputs)
+            source = self.responses.pop(self.lookup)
+            self.lookup = f"artifacts?name={name}&per_page=1"
+            self.responses[self.lookup] = source
+            source["artifacts"][0]["name"] = name
+            self.upload(coverage.receipt(inputs, REPO, OLD, 11, None))
+            self.assertEqual(json.loads(verify())["source"], 11)
+            cmd.run.assert_not_called()
+            self.upload(coverage.receipt(inputs, REPO, OLD, 11, 8))
+            self.assertIsNone(json.loads(verify())["source"])
+            cmd.run.assert_called_once()
+            drv.return_value = "changed.drv"
+            cmd.run.side_effect = RuntimeError("group failed")
+            with self.assertRaisesRegex(RuntimeError, "group failed"):
+                verify()
+            self.assertEqual(cmd.run.call_args.args[0][-1], "changed.drv^out")
+            self.assertFalse(directory.exists())
 
     def test_revision_only(self):
         with patch.object(browser.subprocess, "run") as probe:

@@ -147,7 +147,7 @@ class Inputs(unittest.TestCase):
             ("load.py", set(ENGINES)),
         ]:
             self.assertEqual({e for e, selected in sources.items() if "test/"+path in selected}, engines, path)
-        for path in ("counts.mjs", "accessibility.mjs", "count-pages.mjs"):
+        for path in ("authored.mjs", "counts.mjs", "accessibility.mjs", "count-pages.mjs"):
             self.assertEqual({e for e, selected in sources.items() if "test/"+path in selected},
                              set(ENGINES) - {"chrome"}, path)
         for edit in (workflow.replace(b"tar -xf", b"tar -xvf"),

@@ -262,6 +262,26 @@ the whole run, including failures after the last case.
 
 [Testing](#testing) › [Browser checks](#browser-checks) › Interaction and paint
 
+Migrate one complete deterministic group at a time. Follow the
+[coordinates matrix](test/coordinates.mjs) and the [shared Node harness](test/playwright.mjs).
+Import the published reader modules for vocabulary and data. Check
+observable layout, hit targets and states independently. Carry over every
+engine, viewport, gesture, assertion and fault control. The harness also
+audits counts and uncaught errors. Wire the group into [focused runs](test/focus.py)
+and [hosted verification](test/browser_groups.py) and remove its Python
+implementation and dispatch in the same change. Both harnesses run
+until the last Python group moves.
+
+Give each group its own [Nix derivation](nix/browser-check.nix) per engine.
+Take only its test files and the assets it uses from the unpacked Pages
+archive. Keep the Node and browser inputs in the [locked runtime](nix/browsers.nix).
+The loopback server rejects missing assets and checks that every selected
+asset was requested. [Change the inputs](test/browser_groups_test.py) to
+show that a reader or test edit changes the derivation and an unrelated
+edit preserves it. Only deterministic results such as rendering, layout,
+contrast and structure belong here. Keep elapsed-time and CPU measurements
+in the live [budget probes](#browser-performance-budgets).
+
 Use a fresh context for independent groups and keep dependent gestures
 together. A route should survive selection, navigation and reload.
 Check the rendered result and the address. Open Polaris from Frontier and
@@ -543,7 +563,13 @@ candidate commit even when reusing a result. macOS runs independently
 of Pages.
 
 A first-attempt candidate push can [reuse a hosted result](test/browser_reuse.py)
-independently for each engine. Compare the [site and harness](test/browser_inputs.py)
+independently for each engine. For a migrated group, the receipt names
+the exact Nix derivation built on a verified candidate. A miss builds
+that derivation. No timing probe enters this cache.
+
+For the remaining Python workers, keep the existing result and runtime
+fingerprint until all deterministic groups have moved. Compare the
+[site and harness](test/browser_inputs.py)
 and the [installed runtime](test/browser_runtime.py) after setup.
 The key covers
 
@@ -569,12 +595,12 @@ exercise these boundaries across commits. The runtime identifies a
 software environment. Processor model and scheduling can still vary
 between hosted machines.
 
-Only a fresh full pass can supply a reusable result. Check its immutable
+Only a fresh pass of the corresponding group or workers can supply a reusable result. Check its immutable
 artifact against the Actions digest and the exact expected contents.
 Verify the original checkout's test inputs, successful first-attempt
 candidate and deployment from main at that ancestor. A hit links directly
 to the original run and cannot extend its 30-day retention. Any changed
-input, missing evidence or inconclusive lookup runs the full suite.
+input, missing evidence or inconclusive lookup requires a fresh check.
 Pull requests, manual runs and main's fallback also run it in full.
 [Controls](test/browser_reuse_test.py) exercise both paths, including
 failed harnesses, skipped publication and a validly hashed second-hand

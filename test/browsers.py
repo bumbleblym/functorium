@@ -244,6 +244,8 @@ def main():
     commands = [(name, harness(name, workers=args.workers, playwright_python=args.playwright_python,
                                chrome=args.chrome))
                 for name in (*PLAYWRIGHT, "chrome")]
+    commands.extend((f"coordinates-{name}", ["node", "test/coordinates.mjs", name])
+                    for name in PLAYWRIGHT)
     return run_matrix(args.logs, commands, isolate=True)
 
 

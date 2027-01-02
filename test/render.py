@@ -14,8 +14,9 @@ from pathlib import Path
 import os
 import re
 import sys
+import subprocess
 
-from browser import performance, worker_barrier, run_all, run_batches, timed, viewport, worker_option
+from browser import performance, worker_barrier, run_all, run_batches, timed, worker_option
 from browser_plan import PLAYWRIGHT as TOOLS
 from browsers import BUDGETS, PLAYWRIGHT
 from journey import JOURNEY, departure, departure_controls
@@ -36,17 +37,7 @@ class Quiet(SimpleHTTPRequestHandler):
 
 @cache
 def authored_quantities():
-    # An unmarked numeral must come from a literal in the shipped copy.
-    # A range is a single literal, including its lower endpoint.
-    # Keep the next words to distinguish e.g. "2 list elements" from "2 list".
-    phrases = set()
-    for pattern in ("*.js", "*.json", "*.html"):
-        for path in Path("dist").glob(pattern):
-            source = path.read_text().replace("`", "")
-            words = "zero one two three four five six seven eight nine ten".split()
-            source = re.sub(r"\b(?:" + "|".join(words[1:]) + r")\b", lambda m: str(words.index(m[0])), source)
-            phrases.update(re.findall(r"(?<![\w.])(?:\d+–)?\d+ [a-zA-Z]+(?:[- ][a-zA-Z]+){0,3}", source))
-    return json.dumps(sorted(phrases)).encode()
+    return subprocess.check_output(["node", TOOLS.authored])
 
 
 class AuditedSite(Quiet):
@@ -3115,132 +3106,6 @@ def check_slide(page):
             assert pose() == before
     assert page.locator("#operations").get_attribute("data-sheet") == "collapsed"
     print("Flat slide, stationary tracks, heading fades, wheel and repeated gestures passed")
-
-
-# Include both sides of the desktop variance column threshold.
-VIEWPORTS = [(320, 568), (568, 320), (402, 681), (390, 760), (844, 390),
-             (1361, 900), (1362, 900), (1440, 900)]
-
-
-def check_coordinates(page, url, width, height):
-    """Visit all 16 states in both coordinate systems, projections and themes."""
-    page.set_viewport_size(dict(width=width, height=height))
-    for projection in ["cube", "nested"]:
-        # A distinct document for each projection keeps the exhaustive
-        # matrix below WebKit's history limit. Share only the browser cache.
-        load_cube(page, url + f"?coordinates={projection}-{width}x{height}")
-        assert page.locator('[data-projection=cube]').get_attribute("aria-pressed") == "true"
-        page.locator(f'[data-projection={projection}]').click()
-        for chart in ["operational","categorical"]:
-            if page.locator("#chartPicker").get_attribute("data-system") != chart:
-                page.locator(".current .dial").click()
-            for theme in range(2):
-                page.locator("#theme").click()
-                result = page.evaluate("""() => {
-                  const $ = s => document.querySelector(s)
-                  const all = s => [...document.querySelectorAll(s)]
-                  const box = el => el.getBoundingClientRect()
-                  const value = n => $('#selectors [data-axis="'+n+'"][aria-pressed=true]').dataset.value
-                  const layout = () => JSON.stringify(all('#projectionPicker,.current .choice,.tensors .choice,#drawing,.binary svg').map(el=> {
-                    const b=box(el)
-                    return [b.x,b.y,b.width,b.height].map(x=>Math.round(x*100))
-                  }))
-                  const before = layout()
-                  const [dial,peek,tensor] = ['.current .dial','.dial.peek','.tensors .rowLabel'].map($)
-                  const center = el => box(el).top + box(el).height/2
-                  const level = (a,b) => Math.abs(center(a)-center(b)) <= 1
-                  const slide = $('#chartPicker')
-                  if (!level(dial,$('.current .choice')) || !level(tensor,$('.tensors .choice')) ||
-                      Math.abs(center(dial)-center(peek)-parseFloat(getComputedStyle(slide).getPropertyValue('--step')))>1 || $('.readout') ||
-                      !(box(peek).height>0 && box(peek).height<box(dial).height)) return 'row alignment'
-                  const anchor = box(tensor).left + box(tensor).width/2
-                  for (const el of [dial,peek,tensor]) {
-                    const icon = box(el.querySelector('svg')), word = box(el.querySelector('span'))
-                    if (Math.abs((icon.left+word.right)/2-anchor)>1 ||
-                        icon.left<box(el).left-1 || word.right>box(el).right+1)
-                      return 'row centre or clipping '+el.innerText
-                  }
-                  if (peek.parentElement === dial.parentElement || all('#chartPicker .dial').length !== 2 ||
-                      [dial,peek].some(el => (getComputedStyle(el.querySelector('.chartSuffix')).display !== 'none')
-                        !== (box(slide).width >= 330))) return 'responsive chart names'
-                  const preview = all('.peek').filter(el=> {
-                    const b=box(el)
-                    return b.width>0 && document.elementFromPoint(b.x+b.width/2,center(el))?.closest('.peek')===el
-                  })
-                  if (preview.length!==1 || preview[0]!==peek) return 'alternate preview'
-                  const seen = new Set()
-                  for (let i=0; i<16; ++i) {
-                    if (i) {
-                      const axis = Math.log2(i & -i)
-                      $('#selectors [data-axis="'+axis+'"][aria-pressed=false]').click()
-                    }
-                    const name = $('#vertices .chosen')
-                    seen.add(name.dataset.point)
-                    const [domain,codomain] = name.dataset.point.split('.').map(s=>s.split('-'))
-                    const category = $('.current').dataset.chart === 'categorical'
-                    const orientations = [domain[0],codomain[0]]
-                    const mapping = [domain[0]===codomain[0]?'covariant':'contravariant', codomain[0]==='id'?'lax':'oplax']
-                    const expected = [domain[1], ...(category ? orientations : mapping),codomain[1]]
-                    if ([0,1,2,3].some(n => value(n).toLowerCase()!==expected[n])) return 'selectors '+name.dataset.point
-                    const summary = innerWidth===844
-                    if (layout()!==before || $('#operations').dataset.sheet!==(summary?'preview':'collapsed')) return 'shift or sheet '+name.dataset.point
-                    if ($('#structureName').textContent!==name.textContent) return 'identity'
-                    if (summary) {
-                      if ($('#inspector').inert || $('#square').inert || box($('#meaning')).height===0 ||
-                          box($('#sheet')).top<box($('#selectors')).bottom ||
-                          $('#sheetHandle').hasAttribute('aria-description')) return 'landscape summary'
-                    } else if ($('#operations').classList.contains('compact')) {
-                      const [a,b]=all('.tensors .choice').map(box), arrow=box($('#formulaArrow'))
-                      const title=box($('#structureName')), eq=box($('#equation'))
-                      if (Math.abs(arrow.left+arrow.width/2-(a.right+b.left)/2)>1 ||
-                          Math.abs(title.left-box(tensor).left)>1 || title.right+3>eq.left ||
-                          eq.bottom>innerHeight || eq.right>innerWidth || eq.top<box($('#sheet')).top)
-                        return ['handle placement',name.textContent,title,eq,a,b,arrow]
-                      const sign=t=>t==='sum'?'+':'×'
-                      const terms=['F a '+sign(codomain[1])+' F b','F (a '+sign(domain[1])+' b)']
-                      if (mapping[1]==='oplax') terms.reverse()
-                      if ($('#equation').textContent!==terms.join(' → ') ||
-                          $('#sheetHandle').getAttribute('aria-description')!==terms.join(' → ') ||
-                          !$('#inspector').inert) return 'collapsed expression'
-                    }
-                    for (const b of all('#projectionPicker button,[data-axis]')) {
-                      const caption = b.querySelector('span')
-                      const active = b.getAttribute('aria-pressed')==='true'
-                      if (!b.title || b.title !== b.getAttribute('aria-label') || !b.querySelector('svg')) return 'icon '+b.outerHTML
-                      if (b.hasAttribute('data-projection')) {
-                        const target = box(b), icon = box(b.querySelector('svg'))
-                        if (caption || b.textContent.trim() || target.width<34 || target.height<36 ||
-                            Math.abs(icon.x+icon.width/2-target.x-target.width/2)>1 ||
-                            [target.left+1,target.right-1,icon.x+icon.width/2].some(
-                              x=>document.elementFromPoint(x,target.y+target.height/2)?.closest('button')!==b))
-                          return 'projection hit '+b.title
-                        continue
-                      }
-                      if (+getComputedStyle(caption).opacity !== Number(active)) return 'caption '+b.title
-                      const hit = (x,y) => document.elementFromPoint(x,y)?.closest('button')
-                      const label = box(caption), target = box(b), cy = target.y+target.height/2
-                      const icon = box(b.querySelector('svg'))
-                      if (hit(icon.x+icon.width/2,cy)!==b) return 'icon hit '+b.title
-                      if (!active && (target.width < 24 || target.height < 34 ||
-                          [target.left+1,target.right-1].some(x=>hit(x,cy)!==b)))
-                        return 'inactive hit '+b.title+' '+target.width
-                      if (active && (label.left < target.left+3 || label.right>target.right-3 ||
-                          [label.left+1,label.right-1,target.left+3,target.right-3].some(x=>hit(x,cy)!==b)))
-                        return 'caption hit or padding '+b.title+' '+[label.left-target.left,target.right-label.right]
-                      if (active && b.title==='Product' && target.right-label.right <
-                          Math.min(7, (box(b.parentNode).width-6-label.width)/2-24)-.5)
-                        return 'Product clearance '+(target.right-label.right)
-                      const group = b.parentNode, r = box(group)
-                      const [left,right] = [...group.querySelectorAll('svg')].map(box)
-                      if (Math.abs(box(caption).x+box(caption).width/2-r.x-r.width/2)>1 ||
-                          box(caption).x < left.right+1 || box(caption).right > right.x-1) return 'alignment '+b.title+' '+r.width
-                    }
-                  }
-                  if (document.documentElement.scrollHeight > innerHeight+1 || box($('#selectors')).bottom>innerHeight+1) return 'overflow'
-                  return seen.size
-                }""")
-                assert result == 16, (width, height, projection, chart, theme, result)
-        assert page.evaluate("!localStorage.length && !sessionStorage.length")
 
 
 def ordered(actual, expected):
@@ -6721,7 +6586,6 @@ GROUPS = {
     "settings": (check_adjustments, check_settings_camera, check_desktop_editor,
                  check_overrides, check_view_dependencies, check_setting_samples),
     "catalogue": (check_atlas, check_catalogue, check_orion_sheet, check_inspector_actions),
-    "coordinates": (check_coordinates,),
 
     "sheets": (check_sheet, check_sheet_clearance, check_title, check_preview),
     "camera": (check_clearance, check_cube_wires, check_compass, check_tip_targets, check_poles),
@@ -6772,7 +6636,7 @@ class AuditedBrowser:
         return page
 
 
-def run_group(browser, url, engine, group, sizes, publication):
+def run_group(browser, url, engine, group, publication):
     browser = AuditedBrowser(browser, group == 'counts', publication)
     page = None
     command = f"python3 test/render.py {engine} --group {group}"
@@ -6780,24 +6644,6 @@ def run_group(browser, url, engine, group, sizes, publication):
         for check in GROUPS[group]:
             case = check.__name__.removeprefix("check_")
             label = f"{engine}/{group}" + (f"/{case}" if case != group else "")
-            if check is check_coordinates:
-                # Only share a clean page. Check storage after each fresh
-                # document, and give the next case a new context on failure.
-                def coordinate(size):
-                    nonlocal page
-                    w, h = size
-                    with timed(f"{label}/{w}x{h}", f"{command} --viewport {w}x{h}"):
-                        if page is None:
-                            page = browser.new_page(viewport=dict(width=w, height=h), reduced_motion="reduce")
-                        try:
-                            check(page, url, w, h)
-                            browser.clean()
-                        except Exception:
-                            failed, page = page, None
-                            failed.close()
-                            raise
-                run_all(sizes, coordinate)
-                continue
             limit = {"timeout": FRONTIER_TIMEOUTS[engine][case]} if group == 'frontier_controls' else {}
             with timed(label, command, **limit):
                 if group == 'frontier_controls':
@@ -6826,7 +6672,7 @@ def run_group(browser, url, engine, group, sizes, publication):
     browser.clean()
 
 
-def run(engine, url, groups, sizes):
+def run(engine, url, groups):
     # A worker tests one immutable archive. Read its independent reference
     # lazily, never sharing a page, observer or storage between groups.
     @cache
@@ -6849,7 +6695,7 @@ def run(engine, url, groups, sizes):
     browser = engine.launch(executable_path=os.getenv(engine.name.upper()))
     print(engine.name, browser.version, flush=True)
     try:
-        run_all(groups, lambda group: run_group(browser, url, engine.name, group, sizes, publication))
+        run_all(groups, lambda group: run_group(browser, url, engine.name, group, publication))
     finally:
         browser.close()
     print(f"{engine.name} passed {len(groups)} groups in {monotonic()-start:.1f}s", flush=True)
@@ -6877,16 +6723,10 @@ def main():
     parser.add_argument("--typography", action="store_true", help="alias for --group typography")
     parser.add_argument("--group", choices=tuple(GROUPS), action="append", default=[],
                         help="run a group, repeat to combine groups (default all)")
-    parser.add_argument("--viewport", action="append", type=viewport, default=[],
-                        help="select a coordinate matrix size, repeat for multiple sizes")
     args = parser.parse_args()
     groups = list(dict.fromkeys(args.group))
     if args.typography and "typography" not in groups:
         groups.append("typography")
-    if args.viewport:
-        if groups and "coordinates" not in groups:
-            parser.error("--viewport applies to the coordinates group")
-        groups = groups or ["coordinates"]
     full = not groups
     groups = groups or list(GROUPS)
     try:
@@ -6899,7 +6739,6 @@ def main():
         groups = pool_order()
         assert sorted(groups) == sorted(GROUPS), 'Incomplete browser plan'
     groups = groups[part - 1::count]
-    sizes = [tuple(map(int, s.split("x"))) for s in dict.fromkeys(args.viewport)]
 
     selected = [args.engine] if args.engine else engines
     phases = {}
@@ -6913,7 +6752,7 @@ def main():
     def check_engine(name):
         if args.wait_for_workers:
             worker_barrier()
-        run_batches(groups, args.workers, partial(batch, name, sizes or VIEWPORTS), name)
+        run_batches(groups, args.workers, partial(batch, name), name)
         if name not in failed:
             print(f"Harness finished {name}", flush=True)
 
@@ -6928,10 +6767,10 @@ def main():
     run_all(phases, lambda phase: phases[phase]())
 
 
-def batch(name, sizes, groups):
+def batch(name, groups):
     # Each process keeps its own Playwright driver and per-case faulthandler timer.
     with site(AuditedSite) as url, sync_playwright() as pw:
-        run(getattr(pw, name), url, groups, sizes)
+        run(getattr(pw, name), url, groups)
 
 
 if __name__ == "__main__":

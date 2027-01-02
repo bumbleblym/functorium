@@ -80,7 +80,7 @@ def _workflow(data):
     # The matrix comes from browsers.py. The upstream web job's product
     # has its own digest. Reject references that could reach other inputs.
     if (not body or re.search(r"[*&][\w-]|needs\s*\[|uses:\s*['\"]?\.", front + body)
-            or set(re.findall(r"test/[^\s]+", body)) != {"test/browser_reuse.py"}
+            or set(re.findall(r"test/[^\s]+", body)) != {"test/browser_reuse.py", "test/browser_groups.py"}
             or set(re.findall(r"needs\.([\w.-]+)", body)) != {"web.outputs.engines", "web.result"}):
         raise ValueError("Unsupported browser job dependency")
     return (front + "\njobs:\n  browser:\n" + body).encode()

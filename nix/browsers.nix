@@ -11,7 +11,7 @@ let
   fonts = pkgs.makeFontsConf {
     fontDirectories = with pkgs; [ dejavu_fonts liberation_ttf noto-fonts noto-fonts-color-emoji ];
   };
-  runtime = name: selected: branded:
+  runtime = name: selected: branded: withPython:
     let
       browsers = playwright-driver.selectBrowsers {
         withChromium = false;
@@ -22,7 +22,7 @@ let
       };
       python = if selected == [] then pkgs.python3 else
         pkgs.python3.withPackages (ps: [ ps.playwright ps.pillow ]);
-      bins = [ python pkgs.nodejs_24 ] ++ lib.optional branded chrome;
+      bins = [ pkgs.nodejs_24 ] ++ lib.optional withPython python ++ lib.optional branded chrome;
     in pkgs.writeShellScriptBin "browser" ''
       export FUNCTORIUM_BROWSER_RUNTIME="$(dirname "$(dirname "$(realpath "$0")")")"
       export FUNCTORIUM_BROWSER_ENGINE=${name}
@@ -45,8 +45,10 @@ let
       exec "$@"
     '';
 in lib.listToAttrs (map (engine: lib.nameValuePair "browser-${engine}"
-  (runtime engine [ engine ] false)) engines) // {
-  browsers = runtime "all" engines pkgs.stdenv.hostPlatform.isLinux;
+  (runtime engine [ engine ] false true)) engines) //
+  lib.listToAttrs (map (engine: lib.nameValuePair "browser-node-${engine}"
+    (runtime engine [ engine ] false false)) engines) // {
+  browsers = runtime "all" engines pkgs.stdenv.hostPlatform.isLinux true;
 } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-  browser-chrome = runtime "chrome" [] true;
+  browser-chrome = runtime "chrome" [] true true;
 }

@@ -87,6 +87,7 @@ print("Passed", name)
 print("Worker finished", key)
 print("Harness finished", name)
 """)
+        (test / "coordinates.mjs").write_text("console.log('Harness finished coordinates-' + process.argv[2])")
         logs = home / "browser-logs"
         launch = 'exec python3 -B test/browsers.py ../browser-logs'
         def shell(command):
@@ -101,6 +102,8 @@ print("Harness finished", name)
         shim.chmod(0o700)
         failed, report = shell(launch + ' --launcher "$HOME/python-launcher"')
         assert report["wrapper"]["status"] == 0
+        assert set(report["wrapper"]["engines"]) == set(BUDGETS) | {
+            "coordinates-webkit", "coordinates-chromium", "coordinates-firefox"}
         assert failed.returncode == report["launcher"]["status"] == report["status"] == 17
         # A stale matrix.json cannot stand in for a wrapper that never ran.
         missing, report = shell(launch + ' --launcher "$HOME/absent"')
@@ -152,7 +155,7 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
             events.write_text('')
             log = StringIO()
 
-            def batch(name, sizes, groups):
+            def batch(name, groups):
                 with events.open('a') as out:
                     print(name, *groups, file=out)
                 if worker_error:
@@ -162,7 +165,7 @@ raise SystemExit(int(os.environ['LOAD_EXIT' if Path(__file__).name=='load.py' el
             if chrome:
                 args = args[1:]
             with patch.object(browser, '__file__', str(Path(tmp) / 'browser.py')), \
-                 patch.object(browser, 'run_chrome', lambda cmd, sizes, n: browser.worker('chrome/1', cmd, lambda c: batch('chrome', sizes, c))), \
+                 patch.object(browser, 'run_chrome', lambda cmd, sizes, n: browser.worker('chrome/1', cmd, lambda c: batch('chrome', c))), \
                  patch.object(render, '__file__', str(Path(tmp) / 'render.py')), \
                  patch.object(render, 'batch', batch), patch.object(sys, 'argv', ['render.py', *args]), \
                  patch.dict(os.environ, BUDGET_EXIT=str(budget), LOAD_EXIT=str(load)), redirect_stdout(log), redirect_stderr(log):
@@ -249,7 +252,7 @@ def check_watchdogs(render):
              patch.dict(render.GROUPS, {group: tuple(map(probe, actions))}), \
              patch('browser.faulthandler.dump_traceback_later', lambda delay, exit: armed.append((delay, exit))), \
              redirect_stdout(StringIO()):
-            render.run_group(browser, '', engine, group, [], None)
+            render.run_group(browser, '', engine, group, None)
         assert tuple(visited) == actions
         assert tuple(action.__name__.removeprefix('check_') for action in visited) == cases
         assert len(runs) >= 6
@@ -277,8 +280,8 @@ def check_focus(render):
     reachable = set().union(*(selection(key)[1] for key in BEHAVIOURS))
     assert reachable == render.GROUPS.keys(), render.GROUPS.keys() - reachable
     plain, text = selection("text")
-    assert not plain
-    assert {"coordinates", "sheets", "typography", "layout"} <= text
+    assert plain == [["test/coordinates.mjs", "chromium"]]
+    assert {"sheets", "typography", "layout"} <= text
     probes, startup = selection("startup")
     assert {"appearance", "catalogue"} <= startup
     assert any(c[0] == "test/browser.py" and c[-1] == "chrome-test" and "--viewport" not in c
@@ -292,7 +295,7 @@ def check_focus(render):
     cold = list(plan(["motion", "assets"], [], "webkit", 1, ["chrome-test"]))
     assert cold[0] == ["test/mobile.py"] and cold.count(["test/load.py", "webkit"]) == 1
     combined, ui = selection("startup", "assets", "text", "motion", groups=["sheets", "formula"])
-    assert combined[0] == ["test/performance.py"] and combined[1:] == probes
+    assert combined[0] == ["test/performance.py"] and combined[1:] == probes + plain
     assert ui >= text | startup | {"formula"}
     assert selection(groups=["branches"])[1] == {"counts", "branches"}
 

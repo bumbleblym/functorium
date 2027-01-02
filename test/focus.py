@@ -38,6 +38,9 @@ def plan(changes, groups, engine, workers, chrome):
         else:
             yield ["test/load.py", "chrome", *chrome]
     names = dict.fromkeys([*selected, *groups])
+    if "coordinates" in names:
+        del names["coordinates"]
+        yield ["test/coordinates.mjs", engine]
     yield ["test/render.py", engine, "--workers", str(workers),
            *(arg for name in names for arg in ("--group", name))]
 
@@ -46,7 +49,7 @@ def run(commands, preview=False):
     warnings = []
 
     def check(args):
-        command = [sys.executable, "-B", *args]
+        command = ["node", *args] if args[0].endswith(".mjs") else [sys.executable, "-B", *args]
         print(shlex.join(command), flush=True)
         if preview:
             return
@@ -69,7 +72,7 @@ def run(commands, preview=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("changes", nargs="*", metavar="BEHAVIOUR", help=", ".join(BEHAVIOURS))
-    parser.add_argument("--group", action="append", default=[], help="additional render.py group (repeatable)")
+    parser.add_argument("--group", action="append", default=[], help="additional browser group (repeatable)")
     parser.add_argument("--engine", choices=PLAYWRIGHT, default="chromium")
     worker_option(parser)
     parser.set_defaults(workers=3)
