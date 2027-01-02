@@ -108,6 +108,16 @@ class Origin(TestCase):
         self.assertIsNone(nix_origin.fetch(self.system))
         self.api.assert_not_called()
 
+    def test_changed_engine_requirements(self):
+        Path("test").mkdir()
+        Path("test/engines.json").write_text('{"new-engine": null}')
+        git("add", "test/engines.json")
+        git("commit", "-qm", "Change the matrix without touching promote.py")
+        current = git("rev-parse", "HEAD")
+        os.environ.update(GITHUB_SHA=current, GITHUB_REF="refs/heads/candidate/" + current)
+        self.assertIsNone(nix_origin.fetch(self.system))
+        self.api.assert_not_called()
+
     def test_obsolete_archive_never_downloaded(self):
         self.responses[self.jobs]["jobs"][-2]["steps"][-1]["name"] = "Save native Nix outputs"
         self.assertIsNone(nix_origin.fetch(self.system))

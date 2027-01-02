@@ -1,0 +1,6 @@
+{
+  "webkit": "mobile",
+  "chromium": "performance",
+  "firefox": "firefox",
+  "chrome": null
+}

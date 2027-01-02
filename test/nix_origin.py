@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from browser_reuse import published
-from promote import candidate, complete, require_steps
+from promote import VERIFIER_INPUTS, candidate, complete, require_steps
 
 
 MAX_ARCHIVE = 256 * 1024 * 1024
@@ -80,7 +80,7 @@ def fetch(system):
 
     # A release verified under an older gate need not have the steps the
     # new verifier requires. Rebuild locally before considering its archive.
-    if subprocess.check_output(["git", "diff", "--name-only", sha, head, "--", "test/promote.py"]):
+    if subprocess.check_output(["git", "diff", "--name-only", sha, head, "--", *VERIFIER_INPUTS]):
         return None
 
     def get(path):
