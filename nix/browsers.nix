@@ -14,9 +14,24 @@ let
   } ''
     $CC -shared -fPIC ${./display.c} -o "$out" $(pkg-config --cflags --libs gobject-2.0) -ldl
   '';
-  fonts = pkgs.makeFontsConf {
-    fontDirectories = with pkgs; [ dejavu_fonts liberation_ttf noto-fonts noto-fonts-color-emoji ];
-  };
+  # makeFontsConf also scans host directories and /etc/fonts/conf.d.
+  # Bind the same system families inside and outside the build sandbox.
+  fonts = pkgs.writeText "browser-fonts.conf" ''
+    <?xml version="1.0"?>
+    <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+    <fontconfig>
+      <dir>${pkgs.dejavu_fonts}</dir>
+      <dir>${pkgs.liberation_ttf}</dir>
+      <dir>${pkgs.noto-fonts}</dir>
+      <dir>${pkgs.noto-fonts-color-emoji}</dir>
+      <cachedir prefix="xdg">fontconfig</cachedir>
+      <alias><family>system-ui</family><prefer><family>Noto Sans</family></prefer></alias>
+      <alias><family>sans-serif</family><prefer><family>Noto Sans</family></prefer></alias>
+      <alias><family>serif</family><prefer><family>Noto Serif</family></prefer></alias>
+      <alias><family>monospace</family><prefer><family>DejaVu Sans Mono</family></prefer></alias>
+      <match target="pattern"><edit name="family" mode="append_last" binding="weak"><string>Noto Sans</string></edit></match>
+    </fontconfig>
+  '';
   runtime = name: selected: branded: withPython:
     let
       browsers = playwright-driver.selectBrowsers {
