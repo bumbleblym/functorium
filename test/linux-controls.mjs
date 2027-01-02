@@ -11,6 +11,49 @@ const plan = (arch, component) => commands(rows, arch, component, '.')
 const arm = plan('ARM64', 'native')
 const x64 = plan('X64', 'native')
 const check = name => '.#checks.' + machine() + '-linux.' + name
+
+// Hold the forward build open. No clocks or real builds are needed to
+// distinguish concurrent work from a loop awaiting each command.
+async function overlap(tasks, comparison) {
+  const hold = Promise.withResolvers()
+  const events = []
+  const running = run('.', tasks, async name => {
+    events.push(name)
+    if (name === 'checks') await hold.promise
+    else await Promise.resolve() // Expose an early start of a dependent command.
+    events.push('done ' + name)
+    return {status:name === 'checks' ? 2 : name === comparison ? 7 : 0}
+  })
+  await new Promise(resolve => setImmediate(resolve))
+  const concurrent = events.slice()
+  hold.resolve()
+  const report = await running
+  for (const name of ['checks', 'components', 'receipts', 'haskell', comparison])
+    assert(concurrent.includes(name), name + ' waited for the forward build')
+  assert(!concurrent.includes('lock') && !concurrent.includes('clean'))
+  assert.deepEqual(report.failures, {checks:2, [comparison]:7})
+  assert.deepEqual(Object.keys(report.tasks).sort(), Object.keys(tasks).sort())
+  assert.deepEqual(events.slice(-4), ['lock','done lock','clean','done clean'])
+  const before = (first, next) => {
+    const done = events.indexOf('done ' + first)
+    assert(done >= 0 && done < events.indexOf(next), first + ' must finish before ' + next)
+  }
+  before('haskell', 'combined')
+  for (const name of Object.keys(tasks).filter(key => key.startsWith('install-'))) {
+    const label = name.slice('install-'.length)
+    before(name, label === 'suites' ? 'suite-rebuild' : 'rebuild-' + label)
+  }
+  if (tasks.site) {
+    before('site', 'site-rebuild')
+    before('web-shell', 'compare')
+    before('compare', 'combined')
+  }
+  if (tasks['catalogue-review']) before('catalogue-review', 'review-rebuild')
+}
+await overlap(arm, 'rebuild-core-registration')
+await overlap(x64, 'review-rebuild')
+await overlap(plan('ARM64'), 'rebuild-core-registration')
+
 const build = ['nix', 'build', '--no-update-lock-file', '-L', '--keep-going', '--no-link']
 const native = ['catalogue', 'core', 'evidence', 'laws', 'registration']
 const packages = ['.#functorium', '.#core', '.#evidence', '.#laws', '.#registration']
@@ -20,20 +63,25 @@ const sameBuild = (actual, targets, flags = []) => {
   assert.deepEqual(actual.slice(prefix.length).sort(), [...targets].sort())
 }
 
-// One build across all targets and one comparison per core policy, including
+// One build across all targets and early comparisons, including
 // installed packages with their own runtime checks. New checks join automatically.
 sameBuild(arm.checks, [...native.map(check), ...packages, '.#tests'])
-sameBuild(arm.rebuild, packages, ['--rebuild'])
+for (const group of [['core','registration'], ['evidence'], ['laws'], ['functorium'], ['suites']]) {
+  const label = group.join('-')
+  const targets = group.map(name => '.#' + (name === 'suites' ? 'tests' : name))
+  sameBuild(arm['install-' + label], targets)
+  if (label !== 'suites') sameBuild(arm['rebuild-' + label], targets, ['--rebuild'])
+}
 sameBuild(arm['suite-rebuild'], ['.#tests'], ['--rebuild', '--cores', '1'])
 sameBuild(x64.checks, [...native, 'sources'].map(check))
 sameBuild(x64['review-rebuild'], ['.#review'], ['--rebuild', '--cores', '1'])
-const extra = commands({...rows, extra:{lane:'native', rebuild:'extra', alsoRebuild:[]}}, 'ARM64', 'native', '.')
+const extra = commands({...rows, extra:{requires:[], lane:'native', rebuild:'extra', alsoRebuild:[]}}, 'ARM64', 'native', '.')
 sameBuild(extra.checks, [...native.map(check), ...packages, '.#tests', check('extra'), '.#extra'])
-sameBuild(extra.rebuild, [...packages, '.#extra'], ['--rebuild'])
+sameBuild(extra['rebuild-core-registration-extra'], ['.#core', '.#registration', '.#extra'], ['--rebuild'])
 for (const [name, targets] of [['laws',['.#laws']], ['catalogue',['.#functorium','.#tests']], ['evidence',['.#evidence']]]) {
   const focused = plan('ARM64', name)
   sameBuild(focused.checks, [check(name), ...targets])
-  sameBuild(focused.rebuild, targets.slice(0,1), ['--rebuild'])
+  sameBuild(focused['rebuild-' + targets[0].slice(2)], targets.slice(0,1), ['--rebuild'])
   if (name === 'catalogue') sameBuild(focused['suite-rebuild'], ['.#tests'], ['--rebuild', '--cores', '1'])
 }
 assert.throws(() => plan('X64', 'typo'), /Unknown component/)
@@ -68,10 +116,10 @@ for (const name of ['native','web','integration'])
 const all = local.flatMap(([arch, component]) => Object.entries(plan(arch, component)))
 const times = name => all.filter(([key]) => key === name).length
 for (const name of ['site', 'site-rebuild', 'revision', 'compare', 'clean', 'lock']) assert.equal(times(name), 2, name)
-for (const name of ['checks', 'rebuild', 'suite-rebuild', 'catalogue-review', 'review-rebuild', 'web-shell', 'publication', 'serve',
+for (const name of ['checks', 'rebuild-core-registration', 'suite-rebuild', 'catalogue-review', 'review-rebuild', 'web-shell', 'publication', 'serve',
   'workers', 'reload', 'supervisor', 'promote_test', 'haddock', 'components', 'release_range', 'reservations',
   'documents', 'browser', 'nix', 'flake', 'receipts', 'versions', 'haskell', 'combined']) assert.equal(times(name), 1, name)
-assert(!arm['catalogue-review'] && !x64.rebuild)
+assert(!arm['catalogue-review'] && !x64['rebuild-core-registration'])
 assert.deepEqual(x64['catalogue-review'].slice(-5,-1), ['.#review', '-c', 'node', 'review/compare.mjs'])
 assert.deepEqual(arm.nix, ['python3', '-B', '-m', 'unittest', 'discover', '-s', 'test', '-p', 'nix_*_test.py'])
 assert.deepEqual(arm.receipts, ['nix', 'run', '--no-update-lock-file', '.#history'])
@@ -126,12 +174,12 @@ try {
   await assert.rejects(verify({...options, component:'core'}), /complete/)
   const read = name => JSON.parse(readFileSync(join(options.logs, name, 'result.json')))
   const status = await verify(options, rows, async name => {
-    return {status:({checks:2, rebuild:7, 'suite-rebuild':3, combined:4, 'review-rebuild':8, reload:9})[name] ?? 0}
+    return {status:({checks:2, 'rebuild-core-registration':7, 'suite-rebuild':3, combined:4, 'review-rebuild':8, reload:9})[name] ?? 0}
   })
   assert.equal(status, 1)
   const report = read('.')
   assert.equal(report.candidate, rev)
-  assert.deepEqual(read('ARM64').failures, {checks:2, rebuild:7, 'suite-rebuild':3, combined:4, 'review-rebuild':8})
+  assert.deepEqual(read('ARM64').failures, {checks:2, 'rebuild-core-registration':7, 'suite-rebuild':3, combined:4, 'review-rebuild':8})
   assert.deepEqual(read('X64').failures, {reload:9})
   for (const label of ['ARM64','X64'])
     for (const [name, code] of Object.entries(read(label).failures))

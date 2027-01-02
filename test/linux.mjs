@@ -46,8 +46,19 @@ export function commands(rows, arch, component, directory) {
     // Install even the packages tested by separate runtime checks. Compare
     // all siblings even after an independent check or comparison fails.
     nix('checks', 'build', ...build, ...selected.map(name => checks + '.' + name), ...packages, ...suites)
-    if (packages.length) nix('rebuild', 'build', ...build, '--rebuild', ...packages)
-    if (suites.length) nix('suite-rebuild', 'build', ...build, '--rebuild', '--cores', '1', ...suites)
+    // Prefer small dependency sets for early comparisons. This is only
+    // a priority hint. Nix realises each batch, even on a cold store or
+    // when a focused check omits its prerequisites from the selection.
+    for (const batch of Object.values(Object.groupBy(compare, row => row.requires.length))) {
+      const targets = batch.map(row => '.#' + row.rebuild)
+      const label = batch.map(row => row.rebuild).join('-')
+      nix('install-' + label, 'build', ...build, ...targets)
+      nix('rebuild-' + label, 'build', ...build, '--rebuild', ...targets)
+    }
+    if (suites.length) {
+      nix('install-suites', 'build', ...build, ...suites)
+      nix('suite-rebuild', 'build', ...build, '--rebuild', '--cores', '1', ...suites)
+    }
   }
   if (review) {
     nix('catalogue-review', 'develop', '.#review', '-c', 'node', 'review/compare.mjs',
@@ -122,7 +133,8 @@ async function execute(name, command, directory) {
 export async function run(directory, tasks, start = execute) {
   const report = {tasks:{}, failures:{}}
   const started = performance.now()
-  for (const [name, command] of Object.entries(tasks)) {
+  async function perform(name) {
+    const command = tasks[name]
     const before = performance.now()
     let record
     try {
@@ -137,6 +149,24 @@ export async function run(directory, tasks, start = execute) {
     report.tasks[name] = record
     console.log(name, record)
   }
+  // Only the comparison stream waits for individual installed outputs.
+  // The site and Cabal commands share dist and dist-newstyle respectively
+  // with the combined shell. Keep those writers in order on local runs.
+  const streams = Object.groupBy(Object.keys(tasks), name => {
+    if (name === 'lock' || name === 'clean') return 'final'
+    if (name === 'checks' || name === 'receipts') return name
+    if (name.startsWith('install-') || name.startsWith('rebuild-') || name === 'suite-rebuild') return 'comparisons'
+    if (name === 'catalogue-review' || name === 'review-rebuild') return 'review'
+    if (['site','site-rebuild','web-shell','publication','serve','workers','reload','revision','compare',
+         'haskell','combined'].includes(name)) return 'workspace'
+    return 'controls'
+  })
+  async function sequence(names) {
+    for (const name of names) await perform(name)
+  }
+  const {final = [], ...work} = streams
+  await Promise.all(Object.values(work).map(sequence))
+  await sequence(final)
   assert(Object.keys(report.tasks).length, 'Empty schedule')
   report.seconds = Math.round(performance.now() - started) / 1000
   return report

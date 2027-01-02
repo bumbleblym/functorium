@@ -486,10 +486,18 @@ functional matrix nor deployment and produces no promotable archive.
 
 The [Linux supervisor](test/linux.mjs) passes the selected
 [checks](nix/checks.nix) to one `nix build --keep-going` per native job.
-Nix schedules their dependencies and skips installed outputs. Separate
-`--rebuild` invocations compare installed packages, grouped by worker
-count. A failed build leaves the other checks and comparisons enabled.
-The site has its own build because it needs a result link.
+Nix schedules dependencies and skips installed outputs. In parallel,
+the ARM64 comparison stream asks Nix for batches of installed packages
+with fewer direct dependencies first. Each batch can run `--rebuild`
+without waiting for unrelated checks or runtime tests. Suite comparisons
+use one core. A failed command leaves later comparisons enabled.
+
+The catalogue review and reviewer rebuild run in order alongside the
+forward build. History, integration controls and workspace commands
+can proceed independently. The site has its own build for its result
+link. Finish comparing the web shell’s site and running the Haskell
+shell before the combined shell writes to the same directories. Wait
+for all commands before checking the lock and clean tree.
 
 Both local schedules use the host toolchain. Only hosted CI tests both
 architectures. Choose a local
@@ -506,7 +514,9 @@ lock, revision and clean tree and serialises writers to shared outputs.
 
 [Supervisor controls](test/linux-controls.mjs) compare the combined workload
 with the independent schedules, preserving the multiplicity of deliberate
-rebuilds. Simultaneous failures must survive in the branch results and
+rebuilds. Hold the forward build open and require independent work to
+start, including comparisons of installed outputs. Simultaneous failures
+must survive in the branch results and
 the aggregate. [Phase controls](test/haddock.py) exercise
 documentation links and inputs, and check that a failing installed
 suite survives a later success.
