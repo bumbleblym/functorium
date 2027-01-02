@@ -311,3 +311,10 @@ console.log(
   pages.length,
   'pages checked at desktop and mobile sizes',
 )
+
+// Without an explicit icon, Firefox makes an undeclared /favicon.ico
+// request even on a secondary page using the mark in its body.
+for (const file of readdirSync('dist').filter(name => name.endsWith('.html'))) {
+  const html = readFileSync('dist/' + file, 'utf8')
+  assert.match(html, /<link rel="icon" href="mark\.svg"/, file)
+}

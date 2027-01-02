@@ -125,6 +125,7 @@ export function buildFrontend() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Licences · Functorium</title>
+<link rel="icon" href="mark.svg">
 <script src="appearance.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
