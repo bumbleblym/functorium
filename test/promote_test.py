@@ -90,25 +90,19 @@ def guard(workflow):
     web = job('web')
     assert '      engines: ${{ steps.matrix.outputs.engines }}' in web
     matrix = web.index('        id: matrix')
-    assert web[matrix+1].strip() == 'run: python3 -B test/browsers.py --engines >> "$GITHUB_OUTPUT"'
+    assert web[matrix+1].strip() == 'run: python3 -B test/promote.py --engines >> "$GITHUB_OUTPUT"'
     assert '        engine: ${{ fromJSON(needs.web.outputs.engines) }}' in browser
-    assert browser.count('          ENGINE: ${{ matrix.engine }}') == 3
+    assert browser.count('          ENGINE: ${{ matrix.engine }}') == 2
     unconditional(browser, BROWSER_STEPS)
     assert '          nix build --no-update-lock-file --out-link "$RUNNER_TEMP/browsers" ".#browser-$ENGINE"' in browser
     assert '            sudo apparmor_parser -a < "$profile"' in browser
-    render = browser.index('      - name: ' + BROWSER_STEPS[-4])
-    upload = browser.index('      - name: ' + BROWSER_STEPS[-3])
-    script = browser[browser.index('        run: |', render)+1:upload]
-    assert script[-1].strip() == 'exec "$RUNNER_TEMP/browsers/bin/browser" python3 -B test/browser_reuse.py "$ENGINE"'
-    assert '          fetch-depth: 0' in browser[:render]
-    assert '          GH_TOKEN: ${{ github.token }}' in browser[render:upload]
-    assert '          name: ${{ steps.coverage.outputs.artifact }}' in browser[upload:]
-    assert '          path: ${{ runner.temp }}/browser-result.json' in browser[upload:]
-    assert '          if-no-files-found: error' in browser[upload:]
+    assert '            profile=$("$RUNNER_TEMP/browsers/bin/browser" printenv "FUNCTORIUM_${ENGINE^^}_PROFILE")' in browser
     groups = browser.index('      - name: ' + BROWSER_STEPS[-2])
-    assert '        run: python3 -B test/browser_groups.py "$ENGINE"' in browser[groups:]
+    assert '          fetch-depth: 0' in browser[:groups]
+    assert '          GH_TOKEN: ${{ github.token }}' in browser[groups:]
+    assert '        run: exec "$RUNNER_TEMP/browsers/bin/browser" python3 -B test/browser_groups.py "$ENGINE"' in browser[groups:]
     assert '          name: ${{ steps.groups.outputs.artifact }}' in browser[groups:]
-    assert '          path: ${{ runner.temp }}/coordinates/browser-result.json' in browser[groups:]
+    assert '          path: ${{ runner.temp }}/browser-result.json' in browser[groups:]
     assert '          if-no-files-found: error' in browser[groups:]
     gate = job('verification')
     assert '    name: ' + GATE in gate
@@ -120,11 +114,10 @@ def guard(workflow):
     assert '          RESULTS: ${{ toJSON(needs) }}' in gate
     assert '        run: python3 -B test/promote.py --verify' in gate
     assert '    needs: verification' in job('deploy')
-    return '\n'.join(script)
 
 
 workflow = Path('.github/workflows/ci.yml').read_text()
-browser_step = guard(workflow)
+guard(workflow)
 
 
 def exercise_native():
@@ -159,68 +152,20 @@ def exercise_native():
 exercise_native()
 
 
-def exercise_hosted():
-    # Run the workflow step with stand-in harnesses. The whole browser job
-    # must fail even when an incomplete harness exits successfully.
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        python = root / 'browsers/bin/browser'
-        python.parent.mkdir(parents=True)
-        python.write_text('#!/bin/sh\nexec "$@"\n')
-        python.chmod(0o755)
-        test = root / 'test'
-        test.mkdir()
-        (test / 'browser_reuse.py').symlink_to(Path('test/browser_reuse.py').resolve())
-        (root / 'dist').mkdir()
-        stamp = root / 'dist/revision.txt'
-        stamp.write_text(sha + '\n')
-        for script in ('render.py', 'browser.py'):
-            (test / script).write_text("""
-import os, sys
-engine = os.environ['ENGINE']
-# Pool size may change. No viewport, shard, group or probe filter is allowed.
-args = sys.argv.copy()
-workers = int(args.pop(args.index('--workers') + 1))
-args.remove('--workers')
-expected = ['test/browser.py', 'google-chrome'] if engine == 'chrome' else ['test/render.py', engine]
-assert args == expected and workers > 0, sys.argv
-assert os.environ['GITHUB_ACTIONS'] == 'true' and 'GH_TOKEN' not in os.environ
-fault = os.environ['FAULT']
-print('Budget started', engine)
-if fault != 'budget':
-    print('Budget finished', engine)
-for i in range(1, workers + 1):
-    key = f'{engine}/{i} pid=42'
-    if i == 1 and fault == 'missing':
-        continue
-    print('Worker started', key)
-    if i != 1 or fault != 'unfinished':
-        print('Worker finished', key)
-print('Harness finished', engine)
-sys.exit(17 if fault == 'late' else 0)
-""")
-
-        def exercise(engine, fault):
-            env = dict(os.environ, ENGINE=engine, RUNNER_TEMP=tmp, GITHUB_ACTIONS='true', FAULT=fault,
-                       GH_TOKEN='private', GITHUB_SHA=sha, GITHUB_EVENT_NAME='pull_request', GITHUB_RUN_ID='99',
-                       GITHUB_RUN_ATTEMPT='1', GITHUB_REPOSITORY=repo,
-                       GITHUB_OUTPUT=str(root / 'out'), GITHUB_STEP_SUMMARY=str(root / 'summary'))
-            return subprocess.run(['bash', '-ec', browser_step], cwd=root, env=env,
-                                  capture_output=True, text=True)
-
-        for engine in ENGINES:
-            clean = exercise(engine, '')
-            assert clean.returncode == 0 and f'Harness finished {engine}' in clean.stdout, clean
-        for fault, status, cause in [('budget', 1, 'budget unfinished'), ('missing', 1, 'expected workers'),
-                                     ('unfinished', 1, 'unfinished'), ('late', 17, 'after harness completion')]:
-            failed = exercise('chrome', fault)
-            assert failed.returncode == status and cause in failed.stderr, failed
-        stamp.write_text(sha + '\n\n')  # command substitution trims both newlines
-        wrong = exercise('chrome', '')
-        assert wrong.returncode and 'Harness finished' not in wrong.stdout, wrong
+# Apple Silicon must exercise the branded payload from the lock.
+def check_apple(workflow):
+    step = workflow.split('Check actual Chrome typography on Apple Silicon')[-1].strip()
+    assert step == 'run: nix run --no-update-lock-file .#browser-chrome -- node test/group.mjs chrome typography'
 
 
-exercise_hosted()
+apple = Path('.github/workflows/macos.yml').read_text()
+check_apple(apple)
+try:
+    check_apple(apple.replace('.#browser-chrome', '/Applications/Google Chrome.app'))
+except AssertionError:
+    pass
+else:
+    raise AssertionError("Host Chrome escaped the pin")
 
 
 def reject_change(old, new):
@@ -247,16 +192,15 @@ reject_change('        run: *verify-component', '        if: false\n        run:
 for condition in ('!cancelled() && needs.web.result', 'always()'):
     line, = [line for line in workflow.splitlines(True) if condition in line]
     reject_change(line, '')
-key, names = subprocess.check_output(['python3','-B','test/browsers.py','--engines'], text=True).split('=', 1)
+key, names = subprocess.check_output(['python3','-B','test/promote.py','--engines'], text=True).split('=', 1)
 assert key == "engines" and sorted(json.loads(names)) == sorted(ENGINES)
 reject_change('engine: ${{ fromJSON(needs.web.outputs.engines) }}', 'engine: [chrome]')
-reject_change('test/browsers.py --engines', 'test/browsers.py --matrix')
+reject_change('test/promote.py --engines', 'test/promote.py --matrix')
 reject_change('.#browser-$ENGINE', '.#browser-webkit')
 reject_change('sudo apparmor_parser -a', 'echo')
-reject_change('test/browser_reuse.py "$ENGINE"', 'test/browser_reuse.py chrome')
+reject_change('FUNCTORIUM_${ENGINE^^}_PROFILE', 'FUNCTORIUM_CHROME_PROFILE')
 reject_change('test/browser_groups.py "$ENGINE"', 'test/browser_groups.py chrome')
 reject_change('steps.groups.outputs.artifact', 'matrix.engine')
-reject_change('steps.coverage.outputs.artifact', 'matrix.engine')
 reject_change('if-no-files-found: error', 'if-no-files-found: warn')
 for key in ('component', 'review', 'browser', 'verification'):
     reject_change('  ' + key + ':\n', '  ' + key + ':\n    continue-on-error: true\n')

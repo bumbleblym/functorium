@@ -1,34 +1,10 @@
 // Each group gets its own process, loopback origin, driver and browser.
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { launch, withSite } from './driver.mjs'
 import { quantities } from './authored.mjs'
 
 const engine = process.argv[2]
-const playwright = await import(process.env.FUNCTORIUM_DRIVER + '/index.mjs')
-const types = { html: 'text/html', js: 'text/javascript', json: 'application/json',
-  css: 'text/css', svg: 'image/svg+xml' }
-
-function site(errors, requests) {
-  const audit = readFileSync(new URL('counts.mjs', import.meta.url), 'utf8')
-    .replace('/*authored*/[]', () => quantities('dist'))
-  return createServer((req, res) => {
-    const path = new URL(req.url, 'http://localhost').pathname.slice(1) || 'index.html'
-    try {
-      if (!/^[\w.-]+$/.test(path)) throw Error('Invalid asset ' + path)
-      requests.add(path)
-      let body = readFileSync('dist/' + path)
-      const ext = path.split('.').at(-1)
-      if (ext === 'html') body = body.toString().replace('<head>', () => '<head><script type="module">' + audit + '</script>')
-      res.setHeader('Content-Type', types[ext] + '; charset=utf-8')
-      res.end(body)
-    } catch (error) {
-      errors.push(error)
-      res.writeHead(404).end()
-    }
-  })
-}
 
 export async function loadCube(page, url) {
   const response = await page.goto(url)
@@ -55,17 +31,17 @@ export async function cases(values, check) {
   if (failures.length) throw new AggregateError(failures, 'Browser checks failed')
 }
 
-export async function suite(check) {
+export async function suite(check, group = 'coordinates') {
   const errors = []
   const clean = () => assert.deepEqual(errors, [])
   const requests = new Set()
-  const server = site(errors, requests)
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  let browser, probed = false
-  try {
-    const url = 'http://127.0.0.1:' + server.address().port + '/'
-    browser = await playwright[engine].launch()
+  const audit = readFileSync(new URL('counts.mjs', import.meta.url), 'utf8')
+    .replace('/*authored*/[]', () => quantities('dist'))
+  const transform = (path, body) => path.endsWith('.html') ?
+    body.toString().replace('<head>', () => '<head><script type="module">' + audit + '</script>') : body
+  await withSite(async url => {
+    const browser = await launch(engine)
+    let probed = false
     async function newPage(options) {
       const page = await browser.newPage({ reducedMotion: 'reduce', ...options })
       page.on('pageerror', error => errors.push(error.message))
@@ -80,15 +56,30 @@ export async function suite(check) {
         probed = true
       }
       page.on('console', msg => { if (msg.text().startsWith('Count audit: ')) errors.push(msg.text()) })
+      await page.addInitScript(strict => { globalThis.strictCounts = strict }, group === 'counts')
       return page
     }
-    await check({ newPage, url, engine })
-    assert(probed, 'No page visited')
-  } finally {
-    server.close()
-    await browser?.close()
-  }
-  clean()
-  if (process.env.FUNCTORIUM_CHECK_INPUTS)
-    assert.deepEqual([...requests].sort(), readdirSync('dist').sort(), 'Unused or undeclared browser input')
+    async function run(name, action, seconds = 120) {
+      const label = [engine,group,name].join('/')
+      console.log('Start', label)
+      const timer = setTimeout(() => { console.error('Hung case', label); process.exit(1) }, seconds*1000)
+      try {
+        await action()
+        clean()
+        console.log('Passed', label)
+      } catch (cause) {
+        throw new Error('Failed ' + label, {cause})
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+    try {
+      await check({ newPage, url, engine, run })
+      assert(probed, 'No page visited')
+    } finally {
+      await browser.close()
+    }
+    clean()
+  }, {requests, transform, errors})
+  return requests
 }

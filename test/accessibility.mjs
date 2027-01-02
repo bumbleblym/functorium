@@ -1,6 +1,6 @@
 // Run inside the published page. The browser resolves variables, colour
 // spaces, system colours and colour-mix before we composite the layers.
-async () => {
+export default async () => {
   const q = selector => document.querySelector(selector)
   const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true})
   const colours = new Map()

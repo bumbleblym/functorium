@@ -1,4 +1,4 @@
-// Both harnesses give the count observer the same set of literal quantities.
+// Give the count observer the literal quantities in the selected site inputs.
 // A range is a single literal. Keep enough following words to distinguish
 // “2 list elements” from “2 list”.
 import { readdirSync, readFileSync } from 'node:fs'

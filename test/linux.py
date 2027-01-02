@@ -67,8 +67,8 @@ class Run:
 def site_controls(run):
     with ThreadPoolExecutor(1) as pool:
         publication = pool.submit(run.task, "publication", "python3", "test/publication.py")
-        for check in ("serve", "workers"):
-            run.task(check, "python3", "-B", "test/" + check + ".py")
+        run.task("serve", "python3", "-B", "test/serve.py")
+        run.task("workers", "node", "test/browser-controls.mjs")
         publication.result()
 
 

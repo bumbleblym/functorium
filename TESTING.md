@@ -262,25 +262,27 @@ the whole run, including failures after the last case.
 
 [Testing](#testing) › [Browser checks](#browser-checks) › Interaction and paint
 
-Migrate one complete deterministic group at a time. Follow the
-[coordinates matrix](test/coordinates.mjs) and the [shared Node harness](test/playwright.mjs).
-Import the published reader modules for vocabulary and data. Check
-observable layout, hit targets and states independently. Carry over every
-engine, viewport, gesture, assertion and fault control. The harness also
-audits counts and uncaught errors. Wire the group into [focused runs](test/focus.py)
-and [hosted verification](test/browser_groups.py) and remove its Python
-implementation and dispatch in the same change. Both harnesses run
-until the last Python group moves.
+Each [Node group](test/groups/coordinates.mjs) uses the
+[shared harness](test/playwright.mjs) and imports reader modules for
+vocabulary and data. Check observable layout, hit targets and states
+independently. Audit counts and uncaught errors on each visit. The
+[native Chrome group](test/native.mjs) drives isolated windows through
+a private debugging pipe. The [locked runtime](nix/browsers.nix)
+supplies Chrome on Linux and macOS. On Ubuntu the two scoped AppArmor
+profiles allow user namespaces for the exact Chrome and Chromium
+executables. Keep sandboxing enabled for every launch, including probes.
 
-Give each group its own [Nix derivation](nix/browser-check.nix) per engine.
-Take only its test files and the assets it uses from the unpacked Pages
-archive. Keep the Node and browser inputs in the [locked runtime](nix/browsers.nix).
-The loopback server rejects missing assets and checks that every selected
-asset was requested. [Change the inputs](test/browser_groups_test.py) to
-show that a reader or test edit changes the derivation and an unrelated
-edit preserves it. Only deterministic results such as rendering, layout,
-contrast and structure belong here. Keep elapsed-time and CPU measurements
-in the live [budget probes](#browser-performance-budgets).
+Give each deterministic group a [Nix derivation](nix/browser-check.nix)
+per engine. The [input scanner](test/inputs.mjs) follows module imports
+and page assets from [observed roots](test/requests.json). To update a
+group after changing its requests, save the output of a complete direct
+run against the whole site, then run
+`node --experimental-vm-modules test/inputs.mjs record GROUP LOG`.
+Review the roots. The [server](test/server.mjs) rejects undeclared
+requests and requires every selected asset to be requested. The derivation
+also includes dependencies used only by Node. [Input controls](test/browser_groups_test.py)
+change imports, content and unrelated files independently. Keep elapsed
+time and CPU measurements in the live [budget probes](#browser-performance-budgets).
 
 Use a fresh context for independent groups and keep dependent gestures
 together. A route should survive selection, navigation and reload.
@@ -332,7 +334,7 @@ to 54 ms on Mondrian and 47 to 70 ms on Bifrost.
 **Frontier hang limits.** Measure each case separately within an engine.
 We used all fresh candidate runs with per-case timings on site digest
 `0132248b…`, through [7f6ad77](https://github.com/bumbleblym/functorium/actions/runs/53181480089).
-The [worker controls](test/workers.py) record 19 four-worker samples by
+The [worker controls](test/browser-controls.mjs) record 19 four-worker samples by
 Actions run ID, excluding reused results. WebKit corners alone ranged
 from [39.3 s](https://github.com/bumbleblym/functorium/actions/runs/53168992373/job/164646899993)
 to [63.4 s](https://github.com/bumbleblym/functorium/actions/runs/53154397905/job/164600928019),
@@ -357,12 +359,12 @@ for every case. No case can borrow another’s time. The separate
 
 [Testing](#testing) › [Browser checks](#browser-checks) › Browser performance budgets
 
-The [timing policy](test/timing.py) distinguishes a missed deadline
+The [timing policy](test/timing.mjs) distinguishes a missed deadline
 from a cadence warning. [Release gates](#release-gates) determine which
 measurements decide a release. The detectors own their limits. Injected
 delays must trigger the intended detector even on a diagnostic run.
 
-**Loading.** The [load probe](test/load.py) measures cold navigations
+**Loading.** The [load probe](test/load.mjs) measures cold navigations
 on the packaged site. Each simulated phone has its own origin and link.
 Concurrent requests on that phone share the available bandwidth. Check
 that every driver is ready before starting and keep expected paints
@@ -382,8 +384,8 @@ clocks. A fast handler can leave a screen unchanged.
 
 Measure native animation by delivered frames and scripted animation by
 its driving callbacks. A callback observing a native animation is
-diagnostic. The [Chromium](test/performance.py), [Firefox](test/firefox.py)
-and [WebKit](test/mobile.py) probes use different rendering events.
+diagnostic. The [Chromium](test/performance.mjs), [Firefox](test/firefox.mjs)
+and [WebKit](test/mobile.mjs) probes use different rendering events.
 The Linux jobs use Skia's CPU tile painter on headless WPE. Mesa still
 composites the tiles through EGL with a fresh shader cache per cold visit.
 The [display observer](nix/display.c) records native
@@ -394,7 +396,7 @@ Require an ordered trace for the intended surface. Unexplained missing
 samples invalidate the measurement. On a controlled timeline, account
 for every refresh and check the pixels as well as the work per frame.
 Live samples still matter because the controlled clock cannot expose
-all real delays. The [controlled Chromium check](test/smoothness.py)
+all real delays. The [controlled Chromium check](test/smoothness.mjs)
 waits for activation before starting another main frame. Check presentation
 receipts and captured images independently so a missing draw cannot hide a
 repeated image. The live probe uses ordinary scheduling.
@@ -403,14 +405,14 @@ repeated image. The live probe uses ordinary scheduling.
 
 [Testing](#testing) › [Browser checks](#browser-checks) › Completion
 
-The [supervisor](test/browsers.py) checks timing probes separately from
+The [supervisor](test/browsers.mjs) checks timing probes separately from
 the functional worker pool. Timing gets an isolated start. A budget
 failure remains visible alongside worker failures. Account for each
 scheduled case and match each worker's start and finish by identity.
 Require harness completion and a successful exit at every enclosing
 layer. A green last case cannot account for a later teardown failure.
 
-[Worker controls](test/workers.py) exercise missing work, interruptions
+[Worker controls](test/worker-controls.mjs) exercise missing work, interruptions
 and failing exits. Keep the engine log, the supervisor's result and
 the outer launcher's status together. A missing result points to an
 interruption. A successful result followed by an unsuccessful outer exit
@@ -567,60 +569,22 @@ visible motion, pixel checks, every controlled compositor refresh, asset
 integrity and byte limits. Enforce load and action deadlines, page CPU
 limits and the severe stall limit on every live sample, including press
 feedback. Run every applicable motion and load probe live on its hosted
-runner, including on a worker reuse hit. A fresh suite already takes
-these samples before its workers. Never reuse a timing verdict. Each
-browser job checks the new Pages archive’s `revision.txt` against the
-candidate commit even when reusing a result. macOS runs independently
-of Pages.
+runner through the [live supervisor](test/live.mjs), even when every
+deterministic group is reused. Never reuse a timing verdict. Check the
+new Pages archive’s `revision.txt` separately against the candidate commit.
+macOS runs independently of Pages.
 
-A first-attempt candidate push can [reuse a hosted result](test/browser_reuse.py)
-independently for each engine. For a migrated group, the receipt names
-the exact Nix derivation built on a verified candidate. A miss builds
-that derivation. No timing probe enters this cache.
-
-For the remaining Python workers, keep the existing result and runtime
-fingerprint until all deterministic groups have moved. Compare the
-[site and harness](test/browser_inputs.py)
-and the [installed runtime](test/browser_runtime.py) after setup.
-The key covers
-
-- every site path and file except the root revision marker
-- the workflow settings and browser job, plus the files used by that
-  engine’s setup, verification, harness and probes
-- the engine, hosted image, architecture, kernel, installed package versions,
-  rendering settings and the installed Nix closure of the engine launcher,
-  including the NAR hashes of the browser, driver, Python and fonts.
-
-The [launch plan](test/browser_plan.py) supplies the commands and fixtures
-to both the runners and the fingerprint. Follow local Python imports,
-including imports inside functions. The flake supplies runtime dependencies.
-Compare paths, modes and contents against the checkout and independently
-read the original Git tree without executing historical code. Unrelated
-jobs and tests can change without invalidating a result.
-
-Run a fresh suite eligible for reuse with just those files and the
-verified site. Declare new fixtures in the plan. If a dependency or
-workflow structure is ambiguous, run the full suite from the checkout
-without issuing a reusable receipt. The [input controls](test/browser_inputs_test.py)
-exercise these boundaries across commits. The runtime identifies a
-software environment. Processor model and scheduling can still vary
-between hosted machines.
-
-On Ubuntu runners with restricted user namespaces, the Chrome job loads
-an AppArmor rule for the exact locked executable. This lets Chrome create
-its namespace sandbox without a setuid file in the Nix store or a change
-to the machine-wide namespace setting.
-
-Only a fresh pass of the corresponding group or workers can supply a reusable result. Check its immutable
-artifact against the Actions digest and the exact expected contents.
-Verify the original checkout's test inputs, successful first-attempt
-candidate and deployment from main at that ancestor. A hit links directly
-to the original run and cannot extend its 30-day retention. Any changed
-input, missing evidence or inconclusive lookup requires a fresh check.
-Pull requests, manual runs and main's fallback also run it in full.
-[Controls](test/browser_reuse_test.py) exercise both paths, including
-failed harnesses, skipped publication and a validly hashed second-hand
-result.
+A first-attempt candidate push can [reuse a hosted result](test/browser_groups.py)
+per engine and group only for the identical Nix derivation. Its inputs
+include the locked runtime, group command, harness and selected site
+bytes. The previous release's receipt identifies the revision that ran
+each group. Verify that original receipt too, including ancestry,
+artifact identity, digest, retention, candidate gates and successful
+Pages publication. A later release cannot prolong an expired result.
+Build fresh on uncertainty. Require every live probe and every missing
+group to succeed before recording the new receipt.
+[Receipt controls](test/browser_receipts_test.py) exercise partial hits,
+stale revisions, altered or incomplete results and failed probes.
 
 ### Promotion
 

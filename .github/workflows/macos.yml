@@ -46,7 +46,4 @@ jobs:
           nix develop --no-update-lock-file -c python3 test/serve.py
           git diff --exit-code -- flake.lock
       - name: Check actual Chrome typography on Apple Silicon
-        env:
-          CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
-        run: |
-          nix run --no-update-lock-file .#browser-chromium -- python3 -B test/render.py chromium --typography
+        run: nix run --no-update-lock-file .#browser-chrome -- node test/group.mjs chrome typography

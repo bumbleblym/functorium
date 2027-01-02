@@ -1,6 +1,6 @@
 // Drive the app's real URL reader and controls inside one browser document.
 // Replacing the history entry hundreds of times would hit browser rate limits.
-async()=>{
+export default async()=>{
   const {navigate}=await import('./app.js')
   const {entries,operations,slices,atlas}=await import('./data.js')
   const {findingViews,locate}=await import('./model.js')

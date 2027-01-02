@@ -1,34 +1,40 @@
-# Select bytes from the actual unpacked Pages archive. Neither the revision
-# stamp nor the derivation of the rest of the site belongs to this group.
-{ engine, group, root ? ../. }:
+# Expand the observed request roots against this exact Pages archive.
+# The graph traversal can see the whole site. Its result selects the
+# only files the individual checks can see or depend on.
+{ engine, group ? null, root ? ../. }:
 let
-  project = builtins.getFlake (toString ../.);
+  project = builtins.getFlake ("git+file://" + toString ../.);
   system = builtins.currentSystem;
   pkgs = project.inputs.nixpkgs.legacyPackages.${system};
   runtime = project.packages.${system}."browser-node-${engine}";
   fs = pkgs.lib.fileset;
-  # The server rejects a missing request and checks the reverse inclusion
-  # at teardown. Include the reader modules imported by the test itself.
-  assets = {
-    coordinates = [
-      "app.js" "appearance.js" "articles.js" "atlas.css" "atlas.js" "branches.js"
-      "camera.js" "columns.js" "coordinates.js" "data.js" "edges.js" "facts.js"
-      "formula.js" "guide.json" "hierarchy.js" "icons.js" "identities.js" "index.html"
-      "labels.js" "laws.js" "light.js" "mark.svg" "markup.js" "model.js"
-      "operations.css" "operations.js" "orion.json" "pluralize.js" "preferences.js"
-      "settings.js" "sheet.js" "space.js" "start.js" "study.js" "style.css"
-      "surfaces.js" "toggles.js" "views.json" "workspace.js"
-    ];
-  };
-  files = map (file: root + "/dist/${file}") assets.${group} ++
-    map (file: root + "/test/${file}.mjs") [ group "playwright" "authored" "counts" ];
-in pkgs.runCommand "browser-${engine}-${group}" {
-  src = fs.toSource { inherit root; fileset = fs.unions files; };
-  FUNCTORIUM_CHECK_INPUTS = "1";
-} ''
-  export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
-  mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
-  cd "$src"
-  ${runtime}/bin/browser node test/${group}.mjs ${engine}
-  touch "$out"
-''
+  graph = pkgs.runCommandLocal "browser-imports.json" {
+    src = fs.toSource { inherit root; fileset = fs.unions [
+      (root + "/dist")
+      (fs.fileFilter (f: f.hasExt "mjs" || f.hasExt "html" || f.hasExt "json") (root + "/test"))
+    ]; };
+  } ''
+    cd "$src"
+    ${pkgs.nodejs_24}/bin/node --experimental-vm-modules test/inputs.mjs > "$out"
+  '';
+  inputs = builtins.fromJSON (builtins.readFile graph);
+  check = name: data: pkgs.runCommand "browser-${engine}-${name}" {
+    src = fs.toSource {
+      inherit root;
+      fileset = fs.unions (map (file: root + "/${file}") data.files);
+    };
+    FUNCTORIUM_REQUESTS = builtins.toJSON data.requests;
+  } ''
+    export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
+    mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR"
+    cd "$src"
+    set -o pipefail
+    ${runtime}/bin/browser node ${if name == "native" then "test/native.mjs" else
+      "test/group.mjs ${engine} ${name}"} | tee "$TMPDIR/check.log"
+    test "$(grep -Fxc 'Harness finished ${engine} ${name}' "$TMPDIR/check.log")" = 1
+    touch "$out"
+  '';
+  selected = if engine == "chrome" then { native = inputs.native; }
+    else builtins.removeAttrs inputs [ "native" ];
+  checks = builtins.mapAttrs check selected;
+in if group == null then { paths = builtins.mapAttrs (_: drv: drv.drvPath) checks; } else checks.${group}

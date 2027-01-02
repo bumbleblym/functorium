@@ -32,4 +32,4 @@ jobs:
           cp -rL result/share/functorium dist
           test "$(cat dist/revision.txt)" = "$GITHUB_SHA"
       - name: Measure WebKit motion and load
-        run: exec "$RUNNER_TEMP/browsers/bin/browser" python3 -B test/probe.py
+        run: exec "$RUNNER_TEMP/browsers/bin/browser" node test/live.mjs webkit

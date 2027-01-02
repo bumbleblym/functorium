@@ -16,7 +16,7 @@ from urllib.request import HTTPRedirectHandler
 
 import nix_origin
 import nix_outputs
-from browser_reuse_test import passed, report
+from browser_receipts_test import passed, report
 from promote import BROWSER_STEPS, ENGINES, GATE, GATE_STEPS, REVIEW_STEPS
 
 

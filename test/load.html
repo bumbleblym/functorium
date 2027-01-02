@@ -1,0 +1,39 @@
+<!doctype html><link rel="icon" href="data:,">
+<body style="margin:0"><script>
+const [hash, selector]=VIEW
+const report=data=>fetch('/report',{method:'POST',body:JSON.stringify(data)})
+async function run(){
+  if (!(await fetch('/start')).ok) throw Error('Cold load start failed')
+  const frame=document.createElement('iframe')
+  frame.width=390
+  frame.height=844
+  frame.style.border='none'
+  frame.src='/'+hash
+  document.body.append(frame)
+  const visible=node=>{
+    const r=node.getBoundingClientRect()
+    return node.textContent.trim() && r.width && r.height && r.bottom>0 && r.right>0 &&
+      r.top<844 && r.left<390 && node.checkVisibility({opacityProperty:true,visibilityProperty:true})
+  }
+  const start=performance.now()
+  let seen=0
+  while(performance.now()-start<10000){
+    await new Promise(requestAnimationFrame)
+    const w=frame.contentWindow
+    const ready=Array.from(w.document.querySelectorAll(selector)).some(visible)
+    if(ready && seen){
+      if(w.innerWidth!==390)throw Error('Expected phone width, got '+w.innerWidth)
+      const elapsed=w.performance.now()
+      const [shared]=w.performance.getEntriesByName(w.location.origin+'/views.json', 'resource')
+      // Retire the measured page, including any running sky or cube.
+      // Only one phone at a time should be painting its main content.
+      const phases={elapsed,shared:shared.responseStart,download:shared.responseEnd,visible:seen}
+      frame.remove()
+      return report(phases)
+    }
+    seen=ready?w.performance.now():0
+  }
+  throw Error('Missing visible content: '+selector)
+}
+run().catch(error=>report({error:String(error)}))
+</script>

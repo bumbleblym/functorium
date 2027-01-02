@@ -206,51 +206,35 @@ Check document structure and links with `python3 -B test/documents.py`.
 
 Build the site with `nix develop .#web -c npm run build`. The
 [locked browser environment](nix/browsers.nix) supplies the Playwright
-driver, browsers, Node and Python bindings. On Linux it includes Google
-Chrome for the separate native harness. CI selects one engine per job.
-Enter the combined environment to run the examples below.
+driver, Node and browsers. It pins branded Chrome on Linux and macOS.
+CI selects one engine per job. Enter the combined environment to run
+the examples below.
 
 ```sh
 nix run --no-update-lock-file .#browsers -- bash --noprofile --norc
 ```
 
-Run a deterministic [Node group](TESTING.md#browser-checks) from the
-repository with the same built `dist/` as its input. For example, run
-the entire WebKit coordinate matrix through Nix, or just one viewport
-directly in the browser environment.
+Run a [deterministic group](TESTING.md#interaction-and-paint) through
+Nix to check its input boundary, or directly to exercise a specific
+behaviour against the whole site.
 
 ```sh
 nix build -L --no-link -f nix/browser-check.nix --argstr engine webkit --argstr group coordinates
-node test/coordinates.mjs webkit --viewport 320x568
+node test/group.mjs webkit coordinates --viewport 320x568
+node test/group.mjs webkit frontier_controls
+node test/group.mjs chromium layout
+node test/native.mjs 390x844
 ```
 
-Use `test/render.py` to select the remaining Python groups.
-For example, check the journey controls in WebKit or a change to
-quantities and label layout in Chromium.
+When the count walk and several other groups apply, use the focused
+runner. It includes `counts` and accepts `--engine` for Playwright.
+Preview its commands with `--plan`. Run motion and load directly for
+a single engine when investigating a timing regression.
 
 ```sh
-python3 -B test/render.py --help
-python3 -B test/render.py webkit --group frontier_controls
-python3 -B test/render.py chromium --group counts --group layout
-```
-
-When the count walk and several other groups apply, `test/focus.py`
-runs both harnesses as needed. It always includes `counts`. Preview with
-`--plan`. Use
-`--engine` for Playwright and put the native Chrome command last.
-
-```sh
-python3 -B test/focus.py text startup --group formula --plan
-python3 -B test/focus.py text startup --group formula --chrome google-chrome
-```
-
-A Chrome viewport, WebKit motion and cold loading can also be checked
-individually.
-
-```sh
-python3 -B test/browser.py --viewport 390x844 google-chrome
-python3 -B test/mobile.py
-python3 -B test/load.py webkit
+node test/focus.mjs text startup --group formula --plan
+node test/focus.mjs text startup --group formula
+node test/live.mjs webkit
 ```
 
 For a WebKit regression that needs the [hosted probe](TESTING.md#hosted-probe),

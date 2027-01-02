@@ -30,8 +30,7 @@ def candidate(run, repo, sha):
 
 CHECKOUT = 'Check out the tested revision'
 BROWSER_STEPS = (CHECKOUT, 'Install Nix for the browser', "Fetch this run's Pages archive and prepare the browser",
-                 'Verify browser coverage for these inputs', 'Record browser result',
-                 'Verify deterministic browser groups', 'Record deterministic browser groups')
+                 'Run live probes and verify deterministic groups', 'Record deterministic browser groups')
 REVIEW_STEPS = ('Verify native checks', 'Publish catalogue review')
 GATE = 'Require complete verification'
 GATE_STEPS = (CHECKOUT, 'Require native, site and browser coverage or verified promotion')
@@ -126,6 +125,19 @@ def archive(artifact, data, sha):
     return payload
 
 
+def published(get, repo, sha):
+    """A green main workflow may have skipped publishing a superseded commit."""
+    report = get("workflows/ci.yml/runs?event=push&branch=main&status=success&head_sha=" + sha)
+    run, = report["workflow_runs"]
+    if report["total_count"] != 1 or not successful_push(run, repo, sha, "main"):
+        raise ValueError("Expected one release")
+    report = get(f"runs/{run['id']}/jobs?per_page=100")
+    if len(report["jobs"]) != report["total_count"]:
+        raise ValueError("Incomplete release jobs")
+    deploy, = [job for job in report["jobs"] if job["name"] == "Deploy GitHub Pages"]
+    require_steps(deploy, ("Check that this commit is still main", "Publish the artifact from this run"))
+
+
 def actions(repo, path, *, timeout=None):
     return subprocess.check_output(['gh', 'api', f'repos/{repo}/actions/{path}'],
                                    stderr=subprocess.DEVNULL, timeout=timeout)
@@ -169,7 +181,9 @@ def promote(repo, sha):
     print('No complete candidate for this revision. Running all checks.')
 
 
-if __name__ == '__main__' and sys.argv[1:] == ['--verify']:
+if __name__ == '__main__' and sys.argv[1:] == ['--engines']:
+    print('engines=' + json.dumps(ENGINES))
+elif __name__ == '__main__' and sys.argv[1:] == ['--verify']:
     reused = verification(json.loads(os.environ['RESULTS']), os.environ['GITHUB_EVENT_NAME'],
                           os.environ['GITHUB_REF'],
                           lambda: jobs_for(os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']))

@@ -8,8 +8,7 @@ import subprocess
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from browser_reuse import published
-from promote import VERIFIER_INPUTS, candidate, complete, require_steps
+from promote import VERIFIER_INPUTS, published, candidate, complete, require_steps
 
 
 MAX_ARCHIVE = 256 * 1024 * 1024

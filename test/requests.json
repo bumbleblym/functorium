@@ -1,0 +1,20 @@
+{
+  "appearance": ["findings.css","index.html","licences.html","polaris.html","start-frontier.js","start.js"],
+  "branches": ["index.html","start.js"],
+  "camera": ["index.html","start.js"],
+  "catalogue": ["index.html","licences.html","start.js"],
+  "coordinates": ["index.html","start.js"],
+  "counts": ["elevator.js","findings.css","index.html","licences.html","polaris.html","start.js"],
+  "feedback": ["index.html","start.js"],
+  "formula": ["index.html","start.js"],
+  "frontier_controls": ["findings.css","index.html","start-frontier.js","workspace.js"],
+  "frontier_desktop": ["elevator.js","findings.css","index.html","start.js"],
+  "frontier_phone": ["elevator.js","findings.css","index.html","start.js"],
+  "layout": ["index.html","start.js"],
+  "native": ["LICENSE","THIRD_PARTY_NOTICES.txt","catalogue.json","index.html","licences.html","operations.json","start.js"],
+  "nested": ["index.html","start.js"],
+  "selectors": ["index.html","start.js"],
+  "settings": ["index.html","start.js"],
+  "sheets": ["index.html","start.js"],
+  "typography": ["index.html","start.js"]
+}
