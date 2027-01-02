@@ -29,9 +29,9 @@ workflow and CI. Required performance checks still run.
 
 Use the pinned tools in [Commands](README.md#commands). Give each change
 an [independent regression control](TESTING.md#independent-checks).
-Demonstrate the intended failure and check the fix. When removing a
-test, explain in the commit body what it missed, duplicated or needlessly
-constrained.
+Demonstrate the intended failure and check the fix. In each commit body, describe what exposed the
+problem and why the change was needed. For a test removal, explain what
+it missed, duplicated or needlessly constrained, or where its checks moved.
 
 Run [focused local checks](TESTING.md#focused-checks) for affected
 behaviour. Repeat a check only when its inputs change or it provides
