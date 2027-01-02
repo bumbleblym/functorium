@@ -8,6 +8,12 @@ let
     config.allowUnfreePredicate = pkg: lib.getName pkg == "google-chrome";
   }).google-chrome;
   engines = [ "chromium" "firefox" "webkit" ];
+  observer = pkgs.runCommandCC "wpe-display.so" {
+    nativeBuildInputs = [ pkgs.pkg-config ];
+    buildInputs = [ pkgs.glib ];
+  } ''
+    $CC -shared -fPIC ${./display.c} -o "$out" $(pkg-config --cflags --libs gobject-2.0) -ldl
+  '';
   fonts = pkgs.makeFontsConf {
     fontDirectories = with pkgs; [ dejavu_fonts liberation_ttf noto-fonts noto-fonts-color-emoji ];
   };
@@ -22,7 +28,7 @@ let
       };
       python = if selected == [] then pkgs.python3 else
         pkgs.python3.withPackages (ps: [ ps.playwright ps.pillow ]);
-      bins = [ pkgs.nodejs_24 ] ++ lib.optional withPython python ++ lib.optional branded chrome;
+      bins = [ pkgs.nodejs_24 pkgs.coreutils ] ++ lib.optional withPython python ++ lib.optional branded chrome;
     in pkgs.writeShellScriptBin "browser" ''
       export FUNCTORIUM_BROWSER_RUNTIME="$(dirname "$(dirname "$(realpath "$0")")")"
       export FUNCTORIUM_BROWSER_ENGINE=${name}
@@ -33,6 +39,7 @@ let
       ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
         export FONTCONFIG_FILE=${fonts}
         ${lib.optionalString (builtins.elem "webkit" selected) ''
+          ${lib.optionalString withPython "export FUNCTORIUM_DISPLAY=${observer}"}
           # Headless WPE needs a Mesa EGL vendor even without a display server.
           export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
           export LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri

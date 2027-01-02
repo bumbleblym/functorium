@@ -384,6 +384,10 @@ Measure native animation by delivered frames and scripted animation by
 its driving callbacks. A callback observing a native animation is
 diagnostic. The [Chromium](test/performance.py), [Firefox](test/firefox.py)
 and [WebKit](test/mobile.py) probes use different rendering events.
+On headless WPE the [display observer](nix/display.c) records native
+`buffer-rendered` signals with their view identity and wall clock. WPE
+no longer sends these buffers through a Wayland surface. A completed
+buffer measures headless delivery, without claiming physical scanout.
 Require an ordered trace for the intended surface. Unexplained missing
 samples invalidate the measurement. On a controlled timeline, account
 for every refresh and check the pixels as well as the work per frame.
