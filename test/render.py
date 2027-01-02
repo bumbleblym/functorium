@@ -689,6 +689,11 @@ def check_compass(page):
 
 
 def check_tip_targets(page):
+    # Exercise the largest compass even when this test runs by itself.
+    page.locator("#view-compassSize").evaluate("""el=>{
+        el.value = el.max
+        el.dispatchEvent(new Event('input',{bubbles:true}))
+    }""")
     page.set_viewport_size(dict(width=402,height=681))
     drawing = page.locator("#drawing")
     pose = lambda: drawing.get_attribute("data-pose")
@@ -725,7 +730,7 @@ def check_tip_targets(page):
         assert label.evaluate("""e=>{
           const r=e.getBoundingClientRect()
           return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===e
-        }""")
+        }"""), ("Contra obscured",w,h)
         page.touchscreen.tap(*centre(label))
         assert pose() == "0.70711,0.00000,-0.70711,0.00000", (w,h,pose())
     drawing.press("Home")

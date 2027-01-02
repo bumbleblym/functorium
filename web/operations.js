@@ -546,7 +546,8 @@ export function setupOperations(update, openModal) {
       height,
       widths,
       corners,
-      compass: landscape && camera.compass,
+      // The compass shares the drawing in both compact orientations.
+      compass: $('operations').classList.contains('compact') && camera.compass,
       stacked: $('operations').classList.contains('stacked'),
       left,
       top,
