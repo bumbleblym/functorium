@@ -296,6 +296,9 @@ and corrupt the final link to check that an earlier gain cannot mask it.
 The [count walk](test/count-pages.mjs) checks number agreement across
 rendered prose and accessible labels. It distinguishes literal quantities
 in the published copy from inflected counts issued by the renderer.
+The [Playwright suite](test/playwright.mjs) calls
+[`quantities('dist')`](test/authored.mjs) once per group and embeds the
+literals in the [observer](test/counts.mjs) before the page modules run.
 Inspect each view for spelled quantities, internal shorthand, separator
 chains and inline equations. Check a finding’s title and linked attribution
 before comparing it with the [reviewed readings](test/reviewed.mjs).
@@ -393,6 +396,11 @@ Measure native animation by delivered frames and scripted animation by
 its driving callbacks. A callback observing a native animation is
 diagnostic. The [Chromium](test/performance.mjs), [Firefox](test/firefox.mjs)
 and [WebKit](test/mobile.mjs) probes use different rendering events.
+In Chromium, `checkBudget` runs Mondrian and Bifrost from fresh pages.
+The `journey` function drives departure and the longest jump using the
+[journey probe](test/journey.mjs). The `compositor` check matches poses
+to phases, checks draws across each handoff and measures both wheel
+directions separately from the scripted preview.
 The Linux jobs use Skia's CPU tile painter on headless WPE. Mesa still
 composites the tiles through EGL with a fresh shader cache per cold visit.
 The [display observer](nix/display.c) records native
