@@ -26,7 +26,12 @@ import {esc,shapeRow,trialDomain} from '../dist/markup.js'
 // The local rendering of an ISO midnight must be a different calendar day.
 const zone=process.env.TZ
 process.env.TZ='America/Los_Angeles'
-const {sourcePassages,launchSummary,readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
+const {atPad,sourcePassages,launchSummary,readingLinks,card,itinerary,matches,levelHeader,milestone,landing,moduleGuide,floors,statuses,kindLabel}=await import('../dist/elevator.js')
+// Firefox may report either side of the rounded scroll range at launch.
+// A partly ascended reader must still travel from its current position.
+assert(atPad(59402.1171875,59402))
+assert(atPad(51544.6484375,51545))
+assert(!atPad(59400,59402))
 const {reading,stop,text,features,designs}=await import('./review.mjs')
 assert(new Date(journey.milestones[0].date).getTimezoneOffset()>0)
 

@@ -7,6 +7,9 @@ import { prose, esc, numerals, judgementList } from './markup.js'
 import { icon } from './icons.js'
 import { statuses, dock, moduleKey, station, symbols, elevator, road, sky, planet, course, pad, bearing, vessel, navigate, constellation, horizon, duration, ease } from './stations.js'
 
+// scrollHeight and clientHeight round to CSS pixels. scrollTop can
+// report the fractional position on either side of their difference.
+export const atPad=(offset,maximum)=>Math.abs(offset-maximum)<=1
 export const floors=Object.keys(levelKinds)
 const subtitles=[
   'A carrier is the type used in a test. Lists and Maybe can give different answers.',
@@ -819,7 +822,7 @@ export function showFrontier(root,{mode,finding}){
       const altitude=maximum-y
       // The final empty screen sits above the last article.
       const finish=stages.length?smoothStep(Math.min(1,Math.max(0,1-y/h))):0
-      const t=departing??Math.min(1,Math.max(0,altitude/scrollSpan()))
+      const t=departing??(atPad(y,maximum)?0:Math.min(1,Math.max(0,altitude/scrollSpan())))
       const previousPose=pose
       if(launch!==t)pose=lens.at(t)
       const {ascent,zoom,flight}=pose
@@ -1008,9 +1011,10 @@ export function showFrontier(root,{mode,finding}){
       const from=root.scrollTop
       const distance=top-from
       panel.classList.add('moving')
-      if(begin&&from===maximum)return depart()
+      const leaving=atPad(from,maximum)
+      if(begin&&leaving)return depart()
       const ms=duration(distance,h)
-      const path=from===maximum?launchPath:glide
+      const path=leaving?launchPath:glide
       const began=performance.now()
       function frame(now){
         if(!panel.isConnected)return
