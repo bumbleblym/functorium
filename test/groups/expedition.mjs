@@ -1866,7 +1866,7 @@ export async function findingsJourney({ newPage, url }, w, h) {
     await atBase()
     lift = page.getByLabel('Jump to milestone')
     const milestones = journey.milestones.map((m) => m.title)
-    assert((await page.locator('.launchTitle p').innerText()).includes('Dates are UTC.'))
+    assert.match(await page.locator('.launchTitle p').innerText(), /^\d+ milestones, \d+ findings, \d+ novel findings$/)
     assert(Math.abs((await center()) - w / 2) < 2 && (await page.locator('.vehicle').boundingBox()).width >= 90)
     for (const selector of ['.launchTitle', '.begin', '.ship']) {
       const box = await page.locator(selector).boundingBox()

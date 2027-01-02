@@ -218,8 +218,7 @@ const includes=(r,f)=>(!f.status||r.status===f.status)&&(matches(r,f)||r.childre
 
 export function launchSummary(walk,chosen){
   return (walk?prose.count(journey.milestones.length,'milestone'):prose.count(floors.length,'level'))+
-    ', '+prose.count(chosen.length,'finding')+', '+prose.count(chosen.filter(r=>r.novel).length,'novel finding')+
-    (walk?'. Dates are UTC.':'')
+    ', '+prose.count(chosen.length,'finding')+', '+prose.count(chosen.filter(r=>r.novel).length,'novel finding')
 }
 export const findingTotal=(mode,n)=>prose.count(n,mode==='errata'?'correction':'finding')
 

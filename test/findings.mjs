@@ -774,7 +774,8 @@ function verifyExtensions(m,html){
   assert.throws(()=>verifyExtensions(fixture,html.replace(b.summary,a.summary)),/Wrong summary/)
   assert.throws(()=>verifyExtensions(fixture,html.replace(/<div>.*?<\/div>/s,'')),/Omitted revision/)
 }
-assert.match(launchSummary(true,rows),/Dates are UTC\./)
+assert.equal(launchSummary(true,rows),
+  `${journey.milestones.length} milestones, ${rows.length} findings, ${rows.filter(r=>r.novel).length} novel findings`)
 
 function auditRoad(plan){
   const seen=new Set(),placed=new Set()
